@@ -34,7 +34,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.down
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -62,7 +61,6 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.up
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -564,9 +562,10 @@ class AppShellRobot(
         rule.waitForIdle()
     }
 
-    /** Taps [text] where it isn't a queue row's. */
+    /** Taps [text] where it isn't a queue row's or list item's. */
     fun tapTextOutsideQueue(text: String) {
-        rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()).performClick()
+        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()).performClick()
         rule.waitForIdle()
     }
 
@@ -993,7 +992,12 @@ class AppShellRobot(
         text: String,
         outsideQueue: Boolean = false,
     ) {
-        val node = if (outsideQueue) rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()) else rule.onNodeWithText(text)
+        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val node = if (outsideQueue) {
+            rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not())
+        } else {
+            rule.onNodeWithText(text)
+        }
         node.assertIsDisplayed()
     }
 }

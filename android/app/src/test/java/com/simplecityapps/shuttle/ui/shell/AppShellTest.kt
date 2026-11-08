@@ -16,6 +16,7 @@ import com.simplecityapps.shuttle.ui.actions.SnackbarAction
 import com.simplecityapps.shuttle.ui.preview.toAlbum
 import com.simplecityapps.shuttle.ui.preview.toAlbumArtist
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
+import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
@@ -476,7 +477,8 @@ class AppShellTest {
     fun `now playing shows the song and its position`() {
         robot.setContent()
         robot.tapMiniPlayer()
-        robot.assertTextDisplayed("Juniper Static • Phase Garden")
+        robot.assertTextDisplayed("Juniper Static", outsideQueue = true)
+        robot.assertTextDisplayed("Phase Garden", outsideQueue = true)
         robot.assertTextDisplayed("1:00")
         robot.assertTextDisplayed("-2:00", outsideQueue = true)
     }
@@ -862,6 +864,18 @@ class AppShellTest {
         robot.tapPanelButton(NowPlayingPanel.Queue)
 
         robot.assertNoQueueSource()
+    }
+
+    @Test
+    fun `tapping the artist in NowPlaying opens the artist detail route`() {
+        val state = shellQueue("One")
+        robot.setContent(queue = state)
+        robot.tapMiniPlayer()
+
+        robot.tapTextOutsideQueue("Juniper Static")
+
+        val artistKey = state.current!!.song.albumArtistKeys.firstOrNull()?.key ?: state.current!!.song.albumArtistGroupKey.key
+        robot.selectedStack.last() shouldBe AlbumArtistRoute(artistKey)
     }
 
     @Test

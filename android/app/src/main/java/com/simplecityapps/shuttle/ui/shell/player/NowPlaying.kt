@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -62,6 +61,7 @@ import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
+import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.ComposerRoute
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
@@ -146,14 +146,24 @@ internal fun NowPlayingTitle(
             } else {
                 // Song title
                 Text(text = current?.title.orEmpty(), style = titleStyle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
+
                 // Artist
+                val albumArtistKey = current?.song?.albumArtistKeys?.firstOrNull()?.key ?: current?.song?.albumArtistGroupKey?.key
+                val albumArtistSubtitleModifier = if (albumArtistKey != null) {
+                    Modifier.clickable(role = Role.Button) { onOpenRoute(AlbumArtistRoute(albumArtistKey)) }
+                } else {
+                    Modifier
+                }
+
                 Text(
                     text = current?.let { it.song.loneComposerSubtitle(it.artist) } ?: current?.artist.orEmpty(),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = albumArtistSubtitleModifier,
                 )
+
                 // Album
                 Text(
                     text = current?.album.orEmpty(),
