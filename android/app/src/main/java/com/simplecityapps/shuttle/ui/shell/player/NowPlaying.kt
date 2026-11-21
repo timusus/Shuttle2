@@ -144,25 +144,24 @@ internal fun NowPlayingTitle(
             if (work != null && current != null) {
                 ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
+                // Song title
                 Text(text = current?.title.orEmpty(), style = titleStyle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
-                val subtitleStyle = MaterialTheme.typography.titleLarge
-                val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
-                val composerSubtitle = current?.let { it.song.loneComposerSubtitle(it.artist, it.album) }
-                // Splits where the bar drops its labels, so the two large-text changes arrive together.
-                if (composerSubtitle == null && LocalDensity.current.fontScale > BarLabelMaxFontScale) {
-                    // Each on its own line, so a long artist never hides the album.
-                    listOfNotNull(current?.artist, current?.album).forEach { line ->
-                        S2Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                } else {
-                    Text(
-                        text = composerSubtitle ?: listOfNotNull(current?.artist, current?.album).joinToString(" • "),
-                        style = subtitleStyle,
-                        color = subtitleColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                // Artist
+                Text(
+                    text = current?.let { it.song.loneComposerSubtitle(it.artist) } ?: current?.artist.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Album
+                Text(
+                    text = current?.album.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             val castingTo = player.castingTo()
             val loadFailure = player.loadFailure
