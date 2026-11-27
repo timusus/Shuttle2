@@ -7,8 +7,8 @@ paths:
 
 # Landing and full verify
 
-- Workers verify via `worker-finish.sh` (narrow tests, no full suite); the landing verify is the one full verify;
-  `full-verify.sh` runs behind a watermark.
+- Workers verify via `worker-finish.sh` (narrow tests, no full suite); the landing queue verifies lightly
+  and is the only place architecture tests and the iOS build run; `full-verify.sh` runs behind a watermark.
 - **Landing is the shared `land` tool** (`land --help`; config `.claude/land.conf`, verify `support/scripts/land-verify`).
   Run it from the landing worktree (`git worktree add --detach .claude/worktrees/landing origin/main`, once), as a detached job,
   never twice for the same batch: `detach start land -- land <branch>... [BRANCH:N ...]` in `.claude/worktrees/landing`,

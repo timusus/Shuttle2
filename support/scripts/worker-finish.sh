@@ -86,8 +86,9 @@ record_run() {
 trap record_run EXIT
 
 # Exit 2 rows (usage errors, this refusal) aren't failed runs; five-column rows have no signature.
+# A later pass on the branch, dry or real, clears the failure.
 if [ "$dry_run" = 0 ] && [ "$rerun" = 0 ] && [ -f "$history_dir/index.tsv" ]; then
-  failed_sig="$(awk -F'\t' -v b="$(branch_name)" '$2 == b && $3 != 0 && $3 != 2 {s = $6} END {print s}' "$history_dir/index.tsv")"
+  failed_sig="$(awk -F'\t' -v b="$(branch_name)" '$2 == b && $3 == 0 {s = ""} $2 == b && $3 != 0 && $3 != 2 {s = $6} END {print s}' "$history_dir/index.tsv")"
   if [ -n "$failed_sig" ] && [ "$failed_sig" = "$(state_signature)" ]; then
     echo "worker-finish: no edit since the last failed run; read build/worker-finish/last.log (pass --rerun after an infrastructure failure)"
     exit 2
