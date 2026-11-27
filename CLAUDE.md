@@ -66,23 +66,13 @@ Kotlin 2.x, Java 17 with desugaring; the Gradle daemon runs on JDK 21 (pinned in
 
 ## Code health (codehealth)
 
-- Before editing a file, run `codehealth here <files>`. It prints what those files already carry: open findings
-  by finding unit, the Start here entries naming the file, and its cycle, hidden-coupling group and layer.
-  Under 2 s once `build/codehealth/report.json` matches HEAD; the first run after a new commit rebuilds it.
-- A repo with `brief=on` in `.claude/codehealth.conf` may print up to five fact lines (`codehealth brief <file>`)
-  before your first edit of a file: what reaches it, what it changes with, its tests and times, open findings.
-  It prints nothing while the report is rebuilding.
-- The same opt-in runs `codehealth edit-check <file>` after each edit of a production file: up to eight
-  `path:line:` facts (syntax errors, new imports nothing declares, changed public signatures and the lines that
-  call them). It is a parser and an index, not a compiler: nothing printed means it found nothing.
-- Before planning work across several files, read **Start here** in `build/codehealth/report.md`.
-- Before you commit or land, run `codehealth gate --base origin/main`. Exit 0: nothing new at warning or above.
+- Before you commit, run `codehealth gate --base origin/main` once. Exit 0: nothing new at warning or above.
   Exit 1: your change added a blocking finding. Exit 2: the tool failed, not your change.
-- A block states a fact about the diff and the principle it breaks. Whether and how to fix it is your call; a
-  `hint` is an optional suggestion. Rerun the gate after a change.
-  If the finding is wrong for this site, suppress it with a stated reason:
-  `// codehealth-ignore <rule>: <why this site is accepted>` on the line or the one above.
-  A bare ignore prints a warning and is itself a finding. Rule-wide choices go in `.claude/codehealth.conf`
-  (`disable=<rule>`), old debt in `codehealth baseline`.
+- A block states a fact about the diff and the principle it breaks. Fix it, or if it is wrong for this site,
+  suppress it with a stated reason: `// codehealth-ignore <rule>: <why this site is accepted>` on the line or
+  the one above. A bare ignore is itself a finding. Rule-wide choices go in `.claude/codehealth.conf`
+  (`disable=<rule>`).
 - Never work around the gate: no splitting a change to dodge a rule, no editing code just to silence one.
+- `codehealth here <files>` (open findings, cycle, layer) is for planning a refactor of those files, not a step
+  before every edit: in a fresh worktree it rebuilds the report first, about a minute.
 - `build/codehealth/` is generated; don't commit it.
