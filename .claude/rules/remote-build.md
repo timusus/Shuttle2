@@ -22,7 +22,7 @@ are logged for `lease stats remote-build`.
 The wrapper itself keeps the version tag (read on the Mac, passed as `-PversionCode`/`-PversionName` so both hosts get it)
 and, on a non-zero exit, names each failing test as `Class.method: first line` (cap 20, #468). Exit code is Gradle's.
 Different worktrees build side by side; two calls from one worktree queue on a local lock. One-time box setup:
-`support/scripts/remote-build-setup.sh` (idempotent; only checks the CI-shared SDK at `/opt/android-sdk`).
+`support/scripts/remote-build-setup.sh` (idempotent; only checks the shared SDK at `/opt/android-sdk`).
 
 `support/scripts/unit-test` goes through it by default; `--local` (or `S2_REMOTE_BUILD=0`) as its first argument keeps Gradle on
 the Mac under a build lease. `emu-verify.sh` opts in with `--remote-build`. Line for briefs:
@@ -33,12 +33,9 @@ the Mac under a build lease. `emu-verify.sh` opts in with `--remote-build`. Line
 > full run is `support/scripts/full-verify.sh`.
 
 **Roborazzi record and compare stay on the Mac; verify runs on the box.** The wrapper sets `REMOTE_GRADLE_MAC_ONLY` to keep
-`record*` and `compare*` local, since the `docs/design/**` goldens are Mac-recorded. Verify passes on the box against them
-(measured 2026-10-11, full suite: 150 suites, 1392 tests, 0 failures). Landing still pins its verify to the Mac with `--local`.
+`record*` and `compare*` local, since the `docs/design/**` goldens are Mac-recorded. Verify passes on the box against them.
+`land-verify` passes `--local` for its architecture and assembleDebug stages; its compile-dependents and unit-tests stages
+go through `unit-test`, which routes by default.
 Plain `testDebugUnitTest` is unaffected: the `docs/design` shots are a no-op outside
 `verify`/`record` (#538). Roborazzi switches a module's test task into verify mode when its `verifyRoborazziDebug` is in
 the graph (#552), so landing runs the verify tasks in the same invocation as `testDebugUnitTest`.
-
-Measured 2026-09-26, full verify: cold 3m29s on the box (5m40s fresh daemon) vs 4m21s on the Mac at `--max-workers=2`;
-warm after a one-line change 2m04s vs 2m16s. The first build into an empty box Gradle home took 10m48s. Sync costs 1-5 s
-each way.

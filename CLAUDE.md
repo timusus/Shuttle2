@@ -11,13 +11,14 @@ Delegation, worker tiers and `worker`/`worker-brief` are in the global `~/.claud
 - **Briefs must demand foreground builds.** A headless worker that backgrounds a Gradle build or emulator run ends its run
   there with no commit and no report; a last line reading "waiting on the build" means failure: check `git status` before
   re-briefing.
-- **Workers finish with `support/scripts/worker-finish.sh "<message>"`**: lint -F, native test names, `unit-test
-  --changed-tests`, `verifyRoborazziDebug` for the changed screenshot modules only, commit (architecture tests and the iOS
-  test compile are the landing verify's). The message carries a `Changelog:` trailer or the diff adds a fragment
-  (`.claude/rules/changelog.md`). Flags before the message: `--no-test` skips the test run (docs-only), `--dry-run` checks
-  without committing, `--record-screenshots` re-records the baselines and commits the PNGs (a deliberate UI change). On
-  failure it exits 1, names the failing tests and keeps the log at `build/worker-finish/last.log`.
-  No full suite; no emulator/simulator lease unless a screenshot is needed.
+- **Workers finish with `support/scripts/worker-finish.sh "<message>"`** (flags in its header): lint, changed tests,
+  changed screenshot modules, commit. It exits 1 naming the failing tests and keeps `build/worker-finish/last.log`.
+  Architecture tests and the iOS compile are land's. The message carries a `Changelog:` trailer or the diff adds a
+  fragment (`.claude/rules/changelog.md`). No full suite; no emulator/simulator lease unless a screenshot is needed.
+- Iterate with `unit-test --changed-tests` on the files you changed. A failed run is normal: read its log, edit, rerun.
+  Never rerun without an edit.
+- A logic change (state transition, mapping, ordering, decision rule) ships with a unit test in the same commit. A bug
+  fix starts with a failing test.
 - Never chain briefs in one job: launch the next worker after reviewing and committing the previous tree.
 - Landing (`land`, run as `detach start land --cwd .claude/worktrees/landing -- land <branch>...`), the full-verify watermark and the worker worktree pool (`worktree-pool lease|release|list|slot-of|reap`, devtools):
   `.claude/rules/landing.md`. `full-verify.sh --status` shows how far main is past the watermark; `/deploy-android` runs it
@@ -60,7 +61,7 @@ Kotlin 2.x, Java 17 with desugaring; the Gradle daemon runs on JDK 21 (pinned in
 ## Style, branches, tests
 
 - KTLint `android_studio` style (`.editorconfig`); Composables exempt from naming rules. A hook formats Kotlin on edit and `.githooks/pre-commit` runs `ktlint -F` (`SKIP_LINT=1` bypasses).
-- Trunk-based on `main`; never commit on the primary checkout (the pre-commit hook refuses; `ALLOW_MAIN_COMMIT=1` overrides). Work on a worktree branch and land with `git push origin HEAD:main`; a hook then fast-forwards the primary. Don't mix unrelated changes into a feature branch. Use `/commit` (conventional commits, module scopes), `/check` after changes, `/verify-ui` after Compose changes.
+- Trunk-based on `main`; never commit on the primary checkout (the pre-commit hook refuses; `ALLOW_MAIN_COMMIT=1` overrides). Work on a worktree branch and land with `git push origin HEAD:main`; a hook then fast-forwards the primary. Don't mix unrelated changes into a feature branch. Use `/commit` (conventional commits, module scopes), `/check` only outside a worker (worker-finish runs the same steps); `/verify-ui` after Compose changes.
 - A `vYYMMDDNN` tag marks a release; `/deploy-android` then runs `support/scripts/release-android` to build and upload to Google Play internal. External contributors open PRs to `main`; there is no CI, so run `lint` and `unit-test` first.
 
 ## Code health (codehealth)

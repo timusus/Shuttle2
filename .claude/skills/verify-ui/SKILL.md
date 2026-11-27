@@ -82,7 +82,7 @@ loadingSongList  // val, not a function — Loading has no parameters
 ### Model factories
 
 `createSong()`, `createGenre()`, `createPlaylist()` in
-`android/app/src/test/java/com/simplecityapps/creationFunctions.kt`. All parameters have
+`android/presentation-testing/src/commonMain/kotlin/com/simplecityapps/creationFunctions.kt`. All parameters have
 defaults — override only what matters for the test.
 
 ### Example test

@@ -66,8 +66,7 @@ Rules, in order:
 
 `support/scripts/unit-test --changed-tests [--base <ref>]` is the fastest iteration step: it maps the
 same diff `--changed` uses down to individual test classes, one Gradle invocation per module with a
-`--tests` filter per class, instead of running a module whole. Run the full suite once at the end via
-`unit-test --changed` or a plain `unit-test` (or the landing verify).
+`--tests` filter per class, instead of running a module whole. The full suite is land's; never run it.
 
 Rules:
 - A changed `src/test/*Test.kt` file selects its own class, unless it's a screenshot test (any
@@ -132,7 +131,7 @@ loadingSongList  // val, not a function — Loading has no parameters
 
 ## Model Factories
 
-`createSong()`, `createGenre()`, `createPlaylist()` in `app/src/test/.../creationFunctions.kt`. All parameters have defaults — override only what matters for the test.
+`createSong()`, `createGenre()`, `createPlaylist()` in `android/presentation-testing/src/commonMain/kotlin/com/simplecityapps/creationFunctions.kt`. All parameters have defaults — override only what matters for the test.
 
 ## Sample Library (screenshots)
 

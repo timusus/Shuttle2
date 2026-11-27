@@ -10,16 +10,12 @@ Run lint and unit tests to verify changes. Investigate and fix any failures.
 
 ## Steps
 
-1. **Lint** (auto-fix first, then verify):
+Never rerun without an edit.
+
+1. **Lint** (auto-fixes, and reports what it can't fix):
 
    ```bash
-   support/scripts/lint -F 2>&1 | tail -20
-   ```
-
-   Then run lint without auto-fix to check for remaining issues:
-
-   ```bash
-   support/scripts/lint 2>&1 | tail -40
+   support/scripts/lint -F
    ```
 
    If lint fails, read the error output, fix the issues, and re-run.
@@ -27,7 +23,7 @@ Run lint and unit tests to verify changes. Investigate and fix any failures.
 2. **Unit tests:**
 
    ```bash
-   support/scripts/unit-test --changed-tests 2>&1 | tail -50
+   support/scripts/unit-test --changed-tests
    ```
 
    This maps the current diff (against `origin/main` by default) down to the individual test classes

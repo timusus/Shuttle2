@@ -65,7 +65,7 @@ literal `dp`/`Color(0x…)`/`Font.system(size:)`.
   manifest.md first, then only the PNGs needed. `--help` lists the screen names.
 - Ad hoc states: `emulator-check` (Maestro `takeScreenshot`) and `ios/scripts/maestro-sim.sh`; real
   devices via the `android-device` / `ios-device` skills (haptics, real colour). Lanes: `remote-emu.sh`
-  (lock screen: `remote-emu.sh lockscreen on`) and the `sim-lease.sh` simulator lease — never
+  (lock screen: `remote-emu.sh lockscreen on`) and the `sim` pool — never
   `simctl create`.
 - Goldens: Roborazzi in `docs/design/**`, recorded on the Mac via `/verify-ui` /
   `recordRoborazziDebug`; compare with `git diff` of the PNGs or side by side.
