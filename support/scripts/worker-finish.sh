@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # A worker's wrap-up in one call: format + lint the changed Kotlin, run the changed tests, commit.
 #
-#   support/scripts/worker-finish.sh [--no-test] [--dry-run] [--record-screenshots] "<commit message>"
+#   support/scripts/worker-finish.sh [--no-test] [--dry-run] [--record-screenshots] [--rerun] "<commit message>"
+#
+# A real run exits 2 without running anything when the tree is unchanged since this branch's last failed
+# run; --rerun bypasses that, for infrastructure failures.
 #
 # Steps: lint -F, native test names, `unit-test --changed-tests`, then Roborazzi for the modules whose
 # UI changed (verify, or re-record with --record-screenshots), then commit. Anything wider (architecture
@@ -29,8 +32,10 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 run_tests=1
 dry_run=0
 record=0
+rerun=0
 while [ $# -gt 1 ]; do
   case "$1" in
+    --rerun) rerun=1 ;;
     --no-test) run_tests=0 ;;
     --dry-run) dry_run=1 ;;
     --record-screenshots) record=1 ;;
@@ -40,7 +45,7 @@ while [ $# -gt 1 ]; do
 done
 msg="${1:-}"
 if [ -z "$msg" ] || [ $# -ne 1 ] || [ "${msg#--}" != "$msg" ]; then
-  echo 'usage: worker-finish.sh [--no-test] [--dry-run] [--record-screenshots] "<commit message>"' >&2
+  echo 'usage: worker-finish.sh [--no-test] [--dry-run] [--record-screenshots] [--rerun] "<commit message>"' >&2
   exit 2
 fi
 
@@ -51,16 +56,43 @@ log="$PWD/build/worker-finish/last.log"
 # in the primary checkout's .claude/worker-finish-logs for later failure-rate analysis.
 history_dir="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/worker-finish-logs"
 run_start=$SECONDS
+branch_name() {
+  git rev-parse --abbrev-ref HEAD 2>/dev/null | tr '/' '-'
+}
+# Identifies the working state: commit, tracked edits, and untracked files with their contents.
+state_signature() {
+  {
+    git rev-parse HEAD
+    git diff --no-ext-diff --binary HEAD | git hash-object --stdin
+    git ls-files --others --exclude-standard -z |
+      while IFS= read -r -d '' f; do
+        printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null)"
+      done | git hash-object --stdin
+  } | git hash-object --stdin
+}
+# Set to "-" when the fix may not touch the tree, so the next run is never refused.
+fixed_sig=""
 record_run() {
-  local rc=$? stamp branch
+  local rc=$? stamp branch sig
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr '/' '-')"
+  branch="$(branch_name)"
+  # Taken at exit, so lint's own reformatting doesn't read as an edit.
+  sig="${fixed_sig:-$(state_signature)}"
   mkdir -p "$history_dir" || return
-  printf '%s\t%s\t%s\t%s\tdry=%s\n' "$stamp" "$branch" "$rc" "$((SECONDS - run_start))" "$dry_run" >>"$history_dir/index.tsv"
+  printf '%s\t%s\t%s\t%s\tdry=%s\t%s\n' "$stamp" "$branch" "$rc" "$((SECONDS - run_start))" "$dry_run" "$sig" >>"$history_dir/index.tsv"
   [ "$rc" != 0 ] && cp "$log" "$history_dir/$stamp-$branch.log" 2>/dev/null
   return 0
 }
 trap record_run EXIT
+
+# Exit 2 rows (usage errors, this refusal) aren't failed runs; five-column rows have no signature.
+if [ "$dry_run" = 0 ] && [ "$rerun" = 0 ] && [ -f "$history_dir/index.tsv" ]; then
+  failed_sig="$(awk -F'\t' -v b="$(branch_name)" '$2 == b && $3 != 0 && $3 != 2 {s = $6} END {print s}' "$history_dir/index.tsv")"
+  if [ -n "$failed_sig" ] && [ "$failed_sig" = "$(state_signature)" ]; then
+    echo "worker-finish: no edit since the last failed run; read build/worker-finish/last.log (pass --rerun after an infrastructure failure)"
+    exit 2
+  fi
+fi
 
 # Prints the failing Gradle task(s), the failing tests and the first error, then the log path.
 fail_summary() {
@@ -250,6 +282,11 @@ else
   echo "tests: skipped (--no-test)"
 fi
 
+if grep -Eq '(^|/)src/(main|commonMain)/.*\.kt$' <<<"$changed" &&
+  ! grep -Eq '(^|/)src/(test[A-Za-z0-9]*|[A-Za-z0-9]*Test[A-Za-z0-9]*)/' <<<"$changed"; then
+  echo "worker-finish: note: no test changed; a logic change ships with one"
+fi
+
 if [ "$dry_run" = 1 ]; then
   if [ "$record" = 1 ] && [ -n "${recorded:-}" ]; then
     restore_recorded
@@ -276,6 +313,8 @@ EOF
 
 if ! git commit -q -m "$msg" >"$log" 2>&1; then
   echo "commit: FAILED"
+  # A rejected message (missing Changelog trailer) is fixed without an edit.
+  fixed_sig="-"
   cat "$log"
   exit 1
 fi
