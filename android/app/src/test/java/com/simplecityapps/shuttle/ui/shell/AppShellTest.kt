@@ -879,6 +879,17 @@ class AppShellTest {
     }
 
     @Test
+    fun `tapping the album in NowPlaying opens the album detail route`() {
+        val state = shellQueue("One")
+        robot.setContent(queue = state)
+        robot.tapMiniPlayer()
+
+        robot.tapTextOutsideQueue("Phase Garden")
+
+        robot.selectedStack.last() shouldBe state.current!!.song.albumGroupKey.route
+    }
+
+    @Test
     fun `the queue header saves the queue as a playlist`() {
         val roadTrip = createPlaylist(name = "Road trip")
         robot.actions.playlists = listOf(roadTrip)

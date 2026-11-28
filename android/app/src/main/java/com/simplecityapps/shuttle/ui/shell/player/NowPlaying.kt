@@ -63,6 +63,7 @@ import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
 import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.ComposerRoute
+import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
 
@@ -165,12 +166,20 @@ internal fun NowPlayingTitle(
                 )
 
                 // Album
+                val albumRoute = current?.song?.albumGroupKey?.route
+                val albumSubtitleModifier = if (albumRoute != null) {
+                    Modifier.clickable(role = Role.Button) { onOpenRoute(albumRoute) }
+                } else {
+                    Modifier
+                }
+
                 Text(
                     text = current?.album.orEmpty(),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = albumSubtitleModifier,
                 )
             }
             val castingTo = player.castingTo()
