@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""Crash-free users and new crash groups per platform over the last 24 hours, read-only.
+
+  scripts/health-status [--json]
+
+--json prints {generated_at, window_hours, platforms: [{platform, status, release, users, crash_free_users,
+new_groups: [{id, title, users, first_seen, url, issue_url, fixed_on_main}]}]}.
+  status         ok; no_data (no sessions in the window: users and crash_free_users null, with a reason);
+                 error (no answer: a reason, no release, nulls, no groups). Exit 1 with one stderr line only
+                 when every platform is error, unless that is for want of a token: that report exits 0.
+  release        of the newest three release tags (vYYMMDDNN, ios/vYYMMDDNN), the newest with 10 users in the
+                 window, else the one with the most. This script never calls a store.
+  new_groups     unresolved groups first seen in the window on that release, most users first, at most ten
+  fixed_on_main  a commit on the local origin/main (not fetched) since the release's own tag says it fixes,
+                 closes or resolves the group's short id or GitHub issue; null when git cannot say
+Token: `secret get shuttle2 SENTRY_READ_TOKEN`, else SENTRY_AUTH_TOKEN. Nothing writes to Sentry or GitHub.
+"""
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+ROOT = SCRIPTS.parent
+# The Gradle sentry block and upload-dsyms.sh name the org and no server, which means sentry.io.
+BASE = "https://sentry.io/api/0"
+ORG = "shuttle2"
+PACKAGE = "com.simplecityapps.shuttle"
+# platform -> its release tags
+TAGS = {"android": r"v(\d{8})", "ios": r"ios/v(\d{8})"}
+PLATFORMS = tuple(TAGS)
+TOKEN_NAMES = ("SENTRY_READ_TOKEN", "SENTRY_AUTH_TOKEN")
+NO_TOKEN = "No Sentry token that can read crash data"
+WINDOW_HOURS = 24
+MAX_GROUPS = 10
+CANDIDATES = 3
+ENOUGH_USERS = 10
+# Houston kills the script at 120 s; the per-call timeouts alone could add up to more.
+DEADLINE = 90
+HTTP_TIMEOUT = 15
+SECRET_TIMEOUT = 15
+GH_TIMEOUT = 15
+GIT_TIMEOUT = 10
+FIX_WORDS = r"(?:fix|fixes|fixed|close|closes|closed|resolve|resolves|resolved)"
+
+
+class Unanswered(Exception):
+    """A failure whose message is fixed words, safe to print."""
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would resend the Authorization header to wherever a redirect points."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def make_opener(*handlers):
+    return urllib.request.build_opener(NoRedirect, *handlers)
+
+
+OPENER = make_opener()
+
+
+def run(cmd, timeout):
+    # gh picks its repository from the working directory, and the caller's may be anywhere.
+    return subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=timeout, cwd=SCRIPTS).stdout
+
+
+def read_token(name):
+    """The secret, or None when there is none."""
+    try:
+        return run(["secret", "get", "shuttle2", name], SECRET_TIMEOUT).strip() or None
+    except subprocess.CalledProcessError:
+        return None
+
+
+def sentry_get(path, token, params=None):
+    url = f"{BASE}{path}"
+    if params:
+        url += "?" + urllib.parse.urlencode(params, doseq=True)
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with OPENER.open(req, timeout=HTTP_TIMEOUT) as resp:
+        return json.load(resp)
+
+
+def code_to_version(code):
+    m = re.fullmatch(r"(\d\d)(\d\d)(\d\d)\d\d", str(code))
+    return f"20{m.group(1)}.{m.group(2)}.{m.group(3)}" if m else None
+
+
+def newest_tags(platform, count):
+    """(versionName, tag) of the highest release tags, newest first."""
+    out = run(["git", "-C", str(ROOT), "tag", "--list"], GIT_TIMEOUT)
+    found = [m for m in (re.fullmatch(TAGS[platform], tag) for tag in out.split()) if m]
+    if not found:
+        raise Unanswered("no release tag")
+    found.sort(key=lambda m: m.group(1), reverse=True)
+    return [(code_to_version(m.group(1)), m.group()) for m in found[:count]]
+
+
+# A long run of capitalised or underscored words is a class or constant name, which a title needs to keep.
+# Each word has one way to match, or a long run that fails would backtrack exponentially.
+IDENTIFIER = re.compile(r"(?:_|[A-Z]?[a-z]{2,}(?![a-z])|[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$))+")
+
+
+def _long_run(match):
+    text = match.group()
+    return text if IDENTIFIER.fullmatch(text) else "<id>"
+
+
+SCRUB_INPUT = 2000
+SCRUB_RULES = (
+    # Up to the last @, as a password may itself hold / ? or @; this goes before the query is cut.
+    (r"(\w+://)\S*@", r"\1"),
+    (r"(\w+://[^\s?#]+)[?#]\S*", r"\1"),
+    (r"<?[\w.+%-]+@[\w-]+(?:\.[\w-]+)+>?", "<email>"),
+    (r"eyJ[\w-]*(?:\.[\w-]*){2,}", "<token>"),
+    (r"(?i)\b(bearer)\s+(?!<token>)[^\s'\",;]+", r"\1 <token>"),
+    (r"([\w.-]+)=(?!=)(?:\"[^\"]*\"|'[^']*'|[^\s&;,()\[\]{}=]+)", r"\1=<redacted>"),
+    # A user name may hold spaces, so it runs to the next separator when there is one.
+    (r"(/Users/|/home/|\\Users\\)(?:[^/\\:'\"]+(?=[/\\])|[^/\\\s:'\"]+)", r"\1<user>"),
+    (r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b", "<id>"),
+    (r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)", "<ip>"),
+    (r"[A-Za-z0-9_-]{20,}", _long_run),
+)
+
+
+def scrub(title):
+    """Exception messages are free text: drop anything that could name a user or carry a key."""
+    title = " ".join(title.split())
+    # Several rules are quadratic on one long token; the cut drops whole words so none reaches a rule halved.
+    if len(title) > SCRUB_INPUT:
+        title = title[:SCRUB_INPUT + 1].rpartition(" ")[0]
+    for pattern, replacement in SCRUB_RULES:
+        title = re.sub(pattern, replacement, title)
+    return title[:200]
+
+
+def utc(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def expect(value, kind):
+    # An error body is often valid JSON, which would otherwise read as an empty answer.
+    if not isinstance(value, kind):
+        raise Unanswered("unexpected response shape")
+    return value
+
+
+def measure(project, version, token):
+    """One version's sessions across its store builds; users is None when the window holds no sessions."""
+    listed = expect(sentry_get(f"/organizations/{ORG}/releases/", token,
+                               {"project": project, "query": version, "per_page": 100}), list)
+    # The exact package leaves out debug builds, which carry their own suffix.
+    exact = re.compile(rf"{re.escape(PACKAGE)}@{re.escape(version)}\+\d+")
+    names = [r["version"] for r in listed if exact.fullmatch(r["version"])]
+    found = {"version": version, "query": None, "users": None, "rate": None, "reason": "release unknown to Sentry"}
+    if not names:
+        return found
+    found.update(query=f"release:[{','.join(names)}]", reason="no sessions in the window")
+    # An hourly interval keeps the window near 24 h; a daily one widens it to whole UTC days.
+    groups = expect(sentry_get(f"/organizations/{ORG}/sessions/", token, {
+        "project": project, "query": found["query"], "statsPeriod": f"{WINDOW_HOURS}h", "interval": "1h",
+        "includeSeries": 0, "field": ["crash_free_rate(user)", "count_unique(user)", "sum(session)"]})["groups"], list)
+    # Sessions, not users, tell a real count of zero from no data.
+    if groups and groups[0]["totals"]["sum(session)"]:
+        totals = groups[0]["totals"]
+        rate = totals["crash_free_rate(user)"]
+        found.update(users=int(totals["count_unique(user)"]), rate=None if rate is None else round(rate, 5),
+                     reason=None)
+    return found
+
+
+def issue_users(issue):
+    # `filtered` counts only events matching the release query.
+    return int((issue.get("filtered") or issue)["userCount"])
+
+
+def candidates(platform):
+    """(versionName, tag) of the releases that may be the one on sale, newest first."""
+    newest = {}
+    # Two builds can share a version; the later tag claims fewer fixes, so it is the one kept.
+    for version, tag in newest_tags(platform, CANDIDATES):
+        newest.setdefault(version, tag)
+    return list(newest.items())
+
+
+def choose_release(project, versions, token):
+    """The newest candidate with enough users, else the most used one, else the newest."""
+    measured = []
+    for version, tag in versions:
+        found = dict(measure(project, version, token), tag=tag)
+        if (found["users"] or 0) >= ENOUGH_USERS:
+            return found
+        measured.append(found)
+    used = [m for m in measured if m["users"] is not None]
+    return max(used, key=lambda m: m["users"]) if used else measured[0]
+
+
+def sentry_platform(platform, token):
+    """(entry without groups, raw new issues, the reported release's tag)."""
+    versions = candidates(platform)
+    project = sentry_get(f"/projects/{ORG}/s2-{platform}/", token)["id"]
+    chosen = choose_release(project, versions, token)
+    issues = []
+    if chosen["query"]:
+        issues = expect(sentry_get(f"/organizations/{ORG}/issues/", token, {
+            "project": project, "query": f"is:unresolved firstSeen:-{WINDOW_HOURS}h {chosen['query']}",
+            "statsPeriod": f"{WINDOW_HOURS}h", "sort": "user", "limit": MAX_GROUPS}), list)
+    entry = {"platform": platform, "status": "ok" if chosen["users"] is not None else "no_data",
+             "release": chosen["version"], "users": chosen["users"], "crash_free_users": chosen["rate"]}
+    if chosen["reason"]:
+        entry["reason"] = chosen["reason"]
+    return entry, sorted(issues, key=issue_users, reverse=True)[:MAX_GROUPS], chosen["tag"]
+
+
+def commit_messages(tag):
+    """Commit messages on origin/main since the tag; None when git cannot say."""
+    try:
+        return run(["git", "-C", str(ROOT), "log", "--format=%B", f"refs/tags/{tag}..refs/remotes/origin/main"],
+                   GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+
+
+def says_fixed(messages, short_id, number):
+    """Whether a commit claims the fix; a bare mention does not. None when git could not say."""
+    if messages is None:
+        return None
+    targets = [re.escape(short_id)] + ([f"#{number}"] if number else [])
+    return re.search(rf"(?i)\b{FIX_WORDS}\b:?\s+(?:{'|'.join(targets)})(?![\w-])", messages) is not None
+
+
+def repo_name():
+    """This repository as owner/name; None when gh cannot say."""
+    try:
+        return json.loads(run(["gh", "repo", "view", "--json", "nameWithOwner"], GH_TIMEOUT))["nameWithOwner"]
+    except Exception:  # the link is extra: no odd answer may cost the platform its numbers
+        return None
+
+
+def sentry_link(issue, repo):
+    """(number, url) of the GitHub issue Sentry itself links; None without one."""
+    if not repo:
+        return None
+    for note in issue.get("annotations") or []:
+        m = re.search(rf"(?i)https://github\.com/{re.escape(repo)}/issues/(\d+)", str(note))
+        if m:
+            return int(m.group(1)), m.group()
+    return None
+
+
+def github_issue(short_id):
+    """(number, url) of the GitHub issue that owns this short id, an open one first, else the latest closed; None
+    when there is none or gh cannot answer."""
+    try:
+        # A search per id: listing every issue with its comments takes most of a minute.
+        found = json.loads(run(["gh", "issue", "list", "--state", "all", "--limit", "20", "--search", f'"{short_id}"',
+                                "--json", "number,url,title,body,comments,state,closedAt"], GH_TIMEOUT))
+        # The search also matches longer ids that start the same way.
+        named = re.compile(rf"(?<![\w-]){re.escape(short_id)}(?![\w-])")
+        owners = [i for i in found if named.search("\n".join(
+            [i.get("title") or "", i.get("body") or ""] + [c.get("body") or "" for c in i.get("comments") or []]))]
+        if not owners:
+            return None
+        issue = max(owners, key=lambda i: (i["state"].upper() == "OPEN", i.get("closedAt") or ""))
+        return issue["number"], issue["url"]
+    except Exception:  # the link is extra: no odd answer may cost the platform its numbers
+        return None
+
+
+def plain_url(url):
+    return re.split(r"[?#]", url)[0] if isinstance(url, str) and url.startswith("https://") else None
+
+
+def with_link(group, link, messages):
+    number, url = link or (None, None)
+    return dict(group, issue_url=plain_url(url), fixed_on_main=says_fixed(messages, group["id"], number))
+
+
+def start(target, *args):
+    # Daemon threads, so work still hanging at the deadline cannot hold the process open.
+    thread = threading.Thread(target=target, args=args, daemon=True)
+    thread.start()
+    return thread
+
+
+def error_entry(platform, reason):
+    return {"platform": platform, "status": "error", "reason": reason, "users": None, "crash_free_users": None,
+            "new_groups": []}
+
+
+def failure_reason(error):
+    """Fixed words or the type alone: any other message could quote a URL or command output."""
+    if isinstance(error, Unanswered):
+        return str(error)
+    if isinstance(error, urllib.error.HTTPError):
+        return NO_TOKEN if error.code in (401, 403) else f"HTTPError {error.code}"
+    return type(error).__name__
+
+
+def collect(platform, token, slots):
+    try:
+        entry, issues, tag = sentry_platform(platform, token)
+        messages = commit_messages(tag) if issues else None
+        groups = [{"id": i["shortId"], "title": scrub(i["title"]), "users": issue_users(i),
+                   "first_seen": utc(i["firstSeen"]), "url": plain_url(i.get("permalink"))} for i in issues]
+        # Published before gh is asked anything, so a slow gh cannot turn an answered platform into a timeout.
+        slots[platform] = dict(entry, new_groups=[with_link(g, None, messages) for g in groups])
+        repo = repo_name() if issues else None
+        links = [sentry_link(i, repo) for i in issues]
+        slots[platform] = dict(entry, new_groups=[with_link(g, k, messages) for g, k in zip(groups, links)])
+
+        def search(n):
+            links[n] = github_issue(groups[n]["id"])
+
+        for thread in [start(search, n) for n, link in enumerate(links) if link is None]:
+            thread.join()
+        slots[platform] = dict(entry, new_groups=[with_link(g, k, messages) for g, k in zip(groups, links)])
+    except Exception as e:
+        slots[platform] = error_entry(platform, failure_reason(e))
+
+
+def ask(token, deadline):
+    """Each platform's entry as this token can read it."""
+    slots = {}
+    for thread in [start(collect, p, token, slots) for p in PLATFORMS]:
+        thread.join(max(0, deadline - time.monotonic()))
+    answered = dict(slots)
+    return [answered.get(p) or error_entry(p, "timed out") for p in PLATFORMS]
+
+
+def report(now):
+    deadline = time.monotonic() + DEADLINE
+    platforms = [error_entry(p, NO_TOKEN) for p in PLATFORMS]
+    for name in TOKEN_NAMES:
+        token = read_token(name)
+        if token:
+            platforms = ask(token, deadline)
+            # The upload token may not read what the read token can, and the reverse.
+            if any(e.get("reason") != NO_TOKEN for e in platforms):
+                break
+    return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": WINDOW_HOURS,
+            "platforms": platforms}
+
+
+def text_lines(data):
+    lines = [f"Crash health, last {data['window_hours']}h"]
+    for e in data["platforms"]:
+        if e["status"] == "error":
+            lines.append(f"{e['platform']:<8} error: {e['reason']}")
+            continue
+        rate = e["crash_free_users"]
+        if e["status"] == "no_data":
+            usage = f"no data ({e['reason']})"
+        else:
+            crash_free = "no crash-free figure" if rate is None else f"{rate * 100:.2f}% crash-free"
+            usage = f"{e['users']} users, {crash_free}"
+        groups = e["new_groups"]
+        new = f"{len(groups)} new group{'' if len(groups) == 1 else 's'}"
+        if groups:
+            states = [g["fixed_on_main"] for g in groups]
+            fixed = "fixes on main unknown" if None in states else f"{sum(states)} fixed on main"
+            new += f" (top {groups[0]['id']}, {groups[0]['users']} users; {fixed})"
+        lines.append(f"{e['platform']:<8} {e['release']}: {usage}, {new}")
+    return lines
+
+
+def main(argv, now=None):
+    if argv not in ([], ["--json"]):
+        print("usage: scripts/health-status [--json]", file=sys.stderr)
+        return 2
+    try:
+        data = report(now or datetime.now(timezone.utc))
+    except Exception as e:  # the type alone: a message could quote a URL or command output
+        print(f"health-status: failed ({type(e).__name__})", file=sys.stderr)
+        return 1
+    reasons = [e.get("reason") for e in data["platforms"]]
+    if all(e["status"] == "error" for e in data["platforms"]) and any(r != NO_TOKEN for r in reasons):
+        listed = "; ".join(f"{e['platform']}: {e['reason']}" for e in data["platforms"])
+        print(f"health-status: Sentry answered for no platform ({listed})", file=sys.stderr)
+        return 1
+    print(json.dumps(data) if argv else "\n".join(text_lines(data)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
