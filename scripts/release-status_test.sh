@@ -132,6 +132,23 @@ def commit(*paths):
     git("commit", "--allow-empty", "--no-verify", "-m", "change")
 
 
+def changelog(text):
+    """Commits `text` as the changelog on origin/main; None removes the file."""
+    target = repo / rs.CHANGELOG
+    if text is None:
+        target.unlink()
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+    git("add", "-A")
+    git("commit", "--allow-empty", "--no-verify", "-m", "changelog")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def entries(*versions):
+    return json.dumps([{"versionName": v} for v in versions])
+
+
 def row(code, name, status, fraction, review):
     return {"track": "production", "name": name, "version_name": rs.code_to_version(code), "version_code": str(code),
             "status": status, "user_fraction": fraction, "review_state": review}
@@ -150,10 +167,12 @@ with tempfile.TemporaryDirectory() as tmp:
     commit("android/a", "ios/a")
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     rs.ROOT = repo
+    changelog(entries("2026.11.19", "1.0.10"))
+    nothing = {"tag": None, "commits": None, "changelog_fragments": None}
 
     got = printed(recorded())
     check("no tag at all", (got["unreleased"], got["errors"]),
-          ({p: {"tag": None, "commits": None, "changelog_fragments": None} for p in ("android", "ios")},
+          ({"android": {**nothing, "prepared": "2026.11.19"}, "ios": {**nothing, "prepared": None}},
            [{"section": "unreleased.android", "message": "no release tag"},
             {"section": "unreleased.ios", "message": "no release tag"}]))
 
@@ -184,8 +203,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     full = printed(recorded())
     check("unreleased counts the shipping paths on origin/main", full["unreleased"],
-          {"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1},
-           "ios": {"tag": "ios/v26100601", "commits": 4, "changelog_fragments": 4}})
+          {"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1, "prepared": None},
+           "ios": {"tag": "ios/v26100601", "commits": 4, "changelog_fragments": 4, "prepared": None}})
     check("top level keys", list(full), ["generated_at", "android", "ios", "unreleased", "errors"])
     check("generated_at and no errors", (full["generated_at"], full["errors"]), ("2026-11-28T01:00:00Z", []))
     check("full rollout", full["android"], {
@@ -314,19 +333,51 @@ with tempfile.TemporaryDirectory() as tmp:
         [row(26112001, "2026.11.20", "halted", 0.1, "PUBLISHED"),
          row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
 
+    before = subprocess.run(["git", "-C", str(repo), "rev-parse", "refs/remotes/origin/main"],
+                                       check=True, capture_output=True, text=True).stdout.strip()
+    git("checkout", "-q", "--detach", before)
+
+    def prepared():
+        got = printed(recorded())
+        return got["unreleased"]["android"]["prepared"], got["unreleased"]["ios"]["prepared"], got["errors"]
+
+    for name, versions, want in [("newer than the tag", ("2026.11.20", "2026.11.19"), "2026.11.20"),
+                                 ("equal to the tag", ("2026.11.19",), None),
+                                 ("older than the tag", ("2026.11.18",), None),
+                                 ("a pre-date version", ("1.0.10",), None)]:
+        changelog(entries(*versions))
+        check(f"changelog {name}", prepared(), (want, None, []))
+
+    # Only origin/main's copy counts, not the working tree's.
+    (repo / rs.CHANGELOG).write_text(entries("2026.12.01"))
+    check("an uncommitted changelog is ignored", prepared(), (None, None, []))
+
+    for name, text, message in [("not JSON", "[", "JSONDecodeError"),
+                                ("empty", "[]", "changelog: unexpected shape"),
+                                ("not a list", "{}", "changelog: unexpected shape"),
+                                ("without a version", "[{}]", "changelog: unexpected shape"),
+                                ("with a numeric version", entries(1), "changelog: unexpected shape"),
+                                ("missing", None, "git show failed")]:
+        changelog(text)
+        got = printed(recorded())
+        check(f"changelog {name}", (got["unreleased"]["android"]["prepared"], got["errors"]),
+              (None, [{"section": "unreleased.android", "message": message}]))
+        check(f"changelog {name} keeps the counts", got["unreleased"]["android"]["tag"], "v26111901")
+    git("update-ref", "refs/remotes/origin/main", before)
+
     # A hotfix tagged on its own branch is newer than anything on main.
     git("checkout", "-q", "-b", "hotfix", "v26111501")
     commit("android/hotfix")
     git("tag", "v26112001")
     got = printed(recorded())
     check("newest tag off main: counted from the newest on main", (got["unreleased"], got["errors"]),
-          ({"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1,
-                        "off_main_tag": "v26112001"}, "ios": full["unreleased"]["ios"]}, []))
+          ({"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1, "prepared": None,
+                        "off_main_tag": "v26112001"},"ios": full["unreleased"]["ios"]}, []))
 
     git("tag", "-d", "v26111501", "v26111901")
     got = printed(recorded())
     check("only an off-main tag", (got["unreleased"]["android"], got["errors"]),
-          ({"tag": None, "commits": None, "changelog_fragments": None, "off_main_tag": "v26112001"},
+          ({**nothing, "prepared": None, "off_main_tag": "v26112001"},
            [{"section": "unreleased.android", "message": "no release tag on origin/main"}]))
 
 for line in bad:

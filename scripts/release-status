@@ -11,10 +11,12 @@ cannot be read is null with an entry in errors [{section, message}], and the exi
   android     production: {version_name, status, user_fraction} of the production track's current release;
               tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
-  unreleased  per platform {tag, commits, changelog_fragments}: commits on the local origin/main (not
-              fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on the
-              paths that ship. off_main_tag, present only then, names a newer tag that is not on it.
-              iOS keeps no fragments, so its changelog_fragments repeats commits.
+  unreleased  per platform {tag, commits, changelog_fragments, prepared}: commits on the local origin/main
+              (not fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on
+              the paths that ship. off_main_tag, present only then, names a newer tag that is not on it.
+              iOS keeps no fragments, so its changelog_fragments repeats commits. prepared is the newest
+              version in origin/main's changelog.json when it is past the newest Android tag, else null;
+              always null for iOS, which keeps no changelog file.
 Play gives a rollout's fraction only inside an edit, so one is opened, read and deleted, never committed.
 Secrets: shuttle2's GOOGLE_SERVICE_ACCOUNT, and the App Store Connect key support/scripts/asc uses.
 """
@@ -45,6 +47,7 @@ IN_REVIEW_STATES = {"WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEAS
 # platform -> (its release tags, the paths that ship on it)
 PLATFORMS = {"android": (r"v(\d{8})", ("android", "shared")), "ios": (r"ios/v(\d{8})", ("ios", "shared"))}
 FRAGMENTS = "android/changelog.d/"
+CHANGELOG = "android/app/src/main/assets/changelog.json"
 HTTP_TIMEOUT = 30
 SECRET_TIMEOUT = 30
 GIT_TIMEOUT = 30
@@ -287,12 +290,31 @@ def count_fragments():
     return sum(name.endswith(".json") for name in names)
 
 
+def prepared_version(tag):
+    """The changelog's newest version on origin/main when it is past the release `tag`, else None."""
+    try:
+        # The file lists releases newest first.
+        version = json.loads(git("show", f"refs/remotes/origin/main:{CHANGELOG}"))[0]["versionName"]
+    except (LookupError, TypeError):
+        raise Unanswered("changelog: unexpected shape") from None
+    if not isinstance(version, str):
+        raise Unanswered("changelog: unexpected shape")
+    released = code_to_version(re.fullmatch(PLATFORMS["android"][0], tag).group(1)) if tag else None
+    return version if released is None or version > released else None
+
+
 def unreleased_section():
     unreleased, errors = {}, []
     for platform in PLATFORMS:
-        entry = unreleased[platform] = {"tag": None, "commits": None, "changelog_fragments": None}
+        entry = unreleased[platform] = {"tag": None, "commits": None, "changelog_fragments": None, "prepared": None}
         try:
             newest = newest_tag(platform, "--list")
+            if platform == "android":
+                # Apart from the counts: a release can be in hand when they cannot be read, and the reverse.
+                try:
+                    entry["prepared"] = prepared_version(newest)
+                except (Unanswered, OSError, ValueError, subprocess.SubprocessError) as e:
+                    errors.append({"section": f"unreleased.{platform}", "message": failure_reason(e)})
             if newest is None:
                 raise Unanswered("no release tag")
             # Counted from a tag off main, such as a hotfix's, the range would hold all of main since the fork.
