@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,16 +70,27 @@ def request(url, token=None, method="GET"):
         return json.loads(raw) if raw else {}
 
 
+def service_account_info():
+    # A file-valued secret: only --file gives back the bytes that were stored. The directory is private.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "play.json"
+        secret = subprocess.run(["secret", "get", "shuttle2", "GOOGLE_SERVICE_ACCOUNT", "--file", str(path)],
+                                capture_output=True, timeout=SECRET_TIMEOUT)
+        if secret.returncode != 0:
+            raise Unanswered("secret GOOGLE_SERVICE_ACCOUNT unavailable")
+        try:
+            return json.loads(path.read_bytes())
+        except ValueError:
+            raise Unanswered("secret GOOGLE_SERVICE_ACCOUNT is not JSON") from None
+
+
 def play_token():
-    secret = subprocess.run(["secret", "get", "shuttle2", "GOOGLE_SERVICE_ACCOUNT"], capture_output=True,
-                            text=True, timeout=SECRET_TIMEOUT)
-    if secret.returncode != 0:
-        raise Unanswered("secret GOOGLE_SERVICE_ACCOUNT unavailable")
+    info = service_account_info()
     from google.auth.transport.requests import Request
     from google.oauth2 import service_account
 
     credentials = service_account.Credentials.from_service_account_info(
-        json.loads(secret.stdout), scopes=["https://www.googleapis.com/auth/androidpublisher"])
+        info, scopes=["https://www.googleapis.com/auth/androidpublisher"])
     credentials.refresh(Request())
     return credentials.token
 
