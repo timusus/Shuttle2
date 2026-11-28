@@ -88,6 +88,8 @@ class FakeOpener:
         assert req.get_header("Authorization") == (f"Bearer {token}" if token else None), url.netloc
         last = url.path.rsplit("/", 1)[-1]
         if method == "DELETE":
+            if "delete" in self.data:
+                raise urllib.error.HTTPError(req.full_url, self.data["delete"], "secret detail", {}, None)
             return io.BytesIO(b"")
         part = "edit" if last == "edits" else last
         body = self.data[part]
@@ -266,6 +268,37 @@ with tempfile.TemporaryDirectory() as tmp:
         "Release status 2026-11-28T01:00:00Z", "android  production 2026.11.19 completed", "ios      live 1.0",
         "         testflight 2026.10.06 (26100601) VALID", "android  2 commits since v26111901",
         "ios      4 commits since ios/v26100601"])
+
+    got = printed(recorded(edit=401))
+    check("Play 401", (got["android"], got["ios"], got["errors"]),
+          (None, full["ios"], [{"section": "android", "message": "Play open edit: HTTP 401"}]))
+
+    got = printed(recorded(delete=500))
+    check("a failed edit delete costs nothing", (got, [m for m, *_ in requests if m == "DELETE"]), (full, ["DELETE"]))
+
+    got = android_of(edit_release(26112001, "halted", 0.1, "2026.11.20"),
+                     edit_release(26111901, "completed", name="2026.11.19"),
+                     reviews=[listed(26112001, "PUBLISHED", "2026.11.20"),
+                              listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
+    check("halted rollout", (got["production"], got["tracks"]), (
+        {"version_name": "2026.11.20", "status": "halted", "user_fraction": 0.1},
+        [row(26112001, "2026.11.20", "halted", 0.1, "PUBLISHED"),
+         row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
+
+    # A hotfix tagged on its own branch is newer than anything on main.
+    git("checkout", "-q", "-b", "hotfix", "v26111501")
+    commit("android/hotfix")
+    git("tag", "v26112001")
+    got = printed(recorded())
+    check("newest tag off main: counted from the newest on main", (got["unreleased"], got["errors"]),
+          ({"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1,
+                        "off_main_tag": "v26112001"}, "ios": full["unreleased"]["ios"]}, []))
+
+    git("tag", "-d", "v26111501", "v26111901")
+    got = printed(recorded())
+    check("only an off-main tag", (got["unreleased"]["android"], got["errors"]),
+          ({"tag": None, "commits": None, "changelog_fragments": None, "off_main_tag": "v26112001"},
+           [{"section": "unreleased.android", "message": "no release tag on origin/main"}]))
 
 for line in bad:
     print("FAIL", line)

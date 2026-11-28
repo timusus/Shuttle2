@@ -12,7 +12,8 @@ cannot be read is null with an entry in errors [{section, message}], and the exi
               tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
   unreleased  per platform {tag, commits, changelog_fragments}: commits on the local origin/main (not
-              fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag, on the paths that ship.
+              fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on the
+              paths that ship. off_main_tag, present only then, names a newer tag that is not on it.
               iOS keeps no fragments, so its changelog_fragments repeats commits.
 Play gives a rollout's fraction only inside an edit, so one is opened, read and deleted, never committed.
 Secrets: shuttle2's GOOGLE_SERVICE_ACCOUNT, and the App Store Connect key support/scripts/asc uses.
@@ -269,13 +270,11 @@ def git(*args):
     return out.stdout
 
 
-def newest_tag(platform):
+def newest_tag(platform, *which):
+    """The platform's highest release tag among those `git tag` lists with `which`; None without one."""
     pattern = PLATFORMS[platform][0]
-    # Not just tags on main: a hotfix is tagged on its own branch.
-    found = [m for m in (re.fullmatch(pattern, tag) for tag in git("tag", "--list").split()) if m]
-    if not found:
-        raise Unanswered("no release tag")
-    return max(found, key=lambda m: m.group(1)).group()
+    found = [m for m in (re.fullmatch(pattern, tag) for tag in git("tag", *which).split()) if m]
+    return max(found, key=lambda m: m.group(1)).group() if found else None
 
 
 def count_commits(platform, tag):
@@ -293,7 +292,15 @@ def unreleased_section():
     for platform in PLATFORMS:
         entry = unreleased[platform] = {"tag": None, "commits": None, "changelog_fragments": None}
         try:
-            entry["tag"] = newest_tag(platform)
+            newest = newest_tag(platform, "--list")
+            if newest is None:
+                raise Unanswered("no release tag")
+            # Counted from a tag off main, such as a hotfix's, the range would hold all of main since the fork.
+            entry["tag"] = newest_tag(platform, "--merged", "refs/remotes/origin/main")
+            if entry["tag"] != newest:
+                entry["off_main_tag"] = newest
+            if entry["tag"] is None:
+                raise Unanswered("no release tag on origin/main")
             entry["commits"] = count_commits(platform, entry["tag"])
             # Houston counts a store platform's waiting changes by this key alone.
             entry["changelog_fragments"] = count_fragments() if platform == "android" else entry["commits"]
