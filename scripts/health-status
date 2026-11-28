@@ -222,11 +222,18 @@ def sentry_platform(platform, token):
     return entry, sorted(issues, key=issue_users, reverse=True)[:MAX_GROUPS], chosen["tag"]
 
 
+def log_messages(commits):
+    out = run(["git", "-C", str(ROOT), "log", "--format=%B%x00", commits], GIT_TIMEOUT)
+    return [m.strip() for m in out.split("\0") if m.strip()]
+
+
 def commit_messages(tag):
-    """Commit messages on origin/main since the tag; None when git cannot say."""
+    """Messages of the commits on origin/main that the tag's release lacks; None when git cannot say."""
+    release, main = f"refs/tags/{tag}", "refs/remotes/origin/main"
     try:
-        return run(["git", "-C", str(ROOT), "log", "--format=%B", f"refs/tags/{tag}..refs/remotes/origin/main"],
-                   GIT_TIMEOUT)
+        # A hotfix branch holds its cherry-picks under other hashes; they keep the subject.
+        shipped = {m.splitlines()[0] for m in log_messages(f"{main}..{release}")}
+        return "\n\0\n".join(m for m in log_messages(f"{release}..{main}") if m.splitlines()[0] not in shipped)
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
 

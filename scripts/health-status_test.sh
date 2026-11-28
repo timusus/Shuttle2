@@ -491,8 +491,29 @@ with tempfile.TemporaryDirectory() as tmp:
     check("counted from the reported release's tag", fixed(None, None, 50), {"IOS-MID": True, "IOS-NEW": True})
     check("not from before it", fixed(None, 50, 50), {"IOS-MID": False, "IOS-NEW": False})
 
+    # The live release is a hotfix, tagged on a branch that left main before BEFORE was fixed there.
+    commit("fix: shared by both\n\nFixes ANDROID-BEFORE")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("checkout", "-q", "-b", "hotfix")
+    commit("fix: only in the hotfix\n\nFixes ANDROID-HOTFIX")
+    # A cherry-pick that needed its conflicts resolved keeps the subject, not the patch.
+    commit("fix: picked into the hotfix\n\nFixes ANDROID-PICKED\n\n(cherry picked from commit 0000000)")
+    git("tag", "v26112501")
+    git("checkout", "-q", "-")
+    commit("fix: picked into the hotfix\n\nFixes ANDROID-PICKED")
+    commit("fix: only on main\n\nFixes ANDROID-MAIN")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    ids = ["ANDROID-MAIN", "ANDROID-HOTFIX", "ANDROID-PICKED", "ANDROID-BEFORE"]
+    got = entry_of(recorded(android={"releases": releases("2026.11.25+1"),
+                                     "issues": [issue(i, 9 - n) for n, i in enumerate(ids)]}), "android")
+    check("off-main release: only what main has and it lacks",
+          (got["release"], {g["id"]: g["fixed_on_main"] for g in got["new_groups"]}),
+          ("2026.11.25", {"ANDROID-MAIN": True, "ANDROID-HOTFIX": False, "ANDROID-PICKED": False,
+                          "ANDROID-BEFORE": False}))
+    git("tag", "-d", "v26112501")
+
     git("update-ref", "-d", "refs/remotes/origin/main")
-    got = entry_of(recorded(android={"issues": [issue("ANDROID-AA", 1)]}), "android")["new_groups"]
+    got =entry_of(recorded(android={"issues": [issue("ANDROID-AA", 1)]}), "android")["new_groups"]
     check("no origin/main is unknown", [g["fixed_on_main"] for g in got], [None])
     _, out, _ = invoke(recorded(android={"issues": [issue("ANDROID-AA", 1)]}), argv=())
     check("text says unknown", out.splitlines()[1].endswith("(top ANDROID-AA, 1 users; fixes on main unknown)"), True)
