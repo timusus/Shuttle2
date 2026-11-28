@@ -1,0 +1,353 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# dependencies = ["google-auth", "requests"]
+# ///
+"""What Shuttle Music has on the stores and what is waiting to ship, read-only.
+
+  scripts/release-status [--json]
+
+--json prints {generated_at, android, ios, unreleased, errors}, the shape Houston reads. A section that
+cannot be read is null with an entry in errors [{section, message}], and the exit status is still 0.
+  android     production: {version_name, status, user_fraction} of the production track's current release;
+              tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
+  ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
+  unreleased  per platform {tag, commits, changelog_fragments}: commits on the local origin/main (not
+              fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag, on the paths that ship.
+              iOS keeps no fragments, so its changelog_fragments repeats commits.
+Play gives a rollout's fraction only inside an edit, so one is opened, read and deleted, never committed.
+Secrets: shuttle2's GOOGLE_SERVICE_ACCOUNT, and the App Store Connect key support/scripts/asc uses.
+"""
+import contextlib
+import importlib.machinery
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # loading asc must not leave a __pycache__ in support/scripts
+
+ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = "com.simplecityapps.shuttle"
+IOS_BUNDLE = "com.simplecityapps.shuttle"
+PLAY_API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
+ASC_API = "https://api.appstoreconnect.apple.com"
+LOOKUP = f"https://itunes.apple.com/lookup?bundleId={IOS_BUNDLE}&country=au"
+IN_REVIEW_STATES = {"WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE"}
+# platform -> (its release tags, the paths that ship on it)
+PLATFORMS = {"android": (r"v(\d{8})", ("android", "shared")), "ios": (r"ios/v(\d{8})", ("ios", "shared"))}
+FRAGMENTS = "android/changelog.d/"
+HTTP_TIMEOUT = 30
+SECRET_TIMEOUT = 30
+GIT_TIMEOUT = 30
+
+
+class Unanswered(Exception):
+    """A failure whose message is fixed words, safe to print."""
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would resend the Authorization header to wherever a redirect points."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def request(url, token=None, method="GET"):
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    with OPENER.open(urllib.request.Request(url, headers=headers, method=method), timeout=HTTP_TIMEOUT) as resp:
+        raw = resp.read()
+        return json.loads(raw) if raw else {}
+
+
+def play_token():
+    secret = subprocess.run(["secret", "get", "shuttle2", "GOOGLE_SERVICE_ACCOUNT"], capture_output=True,
+                            text=True, timeout=SECRET_TIMEOUT)
+    if secret.returncode != 0:
+        raise Unanswered("secret GOOGLE_SERVICE_ACCOUNT unavailable")
+    from google.auth.transport.requests import Request
+    from google.oauth2 import service_account
+
+    credentials = service_account.Credentials.from_service_account_info(
+        json.loads(secret.stdout), scopes=["https://www.googleapis.com/auth/androidpublisher"])
+    credentials.refresh(Request())
+    return credentials.token
+
+
+def asc_token():
+    loader = importlib.machinery.SourceFileLoader("asc", str(ROOT / "support/scripts/asc"))
+    asc = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(asc)
+    try:
+        return asc.make_jwt(asc.load_env())
+    except SystemExit:  # asc exits on a missing or unusable key
+        raise Unanswered("App Store Connect key unavailable (run support/scripts/asc apps)") from None
+
+
+# ---- Android ----
+
+def code_to_version(code):
+    m = re.fullmatch(r"(\d\d)(\d\d)(\d\d)\d\d", str(code))
+    return f"20{m.group(1)}.{m.group(2)}.{m.group(3)}" if m else None
+
+
+def newest_code(codes):
+    return max((str(c) for c in codes), key=int, default=None)
+
+
+def release_row(name, code, status, fraction, review_state):
+    return {"track": "production", "name": name, "version_name": code_to_version(code), "version_code": code,
+            "status": status, "user_fraction": fraction, "review_state": review_state}
+
+
+def production_rows(edit_releases, listed):
+    """The production track's releases. `listed` is releases.list's answer, or None when it gave none."""
+    reviews = {}
+    for r in listed or []:
+        code = newest_code(a["versionCode"] for a in r.get("activeArtifacts", []) if "versionCode" in a)
+        state = r.get("releaseLifecycleState", "").removeprefix("RELEASE_LIFECYCLE_STATE_") or None
+        reviews[code] = (r.get("releaseName"), state)
+    rows, seen = [], set()
+    for r in edit_releases:
+        codes = [str(c) for c in r.get("versionCodes", [])]
+        code = newest_code(codes)
+        seen.update(codes)
+        listed_name, state = next((reviews[c] for c in codes if c in reviews), (None, None))
+        status = r.get("status")
+        # The edit calls a release completed once it is submitted; until Play publishes it, it is not live.
+        if status == "completed" and state not in (None, "PUBLISHED"):
+            status = None
+        rows.append(release_row(r.get("name") or listed_name, code, status, r.get("userFraction"), state))
+    # While a full release is in review the edit no longer holds the one still on sale.
+    if not any(row["status"] == "completed" for row in rows):
+        older = [(code, name) for code, (name, state) in reviews.items()
+                 if code and code not in seen and state == "PUBLISHED"]
+        if older:
+            code, name = max(older, key=lambda found: int(found[0]))
+            rows.append(release_row(name, code, "completed", None, "PUBLISHED"))
+    return rows
+
+
+def production_summary(rows):
+    """The current release: a staged or halted one before the completed one."""
+    for status in ("inProgress", "halted", "completed"):
+        matching = [r for r in rows if r["status"] == status]
+        if matching:
+            row = max(matching, key=lambda r: int(r["version_code"] or 0))
+            return {"version_name": row["name"] or row["version_name"], "status": status,
+                    "user_fraction": row["user_fraction"]}
+    return None
+
+
+def play(what, url, token, method="GET"):
+    try:
+        return request(url, token, method)
+    except urllib.error.HTTPError as e:
+        raise Unanswered(f"Play {what}: HTTP {e.code}") from None
+    except (OSError, ValueError) as e:
+        raise Unanswered(f"Play {what}: {type(e).__name__}") from None
+
+
+def android_section():
+    token = play_token()
+    edit = play("open edit", f"{PLAY_API}/edits", token, "POST").get("id")
+    if not edit:
+        raise Unanswered("Play open edit: unexpected response shape")
+    try:
+        tracks = play("tracks", f"{PLAY_API}/edits/{edit}/tracks", token).get("tracks")
+    finally:
+        # Best effort: an uncommitted edit expires by itself.
+        with contextlib.suppress(Unanswered):
+            play("delete edit", f"{PLAY_API}/edits/{edit}", token, "DELETE")
+    production = next((t for t in tracks or [] if t.get("track") == "production"), None)
+    if production is None:
+        raise Unanswered("Play tracks: no production track")
+    listed, unavailable = None, None
+    try:
+        listed = play("releases", f"{PLAY_API}/tracks/production/releases", token).get("releases", [])
+    except Unanswered as e:  # this endpoint has its own tight quota; the track alone still says what is out
+        unavailable = str(e)
+    rows = production_rows(production.get("releases", []), listed)
+    return {"production": production_summary(rows), "tracks": rows, "review_state_unavailable": unavailable}
+
+
+# ---- iOS ----
+
+def asc_get(what, path, token, params=None):
+    url = ASC_API + path + ("?" + urllib.parse.urlencode(params, safe="[],") if params else "")
+    try:
+        return request(url, token)
+    except urllib.error.HTTPError as e:
+        raise Unanswered(f"App Store Connect {what}: HTTP {e.code}") from None
+    except (OSError, ValueError) as e:
+        raise Unanswered(f"App Store Connect {what}: {type(e).__name__}") from None
+
+
+def store_listing_exists():
+    # App Store Connect says READY_FOR_SALE before a manual release is out; only the public lookup shows that.
+    try:
+        return request(LOOKUP).get("resultCount", 1) > 0
+    except (OSError, ValueError):
+        return True
+
+
+def newest_build(page):
+    included = {(i["type"], i["id"]): i["attributes"] for i in page.get("included", [])}
+    found = []
+    for build in page["data"][:1]:
+        def related(name, kind):
+            data = (build.get("relationships", {}).get(name) or {}).get("data")
+            return included.get((kind, data["id"]), {}) if data else {}
+
+        attributes = build["attributes"]
+        found.append({
+            "version": related("preReleaseVersion", "preReleaseVersions").get("version"),
+            "build": attributes.get("version"), "state": attributes.get("processingState"),
+            "beta_review_state": related("betaAppReviewSubmission",
+                                         "betaAppReviewSubmissions").get("betaReviewState"),
+            "external_state": related("buildBetaDetail", "buildBetaDetails").get("externalBuildState")})
+    return found
+
+
+def ios_section():
+    token = asc_token()
+    # The bundleId filter matches by prefix.
+    apps = asc_get("apps", "/v1/apps", token, {"filter[bundleId]": IOS_BUNDLE, "limit": 200})["data"]
+    app = next((a["id"] for a in apps if a["attributes"]["bundleId"] == IOS_BUNDLE), None)
+    if app is None:
+        raise Unanswered("App Store Connect: app not found")
+    versions = asc_get("versions", f"/v1/apps/{app}/appStoreVersions", token,
+                       {"limit": 10, "fields[appStoreVersions]": "versionString,appStoreState,createdDate"})["data"]
+    live_version, on_sale_version, phased = None, None, None
+    live = next((v for v in versions if v["attributes"].get("appStoreState") == "READY_FOR_SALE"), None)
+    if live:
+        live_version = live["attributes"]["versionString"]
+        on_sale_version = live_version if store_listing_exists() else None
+        found = asc_get("phased release", f"/v1/appStoreVersions/{live['id']}/appStoreVersionPhasedRelease",
+                        token).get("data")
+        if found:
+            # Apple's phased release always takes seven days; the API has no field for it.
+            phased = {"state": found["attributes"].get("phasedReleaseState"),
+                      "day": found["attributes"].get("currentDayNumber"), "total_days": 7}
+    review = [{"version": v["attributes"]["versionString"], "state": v["attributes"]["appStoreState"]}
+              for v in versions if v["attributes"].get("appStoreState") in IN_REVIEW_STATES]
+    builds = asc_get("builds", "/v1/builds", token, {
+        "filter[app]": app, "sort": "-uploadedDate", "limit": 1,
+        "include": "preReleaseVersion,buildBetaDetail,betaAppReviewSubmission"})
+    return {"on_sale_version": on_sale_version, "live_version": live_version, "phased": phased,
+            "review_state": review[0]["state"] if review else None, "review": review,
+            "testflight": newest_build(builds)}
+
+
+# ---- unreleased ----
+
+def git(*args):
+    out = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    if out.returncode != 0:
+        raise Unanswered(f"git {args[0]} failed")
+    return out.stdout
+
+
+def newest_tag(platform):
+    pattern = PLATFORMS[platform][0]
+    # Not just tags on main: a hotfix is tagged on its own branch.
+    found = [m for m in (re.fullmatch(pattern, tag) for tag in git("tag", "--list").split()) if m]
+    if not found:
+        raise Unanswered("no release tag")
+    return max(found, key=lambda m: m.group(1)).group()
+
+
+def count_commits(platform, tag):
+    return int(git("rev-list", "--count", f"refs/tags/{tag}..refs/remotes/origin/main", "--",
+                   *PLATFORMS[platform][1]))
+
+
+def count_fragments():
+    names = git("ls-tree", "--name-only", "refs/remotes/origin/main", "--", FRAGMENTS).splitlines()
+    return sum(name.endswith(".json") for name in names)
+
+
+def unreleased_section():
+    unreleased, errors = {}, []
+    for platform in PLATFORMS:
+        entry = unreleased[platform] = {"tag": None, "commits": None, "changelog_fragments": None}
+        try:
+            entry["tag"] = newest_tag(platform)
+            entry["commits"] = count_commits(platform, entry["tag"])
+            # Houston counts a store platform's waiting changes by this key alone.
+            entry["changelog_fragments"] = count_fragments() if platform == "android" else entry["commits"]
+        except (Unanswered, OSError, ValueError, subprocess.SubprocessError) as e:
+            errors.append({"section": f"unreleased.{platform}", "message": failure_reason(e)})
+    return unreleased, errors
+
+
+# ---- report ----
+
+def failure_reason(error):
+    """Fixed words or the type alone: any other message could quote a URL or command output."""
+    return str(error) if isinstance(error, Unanswered) else type(error).__name__
+
+
+def attempt(collect):
+    try:
+        return collect(), None
+    except Exception as e:  # one store must never take the others down
+        return None, failure_reason(e)
+
+
+def build_report(now):
+    sections = {"android": android_section, "ios": ios_section}
+    with ThreadPoolExecutor(len(sections)) as pool:
+        results = dict(zip(sections, pool.map(attempt, sections.values())))
+    unreleased, unreleased_errors = unreleased_section()
+    errors = [{"section": name, "message": why} for name, (_, why) in results.items() if why]
+    return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            **{name: data for name, (data, _) in results.items()},
+            "unreleased": unreleased, "errors": errors + unreleased_errors}
+
+
+def text_lines(report):
+    lines = [f"Release status {report['generated_at']}"]
+    android, ios = report["android"], report["ios"]
+    if android:
+        production = android["production"] or {}
+        fraction = production.get("user_fraction")
+        share = "" if fraction is None else f" {fraction:.0%}"
+        lines.append(f"android  production {production.get('version_name') or 'none'} "
+                     f"{production.get('status') or ''}{share}".rstrip())
+        lines += [f"         {r['name'] or r['version_name']} {r['review_state']}" for r in android["tracks"]
+                  if r["review_state"] not in (None, "PUBLISHED")]
+    if ios:
+        phased = ios["phased"]
+        suffix = f" phased {phased['state']} day {phased['day']}/{phased['total_days']}" if phased else ""
+        lines.append(f"ios      live {ios['live_version'] or 'none'}{suffix}")
+        lines += [f"         {r['version']} {r['state']}" for r in ios["review"]]
+        lines += [f"         testflight {b['version']} ({b['build']}) {b['state']}" for b in ios["testflight"]]
+    for platform, entry in report["unreleased"].items():
+        if entry["tag"]:
+            lines.append(f"{platform:<8} {entry['commits']} commits since {entry['tag']}")
+    return lines + [f"error    {e['section']}: {e['message']}" for e in report["errors"]]
+
+
+def main(argv, now=None):
+    if argv not in ([], ["--json"]):
+        print("usage: scripts/release-status [--json]", file=sys.stderr)
+        return 2
+    # Anything a library prints would corrupt the JSON.
+    with contextlib.redirect_stdout(sys.stderr):
+        report = build_report(now or datetime.now(timezone.utc))
+    print(json.dumps(report) if argv else "\n".join(text_lines(report)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
