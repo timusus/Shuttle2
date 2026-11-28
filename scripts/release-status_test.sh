@@ -15,8 +15,9 @@ loader.exec_module(rs)
 
 NOW = datetime(2026, 11, 28, 1, 0, tzinfo=timezone.utc)
 TOKENS = {"androidpublisher.googleapis.com": "play-never-printed", "api.appstoreconnect.apple.com": "asc-never-printed"}
+real_asc_token = rs.asc_token
 rs.play_token = lambda: TOKENS["androidpublisher.googleapis.com"]
-rs.asc_token = lambda: TOKENS["api.appstoreconnect.apple.com"]
+rs.asc_token =lambda: TOKENS["api.appstoreconnect.apple.com"]
 checks, bad = 0, []
 
 
@@ -268,6 +269,34 @@ with tempfile.TemporaryDirectory() as tmp:
         "Release status 2026-11-28T01:00:00Z", "android  production 2026.11.19 completed", "ios      live 1.0",
         "         testflight 2026.10.06 (26100601) VALID", "android  2 commits since v26111901",
         "ios      4 commits since ios/v26100601"])
+
+    # The real App Store token path, with the Keychain and openssl faked so that one of them hangs.
+    for key in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH"):
+        os.environ.pop(key, None)
+    real_run = subprocess.run
+    rs.asc_token, rs.ROOT = real_asc_token, Path(sys.argv[1]).parent.parent
+    unreleased_section, rs.unreleased_section = rs.unreleased_section, lambda: (full["unreleased"], [])
+    for hanging in ("secret", "openssl"):
+        bounds = []
+
+        def fake_run(cmd, *args, **kwargs):
+            assert cmd[0] in ("secret", "openssl"), cmd[0]
+            bounds.append((cmd[0], kwargs.get("timeout")))
+            if cmd[0] == hanging:
+                raise subprocess.TimeoutExpired(["secret detail"], kwargs.get("timeout"))
+            return subprocess.CompletedProcess(cmd, 0, stdout="stored", stderr="")
+
+        subprocess.run = fake_run
+        try:
+            got = printed(recorded())
+        finally:
+            subprocess.run = real_run
+        check(f"a hanging {hanging} is an ios error", (got["ios"], got["android"], got["errors"]),
+              (None, full["android"], [{"section": "ios", "message": "TimeoutExpired"}]))
+        check(f"every call up to the hanging {hanging} is bounded", ({t for _, t in bounds}, bounds[-1][0]),
+              ({10}, hanging))
+    rs.asc_token, rs.ROOT = lambda: TOKENS["api.appstoreconnect.apple.com"], repo
+    rs.unreleased_section = unreleased_section
 
     got = printed(recorded(edit=401))
     check("Play 401", (got["android"], got["ios"], got["errors"]),

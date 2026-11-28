@@ -29,6 +29,8 @@ import urllib.request
 
 API = "https://api.appstoreconnect.apple.com"
 DEFAULT_BUNDLE = "com.simplecityapps.shuttle"
+# A locked Keychain waits for a prompt that unattended callers never see.
+SIGNING_TIMEOUT = 10
 
 
 def die(msg):
@@ -39,7 +41,7 @@ def die(msg):
 def keychain_get(name, out_file=None):
     cmd = ["secret", "get", "podcasts", name] + (["--file", out_file] if out_file else [])
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=SIGNING_TIMEOUT)
     except FileNotFoundError:
         return None
     return r.stdout if r.returncode == 0 else None
@@ -112,7 +114,7 @@ def make_jwt(cfg, ttl=1100):
         else:
             key_path = os.path.expanduser(cfg["ASC_KEY_PATH"])
         r = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key_path],
-                           input=signing.encode(), capture_output=True)
+                           input=signing.encode(), capture_output=True, timeout=SIGNING_TIMEOUT)
     if r.returncode != 0:
         die("openssl could not sign the JWT (check ASC_KEY_PATH)")
     return signing + "." + b64(der_to_raw(r.stdout))
