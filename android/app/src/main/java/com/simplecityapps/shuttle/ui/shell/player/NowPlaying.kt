@@ -150,11 +150,7 @@ internal fun NowPlayingTitle(
 
                 // Artist
                 val albumArtistKey = current?.song?.albumArtistKeys?.firstOrNull()?.key ?: current?.song?.albumArtistGroupKey?.key
-                val albumArtistSubtitleModifier = if (albumArtistKey != null) {
-                    Modifier.clickable(role = Role.Button) { onOpenRoute(AlbumArtistRoute(albumArtistKey)) }
-                } else {
-                    Modifier
-                }
+                val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
 
                 Text(
                     text = current?.let { it.song.loneComposerSubtitle(it.artist) } ?: current?.artist.orEmpty(),
@@ -162,16 +158,11 @@ internal fun NowPlayingTitle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = albumArtistSubtitleModifier,
+                    modifier = Modifier.clickableRoute(albumArtistRoute, onOpenRoute),
                 )
 
                 // Album
                 val albumRoute = current?.song?.albumGroupKey?.route
-                val albumSubtitleModifier = if (albumRoute != null) {
-                    Modifier.clickable(role = Role.Button) { onOpenRoute(albumRoute) }
-                } else {
-                    Modifier
-                }
 
                 Text(
                     text = current?.album.orEmpty(),
@@ -179,7 +170,7 @@ internal fun NowPlayingTitle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = albumSubtitleModifier,
+                    modifier = Modifier.clickableRoute(albumRoute, onOpenRoute),
                 )
             }
             val castingTo = player.castingTo()
@@ -208,6 +199,15 @@ internal fun NowPlayingTitle(
             },
         )
     }
+}
+
+private fun Modifier.clickableRoute(
+    route: NavKey?,
+    onOpenRoute: (NavKey) -> Unit,
+): Modifier = if (route != null) {
+    clickable(role = Role.Button) { onOpenRoute(route) }
+} else {
+    this
 }
 
 /**
