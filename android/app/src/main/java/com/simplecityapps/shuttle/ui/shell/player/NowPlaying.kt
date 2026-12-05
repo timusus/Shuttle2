@@ -175,12 +175,10 @@ internal fun NowPlayingTitle(
                 // Album
                 val albumRoute = current?.song?.albumGroupKey?.route
 
-                Text(
+                ScrollableText(
                     text = current?.album.orEmpty(),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickableRoute(albumRoute, onOpenRoute),
                 )
             }
