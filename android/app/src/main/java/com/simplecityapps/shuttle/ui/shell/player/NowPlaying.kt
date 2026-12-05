@@ -159,7 +159,7 @@ internal fun NowPlayingTitle(
                 ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
                 // Song title
-                Text(text = current?.title.orEmpty(), style = titleStyle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
+                ScrollableText(text = current?.title.orEmpty(), style = titleStyle)
 
                 // Artist
                 val albumArtistKey = current?.song?.albumArtistKeys?.firstOrNull()?.key ?: current?.song?.albumArtistGroupKey?.key
@@ -359,8 +359,8 @@ private fun SeekBar(
 private fun ScrollableText(
     text: String,
     style: TextStyle,
-    color: Color,
     modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
 ) {
     val scrollState = rememberScrollState()
     LaunchedEffect(text) {
