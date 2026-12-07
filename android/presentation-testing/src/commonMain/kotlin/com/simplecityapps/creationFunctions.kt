@@ -11,14 +11,16 @@ import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.platform.PlatformFeatures
 import com.simplecityapps.shuttle.sorting.PlaylistSongSortOrder
-import kotlin.time.Instant
+import com.simplecityapps.shuttle.ui.shell.player.PlayerSong
+import com.simplecityapps.shuttle.ui.shell.player.QueuePosition
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 fun createSong(
     id: Long = 1,
     name: String = "song-name",
-    albumArtist: String = "album-artist",
-    album: String = "album-name",
+    albumArtist: String? = "album-artist",
+    album: String? = "album-name",
     track: Int = 1,
     disc: Int = 1,
     duration: Int = 1,
@@ -62,6 +64,30 @@ fun createSong(
     bitDepth = null,
     sampleRate = null,
     channelCount = null,
+)
+
+fun createPlayerSong(
+    uid: Long = 1,
+    title: String = "song-name",
+    artist: String? = "album-artist",
+    album: String? = "album-name",
+    durationMs: Int = 22,
+    position: QueuePosition = QueuePosition.Current,
+    song: Song = createSong(
+        id = uid,
+        name = title,
+        albumArtist = artist,
+        album = album,
+        duration = durationMs,
+    ),
+): PlayerSong = PlayerSong(
+    uid = uid,
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = durationMs,
+    position = position,
+    song = song,
 )
 
 fun createAlbumArtist(

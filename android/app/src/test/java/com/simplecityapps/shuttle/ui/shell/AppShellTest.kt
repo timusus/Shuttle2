@@ -484,6 +484,22 @@ class AppShellTest {
     }
 
     @Test
+    fun `now playing shows 'Unknown artist' when the artist is missing`() {
+        robot.setContent(queue = noArtistSongQueue())
+        robot.tapMiniPlayer()
+
+        robot.assertTextDisplayed("Unknown", outsideQueue = true)
+    }
+
+    @Test
+    fun `now playing shows 'Unknown album' when the album is missing`() {
+        robot.setContent(queue = noAlbumSongQueue())
+        robot.tapMiniPlayer()
+
+        robot.assertTextDisplayed("Unknown", outsideQueue = true)
+    }
+
+    @Test
     fun `tapping the end time switches between the time left and the song's length`() {
         robot.setContent()
         robot.tapMiniPlayer()

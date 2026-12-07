@@ -71,6 +71,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
+import com.simplecityapps.createPlayerSong
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.fakeObserveCopyContext
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
@@ -162,6 +163,19 @@ fun sampleShellQueue(
 }
 
 val EmptyShellQueue = PlayerUiState(hasQueue = false, current = null, items = emptyList())
+
+private val NoArtistPlayerSong = createPlayerSong(artist = null)
+fun noArtistSongQueue(): PlayerUiState = singleSongQueue(NoArtistPlayerSong)
+
+private val NoAlbumPlayerSong = createPlayerSong(album = null)
+fun noAlbumSongQueue(): PlayerUiState = singleSongQueue(NoAlbumPlayerSong)
+
+private fun singleSongQueue(song: PlayerSong): PlayerUiState = PlayerUiState(
+    hasQueue = true,
+    current = song,
+    items = listOf(song),
+    seed = sampleSeed(song.album.orEmpty())
+)
 
 /** A single-song queue whose path marks it an audiobook (Song.Type.Audiobook, #430's seek buttons). */
 fun audiobookShellQueue(title: String = "Chapter One"): PlayerUiState {

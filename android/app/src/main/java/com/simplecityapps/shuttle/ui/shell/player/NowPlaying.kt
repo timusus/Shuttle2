@@ -166,7 +166,9 @@ internal fun NowPlayingTitle(
                 val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
 
                 ScrollableText(
-                    text = current?.let { it.song.loneComposerSubtitle(it.artist) } ?: current?.artist.orEmpty(),
+                    text = current?.let {
+                        it.song.loneComposerSubtitle(it.artist)
+                    } ?: current?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickableRoute(albumArtistRoute, onOpenRoute),
@@ -176,7 +178,7 @@ internal fun NowPlayingTitle(
                 val albumRoute = current?.song?.albumGroupKey?.route
 
                 ScrollableText(
-                    text = current?.album.orEmpty(),
+                    text = current?.album ?: stringResource(com.simplecityapps.core.R.string.unknown),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickableRoute(albumRoute, onOpenRoute),
