@@ -906,6 +906,39 @@ class AppShellTest {
     }
 
     @Test
+    fun `long pressing the album in NowPlaying copies the album name to the clipboard`() {
+        val state = shellQueue("One")
+        robot.setContent(queue = state)
+        robot.tapMiniPlayer()
+
+        robot.longPressTextOutsideQueue("Phase Garden")
+
+        robot.assertClipboardText("Phase Garden")
+    }
+
+    @Test
+    fun `long pressing the artist in NowPlaying copies the artist name to the clipboard`() {
+        val state = shellQueue("One")
+        robot.setContent(queue = state)
+        robot.tapMiniPlayer()
+
+        robot.longPressTextOutsideQueue("Juniper Static")
+
+        robot.assertClipboardText("Juniper Static")
+    }
+
+    @Test
+    fun `long pressing the song title in NowPlaying copies the song title to the clipboard`() {
+        val state = shellQueue("One")
+        robot.setContent(queue = state)
+        robot.tapMiniPlayer()
+
+        robot.longPressTextOutsideQueue("One")
+
+        robot.assertClipboardText("One")
+    }
+
+    @Test
     fun `the queue header saves the queue as a playlist`() {
         val roadTrip = createPlaylist(name = "Road trip")
         robot.actions.playlists = listOf(roadTrip)

@@ -1,5 +1,7 @@
 package com.simplecityapps.shuttle.ui.shell
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.SnackbarDuration
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -100,6 +103,7 @@ import com.simplecityapps.shuttle.ui.shell.player.PlayerUiEvent
 import com.simplecityapps.shuttle.ui.shell.player.PlayerUiState
 import com.simplecityapps.shuttle.ui.shell.player.QueuePosition
 import com.simplecityapps.shuttle.ui.shell.player.description
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -578,9 +582,20 @@ class AppShellRobot(
 
     /** Taps [text] where it isn't a queue row's or list item's. */
     fun tapTextOutsideQueue(text: String) {
-        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
-        rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()).performClick()
+        textNodeOutsideQueue(text).performClick()
         rule.waitForIdle()
+    }
+
+    /** Long presses [text] where it isn't a queue row's or list item's. */
+    fun longPressTextOutsideQueue(text: String) {
+        textNodeOutsideQueue(text).performTouchInput { longClick() }
+        rule.waitForIdle()
+    }
+
+    /** Returns the node with [text] where it isn't a queue row's or list item's. */
+    fun textNodeOutsideQueue(text: String): SemanticsNodeInteraction {
+        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        return rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not())
     }
 
     /** Scrolls [text] into view inside its scrolling panel, which takes only part of the player's height, then taps it. */
@@ -981,6 +996,11 @@ class AppShellRobot(
 
     fun assertSongInfoSheetPresent() {
         rule.onNodeWithTag(ShellSheetTestTag).assertExists()
+    }
+
+    fun assertClipboardText(text: String) {
+        val clipboard = rule.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.primaryClip?.getItemAt(0)?.text.toString() shouldBe text
     }
 
     /** Back in the sheet's own window, where a phone sends back while the sheet is up. */

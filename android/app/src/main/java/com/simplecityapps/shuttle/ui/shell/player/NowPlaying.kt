@@ -5,6 +5,7 @@ import android.view.View
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,7 @@ import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
+import com.simplecityapps.shuttle.ui.common.utils.rememberCopyToClipboard
 import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.ComposerRoute
 import com.simplecityapps.shuttle.ui.screens.library.route
@@ -152,6 +154,8 @@ internal fun NowPlayingTitle(
     val largeText = isLargeText()
     val titleStyle = MaterialTheme.typography.headlineMediumEmphasized
     val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.roundToPx() }
+    val copyToClipboard = rememberCopyToClipboard()
+
     Row(modifier.fillMaxWidth().padding(start = S2Spacing.medium + S2Spacing.xsmall, end = S2Spacing.small, bottom = S2Spacing.small), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             val work = player.work
@@ -159,29 +163,47 @@ internal fun NowPlayingTitle(
                 ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
                 // Song title
-                ScrollableText(text = current?.title.orEmpty(), style = titleStyle)
+                val songTitle = current?.title.orEmpty()
+                ScrollableText(
+                    text = songTitle,
+                    style = titleStyle,
+                    modifier = Modifier.combinedClickable(
+                        onLongClick = { copyToClipboard(songTitle) },
+                        onClick = {},
+                    ),
+                )
 
                 // Artist
                 val albumArtistKey = current?.song?.albumArtistKeys?.firstOrNull()?.key ?: current?.song?.albumArtistGroupKey?.key
                 val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
+                val artistTitle = current?.let {
+                    it.song.loneComposerSubtitle(it.artist)
+                } ?: current?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown)
 
                 ScrollableText(
-                    text = current?.let {
-                        it.song.loneComposerSubtitle(it.artist)
-                    } ?: current?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown),
+                    text = artistTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickableRoute(albumArtistRoute, onOpenRoute),
+                    modifier = Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClick = { onOpenRoute(albumArtistRoute as NavKey) },
+                        onLongClick = { copyToClipboard(artistTitle) },
+                    ),
                 )
 
                 // Album
                 val albumRoute = current?.song?.albumGroupKey?.route
+                val albumTitle = current?.album ?: stringResource(com.simplecityapps.core.R.string.unknown)
 
                 ScrollableText(
-                    text = current?.album ?: stringResource(com.simplecityapps.core.R.string.unknown),
+                    text = albumTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickableRoute(albumRoute, onOpenRoute),
+                    modifier = Modifier.combinedClickable(
+                        role = Role.Button,
+                        onClick = { onOpenRoute(albumRoute as NavKey) },
+                        onLongClick = { copyToClipboard(albumTitle) },
+                    ),
                 )
             }
             val castingTo = player.castingTo()
@@ -210,15 +232,6 @@ internal fun NowPlayingTitle(
             },
         )
     }
-}
-
-private fun Modifier.clickableRoute(
-    route: NavKey?,
-    onOpenRoute: (NavKey) -> Unit,
-): Modifier = if (route != null) {
-    clickable(role = Role.Button) { onOpenRoute(route) }
-} else {
-    this
 }
 
 /**
