@@ -162,15 +162,10 @@ internal fun NowPlayingTitle(
             if (work != null && current != null) {
                 ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
-                // Song title
-                val songTitle = current?.title.orEmpty()
-                ScrollableText(
-                    text = songTitle,
+                SongTitle(
+                    playerSong = current,
                     style = titleStyle,
-                    modifier = Modifier.combinedClickable(
-                        onLongClick = { copyToClipboard(songTitle) },
-                        onClick = {},
-                    ),
+                    copyToClipboard = copyToClipboard
                 )
 
                 // Artist
@@ -232,6 +227,24 @@ internal fun NowPlayingTitle(
             },
         )
     }
+}
+
+@Composable
+private fun SongTitle(
+    playerSong: PlayerSong?,
+    style: TextStyle,
+    copyToClipboard: (String) -> Unit,
+) {
+    val songTitle = playerSong?.title.orEmpty()
+
+    ScrollableText(
+        text = songTitle,
+        style = style,
+        modifier = Modifier.combinedClickable(
+            onLongClick = { copyToClipboard(songTitle) },
+            onClick = {},
+        ),
+    )
 }
 
 /**
