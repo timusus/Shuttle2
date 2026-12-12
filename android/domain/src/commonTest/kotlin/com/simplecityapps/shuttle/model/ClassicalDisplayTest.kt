@@ -25,7 +25,6 @@ class ClassicalDisplayTest {
 
         lone.isClassical shouldBe false
         lone.showsMovementLabel shouldBe false
-        lone.classicalText(artist = "Erik", album = "Recital") shouldBe null
     }
 
     @Test
@@ -115,7 +114,6 @@ class ClassicalDisplayTest {
         val inWork = song(id = 1).copy(composer = "Beethoven", work = "Symphony No. 5", movementName = "Allegro", movementNumber = 1, genres = listOf("Classical"))
 
         inWork.loneComposerSubtitle(artist = "Kleiber") shouldBe null
-        inWork.classicalText(artist = "Kleiber", album = "Symphonies")?.subtitle shouldBe "Beethoven: Symphony No. 5"
     }
 
     @Test

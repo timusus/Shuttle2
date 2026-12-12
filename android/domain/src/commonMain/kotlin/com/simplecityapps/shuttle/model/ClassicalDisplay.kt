@@ -73,18 +73,6 @@ data class ClassicalText(val movement: String, val work: String?, val performers
     val miniTitle: String get() = listOfNotNull(movement, work).joinToString(" – ")
 }
 
-/** Null unless the song is classical; [artist] is the performers line's fallback, and with no work the subtitle is "[artist] • [album]". */
-fun Song.classicalText(artist: String?, album: String?): ClassicalText? {
-    if (!isClassical) return null
-    val work = workLine()
-    return ClassicalText(
-        movement = movementLabel(),
-        work = work,
-        performers = performersLine(artist),
-        subtitle = work ?: listOfNotNull(artist, album).joinToString(" • "),
-    )
-}
-
 /**
  * "Composer • Performer • Album" for a lone classical song with a composer but no work, which has no work line to carry
  * the composer; null otherwise, and when the composer is the performer or album artist (the album page's rule), so
