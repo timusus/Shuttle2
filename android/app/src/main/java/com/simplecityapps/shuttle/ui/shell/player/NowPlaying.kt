@@ -167,23 +167,10 @@ internal fun NowPlayingTitle(
                     style = titleStyle,
                     copyToClipboard = copyToClipboard
                 )
-
-                // Artist
-                val albumArtistKey = current?.song?.albumArtistKeys?.firstOrNull()?.key ?: current?.song?.albumArtistGroupKey?.key
-                val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
-                val artistTitle = current?.let {
-                    it.song.loneComposerSubtitle(it.artist)
-                } ?: current?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown)
-
-                ScrollableText(
-                    text = artistTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.combinedClickable(
-                        role = Role.Button,
-                        onClick = { onOpenRoute(albumArtistRoute as NavKey) },
-                        onLongClick = { copyToClipboard(artistTitle) },
-                    ),
+                ArtistTitle(
+                    playerSong = current,
+                    onOpenRoute = onOpenRoute,
+                    copyToClipboard = copyToClipboard
                 )
 
                 // Album
@@ -243,6 +230,31 @@ private fun SongTitle(
         modifier = Modifier.combinedClickable(
             onLongClick = { copyToClipboard(songTitle) },
             onClick = {},
+        ),
+    )
+}
+
+@Composable
+private fun ArtistTitle(
+    playerSong: PlayerSong?,
+    onOpenRoute: (NavKey) -> Unit,
+    copyToClipboard: (String) -> Unit,
+) {
+    val albumArtistKey = playerSong?.song?.albumArtistKeys?.firstOrNull()?.key
+        ?: playerSong?.song?.albumArtistGroupKey?.key
+    val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
+    val artistTitle = playerSong?.let {
+        it.song.loneComposerSubtitle(it.artist)
+    } ?: playerSong?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown)
+
+    ScrollableText(
+        text = artistTitle,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = { onOpenRoute(albumArtistRoute as NavKey) },
+            onLongClick = { copyToClipboard(artistTitle) },
         ),
     )
 }
