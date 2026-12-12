@@ -67,12 +67,6 @@ fun Song.performersLine(fallback: String? = null): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: fallback?.takeIf { it.isNotBlank() }
 }
 
-/** What the player surfaces show for a classical song in place of its title and artist. */
-data class ClassicalText(val movement: String, val work: String?, val performers: String?, val subtitle: String) {
-    /** Movement first so a one-line ellipsis cuts the work, never the movement. */
-    val miniTitle: String get() = listOfNotNull(movement, work).joinToString(" – ")
-}
-
 /**
  * "Composer • Performer • Album" for a lone classical song with a composer but no work, which has no work line to carry
  * the composer; null otherwise, and when the composer is the performer or album artist (the album page's rule), so
