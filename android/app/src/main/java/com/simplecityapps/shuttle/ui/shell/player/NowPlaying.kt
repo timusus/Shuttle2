@@ -153,14 +153,31 @@ internal fun NowPlayingTitle(
     // At large text the title wraps and the quality line gives way, so what's playing stays readable.
     val largeText = isLargeText()
     val songTitleStyle = MaterialTheme.typography.headlineMediumEmphasized
-    val songTitleLineHeight = with(LocalDensity.current) { songTitleStyle.lineHeight.roundToPx() }
+    val songTitleLineHeight = with(LocalDensity.current) {
+        songTitleStyle.lineHeight.roundToPx()
+    }
     val copyToClipboard = rememberCopyToClipboard()
 
-    Row(modifier.fillMaxWidth().padding(start = S2Spacing.medium + S2Spacing.xsmall, end = S2Spacing.small, bottom = S2Spacing.small), verticalAlignment = Alignment.Top) {
+    Row(
+        modifier.fillMaxWidth()
+            .padding(
+                start = S2Spacing.medium + S2Spacing.xsmall,
+                end = S2Spacing.small,
+                bottom = S2Spacing.small,
+            ),
+        verticalAlignment = Alignment.Top,
+    ) {
         Column(Modifier.weight(1f)) {
             val work = playerState.work
             if (work != null && playerSong != null) {
-                ClassicalTitle(work, onComposerClick = { playerSong.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
+                ClassicalTitle(
+                    work,
+                    onComposerClick = {
+                        playerSong.song.composer?.let {
+                            onOpenRoute(ComposerRoute(it))
+                        }
+                    }
+                )
             } else {
                 SongTitle(
                     playerSong = playerSong,
@@ -181,12 +198,26 @@ internal fun NowPlayingTitle(
             val castingTo = playerState.castingTo()
             val loadFailure = playerState.loadFailure
             if (loadFailure != null) {
-                LoadFailureMessage(loadFailure, onOpenSources = { onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources)) })
+                LoadFailureMessage(
+                    loadFailure,
+                    onOpenSources = {
+                        onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources))
+                    }
+                )
             } else if (castingTo != null) {
-                S2PlayingOn(castingTo, style = MaterialTheme.typography.bodyMedium)
+                S2PlayingOn(
+                    castingTo,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             } else if (!largeText) {
                 playerSong?.song?.qualityLine(playerState.delivered)?.let { quality ->
-                    Text(text = quality, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = quality,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
