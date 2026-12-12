@@ -172,20 +172,10 @@ internal fun NowPlayingTitle(
                     onOpenRoute = onOpenRoute,
                     copyToClipboard = copyToClipboard
                 )
-
-                // Album
-                val albumRoute = current?.song?.albumGroupKey?.route
-                val albumTitle = current?.album ?: stringResource(com.simplecityapps.core.R.string.unknown)
-
-                ScrollableText(
-                    text = albumTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.combinedClickable(
-                        role = Role.Button,
-                        onClick = { onOpenRoute(albumRoute as NavKey) },
-                        onLongClick = { copyToClipboard(albumTitle) },
-                    ),
+                AlbumTitle(
+                    playerSong = current,
+                    onOpenRoute = onOpenRoute,
+                    copyToClipboard = copyToClipboard
                 )
             }
             val castingTo = player.castingTo()
@@ -255,6 +245,27 @@ private fun ArtistTitle(
             role = Role.Button,
             onClick = { onOpenRoute(albumArtistRoute as NavKey) },
             onLongClick = { copyToClipboard(artistTitle) },
+        ),
+    )
+}
+
+@Composable
+private fun AlbumTitle(
+    playerSong: PlayerSong?,
+    onOpenRoute: (NavKey) -> Unit,
+    copyToClipboard: (String) -> Unit,
+) {
+    val albumRoute = playerSong?.song?.albumGroupKey?.route
+    val albumTitle = playerSong?.album ?: stringResource(com.simplecityapps.core.R.string.unknown)
+
+    ScrollableText(
+        text = albumTitle,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = { onOpenRoute(albumRoute as NavKey) },
+            onLongClick = { copyToClipboard(albumTitle) },
         ),
     )
 }
