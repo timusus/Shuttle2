@@ -144,48 +144,48 @@ internal fun NowPlayingArtwork(
  */
 @Composable
 internal fun NowPlayingTitle(
-    player: PlayerUiState,
+    playerState: PlayerUiState,
     actions: PlayerActions,
     onOpenRoute: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val current = player.current
+    val playerSong = playerState.current
     // At large text the title wraps and the quality line gives way, so what's playing stays readable.
     val largeText = isLargeText()
-    val titleStyle = MaterialTheme.typography.headlineMediumEmphasized
-    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.roundToPx() }
+    val songTitleStyle = MaterialTheme.typography.headlineMediumEmphasized
+    val songTitleLineHeight = with(LocalDensity.current) { songTitleStyle.lineHeight.roundToPx() }
     val copyToClipboard = rememberCopyToClipboard()
 
     Row(modifier.fillMaxWidth().padding(start = S2Spacing.medium + S2Spacing.xsmall, end = S2Spacing.small, bottom = S2Spacing.small), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            val work = player.work
-            if (work != null && current != null) {
-                ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
+            val work = playerState.work
+            if (work != null && playerSong != null) {
+                ClassicalTitle(work, onComposerClick = { playerSong.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
                 SongTitle(
-                    playerSong = current,
-                    style = titleStyle,
+                    playerSong = playerSong,
+                    style = songTitleStyle,
                     copyToClipboard = copyToClipboard
                 )
                 ArtistTitle(
-                    playerSong = current,
+                    playerSong = playerSong,
                     onOpenRoute = onOpenRoute,
                     copyToClipboard = copyToClipboard
                 )
                 AlbumTitle(
-                    playerSong = current,
+                    playerSong = playerSong,
                     onOpenRoute = onOpenRoute,
                     copyToClipboard = copyToClipboard
                 )
             }
-            val castingTo = player.castingTo()
-            val loadFailure = player.loadFailure
+            val castingTo = playerState.castingTo()
+            val loadFailure = playerState.loadFailure
             if (loadFailure != null) {
                 LoadFailureMessage(loadFailure, onOpenSources = { onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources)) })
             } else if (castingTo != null) {
                 S2PlayingOn(castingTo, style = MaterialTheme.typography.bodyMedium)
             } else if (!largeText) {
-                current?.song?.qualityLine(player.delivered)?.let { quality ->
+                playerSong?.song?.qualityLine(playerState.delivered)?.let { quality ->
                     Text(text = quality, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -194,13 +194,13 @@ internal fun NowPlayingTitle(
             icon = Icons.Rounded.FavoriteBorder,
             checkedIcon = Icons.Rounded.Favorite,
             contentDescription = stringResource(R.string.menu_title_favorite),
-            checked = player.favourite,
+            checked = playerState.favourite,
             onCheckedChange = { actions.toggleFavourite() },
-            enabled = current != null,
+            enabled = playerSong != null,
             // Centred on the title's line, not on the whole block: the button takes only that line's height from the row.
             modifier = Modifier.layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                layout(placeable.width, titleLineHeight) { placeable.place(0, (titleLineHeight - placeable.height) / 2) }
+                layout(placeable.width, songTitleLineHeight) { placeable.place(0, (songTitleLineHeight - placeable.height) / 2) }
             },
         )
     }
