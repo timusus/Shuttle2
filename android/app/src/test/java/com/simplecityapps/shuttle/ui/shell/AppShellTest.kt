@@ -884,58 +884,64 @@ class AppShellTest {
 
     @Test
     fun `tapping the artist in NowPlaying opens the artist detail route`() {
-        val state = shellQueue("One")
-        robot.setContent(queue = state)
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
         robot.tapMiniPlayer()
 
-        robot.tapTextOutsideQueue("Juniper Static")
+        val artist = playerState.current!!.artist!!
+        robot.tapTextOutsideQueue(artist)
 
-        val artistKey = state.current!!.song.albumArtistKeys.firstOrNull()?.key ?: state.current!!.song.albumArtistGroupKey.key
+        val artistKey = playerState.current!!.song.albumArtistKeys.firstOrNull()?.key
+            ?: playerState.current!!.song.albumArtistGroupKey.key
         robot.selectedStack.last() shouldBe AlbumArtistRoute(artistKey)
     }
 
     @Test
     fun `tapping the album in NowPlaying opens the album detail route`() {
-        val state = shellQueue("One")
-        robot.setContent(queue = state)
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
         robot.tapMiniPlayer()
 
-        robot.tapTextOutsideQueue("Phase Garden")
+        val album = playerState.current!!.album!!
+        robot.tapTextOutsideQueue(album)
 
-        robot.selectedStack.last() shouldBe state.current!!.song.albumGroupKey.route
+        robot.selectedStack.last() shouldBe playerState.current!!.song.albumGroupKey.route
     }
 
     @Test
     fun `long pressing the album in NowPlaying copies the album name to the clipboard`() {
-        val state = shellQueue("One")
-        robot.setContent(queue = state)
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
         robot.tapMiniPlayer()
 
-        robot.longPressTextOutsideQueue("Phase Garden")
+        val album = playerState.current!!.album!!
+        robot.longPressTextOutsideQueue(album)
 
-        robot.assertClipboardText("Phase Garden")
+        robot.assertClipboardText(album)
     }
 
     @Test
     fun `long pressing the artist in NowPlaying copies the artist name to the clipboard`() {
-        val state = shellQueue("One")
-        robot.setContent(queue = state)
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
         robot.tapMiniPlayer()
 
-        robot.longPressTextOutsideQueue("Juniper Static")
+        val artist = playerState.current!!.artist!!
+        robot.longPressTextOutsideQueue(artist)
 
-        robot.assertClipboardText("Juniper Static")
+        robot.assertClipboardText(artist)
     }
 
     @Test
     fun `long pressing the song title in NowPlaying copies the song title to the clipboard`() {
-        val state = shellQueue("One")
-        robot.setContent(queue = state)
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
         robot.tapMiniPlayer()
 
-        robot.longPressTextOutsideQueue("One")
+        val title = playerState.current!!.title
+        robot.longPressTextOutsideQueue(title)
 
-        robot.assertClipboardText("One")
+        robot.assertClipboardText(title)
     }
 
     @Test
