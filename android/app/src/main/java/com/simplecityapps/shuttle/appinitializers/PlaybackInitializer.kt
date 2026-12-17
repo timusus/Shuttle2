@@ -168,7 +168,7 @@ constructor(
                     countedSession = true
                     generalPreferenceManager.playbackSessionCount += 1
                 }
-                if (PlaybackService.isRunning) return
+                if (PlaybackService.isStarted) return
                 try {
                     ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
                 } catch (e: IllegalStateException) {

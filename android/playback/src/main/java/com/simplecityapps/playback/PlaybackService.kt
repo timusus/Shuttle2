@@ -72,7 +72,6 @@ class PlaybackService :
         super.onCreate()
 
         Timber.v("onCreate()")
-        isRunning = true
 
         playbackWatcher.addCallback(this)
         queueWatcher.addCallback(this)
@@ -91,6 +90,7 @@ class PlaybackService :
         startId: Int
     ): Int {
         super.onStartCommand(intent, flags, startId)
+        isStarted = true
 
         Timber.v("onStartCommand() action: ${intent?.action}")
 
@@ -116,7 +116,7 @@ class PlaybackService :
                         notificationManager.displayPlaybackNotification()
                     }
                     startForegroundSafely(notification)
-                    stopSelf()
+                    stopStarted()
                     return START_NOT_STICKY
                 }
             }
@@ -171,7 +171,7 @@ class PlaybackService :
 
     override fun onDestroy() {
         Timber.v("onDestroy()")
-        isRunning = false
+        isStarted = false
 
         playbackWatcher.removeCallback(this)
         queueWatcher.removeCallback(this)
@@ -225,7 +225,7 @@ class PlaybackService :
                 if (queueManager.getQueue().isEmpty()) {
                     notificationManager.removeNotification()
                 }
-                stopSelf()
+                stopStarted()
             }
         }, delay)
     }
@@ -290,8 +290,14 @@ class PlaybackService :
             // This should only occur if the user manually clears their queue, while playback is paused
             stopForeground(true)
             notificationManager.removeNotification()
-            stopSelf()
+            stopStarted()
         }
+    }
+
+    // A bound client (Android Auto, media resumption) can keep the service alive after stopSelf(), so track the started state here.
+    private fun stopStarted() {
+        isStarted = false
+        stopSelf()
     }
 
     // MediaBrowserService Implementation
@@ -325,10 +331,10 @@ class PlaybackService :
     // Static
 
     companion object {
-        // Lets callers skip startForegroundService() for a running service: every such call must be answered by
+        // Lets callers skip startForegroundService() for a started service: every such call must be answered by
         // startForeground() within the system deadline, which a request issued mid-onStartCommand can miss.
         @Volatile
-        var isRunning: Boolean = false
+        var isStarted: Boolean = false
             private set
 
         const val ACTION_TOGGLE_PLAYBACK: String = "com.simplecityapps.playback.toggle"

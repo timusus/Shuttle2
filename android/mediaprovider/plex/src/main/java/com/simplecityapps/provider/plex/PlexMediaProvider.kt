@@ -47,20 +47,27 @@ class PlexMediaProvider(
                                 return@let
                             }
                             val songs = mutableListOf<Song>()
+                            var lastFailure: String? = null
+                            var anySucceeded = false
                             for (section in sections) {
                                 when (val queryResult = itemsService.items(url = address, token = credentials.accessToken, section = section.key)) {
                                     is NetworkResult.Success<QueryResult> -> {
+                                        anySucceeded = true
                                         songs += queryResult.body.mediaContainer.metadata.orEmpty().mapNotNull { it.toSong() }
                                     }
 
+                                    // One unreadable library shouldn't discard the others.
                                     is NetworkResult.Failure -> {
                                         Timber.e(queryResult.error, queryResult.error.userDescription())
-                                        emit(FlowEvent.Failure(queryResult.error.userDescription()))
-                                        return@let
+                                        lastFailure = queryResult.error.userDescription()
                                     }
                                 }
                             }
-                            emit(FlowEvent.Success(songs))
+                            if (anySucceeded) {
+                                emit(FlowEvent.Success(songs))
+                            } else {
+                                emit(FlowEvent.Failure(lastFailure ?: "Failed to import Plex music library"))
+                            }
                         }
 
                         is NetworkResult.Failure -> {
