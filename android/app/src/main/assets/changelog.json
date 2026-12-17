@@ -1,5 +1,21 @@
 [
   {
+    "versionName": "2026.12.17",
+    "releaseDate": "17/12/2026",
+    "features": [
+
+    ],
+    "fixes": [
+      "Plex libraries with tracks missing album or artist info now import",
+      "Fixed crashes when adjusting the equaliser, resuming playback, opening song info and tapping through the library"
+    ],
+    "improvements": [
+      "Plex now imports every music library, not only one named Music"
+    ],
+    "notes": [
+    ]
+  },
+  {
     "versionName": "2026.11.19",
     "releaseDate": "19/11/2026",
     "features": [

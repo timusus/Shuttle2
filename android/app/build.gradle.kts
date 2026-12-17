@@ -307,9 +307,9 @@ fun isReleaseBuild(): Boolean = try {
 }
 
 // Hardcoded date-based version for the 1.0.10 hotfix: the internal track already has 26101301.
-fun versionName(): String = "2026.11.19"
+fun versionName(): String = "2026.12.17"
 
-fun versionCode(): Int = 26111901
+fun versionCode(): Int = 26121701
 
 class MissingEnvVarException(private val name: String) : Exception() {
     override val message: String
