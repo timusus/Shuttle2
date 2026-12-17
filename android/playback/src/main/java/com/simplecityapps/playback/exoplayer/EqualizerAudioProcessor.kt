@@ -33,7 +33,9 @@ class EqualizerAudioProcessor(enabled: Boolean) : BaseAudioProcessor() {
         }
 
     private fun updateBandProcessors() {
-        if (outputAudioFormat.channelCount <= 0) {
+        // Snapshot: the playback thread can reset outputAudioFormat (channelCount -1) while the UI thread sets a preset.
+        val format = outputAudioFormat
+        if (format.channelCount <= 0 || format.sampleRate <= 0) {
             return
         }
 
@@ -41,8 +43,8 @@ class EqualizerAudioProcessor(enabled: Boolean) : BaseAudioProcessor() {
             preset.bands.map { band ->
                 BandProcessor(
                     band.toNyquistBand(),
-                    sampleRate = outputAudioFormat.sampleRate,
-                    channelCount = outputAudioFormat.channelCount,
+                    sampleRate = format.sampleRate,
+                    channelCount = format.channelCount,
                     referenceGain = 0.0
                 )
             }.toList()
@@ -88,6 +90,7 @@ class EqualizerAudioProcessor(enabled: Boolean) : BaseAudioProcessor() {
                         }
                     }
                 }
+
                 C.ENCODING_PCM_24BIT -> {
                     while (inputBuffer.hasRemaining()) {
                         for (channelIndex in 0 until outputAudioFormat.channelCount) {
@@ -103,6 +106,7 @@ class EqualizerAudioProcessor(enabled: Boolean) : BaseAudioProcessor() {
                         }
                     }
                 }
+
                 else -> {
                     // No op
                 }

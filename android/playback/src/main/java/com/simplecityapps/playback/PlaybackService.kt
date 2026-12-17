@@ -72,6 +72,7 @@ class PlaybackService :
         super.onCreate()
 
         Timber.v("onCreate()")
+        isRunning = true
 
         playbackWatcher.addCallback(this)
         queueWatcher.addCallback(this)
@@ -170,6 +171,7 @@ class PlaybackService :
 
     override fun onDestroy() {
         Timber.v("onDestroy()")
+        isRunning = false
 
         playbackWatcher.removeCallback(this)
         queueWatcher.removeCallback(this)
@@ -240,7 +242,10 @@ class PlaybackService :
         Timber.v("Cancelling delayed shutdown")
         delayedShutdownHandler?.removeCallbacksAndMessages(null)
 
-        if (playbackState is PlaybackState.Paused) {
+        if (playbackState is PlaybackState.Playing) {
+            // PlaybackInitializer doesn't restart a running service, so promote it here (e.g. resuming after a detach).
+            startForegroundSafely(notificationManager.displayPlaybackNotification())
+        } else if (playbackState is PlaybackState.Paused) {
             // If we're paused due to a transient loss of audio focus (like a phone call), then don't stop the foreground service.
             // THis prevents an issue On API 31+, where the system will crash the app if we try to start the foreground service from an audio focus change.
             // We may as well keep the service running if we intend to resume playback.
@@ -320,6 +325,12 @@ class PlaybackService :
     // Static
 
     companion object {
+        // Lets callers skip startForegroundService() for a running service: every such call must be answered by
+        // startForeground() within the system deadline, which a request issued mid-onStartCommand can miss.
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         const val ACTION_TOGGLE_PLAYBACK: String = "com.simplecityapps.playback.toggle"
         const val ACTION_SKIP_PREV: String = "com.simplecityapps.playback.prev"
         const val ACTION_SKIP_NEXT: String = "com.simplecityapps.playback.next"
