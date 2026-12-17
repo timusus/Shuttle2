@@ -25,7 +25,7 @@ FEATURES
 • Chromecast
 • Sleep timer
 • Album shuffle and a queue you control
-• Playlists, smart playlists and M3U import
+• Playlists, M3U import and built-in smart playlists (Recently added, Most played)
 • Artwork downloading
 • Home screen widgets
 • Day/night mode and themes
