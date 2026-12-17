@@ -23,6 +23,7 @@ import com.simplecityapps.shuttle.ui.common.utils.withArgs
 import com.simplecityapps.shuttle.ui.common.view.setMargins
 import dagger.hilt.android.AndroidEntryPoint
 import java.net.URLDecoder
+import timber.log.Timber
 
 @AndroidEntryPoint
 class SongInfoDialogFragment : BottomSheetDialogFragment() {
@@ -31,7 +32,20 @@ class SongInfoDialogFragment : BottomSheetDialogFragment() {
     override fun onAttach(context: Context) {
         super.onAttach(context)
 
-        song = requireArguments().getParcelable<com.simplecityapps.shuttle.model.Song>(ARG_SONG) as com.simplecityapps.shuttle.model.Song
+        // Arguments restored after process death (or an app update) can fail to unparcel.
+        try {
+            song = requireArguments().getParcelable<com.simplecityapps.shuttle.model.Song>(ARG_SONG) as com.simplecityapps.shuttle.model.Song
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read song argument")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        if (!::song.isInitialized) {
+            dismissAllowingStateLoss()
+        }
     }
 
     override fun onCreateView(
@@ -39,6 +53,7 @@ class SongInfoDialogFragment : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
+        if (!::song.isInitialized) return null
         val contextThemeWrapper = ContextThemeWrapper(activity, requireContext().theme)
         return inflater.cloneInContext(contextThemeWrapper).inflate(R.layout.fragment_dialog_song_info, container, false)
     }

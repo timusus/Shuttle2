@@ -51,6 +51,8 @@ class AnalyticsPermissionScreenFragment :
         val onboardingParent = parentFragment as OnboardingParent
         return ComposeView(requireContext()).apply {
             postDelayed(50) {
+                // The view can outlive the fragment's attachment, where getString() throws.
+                if (!isAdded) return@postDelayed
                 onboardingParent.hideBackButton()
                 onboardingParent.toggleNextButton(true)
                 onboardingParent.showNextButton(getString(R.string.onboarding_button_next))

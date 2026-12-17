@@ -147,14 +147,17 @@ class PlaylistListFragment :
                 horizontalLoadingView.setState(HorizontalLoadingView.State.Loading(getString(R.string.library_scan_in_progress)))
                 circularLoadingView.setState(CircularLoadingView.State.None)
             }
+
             is PlaylistListContract.LoadingState.Loading -> {
                 horizontalLoadingView.setState(HorizontalLoadingView.State.None)
                 circularLoadingView.setState(CircularLoadingView.State.Loading(getString(R.string.loading)))
             }
+
             is PlaylistListContract.LoadingState.Empty -> {
                 horizontalLoadingView.setState(HorizontalLoadingView.State.None)
                 circularLoadingView.setState(CircularLoadingView.State.Empty(getString(R.string.playlist_list_empty)))
             }
+
             is PlaylistListContract.LoadingState.None -> {
                 horizontalLoadingView.setState(HorizontalLoadingView.State.None)
                 circularLoadingView.setState(CircularLoadingView.State.None)
@@ -175,7 +178,8 @@ class PlaylistListFragment :
                 viewHolder: PlaylistBinder.ViewHolder
             ) {
                 if (playlist.songCount != 0) {
-                    if (findNavController().currentDestination?.id != R.id.playlistDetailFragment) {
+                    // Only navigate while the current destination owns the action (double taps, mid-transition taps).
+                    if (findNavController().currentDestination?.getAction(R.id.action_libraryFragment_to_playlistDetailFragment) != null) {
                         findNavController().navigate(
                             R.id.action_libraryFragment_to_playlistDetailFragment,
                             PlaylistDetailFragmentArgs(playlist).toBundle(),
@@ -200,10 +204,12 @@ class PlaylistListFragment :
                             presenter.play(playlist)
                             true
                         }
+
                         R.id.queue -> {
                             presenter.addToQueue(playlist)
                             true
                         }
+
                         R.id.delete -> {
                             MaterialAlertDialogBuilder(requireContext())
                                 .setTitle(getString(R.string.playlist_dialog_title_delete))
@@ -217,10 +223,12 @@ class PlaylistListFragment :
                                 .show()
                             true
                         }
+
                         R.id.playNext -> {
                             presenter.playNext(playlist)
                             true
                         }
+
                         R.id.clear -> {
                             MaterialAlertDialogBuilder(requireContext())
                                 .setTitle(getString(R.string.playlist_dialog_title_clear))
@@ -234,6 +242,7 @@ class PlaylistListFragment :
                                 .show()
                             true
                         }
+
                         R.id.rename -> {
                             EditTextAlertDialog
                                 .newInstance(
@@ -245,6 +254,7 @@ class PlaylistListFragment :
                                 .show(childFragmentManager)
                             true
                         }
+
                         else -> false
                     }
                 }

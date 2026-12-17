@@ -152,30 +152,37 @@ class AlbumArtistDetailFragment :
                         presenter.play()
                         true
                     }
+
                     R.id.shuffle -> {
                         presenter.shuffle()
                         true
                     }
+
                     R.id.albumShuffle -> {
                         presenter.shuffleAlbums()
                         true
                     }
+
                     R.id.queue -> {
                         presenter.addToQueue(albumArtist)
                         true
                     }
+
                     R.id.playNext -> {
                         presenter.playNext(albumArtist)
                         true
                     }
+
                     R.id.editTags -> {
                         presenter.editTags(albumArtist)
                         true
                     }
+
                     R.id.playlist -> {
                         playlistMenuView.createPlaylistMenu(toolbar.menu)
                         true
                     }
+
                     else -> {
                         playlistMenuView.handleMenuItem(menuItem, PlaylistData.AlbumArtists(albumArtist))
                     }
@@ -331,7 +338,10 @@ class AlbumArtistDetailFragment :
         album: com.simplecityapps.shuttle.model.Album,
         viewHolder: ExpandableAlbumBinder.ViewHolder
     ) {
-        view?.findNavController()?.navigate(
+        val navController = view?.findNavController() ?: return
+        // Ignore taps once the destination no longer owns the action (double tap, mid-transition).
+        if (navController.currentDestination?.getAction(R.id.action_albumArtistDetailFragment_to_albumDetailFragment) == null) return
+        navController.navigate(
             R.id.action_albumArtistDetailFragment_to_albumDetailFragment,
             AlbumDetailFragmentArgs(album).toBundle(),
             null,
@@ -378,24 +388,29 @@ class AlbumArtistDetailFragment :
                         presenter.addToQueue(song)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.playNext -> {
                         presenter.playNext(song)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.songInfo -> {
                         SongInfoDialogFragment.newInstance(song).show(childFragmentManager)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.exclude -> {
                         showExcludeDialog(requireContext(), song.name) {
                             presenter.exclude(song)
                         }
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.editTags -> {
                         presenter.editTags(song)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.delete -> {
                         showDeleteDialog(requireContext(), song.name) {
                             presenter.delete(song)
@@ -428,18 +443,22 @@ class AlbumArtistDetailFragment :
                         presenter.play(album)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.queue -> {
                         presenter.addToQueue(album)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.playNext -> {
                         presenter.playNext(album)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.exclude -> {
                         presenter.exclude(album)
                         return@setOnMenuItemClickListener true
                     }
+
                     R.id.editTags -> {
                         presenter.editTags(album)
                         return@setOnMenuItemClickListener true
@@ -482,24 +501,29 @@ class AlbumArtistDetailFragment :
                                 presenter.addToQueue(song)
                                 return@setOnMenuItemClickListener true
                             }
+
                             R.id.playNext -> {
                                 presenter.playNext(song)
                                 return@setOnMenuItemClickListener true
                             }
+
                             R.id.songInfo -> {
                                 SongInfoDialogFragment.newInstance(song).show(childFragmentManager)
                                 return@setOnMenuItemClickListener true
                             }
+
                             R.id.exclude -> {
                                 showExcludeDialog(requireContext(), song.name) {
                                     presenter.exclude(song)
                                 }
                                 return@setOnMenuItemClickListener true
                             }
+
                             R.id.editTags -> {
                                 presenter.editTags(song)
                                 return@setOnMenuItemClickListener true
                             }
+
                             R.id.delete -> {
                                 showDeleteDialog(requireContext(), song.name) {
                                     presenter.delete(song)
