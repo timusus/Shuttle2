@@ -22,7 +22,8 @@ fun AlbumRow(
     onLongClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     edgeInset: Dp = 0.dp,
-) = AlbumRow(AnnotatedString(title), AnnotatedString(artist), onClick, modifier, artwork, meta, selected, onLongClick, onMore, edgeInset)
+    expanded: Boolean? = null,
+) = AlbumRow(AnnotatedString(title), AnnotatedString(artist), onClick, modifier, artwork, meta, selected, onLongClick, onMore, edgeInset, expanded)
 
 /** An [AlbumRow] with styled [title] and [artist], such as a search query's matches in bold. */
 @Composable
@@ -37,6 +38,7 @@ fun AlbumRow(
     onLongClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     edgeInset: Dp = 0.dp,
+    expanded: Boolean? = null,
 ) {
     MediaRow(
         title = title,
@@ -49,6 +51,7 @@ fun AlbumRow(
         onLongClick = onLongClick,
         onMore = onMore,
         edgeInset = edgeInset,
+        expanded = expanded,
     )
 }
 

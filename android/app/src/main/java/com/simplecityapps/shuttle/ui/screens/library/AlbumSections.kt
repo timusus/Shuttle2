@@ -156,7 +156,6 @@ internal fun AlbumSectionHeader(
         title = album.name ?: unknown,
         artist = listOfNotNull(album.year?.toString(), pluralString(R.plurals.songsPlural, songCount)).joinToString(" · "),
         onClick = onToggle,
-        // Inset so the unfolded album's selection container sits on the content inset, like the rows below it
         modifier = modifier.padding(horizontal = S2Spacing.small).semantics { stateDescription = foldState },
         edgeInset = S2Spacing.small,
         artwork = {
@@ -171,7 +170,7 @@ internal fun AlbumSectionHeader(
                 size = ArtworkSize.Medium,
             )
         },
-        selected = expanded,
+        expanded = expanded,
         onLongClick = onMore,
         onMore = onMore,
     )
