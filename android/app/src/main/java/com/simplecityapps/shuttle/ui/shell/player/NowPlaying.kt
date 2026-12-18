@@ -147,7 +147,7 @@ internal fun NowPlayingTitle(
                 if (composerSubtitle == null && LocalDensity.current.fontScale > BarLabelMaxFontScale) {
                     // Each on its own line, so a long artist never hides the album.
                     listOfNotNull(current?.artist, current?.album).forEach { line ->
-                        Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        S2Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     Text(
