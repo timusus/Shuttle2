@@ -9,6 +9,7 @@ import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
 import com.simplecityapps.shuttle.settings.PrivacySettings
+import com.simplecityapps.shuttle.settings.RedesignNoticeSettings
 import com.simplecityapps.shuttle.settings.SettingsStore
 import com.simplecityapps.shuttle.settings.defaultSharedPreferences
 import com.simplecityapps.shuttle.telemetry.AnalyticsStartup
@@ -156,7 +157,7 @@ class AppInitializersTest {
             ioDispatcher = ioDispatcher
         )
         val installDefaults = InstallDefaultsInitializer(
-            InstallDefaults(preferenceManager, privacySettings, consentSettings, WelcomeSettings(SettingsStore(store)))
+            InstallDefaults(preferenceManager, privacySettings, consentSettings, WelcomeSettings(SettingsStore(store)), RedesignNoticeSettings(SettingsStore(store)))
         )
 
         appInitializers(
