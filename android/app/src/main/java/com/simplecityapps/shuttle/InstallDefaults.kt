@@ -19,15 +19,17 @@ class InstallDefaults @Inject constructor(
     private val redesignNoticeSettings: RedesignNoticeSettings,
 ) {
     fun onLaunch(versionCode: Int = BuildConfig.VERSION_CODE, versionName: String = BuildConfig.VERSION_NAME) {
+        if (!redesignNoticeSettings.rewriteLaunched.value) {
+            if (preferenceManager.previousVersionCode != -1) {
+                redesignNoticeSettings.pending.value = true
+            }
+            redesignNoticeSettings.rewriteLaunched.value = true
+        }
         if (preferenceManager.previousVersionCode == -1) {
             // Fresh installs skip the changelog, which is for upgrades; the welcome notice covers the defaults.
             preferenceManager.lastViewedChangelogVersion = versionName
             welcomeSettings.pending.value = true
         } else if (preferenceManager.previousVersionCode != versionCode) {
-            // The saved code is overwritten below, so the upgrade from the 1.0.x app is recorded now or never.
-            if (RedesignNoticeSettings.isPreRewrite(preferenceManager.previousVersionCode)) {
-                redesignNoticeSettings.pending.value = true
-            }
             // A dismissed consent card wrote no explicit value, so it still counts as the opt-out it was.
             if (analyticsConsentSettings.asked.value && !privacySettings.analytics.isSet()) {
                 privacySettings.analytics.value = false

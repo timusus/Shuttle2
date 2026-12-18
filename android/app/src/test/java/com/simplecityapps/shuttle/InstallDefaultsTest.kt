@@ -37,6 +37,15 @@ class InstallDefaultsTest {
     }
 
     @Test
+    fun `an upgrade from the latest old app release queues the new design card`() {
+        preferenceManager.previousVersionCode = 26121701
+
+        installDefaults.onLaunch(versionCode = 26121901, versionName = "2026.12.19")
+
+        redesignNoticeSettings.pending.value shouldBe true
+    }
+
+    @Test
     fun `a new install does not queue the new design card`() {
         installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
 
@@ -45,9 +54,10 @@ class InstallDefaultsTest {
 
     @Test
     fun `an upgrade between rewrite versions does not queue the new design card`() {
-        preferenceManager.previousVersionCode = 26092301
+        preferenceManager.previousVersionCode = 26121801
+        redesignNoticeSettings.rewriteLaunched.value = true
 
-        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+        installDefaults.onLaunch(versionCode = 26121901, versionName = "2026.12.19")
 
         redesignNoticeSettings.pending.value shouldBe false
     }
