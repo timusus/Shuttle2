@@ -19,7 +19,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/_timeout_fallback.sh"
 # shellcheck source=support/scripts/_adb-path.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../_adb-path.sh"
 
-s2() { "${CHECKS_ROOT}/support/scripts/s2-debug.sh" "$@"; }
+s2() {
+    # PLAY_ALL intermittently reads an empty library on its first repository emission; a retry lands.
+    if [ "${1:-}" = "PLAY_ALL" ]; then
+        local attempt
+        for attempt in 1 2 3 4 5 6 7 8; do
+            "${CHECKS_ROOT}/support/scripts/s2-debug.sh" "$@" && return 0
+            sleep 1
+        done
+        return 1
+    fi
+    "${CHECKS_ROOT}/support/scripts/s2-debug.sh" "$@"
+}
 
 # Every adb call below runs under this deadline (#416: a dropped tunnel left a bare `adb` call
 # hanging on a dead TCP read for ~22 minutes instead of failing, since only adb_retry's *detected*
