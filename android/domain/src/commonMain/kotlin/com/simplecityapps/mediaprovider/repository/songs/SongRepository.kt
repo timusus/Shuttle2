@@ -5,28 +5,28 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 interface SongRepository {
-    fun getSongs(query: SongQuery): Flow<List<Song>?>
+    /** The songs matching [query], again on every change; never emits before the library has loaded. */
+    fun observeSongs(query: SongQuery): Flow<List<Song>>
 
-    /** How many songs [getSongs] of [SongQuery.All] holds (not excluded, not under the minimum track length), a song held by several sources once. */
+    /** How many songs [observeSongs] of [SongQuery.All] holds (not excluded, not under the minimum track length), a song held by several sources once. */
     fun countSongs(): Flow<Int>
 
     /** The songs each media provider holds, as [countSongs] counts them but a song held by several sources counted for each; a provider with no songs has no entry. */
     fun countSongsByProvider(): Flow<Map<MediaProviderType, Int>>
 
     /**
-     * The songs matching [query] as stored now, including any write that has returned. [getSongs] can lag a write (the local
+     * The songs matching [query] as stored now, including any write that has returned. [observeSongs] can lag a write (the local
      * repository shares one song list across its collectors and requeries it only after the write), so read this when the next
      * step depends on what was just written.
      */
-    suspend fun loadSongs(query: SongQuery): List<Song> = getSongs(query).filterNotNull().first()
+    suspend fun loadSongs(query: SongQuery): List<Song> = observeSongs(query).first()
 
     /**
-     * The lyrics stored for the song with [songId], or null when it has none. The songs [getSongs] and [loadSongs] return
+     * The lyrics stored for the song with [songId], or null when it has none. The songs [observeSongs] and [loadSongs] return
      * leave their [Song.lyrics] out, so a library's lyrics aren't held in memory: read them here when they're shown.
      */
     suspend fun loadLyrics(songId: Long): String?
@@ -97,7 +97,6 @@ interface SongRepository {
     )
 
     /** The ids of the favourite songs (excluded ones included), again whenever they change. */
-    fun getFavouriteSongIds(): Flow<Set<Long>> = getSongs(SongQuery.Favourites)
-        .filterNotNull()
+    fun getFavouriteSongIds(): Flow<Set<Long>> = observeSongs(SongQuery.Favourites)
         .map { songs -> songs.mapTo(mutableSetOf()) { song -> song.id } }
 }

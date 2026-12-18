@@ -17,12 +17,7 @@ class ResolveFolderSongs(
 ) {
     suspend operator fun invoke(paths: List<List<String>>): List<Song> = paths
         .flatMap { path ->
-            songRepository.getSongs(SongQuery.Folder(path))
-                // The repository emits null until its cache has loaded
-                .filterNotNull()
-                .firstOrNull()
-                .orEmpty()
-                .inFolderOrder()
+            songRepository.loadSongs(SongQuery.Folder(path)).inFolderOrder()
         }
         .distinct()
 }

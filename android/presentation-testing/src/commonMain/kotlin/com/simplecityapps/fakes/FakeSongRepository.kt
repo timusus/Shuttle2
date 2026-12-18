@@ -29,22 +29,24 @@ class FakeSongRepository : SongRepository {
     /** The id of every song passed to [recordPlayedThrough], in order. */
     val playedThroughSongs: MutableList<Long> = threadSafeList()
 
-    /** When true, [getSongs] applies the query's predicate, like the real repository. Off by default: most tests ignore queries. */
+    /** When true, [observeSongs] applies the query's predicate, like the real repository. Off by default: most tests ignore queries. */
     var applyQueryPredicates: Boolean = false
 
     override val updatedSongIds: Flow<Set<Long>> = emptyFlow()
 
-    /** How many times [getSongs] was called: each read of the songs. */
-    var getSongsCalls = 0
+    /** How many times [observeSongs] was called: each read of the songs. */
+    var observeSongsCalls = 0
         private set
 
-    /** Every query [getSongs] was called with, in order. */
+    /** Every query [observeSongs] was called with, in order. */
     val queries: MutableList<SongQuery> = threadSafeList()
 
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> {
-        getSongsCalls++
+    /** Emits nothing until [setSongs] is first called, like the real repository before the library loads. */
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> {
+        observeSongsCalls++
         queries += query
-        return if (applyQueryPredicates) songs.map { songs -> songs?.filter(query.predicate) } else songs
+        val loaded = songs.filterNotNull()
+        return if (applyQueryPredicates) loaded.map { songs -> songs.filter(query.predicate) } else loaded
     }
 
     override fun countSongs(): Flow<Int> = songs.filterNotNull().map { songs -> songs.count { !it.blacklisted } }

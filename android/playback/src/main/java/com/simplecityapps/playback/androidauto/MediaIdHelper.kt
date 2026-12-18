@@ -113,7 +113,7 @@ constructor(
 
             is MediaIdWrapper.Directory -> browsableItem(mediaId, title = null)
 
-            is MediaIdWrapper.Song -> songRepository.getSongs(SongQuery.SongIds(listOf(mediaIdWrapper.songId))).firstOrNull()?.firstOrNull()?.let { song ->
+            is MediaIdWrapper.Song -> songRepository.loadSongs(SongQuery.SongIds(listOf(mediaIdWrapper.songId))).firstOrNull()?.let { song ->
                 song.toMediaItem(mediaId.removeSuffix(mediaIdWrapper.songId.toString()))
             }
 
@@ -275,7 +275,7 @@ constructor(
                     }
 
                     // A search result: the song on its own.
-                    null -> songRepository.getSongs(SongQuery.SongIds(listOf(mediaIdWrapper.songId))).firstOrNull()?.takeIf { it.isNotEmpty() }?.let { songs -> PlayQueue(songs, 0) }
+                    null -> songRepository.loadSongs(SongQuery.SongIds(listOf(mediaIdWrapper.songId))).takeIf { it.isNotEmpty() }?.let { songs -> PlayQueue(songs, 0) }
 
                     else -> throw IllegalStateException("Cannot retrieve play queue for songId: ${mediaIdWrapper.songId}, directory: $directory")
                 }

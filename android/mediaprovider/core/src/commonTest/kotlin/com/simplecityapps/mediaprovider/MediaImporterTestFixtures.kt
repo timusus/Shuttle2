@@ -281,7 +281,7 @@ class FakeSongRepository : SongRepository {
     /** The inserts, updates and deletes of the last [insertUpdateAndDelete]. */
     var changes = Triple(0, 0, 0)
 
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flowOf(stored)
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(stored)
 
     override fun countSongs(): Flow<Int> = flowOf(stored.size)
 

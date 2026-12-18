@@ -127,15 +127,11 @@ class ArtworkUrls(
     /** The S2 API honours the wifi-only setting, as Android's does; media server artwork doesn't, being the server already streamed from. */
     private fun s2Request(url: String) = ArtworkRequest(url, authorization = S2ArtworkApi.authorization, unmeteredOnly = artworkSettings.wifiOnly.value)
 
-    private suspend fun firstSongOf(album: Album): Song? = songRepository.getSongs(SongQuery.AlbumGroupKeys(listOf(SongQuery.AlbumGroupKey(album.groupKey))))
-        .firstOrNull()
-        .orEmpty()
+    private suspend fun firstSongOf(album: Album): Song? = songRepository.loadSongs(SongQuery.AlbumGroupKeys(listOf(SongQuery.AlbumGroupKey(album.groupKey))))
         .albumArtworkSong()
 
     /** Their own albums' songs go first, since those are the ones that pin down the server's id for them. */
-    private suspend fun serverArtistSong(albumArtist: AlbumArtist): Pair<Song, String>? = songRepository.getSongs(SongQuery.ArtistGroupKeys(listOf(SongQuery.ArtistGroupKey(albumArtist.groupKey))))
-        .firstOrNull()
-        .orEmpty()
+    private suspend fun serverArtistSong(albumArtist: AlbumArtist): Pair<Song, String>? = songRepository.loadSongs(SongQuery.ArtistGroupKeys(listOf(SongQuery.ArtistGroupKey(albumArtist.groupKey))))
         .sortedByDescending { song -> song.isAlbumArtist(albumArtist.groupKey) }
         .firstNotNullOfOrNull { song -> song.serverArtistId(albumArtist.groupKey)?.let { id -> song to id } }
 

@@ -276,10 +276,7 @@ class QueueStore(
         val songIds = withContext(mainDispatcher) { queue.queueStateFlow.value.items.map { item -> item.song.id }.distinct() }
         if (songIds.isEmpty()) return
         val withCopies = try {
-            songRepository.getSongs(SongQuery.SongIds(songIds, withCopies = true))
-                .filterNotNull()
-                .firstOrNull()
-                .orEmpty()
+            songRepository.loadSongs(SongQuery.SongIds(songIds, withCopies = true))
                 .filter { song -> song.copies.size > 1 }
         } catch (e: CancellationException) {
             throw e
@@ -300,10 +297,7 @@ class QueueStore(
         val saved = playbackPreferenceManager.readSavedQueue(shuffleMode, queuePosition) { songIds ->
             timings.measureSuspending("DB") {
                 // Without copies: finding them waits for the whole library to load (fillCopies adds them after).
-                songRepository.getSongs(SongQuery.SongIds(songIds))
-                    .filterNotNull()
-                    .firstOrNull()
-                    .orEmpty()
+                songRepository.loadSongs(SongQuery.SongIds(songIds))
                     .associateBy { song -> song.id }
             }
         }

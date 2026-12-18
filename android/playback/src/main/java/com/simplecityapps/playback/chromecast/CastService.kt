@@ -36,16 +36,16 @@ class CastService(
     suspend fun getRemoteAudioUrl(
         songId: Long,
         uid: Long
-    ): String? = songRepository.getSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.firstOrNull()?.let { song ->
+    ): String? = songRepository.loadSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.let { song ->
         streams.remoteUrl(QueueEntry(uid, song))
     }
 
-    suspend fun getArtwork(songId: Long): ByteArray? = songRepository.getSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.firstOrNull()?.let { song ->
+    suspend fun getArtwork(songId: Long): ByteArray? = songRepository.loadSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.let { song ->
         artworkImageLoader.loadBitmap(song)
     }
 
     suspend fun getAudio(songId: Long): AudioStream? = withContext(ioDispatcher) {
-        songRepository.getSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.firstOrNull()?.let { song ->
+        songRepository.loadSongs(SongQuery.SongIds(listOf(songId))).firstOrNull()?.let { song ->
             val uri = Uri.parse(song.path)
             if (song.path.startsWith("content://")) {
                 if (DocumentsContract.isDocumentUri(context, uri)) {

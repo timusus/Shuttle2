@@ -156,7 +156,7 @@ class ResumeContextTest {
 
         handler.handle(MediaAction.Resume(MediaAction.Play(matching, 0, album), album)) shouldBe MediaActionResult.None
 
-        songRepository.getSongsCalls shouldBe 1
+        songRepository.observeSongsCalls shouldBe 1
         queueOperations.lastSetQueue shouldBe songs
         playbackOperations.loadedPlayWhenReady shouldBe listOf(true)
     }

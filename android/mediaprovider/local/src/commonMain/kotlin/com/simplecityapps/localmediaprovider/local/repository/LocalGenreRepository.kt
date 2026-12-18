@@ -91,7 +91,7 @@ class LocalGenreRepository(
         .distinctUntilChanged()
         .flatMapLatest { ids ->
             // A song in several of the genres is listed once per genre, as the genres' lists are.
-            combine(songRepository.getSongs(SongQuery.SongIds(ids)).filterNotNull(), copies.standIns) { songs, standIns ->
+            combine(songRepository.observeSongs(SongQuery.SongIds(ids)), copies.standIns) { songs, standIns ->
                 val byId = songs.associateBy { it.id }
                 ids.mapNotNull { id -> standIns[id] ?: byId[id] }
             }
@@ -116,7 +116,7 @@ class LocalGenreRepository(
         .filterNotNull()
         .map { relay -> relay.songIds[genre].orEmpty() }
         .distinctUntilChanged()
-        .flatMapLatest { ids -> combine(songRepository.getSongs(SongQuery.SongIds(ids)).filterNotNull(), albumIndex.updates, ::Pair) }
+        .flatMapLatest { ids -> combine(songRepository.observeSongs(SongQuery.SongIds(ids)), albumIndex.updates, ::Pair) }
         .map { (genreSongs, index) ->
             genreSongs
                 .map { song -> CoverCandidate(song, index.identities[song.id]?.albumArtistName?.lowercase().orEmpty(), song.album?.lowercase()) }

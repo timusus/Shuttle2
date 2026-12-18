@@ -13,7 +13,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,8 +42,7 @@ class ObserveArtistAlbums(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun appearsOn(key: AlbumArtistGroupKey): Flow<List<Album>> = songRepository.getSongs(SongQuery.ArtistGroupKey(key))
-        .filterNotNull()
+    private fun appearsOn(key: AlbumArtistGroupKey): Flow<List<Album>> = songRepository.observeSongs(SongQuery.ArtistGroupKey(key))
         .map { songs -> songs.filter { song -> !song.isAlbumArtist(key) && !song.album.isNullOrBlank() }.mapTo(HashSet()) { song -> song.albumGroupKey } }
         .distinctUntilChanged()
         .flatMapLatest { albums ->

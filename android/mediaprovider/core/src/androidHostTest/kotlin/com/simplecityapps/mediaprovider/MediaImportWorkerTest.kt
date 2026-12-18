@@ -272,7 +272,7 @@ class MediaImportWorkerTest {
     }
 
     private object EmptySongRepository : SongRepository {
-        override fun getSongs(query: SongQuery): Flow<List<Song>?> = flowOf(emptyList())
+        override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(emptyList())
         override fun countSongs(): Flow<Int> = flowOf(0)
 
         override fun countSongsByProvider(): Flow<Map<MediaProviderType, Int>> = flowOf(emptyMap())

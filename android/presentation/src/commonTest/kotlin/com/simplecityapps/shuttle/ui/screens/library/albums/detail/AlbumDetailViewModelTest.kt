@@ -295,7 +295,7 @@ class AlbumDetailViewModelTest {
         advanceUntilIdle()
 
         viewModel.uiState.value.otherRecordings shouldBe emptyMap()
-        fakeSongRepository.getSongsCalls shouldBe 1
+        fakeSongRepository.observeSongsCalls shouldBe 1
     }
 
     @Test
@@ -307,7 +307,7 @@ class AlbumDetailViewModelTest {
         advanceUntilIdle()
 
         viewModel.uiState.value.otherRecordings shouldBe emptyMap()
-        fakeSongRepository.getSongsCalls shouldBe 1
+        fakeSongRepository.observeSongsCalls shouldBe 1
     }
 
     @Test
@@ -320,7 +320,7 @@ class AlbumDetailViewModelTest {
         advanceUntilIdle()
 
         viewModel.uiState.value.otherRecordings shouldBe emptyMap()
-        fakeSongRepository.getSongsCalls shouldBe 1
+        fakeSongRepository.observeSongsCalls shouldBe 1
     }
 
     @Test

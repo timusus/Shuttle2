@@ -130,15 +130,14 @@ class LibrarySearchIndexTest {
     }
 
     @Test
-    fun `the songs are built as soon as they load`() = runTest {
+    fun `no index is built until the songs load`() = runTest {
         val built = recordIndexes(libraryIndex(loadSongs = false))
-        built.single().songNames("chlorophyll") shouldBe emptyList()
+        built shouldBe emptyList()
 
         songs.setSongs(listOf(chlorophyllLoop, petalArithmetic))
         runCurrent()
 
-        built.size shouldBe 2
-        built.last().songNames("chlorophyll") shouldBe listOf("Chlorophyll Loop")
+        built.single().songNames("chlorophyll") shouldBe listOf("Chlorophyll Loop")
     }
 
     @Test

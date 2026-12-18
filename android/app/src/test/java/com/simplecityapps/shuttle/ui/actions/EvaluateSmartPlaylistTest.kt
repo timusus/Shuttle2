@@ -10,9 +10,9 @@ import com.simplecityapps.shuttle.smartplaylist.SmartRules
 import com.simplecityapps.shuttle.smartplaylist.SmartSort
 import io.kotest.matchers.shouldBe
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Test
 
 class EvaluateSmartPlaylistTest {
@@ -29,19 +29,19 @@ class EvaluateSmartPlaylistTest {
             limit = Limit.Songs(3),
         )
 
-        evaluate(rules).filterNotNull().first().map { song -> song.id } shouldBe listOf(6L, 5L, 4L)
+        evaluate(rules).first().map { song -> song.id } shouldBe listOf(6L, 5L, 4L)
     }
 
     @Test
-    fun `is null until the library has loaded`() = runTest {
-        evaluate(SmartRules()).first() shouldBe null
+    fun `emits nothing until the library has loaded`() = runTest {
+        withTimeoutOrNull(1_000) { evaluate(SmartRules()).first() } shouldBe null
     }
 
     @Test
     fun `a favourite rule picks the favourite songs`() = runTest {
         songRepository.setSongs((1..3).map { id -> createSong(id = id.toLong()).let { song -> if (id == 2) song.copy(favouritedAt = Clock.System.now()) else song } })
 
-        evaluate(SmartRules(rules = listOf(Rule.Favourite()))).filterNotNull().first().map { song -> song.id } shouldBe listOf(2L)
+        evaluate(SmartRules(rules = listOf(Rule.Favourite()))).first().map { song -> song.id } shouldBe listOf(2L)
     }
 
     @Test
@@ -49,10 +49,10 @@ class EvaluateSmartPlaylistTest {
         val songs = (1..20).map { id -> createSong(id = id.toLong()) }
         val rules = SmartRules(sort = SmartSort.Random)
         songRepository.setSongs(songs)
-        val first = evaluate(rules, seed = 7).filterNotNull().first()
+        val first = evaluate(rules, seed = 7).first()
 
         songRepository.setSongs(songs.reversed())
 
-        evaluate(rules, seed = 7).filterNotNull().first() shouldBe first
+        evaluate(rules, seed = 7).first() shouldBe first
     }
 }

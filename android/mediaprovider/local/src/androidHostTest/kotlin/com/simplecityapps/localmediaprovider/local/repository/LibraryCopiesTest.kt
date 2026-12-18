@@ -145,7 +145,7 @@ class LibraryCopiesTest {
         var reads = 0
         val copies = copies(database.songDataDao().getAll().onEach { reads++ })
 
-        songRepository(copies).getSongs(SongQuery.All()).filterNotNull().first().size shouldBe 12
+        songRepository(copies).observeSongs(SongQuery.All()).first().size shouldBe 12
         albumRepository(copies).getAlbums(AlbumQuery.All()).first { it.isNotEmpty() }.single().songCount shouldBe 12
         LocalAlbumArtistRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), copies.listedSongs).getAlbumArtists(AlbumArtistQuery.All()).first { it.isNotEmpty() }.single().songCount shouldBe 12
         songRepository(copies).getFavouriteSongIds().first() shouldBe emptySet()
@@ -173,7 +173,7 @@ class LibraryCopiesTest {
         repository.recordPlayedThrough(merged.copies.single { it.mediaProvider == MediaProviderType.Shuttle })
         database.songDataDao().setFavourite(listOf(emby), true)
 
-        val favourites = repository.getSongs(SongQuery.Favourites).filterNotNull().first { it.isNotEmpty() }
+        val favourites = repository.observeSongs(SongQuery.Favourites).first { it.isNotEmpty() }
 
         favourites.map { it.id to it.playCount } shouldBe listOf(merged.id to 1)
         repository.loadSongs(SongQuery.Favourites).map { it.id to it.playCount } shouldBe listOf(merged.id to 1)
@@ -287,16 +287,16 @@ class LibraryCopiesTest {
             emitAll(database.songDataDao().getAll())
         }
         val repository = songRepository(copies(songs))
-        repository.getSongs(SongQuery.All()).filterNotNull().first().size shouldBe 2
+        repository.observeSongs(SongQuery.All()).first().size shouldBe 2
 
         merge.value = true
-        val seen = mutableListOf<List<Song>?>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.getSongs(SongQuery.All()).toList(seen) }
-        seen.none { it?.size == 2 } shouldBe true
+        val seen = mutableListOf<List<Song>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.observeSongs(SongQuery.All()).toList(seen) }
+        seen.none { it.size == 2 } shouldBe true
         rebuilt.complete(Unit)
 
-        repository.getSongs(SongQuery.All()).filterNotNull().first().size shouldBe 1
-        seen.none { it?.size == 2 } shouldBe true
+        repository.observeSongs(SongQuery.All()).first().size shouldBe 1
+        seen.none { it.size == 2 } shouldBe true
     }
 
     @Test
@@ -310,7 +310,7 @@ class LibraryCopiesTest {
         }
         val copies = copies(songs)
         val repository = songRepository(copies)
-        val local = repository.getSongs(SongQuery.All()).filterNotNull().first().single()
+        val local = repository.observeSongs(SongQuery.All()).first().single()
 
         merge.value = false
         insert(emby(1..1))
@@ -339,7 +339,7 @@ class LibraryCopiesTest {
         val repository = songRepository()
         val emby = repository.loadSongs(SongQuery.All()).single().copies.single { it.mediaProvider == MediaProviderType.Emby }
 
-        val held = repository.getSongs(SongQuery.SongIds(listOf(emby.id))).filterNotNull().first().single()
+        val held = repository.observeSongs(SongQuery.SongIds(listOf(emby.id))).first().single()
 
         held.id shouldBe emby.id
         held.mediaProvider shouldBe MediaProviderType.Emby
@@ -354,7 +354,7 @@ class LibraryCopiesTest {
         val emby = repository.loadSongs(SongQuery.All()).single().copies.single { it.mediaProvider == MediaProviderType.Emby }
         val query = SongQuery.SongIds(listOf(emby.id), withCopies = true)
 
-        val observed = repository.getSongs(query).filterNotNull().first().single()
+        val observed = repository.observeSongs(query).first().single()
         val loaded = repository.loadSongs(query).single()
 
         listOf(observed, loaded).forEach { held ->
@@ -367,7 +367,7 @@ class LibraryCopiesTest {
 
     private fun TestScope.songRepository(copies: LibraryCopies = copies()) = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex(), copies = copies)
 
-    private suspend fun TestScope.songs(query: SongQuery = SongQuery.All()): List<Song> = songRepository().getSongs(query).filterNotNull().first()
+    private suspend fun TestScope.songs(query: SongQuery = SongQuery.All()): List<Song> = songRepository().observeSongs(query).first()
 
     private suspend fun TestScope.albumSongCounts(): List<Int> = albumRepository().getAlbums(AlbumQuery.All()).first { it.isNotEmpty() }.map { it.songCount }
 

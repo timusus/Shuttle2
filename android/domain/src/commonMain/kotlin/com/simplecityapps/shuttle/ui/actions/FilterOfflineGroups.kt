@@ -47,7 +47,7 @@ class FilterOfflineGroups(
     }
 
     private fun playableKeys(): Flow<PlayableKeys> = combine(
-        songRepository.getSongs(SongQuery.All()).filterNotNull(),
+        songRepository.observeSongs(SongQuery.All()),
         downloadStatuses.observeDownloadedPaths(),
     ) { songs, paths ->
         val playable = songs.filter { it.isAvailableOffline(paths) }

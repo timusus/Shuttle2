@@ -29,6 +29,13 @@ class FirstSongTest {
         FakeSongRepository(listOf(credited, featuring, several)).songsOf(radiohead).map { it.id } shouldBe listOf(2L, 3L, 1L)
     }
 
+    @Test
+    fun `songs that arrive after the library loads are still found`() = runTest {
+        val own = song(1, albumArtist = "Radiohead")
+
+        FakeSongRepository(listOf(own), arrivalDelayMillis = 5_000).firstSongOf(radiohead)?.id shouldBe 1L
+    }
+
     private fun song(
         id: Long,
         albumArtist: String?,

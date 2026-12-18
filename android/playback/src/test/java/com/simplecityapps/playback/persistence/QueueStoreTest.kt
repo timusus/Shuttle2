@@ -77,6 +77,9 @@ class QueueStoreTest {
         runUntil { result != null && playbackOperations.playbackStateFlow.value == PlaybackState.Paused }
     }
 
+    /** The songs as a library that knows a copy of each would answer a `withCopies` lookup. */
+    private fun List<Song>.withLibraryCopies(query: SongQuery) = map { song -> if (query is SongQuery.SongIds && query.withCopies) song.copy(copies = listOf(song, library.last())) else song }
+
     private fun PlaybackHarness.currentIds() = queueOperations.queueStateFlow.value.items.map { item -> item.song.id }
 
     // Saving the queue
@@ -435,9 +438,9 @@ class QueueStoreTest {
         saved(queueIds = "1,2", queuePosition = 0, playbackPosition = 0, repeatMode = RepeatMode.Off)
         val fake = FakeSongRepository(library)
         val withCopies = object : SongRepository by fake {
-            override fun getSongs(query: SongQuery) = fake.getSongs(query).map { songs ->
-                songs?.map { song -> if (query is SongQuery.SongIds && query.withCopies) song.copy(copies = listOf(song, library.last())) else song }
-            }
+            override fun observeSongs(query: SongQuery) = fake.observeSongs(query).map { songs -> songs.withLibraryCopies(query) }
+
+            override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).withLibraryCopies(query)
         }
         val harness = harness(songRepository = withCopies)
 
@@ -454,9 +457,9 @@ class QueueStoreTest {
         val gone = unreadableSong(1).copy(duration = LONG_SONG_MS)
         val fake = FakeSongRepository(listOf(gone) + library.drop(1))
         val withCopies = object : SongRepository by fake {
-            override fun getSongs(query: SongQuery) = fake.getSongs(query).map { songs ->
-                songs?.map { song -> if (query is SongQuery.SongIds && query.withCopies) song.copy(copies = listOf(song, library.last())) else song }
-            }
+            override fun observeSongs(query: SongQuery) = fake.observeSongs(query).map { songs -> songs.withLibraryCopies(query) }
+
+            override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).withLibraryCopies(query)
         }
         val harness = harness(songRepository = withCopies)
 
@@ -475,10 +478,15 @@ class QueueStoreTest {
         val libraryLoaded = CompletableDeferred<Unit>()
         val fake = FakeSongRepository(library)
         val slowCopies = object : SongRepository by fake {
-            override fun getSongs(query: SongQuery) = if (query is SongQuery.SongIds && query.withCopies) {
-                fake.getSongs(query).onStart { libraryLoaded.await() }.map { songs -> songs?.map { song -> song.copy(copies = listOf(song, library.last())) } }
+            override fun observeSongs(query: SongQuery) = if (query is SongQuery.SongIds && query.withCopies) {
+                fake.observeSongs(query).onStart { libraryLoaded.await() }.map { songs -> songs.withLibraryCopies(query) }
             } else {
-                fake.getSongs(query)
+                fake.observeSongs(query)
+            }
+
+            override suspend fun loadSongs(query: SongQuery): List<Song> {
+                if (query is SongQuery.SongIds && query.withCopies) libraryLoaded.await()
+                return fake.loadSongs(query).withLibraryCopies(query)
             }
         }
         val harness = harness(songRepository = slowCopies)
@@ -495,9 +503,9 @@ class QueueStoreTest {
     fun `a queued song keeps its copies when a tag edit refreshes it`() {
         val fake = FakeSongRepository(library)
         val withCopies = object : SongRepository by fake {
-            override fun getSongs(query: SongQuery) = fake.getSongs(query).map { songs ->
-                songs?.map { song -> if (query is SongQuery.SongIds && query.withCopies) song.copy(copies = listOf(song, library.last())) else song }
-            }
+            override fun observeSongs(query: SongQuery) = fake.observeSongs(query).map { songs -> songs.withLibraryCopies(query) }
+
+            override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).withLibraryCopies(query)
         }
         val harness = harness(songRepository = withCopies)
         harness.run { harness.queueOperations.setQueue(listOf(library[0].copy(copies = listOf(library[0], library.last())))) }
@@ -649,7 +657,9 @@ class QueueStoreTest {
         saved(queueIds = "1,2,3", queuePosition = 0)
         val failures = Collections.synchronizedList(mutableListOf<Throwable>())
         val failing = object : SongRepository by FakeSongRepository(library) {
-            override fun getSongs(query: SongQuery): Flow<List<Song>?> = throw IllegalStateException("database unavailable")
+            override fun observeSongs(query: SongQuery): Flow<List<Song>> = throw IllegalStateException("database unavailable")
+
+            override suspend fun loadSongs(query: SongQuery): List<Song> = throw IllegalStateException("database unavailable")
         }
         val harness = harness(failing, exceptionHandler = CoroutineExceptionHandler { _, error -> failures += error })
 
@@ -882,10 +892,12 @@ class QueueStoreTest {
     ) : SongRepository by FakeSongRepository(songs) {
         val readThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
 
-        override fun getSongs(query: SongQuery): Flow<List<Song>?> = flow {
+        override fun observeSongs(query: SongQuery): Flow<List<Song>> = flow { emit(loadSongs(query)) }
+
+        override suspend fun loadSongs(query: SongQuery): List<Song> {
             readThreads += Thread.currentThread()
             read.await()
-            emit(songs.filter(query.predicate))
+            return songs.filter(query.predicate)
         }
     }
 }

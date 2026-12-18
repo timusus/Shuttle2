@@ -13,6 +13,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,15 +22,15 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flow
 
 /** A library of [songs], changed only by [insert] and [update], which reports the songs it updated as the real repository does. */
-class FakeSongRepository(private var songs: List<Song>, private val loadingFirst: Boolean = false) : SongRepository {
+class FakeSongRepository(private var songs: List<Song>, private val arrivesLate: Boolean = false) : SongRepository {
     /** Buffered, so an update made on the main thread doesn't wait there for a collector that runs on it too. */
     private val _updatedSongIds = MutableSharedFlow<Set<Long>>(extraBufferCapacity = 16)
 
     override val updatedSongIds: SharedFlow<Set<Long>> = _updatedSongIds.asSharedFlow()
 
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flow {
-        // The real repository emits null until Room has loaded.
-        if (loadingFirst) emit(null)
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> = flow {
+        // The real repository emits nothing until Room has loaded.
+        if (arrivesLate) delay(50)
         emit(songs.filter(query.predicate))
     }
 

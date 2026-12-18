@@ -17,5 +17,5 @@ class ObserveDownloadedSongs(
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(): Flow<List<Song>> = downloadStatuses.observeDownloadedPaths()
-        .flatMapLatest { paths -> songRepository.getSongs(SongQuery.Downloaded(paths)).filterNotNull() }
+        .flatMapLatest { paths -> songRepository.observeSongs(SongQuery.Downloaded(paths)) }
 }

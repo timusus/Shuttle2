@@ -40,7 +40,7 @@ class PlaybackReportingModule {
     ): PlaybackReportSender = PlaybackReportSender(
         reporter = playbackReporter,
         pendingPlays = PendingPlays(store),
-        findSongs = { songIds -> songRepository.getSongs(SongQuery.SongIds(songIds)).filterNotNull().firstOrNull().orEmpty() },
+        findSongs = { songIds -> songRepository.loadSongs(SongQuery.SongIds(songIds)) },
         isEnabled = { librarySettings.reportPlaybackToServer.value },
         now = { Clock.System.now() },
         scope = appCoroutineScope + defaultDispatcher

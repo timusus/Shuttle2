@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The songs a user smart playlist's [SmartRules] pick from the library (excluded songs aside), sorted and limited, and
- * again whenever the library changes. Null until the library has loaded. [seed] fixes a random order across those
+ * again whenever the library changes; nothing until the library has loaded. [seed] fixes a random order across those
  * emissions.
  */
 @Inject
@@ -22,6 +22,6 @@ class EvaluateSmartPlaylist(
     operator fun invoke(
         rules: SmartRules,
         seed: Long = Random.nextLong(),
-    ): Flow<List<Song>?> = songRepository.getSongs(SongQuery.Rules(rules))
-        .map { songs -> songs?.let { rules.sortAndLimit(it, seed) } }
+    ): Flow<List<Song>> = songRepository.observeSongs(SongQuery.Rules(rules))
+        .map { songs -> rules.sortAndLimit(songs, seed) }
 }

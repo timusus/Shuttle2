@@ -157,6 +157,7 @@ class ArtworkUrlsTest {
     @Test
     fun `an album with no songs in the library has only the S2 API's artwork`() = runTest {
         val song = song("song-1")
+        library()
 
         artworkUrls.requests(album(song)) shouldBe listOf(s2("$S2_URL?artist=The+Artist&album=Album+%26+Co"))
         remoteArtworkProvider.albumArtworkRequests shouldBe emptyList()

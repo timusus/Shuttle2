@@ -39,7 +39,7 @@ class LocalSongRepository(
     private val ioDispatcher: CoroutineDispatcher,
     private val songDataDao: SongDataDao,
     private val albumIndex: LibraryAlbumIndex,
-    /** Songs shorter than this are left out of every query but a lookup by id; a change re-emits [getSongs]. */
+    /** Songs shorter than this are left out of every query but a lookup by id; a change re-emits [observeSongs]. */
     private val minTrackLength: Flow<MinTrackLength> = flowOf(MinTrackLength.Off),
     /**
      * Merges each song's copies in every query but a lookup by id, which names the exact copy a playlist or the queue
@@ -58,16 +58,15 @@ class LocalSongRepository(
      * every other query filters the whole library, in the query's sort order, and leaves out songs under the
      * [minTrackLength] (a lookup by id is for songs something already holds, a playlist's or the queue's, so it keeps them).
      */
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> {
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> {
         if (query is SongQuery.SongIds && query.songIds.isEmpty()) return flowOf(emptyList())
         if (query is SongQuery.SongIds) {
             return combine(songDataDao.getByIds(query.songIds), albumIndex.updates) { found, index ->
                 found.withAlbumIdentities(index.identities).matching(query).let { songs -> if (query.withCopies) copies.withCopies(songs) else songs }
             }.flowOn(ioDispatcher)
         }
-        // Null first, as before the library loads; then only snapshots of the current merge setting.
-        return combine(copies.current.onStart<CopyLibrary?> { emit(null) }, minTrackLength) { library, min ->
-            library?.let { if (query.providerType == null) it.songs else it.raw }?.listed(query, min)
+        return combine(copies.current, minTrackLength) { library, min ->
+            (if (query.providerType == null) library.songs else library.raw).listed(query, min)
         }.flowOn(ioDispatcher)
     }
 

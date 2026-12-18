@@ -130,7 +130,7 @@ class VoiceSearchResolverTest {
 
     @Test
     fun `a search before the library has loaded finds the match once it loads`() = runTest {
-        val loading = VoiceSearchResolver(FakeSongRepository(library, loadingFirst = true), FakePlaylistRepository(), Dispatchers.IO)
+        val loading = VoiceSearchResolver(FakeSongRepository(library, arrivesLate = true), FakePlaylistRepository(), Dispatchers.IO)
         loading.resolve(VoiceSearch("radiohead", Focus.Artist, artist = "Radiohead")) shouldBe VoiceSearchResult.Songs(okComputer + pabloHoney, 0)
     }
 

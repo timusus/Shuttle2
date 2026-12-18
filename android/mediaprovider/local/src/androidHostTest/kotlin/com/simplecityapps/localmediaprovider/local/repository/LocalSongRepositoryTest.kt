@@ -27,7 +27,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -60,9 +59,9 @@ class LocalSongRepositoryTest {
         val songs = insertSongs((1..5).map { index -> "Song $index" })
         songQueries.clear()
 
-        val restored = repository.getSongs(SongQuery.SongIds(listOf(songs[3].id, songs[1].id, songs[3].id))).first()
+        val restored = repository.observeSongs(SongQuery.SongIds(listOf(songs[3].id, songs[1].id, songs[3].id))).first()
 
-        restored.orEmpty().map(Song::name) shouldContainExactlyInAnyOrder listOf("Song 2", "Song 4")
+        restored.map(Song::name) shouldContainExactlyInAnyOrder listOf("Song 2", "Song 4")
         songQueries.isNotEmpty() shouldBe true
         // Besides the album identity columns (#637), which an album is decided over
         songQueries.filterNot { sql -> sql.contains("WHERE id IN") || sql == SONG_IDENTITY_QUERY } shouldBe emptyList()
@@ -100,9 +99,9 @@ class LocalSongRepositoryTest {
         val repository = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex())
         val songs = insertSongs((1..1_500).map { index -> "Song $index" })
 
-        val restored = repository.getSongs(SongQuery.SongIds(songs.map(Song::id))).first()
+        val restored = repository.observeSongs(SongQuery.SongIds(songs.map(Song::id))).first()
 
-        restored.orEmpty().map(Song::id) shouldContainExactlyInAnyOrder songs.map(Song::id)
+        restored.map(Song::id) shouldContainExactlyInAnyOrder songs.map(Song::id)
     }
 
     @Test
@@ -111,7 +110,7 @@ class LocalSongRepositoryTest {
         val (kept, excluded) = insertSongs(listOf("Kept", "Excluded"))
         repository.setExcluded(listOf(excluded), true)
 
-        repository.getSongs(SongQuery.SongIds(listOf(kept.id, excluded.id))).first().orEmpty().map(Song::name) shouldBe listOf("Kept")
+        repository.observeSongs(SongQuery.SongIds(listOf(kept.id, excluded.id))).first().map(Song::name) shouldBe listOf("Kept")
     }
 
     @Test
@@ -120,7 +119,7 @@ class LocalSongRepositoryTest {
         insertSongs(listOf("Song"))
         songQueries.clear()
 
-        repository.getSongs(SongQuery.SongIds(emptyList())).first() shouldBe emptyList()
+        repository.observeSongs(SongQuery.SongIds(emptyList())).first() shouldBe emptyList()
         songQueries shouldBe emptyList()
     }
 
@@ -129,7 +128,7 @@ class LocalSongRepositoryTest {
         val repository = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex())
         insertSongs(listOf("Cherry", "Apple", "Banana"))
 
-        val sorted = repository.getSongs(SongQuery.All(sortOrder = SongSortOrder.SongName)).filterNotNull().first()
+        val sorted = repository.observeSongs(SongQuery.All(sortOrder = SongSortOrder.SongName)).first()
 
         sorted.map(Song::name) shouldBe listOf("Apple", "Banana", "Cherry")
     }
@@ -332,7 +331,7 @@ class LocalSongRepositoryTest {
         database.songDataDao().insert(listOf(songData("Short", duration = 29_999), songData("Exact", duration = 30_000), songData("Long", duration = 200_000), songData("Unknown", duration = 0)))
 
         repository.loadSongs(SongQuery.All()).map(Song::name) shouldContainExactlyInAnyOrder listOf("Exact", "Long", "Unknown")
-        repository.getSongs(SongQuery.All()).filterNotNull().first().map(Song::name) shouldContainExactlyInAnyOrder listOf("Exact", "Long", "Unknown")
+        repository.observeSongs(SongQuery.All()).first().map(Song::name) shouldContainExactlyInAnyOrder listOf("Exact", "Long", "Unknown")
         repository.loadSongs(SongQuery.Search("Short")) shouldBe emptyList()
     }
 
@@ -343,8 +342,7 @@ class LocalSongRepositoryTest {
         database.songDataDao().insert(listOf(songData("Short", duration = 5_000), songData("Long", duration = 200_000)))
         val seen = mutableListOf<List<String?>>()
 
-        val afterChange = repository.getSongs(SongQuery.All())
-            .filterNotNull()
+        val afterChange = repository.observeSongs(SongQuery.All())
             .map { songs -> songs.map(Song::name) }
             .onEach { names ->
                 seen.add(names)
@@ -363,7 +361,7 @@ class LocalSongRepositoryTest {
         val short = database.songDataDao().get().single().toSong()
 
         repository.loadSongs(SongQuery.SongIds(listOf(short.id))).map(Song::name) shouldBe listOf("Short")
-        repository.getSongs(SongQuery.SongIds(listOf(short.id))).first().orEmpty().map(Song::name) shouldBe listOf("Short")
+        repository.observeSongs(SongQuery.SongIds(listOf(short.id))).first().map(Song::name) shouldBe listOf("Short")
     }
 
     @Test
@@ -376,7 +374,7 @@ class LocalSongRepositoryTest {
         repository.loadSongs(album).map(Song::name) shouldBe listOf("Song")
         repository.loadSongs(SongQuery.AlbumGroupKeys(listOf(album))).map(Song::name) shouldBe listOf("Song")
         repository.loadSongs(SongQuery.ArtistGroupKeys(listOf(artist))).map(Song::name) shouldBe listOf("Song")
-        repository.getSongs(album).filterNotNull().first().map(Song::name) shouldBe listOf("Song")
+        repository.observeSongs(album).first().map(Song::name) shouldBe listOf("Song")
     }
 
     @Test

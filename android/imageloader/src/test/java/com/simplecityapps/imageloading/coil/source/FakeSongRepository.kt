@@ -5,12 +5,17 @@ import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
 /** A song repository answering every query with [songs], for the sources that pick a song to find artwork through. */
-internal class FakeSongRepository(private val songs: List<Song>) : SongRepository {
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flowOf(songs)
+internal class FakeSongRepository(private val songs: List<Song>, private val arrivalDelayMillis: Long = 0) : SongRepository {
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> = flow {
+        delay(arrivalDelayMillis)
+        emit(songs)
+    }
 
     override fun countSongs(): Flow<Int> = flowOf(songs.size)
 

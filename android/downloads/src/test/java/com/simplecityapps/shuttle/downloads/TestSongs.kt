@@ -50,7 +50,7 @@ internal class FakeSongRepository(private val songs: List<Song>) : SongRepositor
     var loadCount = 0
         private set
 
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flowOf(songs)
+    override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(songs)
 
     override fun countSongs(): Flow<Int> = flowOf(songs.size)
 

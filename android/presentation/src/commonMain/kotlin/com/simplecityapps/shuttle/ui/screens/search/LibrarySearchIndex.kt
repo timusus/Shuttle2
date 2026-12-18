@@ -60,7 +60,7 @@ class LibrarySearchIndex @Inject constructor(
         // Credited artists include featured ones on compilations, each listed once.
         albumArtistRepository.getAlbumArtists(AlbumArtistQuery.Credited()),
         albumRepository.getAlbums(AlbumQuery.All()),
-        songRepository.getSongs(SongQuery.All()),
+        songRepository.observeSongs(SongQuery.All()),
         genreRepository.getGenres(GenreQuery.All()),
         playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)),
         ::Library,
@@ -78,7 +78,7 @@ class LibrarySearchIndex @Inject constructor(
         if (warming?.isActive == true) return
         warming = scope.launch(dispatcher) {
             val started = TimeSource.Monotonic.markNow()
-            songRepository.getSongs(SongQuery.All()).first { it != null }
+            songRepository.observeSongs(SongQuery.All()).first()
             logger.info { "Search index: songs loaded in ${started.elapsedNow()}" }
             var built = false
             index.collect {
@@ -101,15 +101,15 @@ class LibrarySearchIndex @Inject constructor(
             emit(SearchIndex.build(library.documents()))
             built = library
             builtAt = timeSource.markNow()
-            if (!library.songs.isNullOrEmpty()) delay(REBUILD_INTERVAL)
+            if (library.songs.isNotEmpty()) delay(REBUILD_INTERVAL)
         }
     }
 
-    /** Everything the index is built from; [songs] is null until the song repository has loaded. */
+    /** Everything the index is built from. */
     private data class Library(
         val artists: List<AlbumArtist>,
         val albums: List<Album>,
-        val songs: List<Song>?,
+        val songs: List<Song>,
         val genres: List<Genre>,
         val playlists: List<Playlist>,
     ) {
@@ -121,7 +121,7 @@ class LibrarySearchIndex @Inject constructor(
     }
 
     // Insertion order breaks the last ties, so an artist outranks an equally good album, song and so on.
-    private fun Library.documents(): List<SearchDocument<Any>> = artists.map(::document) + albums.map(::document) + songs.orEmpty().map(::document) + playlists.map(::document) + genres.map(::document)
+    private fun Library.documents(): List<SearchDocument<Any>> = artists.map(::document) + albums.map(::document) + songs.map(::document) + playlists.map(::document) + genres.map(::document)
 
     private fun document(artist: AlbumArtist) = SearchDocument<Any>(
         artist,

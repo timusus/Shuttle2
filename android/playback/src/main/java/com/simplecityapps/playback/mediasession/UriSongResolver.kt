@@ -41,7 +41,7 @@ class UriSongResolver(
     ): Song? = withContext(ioDispatcher) {
         if (!canRead(uri)) return@withContext null
         val opened = inspect(uri, mimeType) ?: return@withContext null
-        val librarySongs = songRepository.getSongs(SongQuery.All(includeExcluded = true)).filterNotNull().firstOrNull().orEmpty()
+        val librarySongs = songRepository.loadSongs(SongQuery.All(includeExcluded = true))
         opened.findIn(librarySongs) ?: opened.toTransientSong()
     }
 

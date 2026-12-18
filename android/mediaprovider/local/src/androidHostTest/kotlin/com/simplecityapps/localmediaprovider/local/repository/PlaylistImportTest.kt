@@ -538,12 +538,12 @@ class PlaylistImportTest {
     private suspend fun playlistPaths(playlistId: Long): List<String> = database.playlistSongJoinDataDao().getSongsForPlaylist(playlistId).first().map { playlistSong -> playlistSong.song.path }
 
     /**
-     * The songs [delegate] stores, except that [getSongs] still serves the empty library from before the import. The local
+     * The songs [delegate] stores, except that [observeSongs] still serves the empty library from before the import. The local
      * repository shares one song list across its collectors, and requeries it only after a write has returned, which takes a
      * while for a large library, so a read straight after the import can see the library as it was.
      */
     private class LaggingSongRepository(private val delegate: SongRepository) : SongRepository by delegate {
-        override fun getSongs(query: SongQuery): Flow<List<Song>?> = flowOf(emptyList())
+        override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(emptyList())
     }
 
     /**

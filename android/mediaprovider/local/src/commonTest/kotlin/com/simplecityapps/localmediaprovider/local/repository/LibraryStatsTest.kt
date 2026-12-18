@@ -46,7 +46,7 @@ class LibraryStatsTest : InMemoryDatabaseTest() {
         repository.setPlaybackPosition(second, 30_000)
         repository.setFavourite(listOf(second), favourite = true)
 
-        val played = repository.getSongs(SongQuery.All()).first { songs -> songs?.find { it.id == second.id }?.favouritedAt != null }!!
+        val played = repository.observeSongs(SongQuery.All()).first { songs -> songs.find { it.id == second.id }?.favouritedAt != null }
         played.map { it.playCount } shouldBe listOf(1, 0)
         // Played through leaves the position at the song's duration
         played.map { it.playbackPosition } shouldBe listOf(180_000, 30_000)
@@ -75,7 +75,7 @@ class LibraryStatsTest : InMemoryDatabaseTest() {
 
         repository.insertUpdateAndDelete(emptyList(), listOf(stored.copy(playCount = 4)), emptyList(), MediaProviderType.Jellyfin)
 
-        repository.getSongs(SongQuery.All()).first { songs -> songs?.single()?.playCount == 4 }!!.single().playCount shouldBe 4
+        repository.observeSongs(SongQuery.All()).first { songs -> songs.singleOrNull()?.playCount == 4 }.single().playCount shouldBe 4
         repository.setExcluded(listOf(stored), excluded = true)
         reads.receive().single().let { it.blacklisted to it.playCount } shouldBe (true to 4)
     }
