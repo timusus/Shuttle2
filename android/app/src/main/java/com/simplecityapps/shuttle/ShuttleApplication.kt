@@ -39,9 +39,6 @@ class ShuttleApplication :
     lateinit var initializers: AppInitializers
 
     @Inject
-    lateinit var installDefaults: InstallDefaults
-
-    @Inject
     lateinit var themeManager: ThemeManager
 
     @AppCoroutineScope
@@ -56,8 +53,6 @@ class ShuttleApplication :
         super.onCreate()
 
         trace("S2 app setDayNightMode") { themeManager.setDayNightMode() }
-
-        trace("S2 app installDefaults") { installDefaults.onLaunch() }
 
         initializers.init(this)
 

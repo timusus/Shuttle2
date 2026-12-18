@@ -7,6 +7,9 @@ import com.simplecityapps.shuttle.appinitializers.AppearanceInitializer
 import com.simplecityapps.shuttle.appinitializers.DownloadsInitializer
 import com.simplecityapps.shuttle.appinitializers.EntitlementInitializer
 import com.simplecityapps.shuttle.appinitializers.FavouriteSyncInitializer
+import com.simplecityapps.shuttle.appinitializers.InitializerKey
+import com.simplecityapps.shuttle.appinitializers.InstallDefaultsInitializer
+import com.simplecityapps.shuttle.appinitializers.LibraryScanInitializer
 import com.simplecityapps.shuttle.appinitializers.MediaProviderInitializer
 import com.simplecityapps.shuttle.appinitializers.PlaybackInitializer
 import com.simplecityapps.shuttle.appinitializers.PlaybackReportingInitializer
@@ -28,7 +31,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metro.IntoSet
+import dev.zacsweers.metro.IntoMap
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -45,63 +48,90 @@ abstract class AppBindsModule {
     @Binds
     abstract fun bindScannerFolderStore(impl: SafScannerFolderStore): ScannerFolderStore
 
+    // Keyed by class, so AppInitializers builds each in its startup phase (see startupPhase) rather than at inject.
+
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(TelemetryInitializer::class)
     abstract fun provideTelemetryInitializer(bind: TelemetryInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(TimberInitializer::class)
     abstract fun provideTimberInitializer(bind: TimberInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(PlaybackInitializer::class)
     abstract fun providePlaybackInitializer(bind: PlaybackInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(PlaybackReportingInitializer::class)
     abstract fun providePlaybackReportingInitializer(bind: PlaybackReportingInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(ScrobblingInitializer::class)
     abstract fun provideScrobblingInitializer(bind: ScrobblingInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(WidgetInitializer::class)
     abstract fun provideWidgetInitializer(bind: WidgetInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(ActivationInitializer::class)
     abstract fun provideActivationInitializer(bind: ActivationInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(MediaProviderInitializer::class)
     abstract fun provideMediaProviderInitializer(bind: MediaProviderInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(LibraryScanInitializer::class)
+    abstract fun provideLibraryScanInitializer(bind: LibraryScanInitializer): AppInitializer
+
+    @Binds
+    @IntoMap
+    @InitializerKey(InstallDefaultsInitializer::class)
+    abstract fun provideInstallDefaultsInitializer(bind: InstallDefaultsInitializer): AppInitializer
+
+    @Binds
+    @IntoMap
+    @InitializerKey(EntitlementInitializer::class)
     abstract fun provideEntitlementInitializer(bind: EntitlementInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(PodcastsPromoInitializer::class)
     abstract fun providePodcastsPromoInitializer(bind: PodcastsPromoInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(ShortcutInitializer::class)
     abstract fun provideShortcutInitializer(bind: ShortcutInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(DownloadsInitializer::class)
     abstract fun provideDownloadsInitializer(bind: DownloadsInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(AppearanceInitializer::class)
     abstract fun provideAppearanceInitializer(bind: AppearanceInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(SearchIndexInitializer::class)
     abstract fun provideSearchIndexInitializer(bind: SearchIndexInitializer): AppInitializer
 
     @Binds
-    @IntoSet
+    @IntoMap
+    @InitializerKey(FavouriteSyncInitializer::class)
     abstract fun provideFavouriteSyncInitializer(bind: FavouriteSyncInitializer): AppInitializer
 }
