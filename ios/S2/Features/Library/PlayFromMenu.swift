@@ -5,7 +5,7 @@ import SwiftUI
 struct PlayFromChoice: Identifiable {
     let copy: Song
     let title: String
-    /// "FLAC · 1411 kb/s"; nil when the copy's tags give neither.
+    /// "FLAC · 1411 kbps"; nil when the copy's tags give neither.
     let detail: String?
     /// The copy that plays now.
     let isPlaying: Bool

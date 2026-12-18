@@ -91,7 +91,7 @@ struct SongInfoTests {
         #expect(sections.map(\.title) == ["Tags", "File", "Playback"])
         #expect(sections[0].rows.map(\.label) == ["Title", "Artists", "Album"])
         #expect(sections[1].rows.map(\.label) == ["Source", "Path", "MIME Type", "Size", "Duration", "Bit rate", "Bit depth", "Sample rate"])
-        #expect(sections[1].rows.map(\.value) == ["This device", "/Music/Teardrop.flac", "audio/flac", "5.00 MB", "5:30", "2304 kb/s", "24-bit", "96 kHz"])
+        #expect(sections[1].rows.map(\.value) == ["This device", "/Music/Teardrop.flac", "audio/flac", "5.00 MB", "5:30", "2304 kbps", "24-bit", "96 kHz"])
         #expect(sections[2].rows == [SongInfoRow(label: "Play count", value: "0")])
     }
 
