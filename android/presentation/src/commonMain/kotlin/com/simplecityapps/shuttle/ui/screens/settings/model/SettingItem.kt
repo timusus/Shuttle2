@@ -57,7 +57,8 @@ enum class SettingsAction {
     ClearArtworkCache,
     DownloadAllArtwork,
     ShareDebugLogs,
-    OpenShuttlePodcasts
+    OpenShuttlePodcasts,
+    SendFeedback
 }
 
 /** A confirmation dialog shown before a destructive or costly action runs. */

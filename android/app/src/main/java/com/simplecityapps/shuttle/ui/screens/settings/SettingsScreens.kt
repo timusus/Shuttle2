@@ -226,7 +226,11 @@ fun SettingsDestinationScreen(
         }
         viewState.version?.let { version ->
             item(key = "version") {
-                InfoSetting(title = stringResource(R.string.settings_version_title), summary = version)
+                SettingsGroup(
+                    rows = listOf { shapes: ListItemShapes ->
+                        InfoSetting(title = stringResource(R.string.settings_version_title), summary = version, shapes = shapes)
+                    }
+                )
             }
         }
     }

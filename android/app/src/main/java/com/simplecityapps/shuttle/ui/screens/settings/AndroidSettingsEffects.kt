@@ -22,6 +22,7 @@ import com.simplecityapps.shuttle.settings.Setting
 import com.simplecityapps.shuttle.ui.ThemeManager
 import com.simplecityapps.shuttle.ui.promo.PodcastsPromo
 import com.simplecityapps.shuttle.ui.promo.PromoSurface
+import com.simplecityapps.shuttle.ui.screens.home.openDiscord
 import com.simplecityapps.shuttle.ui.widgets.WidgetManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -88,6 +89,8 @@ class AndroidSettingsEffects @Inject constructor(
     }
 
     override fun openShuttlePodcasts() = promo.onTapped(PromoSurface.Settings)
+
+    override fun sendFeedback() = openDiscord(context)
 
     private companion object {
         /** A subdirectory of the cache, named in `res/xml/file_paths.xml`. */

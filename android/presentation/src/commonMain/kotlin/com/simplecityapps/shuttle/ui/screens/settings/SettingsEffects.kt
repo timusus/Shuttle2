@@ -25,6 +25,9 @@ interface SettingsEffects {
 
     /** Opens the sibling Shuttle Podcasts app's store page; only Android's Settings has the row. */
     fun openShuttlePodcasts() = Unit
+
+    /** Opens the Shuttle Discord invite; only Android's About has the row. */
+    fun sendFeedback() = Unit
 }
 
 enum class ShareDebugLogsResult { Shared, Empty }

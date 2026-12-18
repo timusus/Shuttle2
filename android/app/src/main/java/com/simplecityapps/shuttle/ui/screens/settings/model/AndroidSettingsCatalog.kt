@@ -413,6 +413,12 @@ object AndroidSettingsCatalog : SettingsCatalog {
             SettingsGroup(
                 title = null,
                 items = listOf(
+                    SettingItem.Action(
+                        action = SettingsAction.SendFeedback,
+                        title = SettingsString.PREF_SEND_FEEDBACK_TITLE,
+                        summary = SettingsString.PREF_SEND_FEEDBACK_SUMMARY,
+                        key = "pref_send_feedback"
+                    ),
                     SettingItem.Navigate(
                         target = SettingsLink.WhatsNew,
                         title = SettingsString.PREF_VIEW_CHANGELOG_TITLE,

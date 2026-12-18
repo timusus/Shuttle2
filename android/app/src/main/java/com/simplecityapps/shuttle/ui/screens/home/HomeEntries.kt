@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 
 private const val DISCORD_INVITE = "https://discord.gg/YkhSuHJ"
 
-private fun openDiscord(context: Context) {
+internal fun openDiscord(context: Context) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, DISCORD_INVITE.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {

@@ -109,6 +109,15 @@ class SettingsEventsTest {
     }
 
     @Test
+    fun `About leads with a Send feedback action`() {
+        val first = rows(SettingsDestination.About).first()
+
+        (first as Row.Action).item.action shouldBe SettingsAction.SendFeedback
+        onActionEvent(null, ActionEvent.Tap(first.item)).event()?.let(callbacks::onEvent)
+        actions shouldBe listOf(SettingsAction.SendFeedback)
+    }
+
+    @Test
     fun `a confirmed action runs only on Confirm`() {
         val clear = rows(SettingsDestination.Library).filterIsInstance<Row.Action>().first { it.item.action == SettingsAction.ClearArtworkCache }
 

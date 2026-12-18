@@ -190,6 +190,8 @@ class SettingsViewModel @Inject constructor(
             }
 
             SettingsAction.OpenShuttlePodcasts -> effects.openShuttlePodcasts()
+
+            SettingsAction.SendFeedback -> effects.sendFeedback()
         }
     }
 

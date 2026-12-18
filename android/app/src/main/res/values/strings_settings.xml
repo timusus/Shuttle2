@@ -77,9 +77,9 @@
     <!-- Settings: Description for the option to restore a library backup from a file -->
     <string name="pref_backup_import_summary">Merge a backup into your library and replace your settings with the ones it holds</string>
     <!-- Settings: Title for the option to view the list of excluded (blacklisted) songs -->
-    <string name="pref_exclude_title">Excluded</string>
+    <string name="pref_exclude_title">Excluded songs</string>
     <!-- Settings: Description for the option to view the list of excluded (blacklisted) songs -->
-    <string name="pref_exclude_summary">View/Edit excluded</string>
+    <string name="pref_exclude_summary">Songs hidden from your library</string>
     <!-- Settings: Title for the option that opens the list of albums downloaded for offline playback -->
     <string name="pref_downloads_title">Downloads</string>
     <!-- Settings: Description for the option that opens the list of downloaded albums -->
@@ -147,6 +147,8 @@
     <string name="pref_analytics_subtitle">Anonymous statistics about how the app is used, which help decide what to improve</string>
     <!-- Settings: Title for the option to view open source licenses -->
     <string name="pref_view_licenses_title">View licenses</string>
+    <string name="pref_send_feedback_title">Send feedback</string>
+    <string name="pref_send_feedback_summary">Tell us what you think on Discord</string>
     <!-- Settings: Title for the option to enable debug logging (log file will be stored on disk) -->
     <string name="pref_file_logging_title">Debug logging</string>
     <!-- Settings: Description for the option to enable debug logging (log file will be stored on disk) -->
@@ -168,17 +170,17 @@
     <!-- Settings: Option to show the artist's image as the now playing artwork -->
     <string name="now_playing_artwork_entry_artist_image">Artist image</string>
     <!-- Settings: Title for the option to disable shuffle when starting a new queue -->
-    <string name="pref_disable_shuffle_on_queue_title">Keep shuffle mode</string>
+    <string name="pref_disable_shuffle_on_queue_title">Keep shuffle on</string>
     <!-- Settings: Description for the option to disable shuffle when starting a new queue -->
-    <string name="pref_disable_shuffle_on_queue_subtitle">When a new queue is selected, shuffle mode won\'t be disabled</string>
+    <string name="pref_disable_shuffle_on_queue_subtitle">Stay in shuffle when you play something new</string>
     <!-- Settings: Title for the option to send audio to USB DACs without resampling or mixing (Android 14+) -->
     <string name="pref_bit_perfect_usb_title">USB DAC direct output</string>
     <!-- Settings: Description for the USB DAC direct output option -->
-    <string name="pref_bit_perfect_usb_subtitle">Send songs to a USB DAC at their own sample rate, as 16-bit audio, without resampling or mixing in other sounds. The equaliser and ReplayGain are skipped, and your phone\'s volume and audio effects no longer apply, so set the volume on the DAC</string>
+    <string name="pref_bit_perfect_usb_subtitle">Send audio to a USB DAC unchanged. The equaliser, ReplayGain and phone volume do not apply, so set the volume on the DAC</string>
     <!-- Settings: Title for the option to look up lyrics online for songs that have none -->
     <string name="pref_fetch_lyrics_online_title">Fetch lyrics online</string>
     <!-- Settings: Description for the fetch lyrics online option -->
-    <string name="pref_fetch_lyrics_online_subtitle">Look up lyrics for songs without any on LRCLIB. This sends the song\'s artist, title, album and length to lrclib.net</string>
+    <string name="pref_fetch_lyrics_online_subtitle">Look up missing lyrics on LRCLIB. This sends the song\'s artist, title, album and length to lrclib.net</string>
     <!-- Settings title for the day/night theme option -->
     <string name="theme_entry_day_night">Follow system</string>
     <!-- Settings title for the light theme option -->
