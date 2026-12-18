@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.ui.screens.settings.model.SettingItem
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsLink
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsScreen
+import com.simplecityapps.shuttle.ui.screens.sources.SourcesUiState
 import com.simplecityapps.shuttle.ui.text.StringKey
 import kotlin.math.roundToInt
 import kotlin.time.Instant
@@ -45,7 +46,13 @@ data class SettingsRootViewState(val pro: ProSummary, val rows: List<Row>) {
     }
 }
 
-fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState, serverCount: Int = 0): SettingsRootViewState = SettingsRootViewState(
+fun SourcesUiState.serverCountOrNull(): Int? = if (loaded) servers.count { it.connected } else null
+
+/** Streaming, download and playback-report settings are about servers, so Sources shows none until the first one; null [serverCount] is not loaded yet. */
+fun SettingsScreen.forServerCount(serverCount: Int?): SettingsScreen = if (destination == SettingsDestination.Sources && (serverCount ?: 0) == 0) copy(groups = emptyList()) else this
+
+/** [serverCount] is null until the Sources load, when the Sources row shows no summary rather than a wrong one. */
+fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState, serverCount: Int? = 0): SettingsRootViewState = SettingsRootViewState(
     pro = when (pro) {
         SettingsProState.Neutral -> SettingsRootViewState.ProSummary.Checking
         SettingsProState.Owned -> SettingsRootViewState.ProSummary.Owned
@@ -59,7 +66,7 @@ fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState, serve
                 SettingsDestination.Appearance -> optionLabel(destination, uiState) { it.setting.key == AppearanceSettings.Theme.key }
                     ?.let { SettingsRootViewState.Summary.Option(it) }
 
-                SettingsDestination.Sources -> SettingsRootViewState.Summary.Sources(serverCount)
+                SettingsDestination.Sources -> serverCount?.let { SettingsRootViewState.Summary.Sources(it) }
 
                 SettingsDestination.Library -> optionLabel(destination, uiState) { it.showsLastScan }
                     ?.let { SettingsRootViewState.Summary.Rescan(it) }

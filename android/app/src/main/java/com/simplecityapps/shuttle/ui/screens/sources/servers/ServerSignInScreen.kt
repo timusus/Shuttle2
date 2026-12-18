@@ -157,7 +157,7 @@ private fun SignInFields(
         val addressMissing = ServerSignInField.Address in form.missing
         var addressBlurred by rememberSaveable { mutableStateOf(false) }
         var addressFocused by remember { mutableStateOf(false) }
-        val addressInvalid = addressBlurred && !addressMissing && form.address.isNotBlank() && !form.address.trim().hasHttpScheme()
+        val addressInvalid = addressBlurred && !addressMissing && form.address.isNotBlank() && !isValidServerAddress(form.address)
         OutlinedTextField(
             value = form.address,
             onValueChange = actions.onAddressChange,
@@ -237,8 +237,6 @@ private fun SwitchRow(
         Switch(checked = checked, onCheckedChange = null)
     }
 }
-
-private fun String.hasHttpScheme() = startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
 
 /** Custom headers for a reverse proxy in front of the server, behind a More options button as most servers need none. */
 @Composable

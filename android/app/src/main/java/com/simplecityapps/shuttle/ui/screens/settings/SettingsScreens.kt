@@ -110,7 +110,7 @@ fun SettingsRootScreen(
     onOpenPro: () -> Unit,
     modifier: Modifier = Modifier,
     selected: SettingsDestination? = null,
-    serverCount: Int = 0
+    serverCount: Int? = 0
 ) {
     val viewState = settingsRootViewState(uiState, pro, serverCount)
     val callbacks = SettingsCallbacks(onNavigateUp = onNavigateUp, onOpenPro = onOpenPro, onOpenDestination = onOpenDestination)

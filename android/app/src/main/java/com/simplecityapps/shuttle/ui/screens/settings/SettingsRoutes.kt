@@ -127,7 +127,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(navigator: AppNavigator) {
         val pro by proViewModel.proState.collectAsStateWithLifecycle()
         val sourcesViewModel: SourcesViewModel = metroViewModel()
         val sources by sourcesViewModel.uiState.collectAsStateWithLifecycle()
-        SettingsList(navigator, uiState, pro, serverCount = sources.servers.count { it.connected })
+        SettingsList(navigator, uiState, pro, serverCount = sources.serverCountOrNull())
     }
     entry<SettingsDestinationRoute>(metadata = SettingsDetailPane) { route ->
         SettingsDestinationEntry(route.destination, onNavigateUp = { navigateUp() }, onOpenLink = openLink, onOpenThisDevice = openThisDevice, onOpenServer = openServer)
@@ -176,7 +176,7 @@ internal fun SettingsList(
     navigator: AppNavigator,
     uiState: SettingsUiState,
     pro: SettingsProState,
-    serverCount: Int = 0
+    serverCount: Int? = 0
 ) {
     SettingsRootScreen(
         uiState = uiState,
@@ -201,7 +201,6 @@ private fun SettingsDestinationEntry(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sourcesViewModel: SourcesViewModel = metroViewModel()
     val sources by sourcesViewModel.uiState.collectAsStateWithLifecycle()
-    val hasServer = sources.servers.any { it.connected }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -221,8 +220,7 @@ private fun SettingsDestinationEntry(
     SettingsDestinationScreen(
         screen = AndroidSettingsCatalog.screen(destination)
             .let { if (uiState.lastFmConfigured) it else it.withoutScrobbling() }
-            // Streaming, download and playback-report settings are about servers, so they wait for the first one.
-            .let { if (destination == SettingsDestination.Sources && !hasServer) it.copy(groups = emptyList()) else it },
+            .forServerCount(sources.serverCountOrNull()),
         uiState = uiState,
         onNavigateUp = onNavigateUp,
         onSwitchChange = viewModel::onSwitchChange,

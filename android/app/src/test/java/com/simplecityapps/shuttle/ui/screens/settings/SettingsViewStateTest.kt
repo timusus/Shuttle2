@@ -30,7 +30,7 @@ class SettingsViewStateTest {
     private fun summaryOf(
         destination: SettingsDestination,
         uiState: SettingsUiState = SettingsUiState(),
-        serverCount: Int = 0
+        serverCount: Int? = 0
     ) = settingsRootViewState(uiState, SettingsProState.Upsell, serverCount).rows.first { it.destination == destination }.summary
 
     private fun navigateTargets(destination: SettingsDestination) = destination(destination).rows()
@@ -94,6 +94,22 @@ class SettingsViewStateTest {
     fun `the root sums Sources up by how many servers are connected`() {
         summaryOf(SettingsDestination.Sources) shouldBe SettingsRootViewState.Summary.Sources(0)
         summaryOf(SettingsDestination.Sources, serverCount = 2) shouldBe SettingsRootViewState.Summary.Sources(2)
+    }
+
+    @Test
+    fun `the root shows no Sources summary until the servers are known`() {
+        summaryOf(SettingsDestination.Sources, serverCount = null) shouldBe SettingsRootViewState.Summary.None
+    }
+
+    @Test
+    fun `Sources settings wait for the first server - and for the count to load`() {
+        val sources = AndroidSettingsCatalog.screen(SettingsDestination.Sources)
+        sources.groups.isNotEmpty() shouldBe true
+        sources.forServerCount(null).groups shouldBe emptyList()
+        sources.forServerCount(0).groups shouldBe emptyList()
+        sources.forServerCount(1) shouldBe sources
+        val other = AndroidSettingsCatalog.screen(SettingsDestination.Appearance)
+        other.forServerCount(0) shouldBe other
     }
 
     @Test

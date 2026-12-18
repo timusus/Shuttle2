@@ -57,6 +57,8 @@ data class SourcesUiState(
     /** Files that crashed a tag read, left unread until a retry. */
     val deviceSkippedFiles: Int = 0,
     val servers: List<ServerSource> = ServerTypes.map { ServerSource(it, connected = false) },
+    /** False until the enabled sources have been read: [servers] is all disconnected before then. */
+    val loaded: Boolean = false,
     /** When any import last finished, if one ever has: iOS's scan row shows it. */
     val lastImport: Instant? = null,
 )
@@ -107,6 +109,7 @@ class SourcesViewModel @Inject constructor(
                 servers = ServerTypes.map { type ->
                     ServerSource(type, connected = type in types, status = sourceStatus(imports.byProvider[type], imports.reachability[type]), songs = imports.songCounts?.let { it[type] ?: 0 }, updated = imports.updated[type], listingShortfall = imports.shortfalls[type] ?: 0, account = if (type in types) readServerAccount(type) else null)
                 },
+                loaded = true,
                 lastImport = lastImport,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SourcesUiState())

@@ -54,4 +54,15 @@ class ServerAddressTest {
     fun `a space inside is no address`() {
         serverAddress("http://my server") shouldBe null
     }
+
+    @Test
+    fun `a host with or without a scheme is valid - a bare scheme or a broken address isn't`() {
+        isValidServerAddress("music.example.com") shouldBe true
+        isValidServerAddress("192.168.1.10:8096") shouldBe true
+        isValidServerAddress("https://music.example.com/jellyfin") shouldBe true
+        isValidServerAddress("http://") shouldBe false
+        isValidServerAddress("https:///") shouldBe false
+        isValidServerAddress("[fe80::1") shouldBe false
+        isValidServerAddress("my server") shouldBe false
+    }
 }

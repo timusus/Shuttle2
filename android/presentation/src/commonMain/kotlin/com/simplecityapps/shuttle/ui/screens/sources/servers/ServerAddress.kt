@@ -30,6 +30,9 @@ fun serverAddress(typed: String): String? {
     return hostAndPort?.let { "$scheme://$it$path" }
 }
 
+/** Whether [typed] names a host the sign-in can connect to: a missing scheme is fine, a bare scheme isn't. */
+fun isValidServerAddress(typed: String): Boolean = serverAddress(typed) != null
+
 /**
  * Whether two server addresses name the same server: the host compared case-insensitively, then the port and path.
  * The scheme (`http` → `https`), a default port and trailing slashes don't count.

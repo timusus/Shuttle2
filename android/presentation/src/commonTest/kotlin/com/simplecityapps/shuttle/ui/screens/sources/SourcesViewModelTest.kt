@@ -91,6 +91,12 @@ class SourcesViewModelTest {
     }
 
     @Test
+    fun `the servers are unloaded until the sources report - then loaded`() = runTest {
+        SourcesUiState().loaded shouldBe false
+        viewModel(FakeMediaSources(MediaProviderType.Plex)).uiState.value.loaded shouldBe true
+    }
+
+    @Test
     fun `the Android provider is flagged - since folder choices don't apply to it`() = runTest {
         viewModel(FakeMediaSources(MediaProviderType.MediaStore)).uiState.value.usesAndroidProvider shouldBe true
     }
