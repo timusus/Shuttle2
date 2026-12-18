@@ -54,7 +54,15 @@ trap 'rm -rf "$tmp"' EXIT
 chmod 700 "$tmp"
 
 # Fail on the first missing secret, before any build starts.
-get() { secret get shuttle2 "$1"; }
+get() {
+  local value
+  value=$(secret get shuttle2 "$1") || return 1
+  if [[ -z "$value" ]]; then
+    echo "release-android: Keychain entry $1 is empty" >&2
+    return 1
+  fi
+  printf '%s' "$value"
+}
 
 secret get shuttle2 KEYSTORE_FILE --file "$tmp/keystore.ks"
 KEYSTORE_PATH="$tmp/keystore.ks"
@@ -79,6 +87,7 @@ fi
 
 # --no-daemon: the secrets must not outlive this run in a daemon's environment.
 gradle_args=(--no-daemon -PversionCode="$version_code" -PversionName="$version_name")
+((dry_run)) || gradle_args+=(-Ps2.requireSentryUpload=true)
 
 # A build lease, not remote-gradle: the keystore, API keys and Play credentials must stay on this Mac.
 lease=()

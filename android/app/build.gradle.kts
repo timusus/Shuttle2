@@ -39,9 +39,10 @@ android {
         // Crash reporting (Sentry) and product analytics (PostHog). Never committed: each comes from local.properties
         // or a Gradle property (local builds), else an environment variable (CI secrets). Blank, the SDK is never
         // started, so local builds and tests send nothing.
-        buildConfigField("String", "SENTRY_DSN", "\"${secret("sentry.dsn", "SENTRY_DSN").orEmpty()}\"")
-        buildConfigField("String", "POSTHOG_API_KEY", "\"${secret("posthog.api.key", "POSTHOG_API_KEY").orEmpty()}\"")
-        buildConfigField("String", "POSTHOG_HOST", "\"${secret("posthog.host", "POSTHOG_HOST") ?: "https://eu.i.posthog.com"}\"")
+        // A release build (CONFIGURATION=Release) fails when one is blank rather than shipping with telemetry off.
+        buildConfigField("String", "SENTRY_DSN", "\"${telemetrySecret("sentry.dsn", "SENTRY_DSN").orEmpty()}\"")
+        buildConfigField("String", "POSTHOG_API_KEY", "\"${telemetrySecret("posthog.api.key", "POSTHOG_API_KEY").orEmpty()}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${telemetrySecret("posthog.host", "POSTHOG_HOST") ?: "https://eu.i.posthog.com"}\"")
 
         // Last.fm scrobbling (#503): the key and secret ship in the APK (owner decision, 2026-09-27).
         buildConfigField("String", "LASTFM_API_KEY", "\"${secret("LASTFM_API_KEY", "LASTFM_API_KEY").orEmpty()}\"")
@@ -318,6 +319,10 @@ aboutLibraries {
 // Uploads the R8 mapping so release stack traces read, but only when CI provides the auth token
 sentry {
     val token = System.getenv("SENTRY_AUTH_TOKEN")
+    // release-android passes this on a real run, so a blank token cannot silently skip the mapping upload.
+    if (providers.gradleProperty("s2.requireSentryUpload").orNull.toBoolean() && token.isNullOrBlank()) {
+        throw GradleException("SENTRY_AUTH_TOKEN is blank but s2.requireSentryUpload is set; the R8 mapping would not upload")
+    }
     includeProguardMapping = !token.isNullOrEmpty()
     autoUploadProguardMapping = !token.isNullOrEmpty()
     org = "shuttle2"
@@ -351,6 +356,15 @@ fun secret(name: String, envName: String): String? {
         localProperties.getProperty(name) ?: providers.gradleProperty(name).orNull ?: System.getenv(envName)
     }
     return value?.takeIf { it.isNotBlank() }
+}
+
+/** [secret], but a Release build (CONFIGURATION=Release, not merely CI, which tests also set) must have a value. */
+fun telemetrySecret(name: String, envName: String): String? {
+    val value = secret(name, envName)
+    if (value == null && System.getenv("CONFIGURATION") == "Release") {
+        throw GradleException("$envName is blank or unset; a release build would ship with it missing")
+    }
+    return value
 }
 
 /**
