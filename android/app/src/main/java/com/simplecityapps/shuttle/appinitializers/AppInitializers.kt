@@ -15,10 +15,11 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.MapKey
 import dev.zacsweers.metro.Provider
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @MapKey
 annotation class InitializerKey(val value: KClass<out AppInitializer>)
@@ -32,9 +33,9 @@ enum class StartupPhase {
     ProcessStart,
 
     /**
-     * Built off main, as building it reads disk or the secure store, then run on main. Every start, headless included.
-     * Nothing here may resolve a provider that waits on main (DownloadManager does, so Downloads is [ProcessStart]):
-     * main resolving the same singleton meanwhile would deadlock on its lock. No test can see the provider graph.
+     * Built off main once [ProcessStart] has run, as building it reads disk or the secure store, then run on main.
+     * Every start, headless included. Its graph must reach no provider that waits on main and no main-thread-only
+     * object (Media3, Cast, MediaSession, DownloadManager); no test can see the provider graph.
      */
     BuiltOffMain,
 
@@ -43,12 +44,9 @@ enum class StartupPhase {
 }
 
 fun startupPhase(type: KClass<out AppInitializer>): StartupPhase = when (type) {
-    ScrobblingInitializer::class,
-    PlaybackReportingInitializer::class,
     FavouriteSyncInitializer::class -> StartupPhase.BuiltOffMain
 
     SearchIndexInitializer::class,
-    EntitlementInitializer::class,
     LibraryScanInitializer::class,
     PodcastsPromoInitializer::class -> StartupPhase.FirstForeground
 
@@ -68,14 +66,20 @@ constructor(
         application: Application,
         processLifecycle: Lifecycle = ProcessLifecycleOwner.get().lifecycle
     ) {
+        val processStartRun = CompletableDeferred<Unit>()
         // Launched first so the Keystore work overlaps the main thread's own startup.
         appCoroutineScope.launch(ioDispatcher) {
             encryptedPreferences.warmUp()
-            val built = build(StartupPhase.BuiltOffMain)
-            withContext(mainDispatcher) { run(built, application) }
+            // Every main-thread singleton is built by now, so building here never holds a lock main is waiting on.
+            processStartRun.await()
+            val built = runCatching { build(StartupPhase.BuiltOffMain) }
+            // A plain post, not withContext: a failure crashes on main as at process start instead of reaching the
+            // app scope's handler, which would swallow it.
+            mainDispatcher.asExecutor().execute { run(built.getOrThrow(), application) }
         }
 
         run(build(StartupPhase.ProcessStart), application)
+        processStartRun.complete(Unit)
 
         processLifecycle.addObserver(
             object : DefaultLifecycleObserver {

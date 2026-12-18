@@ -5,7 +5,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.simplecityapps.shuttle.InstallDefaults
-import com.simplecityapps.shuttle.persistence.EncryptedPreferences
 import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
@@ -16,15 +15,19 @@ import com.simplecityapps.shuttle.telemetry.AnalyticsStartup
 import com.simplecityapps.shuttle.ui.screens.welcome.WelcomeSettings
 import com.simplecityapps.testing.MainDispatcherRule
 import dev.zacsweers.metro.Provider
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,40 +40,40 @@ class AppInitializersTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val application: Application = RuntimeEnvironment.getApplication()
+    private val scheduler get() = mainDispatcherRule.testDispatcher.scheduler
     private val ioDispatcher = StandardTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)
+
+    // Queued like the real main looper, so work posted to main runs outside the posting coroutine.
+    private val mainDispatcher = StandardTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)
     private val built = mutableListOf<String>()
     private val started = mutableListOf<String>()
+    private val events = mutableListOf<String>()
 
     private val processOwner = object : LifecycleOwner {
         val registry: LifecycleRegistry by lazy { LifecycleRegistry.createUnsafe(this) }
         override val lifecycle: Lifecycle get() = registry
     }
 
-    private val initializers = AppInitializers(
-        initializers = listOf(
-            TelemetryInitializer::class,
-            PlaybackInitializer::class,
-            ScrobblingInitializer::class,
-            SearchIndexInitializer::class,
-            EntitlementInitializer::class
-        ).associateWith(::recording),
-        // The Keystore edge: opening the real file needs an AndroidKeyStore Robolectric doesn't have
-        encryptedPreferences = mockk(relaxed = true),
-        appCoroutineScope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
-        ioDispatcher = ioDispatcher,
-        mainDispatcher = mainDispatcherRule.testDispatcher
+    private val initializerTypes = listOf(
+        TelemetryInitializer::class,
+        PlaybackInitializer::class,
+        FavouriteSyncInitializer::class,
+        SearchIndexInitializer::class,
+        LibraryScanInitializer::class
     )
+
+    private val initializers = appInitializers(initializerTypes.associateWith(::recording))
 
     @Test
     fun `a headless start runs the process-start and off-main initializers but not the foreground ones`() {
         processOwner.registry.currentState = Lifecycle.State.CREATED
 
         initializers.init(application, processOwner.lifecycle)
-        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+        scheduler.advanceUntilIdle()
 
-        started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer", "ScrobblingInitializer")
+        started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer", "FavouriteSyncInitializer")
         built shouldNotContain "SearchIndexInitializer"
-        built shouldNotContain "EntitlementInitializer"
+        built shouldNotContain "LibraryScanInitializer"
     }
 
     @Test
@@ -81,9 +84,57 @@ class AppInitializersTest {
 
         started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer")
 
-        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+        scheduler.advanceUntilIdle()
 
-        started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer", "ScrobblingInitializer")
+        started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer", "FavouriteSyncInitializer")
+    }
+
+    @Test
+    fun `off-main initializers are not built until the process-start ones have run`() {
+        processOwner.registry.currentState = Lifecycle.State.CREATED
+        // IO free at once, so it would race main to the shared singletons if nothing held it back.
+        val eagerIo = UnconfinedTestDispatcher(scheduler)
+
+        appInitializers(initializerTypes.associateWith(::recording), io = eagerIo).init(application, processOwner.lifecycle)
+        scheduler.advanceUntilIdle()
+
+        events shouldContainExactly listOf(
+            "build TelemetryInitializer",
+            "build PlaybackInitializer",
+            "init TelemetryInitializer",
+            "init PlaybackInitializer",
+            "build FavouriteSyncInitializer",
+            "init FavouriteSyncInitializer"
+        )
+    }
+
+    @Test
+    fun `an off-main initializer that fails to build crashes on main`() {
+        processOwner.registry.currentState = Lifecycle.State.CREATED
+        val failing = mapOf(
+            PlaybackInitializer::class to recording(PlaybackInitializer::class),
+            FavouriteSyncInitializer::class to Provider<AppInitializer> { error("build failed") }
+        )
+
+        appInitializers(failing).init(application, processOwner.lifecycle)
+
+        shouldThrow<IllegalStateException> { scheduler.advanceUntilIdle() }.message shouldBe "build failed"
+    }
+
+    @Test
+    fun `an off-main initializer that fails to run crashes on main`() {
+        processOwner.registry.currentState = Lifecycle.State.CREATED
+        val failing = mapOf<KClass<out AppInitializer>, Provider<AppInitializer>>(
+            FavouriteSyncInitializer::class to Provider {
+                object : AppInitializer {
+                    override fun init(application: Application): Unit = error("init failed")
+                }
+            }
+        )
+
+        appInitializers(failing).init(application, processOwner.lifecycle)
+
+        shouldThrow<IllegalStateException> { scheduler.advanceUntilIdle() }.message shouldBe "init failed"
     }
 
     @Test
@@ -108,15 +159,11 @@ class AppInitializersTest {
             InstallDefaults(preferenceManager, privacySettings, consentSettings, WelcomeSettings(SettingsStore(store)))
         )
 
-        AppInitializers(
-            initializers = mapOf(
+        appInitializers(
+            mapOf(
                 TelemetryInitializer::class to Provider<AppInitializer> { telemetry },
                 InstallDefaultsInitializer::class to Provider<AppInitializer> { installDefaults }
-            ),
-            encryptedPreferences = mockk(relaxed = true),
-            appCoroutineScope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
-            ioDispatcher = ioDispatcher,
-            mainDispatcher = mainDispatcherRule.testDispatcher
+            )
         ).init(application, processOwner.lifecycle.also { processOwner.registry.currentState = Lifecycle.State.CREATED })
 
         analyticsAtStart shouldBe false
@@ -126,34 +173,36 @@ class AppInitializersTest {
     fun `the first foreground runs the foreground initializers once`() {
         processOwner.registry.currentState = Lifecycle.State.CREATED
         initializers.init(application, processOwner.lifecycle)
-        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+        scheduler.advanceUntilIdle()
 
         processOwner.registry.currentState = Lifecycle.State.STARTED
         processOwner.registry.currentState = Lifecycle.State.CREATED
         processOwner.registry.currentState = Lifecycle.State.STARTED
 
-        started.filter { it == "SearchIndexInitializer" || it == "EntitlementInitializer" }.size shouldBe 2
-        started.takeLast(2).toSet() shouldBe setOf("SearchIndexInitializer", "EntitlementInitializer")
+        started.filter { it == "SearchIndexInitializer" || it == "LibraryScanInitializer" }.size shouldBe 2
+        started.takeLast(2).toSet() shouldBe setOf("SearchIndexInitializer", "LibraryScanInitializer")
     }
 
     @Test
     fun `only UI work waits for the first foreground`() {
         val foreground = listOf(
             SearchIndexInitializer::class,
-            EntitlementInitializer::class,
             LibraryScanInitializer::class,
             PodcastsPromoInitializer::class
         )
         val offMain = listOf(
-            ScrobblingInitializer::class,
-            PlaybackReportingInitializer::class,
             FavouriteSyncInitializer::class
         )
+        // Scrobbling and PlaybackReporting reach the player, which must be built on main; Entitlement connects billing,
+        // which a headless start needs to decide server access.
         val processStart = listOf(
             TelemetryInitializer::class,
             InstallDefaultsInitializer::class,
             TimberInitializer::class,
             PlaybackInitializer::class,
+            ScrobblingInitializer::class,
+            PlaybackReportingInitializer::class,
+            EntitlementInitializer::class,
             MediaProviderInitializer::class,
             DownloadsInitializer::class,
             WidgetInitializer::class,
@@ -166,13 +215,28 @@ class AppInitializersTest {
         processStart.map(::startupPhase).toSet() shouldBe setOf(StartupPhase.ProcessStart)
     }
 
+    private fun appInitializers(
+        providers: Map<KClass<out AppInitializer>, Provider<AppInitializer>>,
+        io: CoroutineDispatcher = ioDispatcher
+    ) = AppInitializers(
+        initializers = providers,
+        // The Keystore edge: opening the real file needs an AndroidKeyStore Robolectric doesn't have
+        encryptedPreferences = mockk(relaxed = true),
+        // Swallows like the app scope's handler, so a failure only surfaces if it is rethrown on main.
+        appCoroutineScope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher + CoroutineExceptionHandler { _, _ -> }),
+        ioDispatcher = io,
+        mainDispatcher = mainDispatcher
+    )
+
     private fun recording(type: KClass<out AppInitializer>): Provider<AppInitializer> {
         val name = type.simpleName!!
         return Provider {
             built += name
+            events += "build $name"
             object : AppInitializer {
                 override fun init(application: Application) {
                     started += name
+                    events += "init $name"
                 }
             }
         }
