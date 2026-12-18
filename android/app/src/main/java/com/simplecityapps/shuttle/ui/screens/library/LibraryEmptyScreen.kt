@@ -153,8 +153,8 @@ private fun LibraryEmptyContent(
         state.access == MusicAccess.Granted || state.hasServer -> EmptyState(
             title = stringResource(R.string.sources_no_music_title),
             message = stringResource(if (onAddFolder != null) R.string.sources_no_music_message else R.string.sources_no_music_scan_message),
-            action = if (onAddFolder != null) StateAction(stringResource(R.string.sources_add_folder), onAddFolder) else StateAction(stringResource(R.string.sources_scan_again), onScan),
-            secondaryAction = connectServer,
+            action = if (onAddFolder != null) StateAction(stringResource(R.string.sources_empty_add_folder), onAddFolder) else StateAction(stringResource(R.string.sources_scan_again), onScan),
+            secondaryAction = StateAction(stringResource(R.string.sources_empty_add_server), onConnectServer),
             modifier = modifier.testTag("library-no-music"),
         )
 

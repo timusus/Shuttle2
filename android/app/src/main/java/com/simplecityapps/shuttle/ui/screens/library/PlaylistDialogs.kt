@@ -29,7 +29,7 @@ sealed interface PlaylistDialog {
 fun playlistManageActions(resources: Resources, playlist: Playlist, onShow: (PlaylistDialog) -> Unit): List<S2Action> = listOf(
     S2Action(resources.getString(R.string.menu_title_rename), { onShow(PlaylistDialog.Rename(playlist)) }, Icons.Rounded.Edit),
     S2Action(resources.getString(R.string.menu_title_clear), { onShow(PlaylistDialog.Clear(playlist)) }, Icons.Rounded.ClearAll),
-    S2Action(resources.getString(R.string.menu_title_delete), { onShow(PlaylistDialog.Delete(playlist)) }, Icons.Rounded.Delete, destructive = true),
+    S2Action(resources.getString(R.string.menu_title_delete_playlist), { onShow(PlaylistDialog.Delete(playlist)) }, Icons.Rounded.Delete, destructive = true),
 )
 
 @Composable

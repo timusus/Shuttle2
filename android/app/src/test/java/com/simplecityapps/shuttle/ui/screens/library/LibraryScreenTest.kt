@@ -695,9 +695,10 @@ class LibraryScreenTest {
     fun `an empty library offers to add a folder and has no overflow`() {
         robot.setEmptyLibrary(LibraryAvailability.Empty(MusicAccess.Granted))
 
-        robot.assertTextDisplayed("Add folder")
+        robot.assertTextDisplayed("Add a music folder or a server to see your music here.")
+        robot.assertTextDisplayed("Add a server")
         robot.overflowShown() shouldBe false
-        robot.clickText("Add folder")
+        robot.clickText("Add a folder")
 
         robot.addFolderClicked shouldBe true
     }

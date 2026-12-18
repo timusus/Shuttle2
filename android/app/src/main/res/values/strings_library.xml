@@ -119,6 +119,8 @@
     <string name="playlist_detail_reorder_hint">Sorted by <xliff:g example="Song name" id="sort">%1$s</xliff:g>. Choose Custom to reorder.</string>
     <!-- Selection toolbar / playlist actions: remove the selected songs from this playlist (the files are kept) -->
     <string name="playlist_detail_remove">Remove from playlist</string>
+    <!-- Hint on a playlist with no songs, saying how to add some -->
+    <string name="playlist_detail_empty_hint">Tap the three dots on a song, then Add to playlist.</string>
     <!-- Artist detail section over the artist's albums -->
     <string name="artist_detail_albums">Albums</string>
     <!-- Artist detail section over the artist's songs -->

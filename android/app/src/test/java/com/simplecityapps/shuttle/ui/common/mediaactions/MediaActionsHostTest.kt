@@ -138,7 +138,7 @@ class MediaActionsHostTest {
     @Test
     fun `confirming a Delete sends it again, confirmed`() {
         setContent(target(onlyTypes = setOf(MediaActionType.Delete)))
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete from device").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("'Phase Garden' will be permanently deleted").assertIsDisplayed()
 
@@ -153,7 +153,7 @@ class MediaActionsHostTest {
     @Test
     fun `cancelling a Delete confirmation sends nothing more`() {
         setContent(target(onlyTypes = setOf(MediaActionType.Delete)))
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete from device").performClick()
         rule.waitForIdle()
 
         rule.onNodeWithText("Cancel").performClick()

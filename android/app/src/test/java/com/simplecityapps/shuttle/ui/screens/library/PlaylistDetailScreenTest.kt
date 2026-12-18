@@ -29,6 +29,13 @@ class PlaylistDetailScreenTest {
     }
 
     @Test
+    fun `a playlist with no songs says how to add some`() {
+        robot.setPlaylist(readyPlaylistDetail(songs = emptyList()))
+
+        robot.assertTextDisplayed("Tap the three dots on a song, then Add to playlist.")
+    }
+
+    @Test
     fun `in its custom order each row has a drag handle and there is no sort hint`() {
         robot.setPlaylist(readyPlaylistDetail())
 

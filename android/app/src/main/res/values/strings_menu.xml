@@ -19,10 +19,12 @@
     <string name="menu_title_favorite">Favourite</string>
     <!-- Menu option to show the 'song info' dialog -->
     <string name="menu_title_song_info">Song info</string>
-    <!-- Menu option to delete the selected artist/album/song -->
-    <string name="menu_title_delete">Delete</string>
+    <!-- Menu option to delete the selected songs' files from this device -->
+    <string name="menu_title_delete">Delete from device</string>
+    <!-- Menu option to delete a playlist -->
+    <string name="menu_title_delete_playlist">Delete playlist</string>
     <!-- Menu option to add an artist/album/song to the list of excluded (blacklisted) songs-->
-    <string name="menu_title_exclude">Exclude</string>
+    <string name="menu_title_exclude">Hide from library</string>
     <!-- Menu option to open the sorting submenu -->
     <string name="menu_title_sort_by">Sort by</string>
     <!-- Menu option to sort by album name -->

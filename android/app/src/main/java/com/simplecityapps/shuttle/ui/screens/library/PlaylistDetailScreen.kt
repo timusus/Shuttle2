@@ -174,6 +174,16 @@ fun PlaylistDetailScreen(
                     )
                 }
             }
+            if (playlist != null && uiState.songs.isEmpty()) {
+                item(key = "playlist-empty", contentType = "empty") {
+                    S2Text(
+                        text = stringResource(R.string.playlist_detail_empty_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = S2Spacing.large, vertical = S2Spacing.large).testTag("playlist-detail-empty"),
+                    )
+                }
+            }
             if (grouped) {
                 // Album sections show plain song rows: drag and multi-selection belong to the flat list
                 songSectionRows(

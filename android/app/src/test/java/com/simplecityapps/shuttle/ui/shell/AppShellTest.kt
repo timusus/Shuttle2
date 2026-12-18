@@ -887,7 +887,7 @@ class AppShellTest {
         robot.tapMiniPlayer()
 
         robot.tapDescription("More options")
-        robot.tapText("Exclude")
+        robot.tapText("Hide from library")
         robot.assertTextDisplayed("1 song excluded")
         robot.tapText("Undo")
         robot.actions.mediaActions.last() shouldBe include
