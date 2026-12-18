@@ -22,7 +22,7 @@ REMOTE_DIR="/sdcard/Music/store-art"
 APP_ID="com.simplecityapps.shuttle.dev"
 TRACKS_PER_ALBUM="${TRACKS_PER_ALBUM:-6}"
 # Titles that would read badly in a store listing, or run long in a list row.
-SKIP_TITLES='feat\.|featuring|fuck|shit|death|dead|kill|suicide|drug|remix|interlude|bonus'
+SKIP_TITLES='feat\.|featuring|fuck|shit|death|dead|kill|suicide|drug|remix|interlude|intro|bonus'
 
 PUSH=1
 CLEAN=0
@@ -58,6 +58,8 @@ while IFS=$'\t' read -r artist album year genre mbid; do
         [ "$picked" -lt "$TRACKS_PER_ALBUM" ] || break
         [ "${#title}" -le 30 ] || continue
         printf '%s' "$title" | grep -qiE "$SKIP_TITLES" && continue
+        # Symbol-only titles (Music of the Spheres) and bracketed interludes read as junk in a list.
+        printf '%s' "$title" | grep -qE '^[(]|^[^A-Za-z]*$' && continue
         picked=$((picked + 1))
         file="$dir/$(printf '%02d' "$pos") $(safe_name "$title").$ext"
         [ -f "$file" ] && continue
@@ -98,6 +100,8 @@ radb shell "run-as $APP_ID sh -c 'cat > shared_prefs/${APP_ID}_preferences.xml'"
 EOF
 radb shell am start -n "$APP_ID/com.simplecityapps.shuttle.ui.MainActivity" >/dev/null
 
+# A rerun replaces the library: drop the old files and their MediaStore rows (rm alone leaves rows).
+radb shell content delete --uri content://media/external/audio/media --where "\"_data LIKE '%/Music/store-art/%'\"" || true
 radb shell rm -rf "$REMOTE_DIR"
 radb push "$OUT" "$REMOTE_DIR" >/dev/null
 # scan_file per file: a volume scan leaves new rows without tags.
