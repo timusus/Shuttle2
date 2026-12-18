@@ -1,6 +1,6 @@
-Shuttle Music Player is an offline music player for the songs on your phone and the music on your own Jellyfin, Plex or Emby server. One library for all of it, with no account to create.
+Shuttle Music Player is an offline music player for the songs on your phone and a media server music player for the music on your own Jellyfin, Plex or Emby server. One library for all of it, with no account to create.
 
-Use it as an MP3 player or a FLAC player: MP3, FLAC, Opus, AAC, Ogg and more play straight from your device, offline, with gapless playback between tracks. Or sign in to your media server and stream your whole collection with its artwork and playlists. If you're looking for a Plex music player that also plays your local files, this is it.
+Use it as an MP3 player or a FLAC player: MP3, FLAC, Opus, AAC, Ogg and more play straight from your device, offline, with gapless playback between tracks. Or sign in to your media server and stream your whole collection with its artwork and playlists. If you're looking for a Plex client that also plays your local files, this is it.
 
 WHY SHUTTLE
 
@@ -12,7 +12,7 @@ WHY SHUTTLE
 
 JELLYFIN, PLEX AND EMBY
 
-Shuttle is a Jellyfin client and Plex music player for self-hosted media servers, and it works with Emby too. Add your Jellyfin or Emby server with its address and your login, or sign in to Plex with your Plex account. Browse your server's albums, artists, genres and playlists, search it, and play to your phone, your car with Android Auto, or your speakers with Chromecast.
+Shuttle is a Jellyfin client and Plex music player for self-hosted media servers, and it's an Emby music player too. Add your Jellyfin or Emby server with its address and your login, or sign in to Plex with your Plex account. Browse your server's albums, artists, genres and playlists, search it, and play to your phone, your car with Android Auto, or your speakers with Chromecast.
 
 ANDROID AUTO AND CHROMECAST
 
