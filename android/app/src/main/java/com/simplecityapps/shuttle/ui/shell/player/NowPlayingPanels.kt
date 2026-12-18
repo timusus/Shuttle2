@@ -142,7 +142,7 @@ private fun RunningSleepTimer(
             style = if (counting) MaterialTheme.typography.displayMedium else MaterialTheme.typography.titleLarge,
         )
         if (counting && player.sleepTimerPlayToEnd) {
-            Text(stringResource(R.string.sleep_timer_play_to_track_end), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            S2Text(stringResource(R.string.sleep_timer_play_to_track_end), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
@@ -189,7 +189,7 @@ private fun NewSleepTimer(
         tickLabel = { index -> if ((index + 1) % SleepLabelEvery == 0) formatMinutes((index + 1) * SleepMinutesStep) else null },
     )
     if (!dragged) {
-        Text(stringResource(R.string.player_sleep_timer_drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        S2Text(stringResource(R.string.player_sleep_timer_drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SettingsGroup(
         rows = listOf(
