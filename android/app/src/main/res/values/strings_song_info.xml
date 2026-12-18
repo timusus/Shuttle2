@@ -9,7 +9,7 @@
     <!-- Shown in the song info dialog. When a field can't be read-->
     <string name="song_info_unknown">Unknown</string>
     <!-- Shown in the song info dialog. The song 'album artist'-->
-    <string name="song_info_album_artist">Album Artist</string>
+    <string name="song_info_album_artist">Album artist</string>
     <!-- Shown in the song info dialog. The song 'artists'-->
     <string name="song_info_artists">Artists</string>
     <!-- Shown in the song info dialog. The song 'album'-->
