@@ -18,6 +18,10 @@
     <string name="queue_playing_from">Playing from %1$s</string>
     <!-- Content description of the queue header's button that saves the queue as a playlist -->
     <string name="queue_save_as_playlist">Save as playlist</string>
+    <!-- Queue header button that saves the queue as a playlist -->
+    <string name="queue_save">Save</string>
+    <!-- Queue header button that clears the queue -->
+    <string name="queue_clear">Clear</string>
     <!-- Under the queue's "Up Next" divider: how many songs follow the current one and how long they play for; %2$s is a length such as "12:30" -->
     <plurals name="queue_up_next_summary">
         <item quantity="one">%1$d song · %2$s left</item>

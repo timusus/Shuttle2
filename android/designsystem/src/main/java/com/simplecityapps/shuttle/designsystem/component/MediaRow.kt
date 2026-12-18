@@ -45,6 +45,7 @@ internal fun MediaRow(
     dragHandle: (@Composable () -> Unit)? = null,
     edgeInset: Dp = 0.dp,
     tabularMeta: Boolean = false,
+    titleMaxLines: Int = 1,
 ) {
     ListItem(
         selected = selected,
@@ -81,7 +82,7 @@ internal fun MediaRow(
     ) {
         Text(
             text = title,
-            maxLines = 1,
+            maxLines = titleMaxLines,
             overflow = TextOverflow.Ellipsis,
             color = if (titleEmphasis) MaterialTheme.colorScheme.primary else Color.Unspecified,
         )

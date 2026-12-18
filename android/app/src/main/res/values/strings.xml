@@ -11,7 +11,6 @@
     <!-- Shown in the queue, to indicate the queue of songs which will play after the current song-->
     <string name="playback_up_next">Up next</string>
     <!-- Label over the current song in the queue, apart from the songs after it -->
-    <string name="queue_now_playing">Now playing</string>
     <!-- Accessibility actions on a queue row: the alternatives to dragging it -->
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>

@@ -11,8 +11,6 @@ import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,7 +68,6 @@ import com.simplecityapps.shuttle.designsystem.component.LinkSetting
 import com.simplecityapps.shuttle.designsystem.component.S2Button
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonSize
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
-import com.simplecityapps.shuttle.designsystem.component.S2ChoiceChip
 import com.simplecityapps.shuttle.designsystem.component.S2ConnectedButtonGroup
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
@@ -290,10 +287,9 @@ internal fun PlaybackSoundPanel(
 }
 
 /**
- * The speed as chips (0.5× to 2×), with the current speed as an extra selected chip when it isn't one of them, and
+ * The speed as a connected button group (0.5× to 2×), with the current speed as an extra selected segment when it isn't one of them, and
  * Custom… to reveal a ruler of tenths for anything in between.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpeedChooser(
     speed: Float,
@@ -306,15 +302,19 @@ private fun SpeedChooser(
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
         SectionHeader(stringResource(R.string.player_speed), containerColor = Color.Transparent)
-        FlowRow(
+        S2ConnectedButtonGroup(
+            options = chips,
+            selected = chips.first { it.isSpeed(speed) },
+            onSelect = onSpeedChange,
+            label = formatSpeed,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(S2Spacing.small, Alignment.CenterHorizontally),
-        ) {
-            chips.forEach { chip ->
-                S2ChoiceChip(label = formatSpeed(chip), selected = chip.isSpeed(speed), onClick = { onSpeedChange(chip) })
-            }
-            S2ChoiceChip(label = stringResource(R.string.player_speed_custom), selected = showRuler, onClick = { showRuler = !showRuler })
-        }
+        )
+        S2Button(
+            text = stringResource(R.string.player_speed_custom),
+            onClick = { showRuler = !showRuler },
+            style = S2ButtonStyle.Text,
+            size = S2ButtonSize.Small,
+        )
         if (showRuler) {
             RulerValue(formatSpeed(speed))
             RulerSlider(
@@ -350,14 +350,17 @@ internal fun LyricsPanel(
     }
 }
 
-/** The panel's title, where focus lands when it opens. */
+/** The panel's title, where focus lands when it opens; one style for every player panel, the queue's included. */
 @Composable
-private fun PanelHeading(text: String) {
+internal fun PanelHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().semantics { heading() },
+        modifier = modifier.fillMaxWidth().semantics { heading() },
     )
 }
 

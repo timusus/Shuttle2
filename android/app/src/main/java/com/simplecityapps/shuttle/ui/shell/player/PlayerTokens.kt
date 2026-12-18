@@ -56,13 +56,9 @@ internal val PlayerControlsColor: Color
 internal val PlayerTextButtonColor: Color
     @Composable get() = artworkRole(MaterialTheme.colorScheme.primary, PlayerControlsColor)
 
-/** The panel sheet's colour, and its rows': a step apart from [PlayerSheetColor], lighter in light mode and in dark. */
+/** The panel sheet's colour, and its rows': the player's own, so the panel doesn't read as a band between the ground and the bar. */
 internal val PanelColor: Color
-    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-    }
+    @Composable get() = PlayerSheetColor
 
 /** The wash a panel's header starts from: the cover's secondaryContainer over [PanelColor], none without artwork. */
 internal val PanelWashTop: Color

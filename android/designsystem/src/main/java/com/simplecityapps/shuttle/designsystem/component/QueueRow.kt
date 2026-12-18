@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,6 +26,8 @@ import com.simplecityapps.shuttle.designsystem.preview.S2Preview
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.fixtures.SampleLibrary
 import com.simplecityapps.shuttle.ui.shell.player.QueuePosition
+
+private const val LargeFontScale = 1.3f
 
 /**
  * A song in the queue with a trailing drag handle. The caller's reorder library attaches its
@@ -79,6 +82,8 @@ fun QueueRow(
                 null
             },
             titleEmphasis = current,
+            // Titles wrap at large text so they stay readable, not cut to a few letters.
+            titleMaxLines = if (LocalDensity.current.fontScale > LargeFontScale) 2 else 1,
             onLongClick = onLongClick,
             dragHandle = {
                 Box(dragHandleModifier.size(S2TouchTarget.minimum), contentAlignment = Alignment.Center) {

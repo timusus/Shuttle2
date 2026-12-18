@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -46,7 +44,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +54,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +63,8 @@ import androidx.compose.ui.zIndex
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.QueueRow
 import com.simplecityapps.shuttle.designsystem.component.S2Action
-import com.simplecityapps.shuttle.designsystem.component.S2IconButton
+import com.simplecityapps.shuttle.designsystem.component.S2Button
+import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
@@ -98,11 +97,23 @@ internal fun QueueHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            SectionHeader(title = stringResource(R.string.player_queue), containerColor = Color.Transparent)
+            PanelHeading(stringResource(R.string.player_queue), Modifier.padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small))
             source?.let { QueueSourceLine(it, onOpen = { onOpenSource(it) }) }
         }
-        S2IconButton(icon = Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.queue_save_as_playlist), onClick = onSave)
-        S2IconButton(icon = Icons.Rounded.ClearAll, contentDescription = stringResource(R.string.menu_title_sort_clear_queue), onClick = onClear)
+        val saveLabel = stringResource(R.string.queue_save_as_playlist)
+        val clearLabel = stringResource(R.string.menu_title_sort_clear_queue)
+        S2Button(
+            text = stringResource(R.string.queue_save),
+            onClick = onSave,
+            style = S2ButtonStyle.Text,
+            modifier = Modifier.semantics { contentDescription = saveLabel },
+        )
+        S2Button(
+            text = stringResource(R.string.queue_clear),
+            onClick = onClear,
+            style = S2ButtonStyle.Text,
+            modifier = Modifier.semantics { contentDescription = clearLabel },
+        )
     }
 }
 
@@ -129,13 +140,6 @@ private fun QueueSourceLine(
 
 /** The lazy keys of the section labels, which the reorder looks for when a drag begins. */
 private const val UpNextKey = "queue_up_next"
-private const val NowPlayingKey = "queue_now_playing"
-
-/** "Now playing" over the current song, so it reads apart from "Up Next" below it. */
-@Composable
-private fun NowPlayingLabel(modifier: Modifier = Modifier) {
-    SectionHeader(title = stringResource(R.string.queue_now_playing), containerColor = PanelColor, modifier = modifier)
-}
 
 /** "Up Next" over the songs after the current one, with how many there are and how long they play for. */
 @Composable
@@ -269,9 +273,7 @@ internal fun LazyListScope.queueItems(
         )
     }
     if (showLabels) {
-        items(rows.subList(0, split - 1), key = { it.uid }, itemContent = queueRow)
-        item(key = NowPlayingKey) { NowPlayingLabel(Modifier.animateItem()) }
-        items(rows.subList(split - 1, split), key = { it.uid }, itemContent = queueRow)
+        items(rows.subList(0, split), key = { it.uid }, itemContent = queueRow)
         if (showUpNext) item(key = UpNextKey) { UpNextDivider(upcoming, Modifier.animateItem()) }
         items(rows.subList(split, rows.size), key = { it.uid }, itemContent = queueRow)
     } else {
@@ -429,7 +431,7 @@ internal class QueueReorderState(
         val visible = listState.layoutInfo.visibleItemsInfo
         val row = visible.firstOrNull { it.key == uid } ?: return
         // The section labels leave the list while the row is dragged, so a row below one has its slot that much higher.
-        val labels = visible.filter { (it.key == UpNextKey || it.key == NowPlayingKey) && it.offset < row.offset }.sumOf { it.size }
+        val labels = visible.filter { it.key == UpNextKey && it.offset < row.offset }.sumOf { it.size }
         baseItems = items
         order = items
         startTop = row.offset.toFloat()

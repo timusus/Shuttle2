@@ -13,6 +13,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -104,6 +105,12 @@ fun <T> S2ConnectedButtonGroup(
     interactionSources: List<MutableInteractionSource>? = null,
 ) {
     val haptics = LocalHapticFeedback.current
+    // Selection is secondaryContainer (design language); the unchecked segments stay visible on a surfaceContainer sheet.
+    val colors = ToggleButtonDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -111,6 +118,7 @@ fun <T> S2ConnectedButtonGroup(
         options.forEachIndexed { index, option ->
             ToggleButton(
                 checked = option == selected,
+                colors = colors,
                 onCheckedChange = {
                     if (option != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     onSelect(option)
