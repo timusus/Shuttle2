@@ -68,7 +68,7 @@ sealed class SongQuery(
         val songIds: List<Long>,
         val withCopies: Boolean = false
     ) : SongQuery(
-        predicate = { song -> songIds.contains(song.id) }
+        predicate = songIds.toSet().let { ids -> { song -> song.id in ids } }
     )
 
     /** The songs whose [Song.externalId] (the media server's id) is among [externalIds], in no particular order. */
