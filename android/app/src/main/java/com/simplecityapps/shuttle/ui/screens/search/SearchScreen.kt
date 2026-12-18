@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.ui.screens.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -108,6 +110,7 @@ fun SearchScreen(
     Column(
         modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
             .imePadding()
             .statusBarsPadding()
             .then(if (compactHeight) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier),

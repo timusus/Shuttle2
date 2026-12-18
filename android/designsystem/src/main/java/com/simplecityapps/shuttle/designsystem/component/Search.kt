@@ -118,9 +118,8 @@ fun SearchTopResult(
     artwork: @Composable () -> Unit,
 ) {
     Surface(
-        // Inset 8dp like the artist-page album header card, with or without a ⋮; RowMoreButton gets that inset
-        // as its edgeInset to stay on the keyline.
-        modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.small),
+        // Inset 16dp like the field and rows. The ⋮ stays inside the card, so it is not on the rows' trailing keyline.
+        modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -130,8 +129,7 @@ fun SearchTopResult(
                 .padding(
                     start = S2Spacing.large,
                     top = S2Spacing.medium,
-                    // 16dp is ListItem's trailing padding, which RowMoreButton's offset is relative to
-                    end = if (onMore != null) S2Spacing.medium else S2Spacing.large,
+                    end = if (onMore != null) S2Spacing.small else S2Spacing.large,
                     bottom = S2Spacing.medium,
                 ),
             horizontalArrangement = Arrangement.spacedBy(S2Spacing.medium),
@@ -147,7 +145,7 @@ fun SearchTopResult(
                 S2Button(
                     text = playLabel,
                     onClick = onPlay,
-                    style = S2ButtonStyle.Tonal,
+                    style = S2ButtonStyle.Filled,
                     icon = Icons.Rounded.PlayArrow,
                     modifier = Modifier
                         .padding(top = S2Spacing.small)
@@ -158,7 +156,7 @@ fun SearchTopResult(
             if (onMore != null) {
                 // The button's tooltip box hides a scope modifier from the Row, so align the box
                 Box(Modifier.align(Alignment.Top)) {
-                    RowMoreButton(onClick = onMore, edgeInset = S2Spacing.small)
+                    S2IconButton(Icons.Rounded.MoreVert, stringResource(R.string.ds_more_options), onMore)
                 }
             }
         }

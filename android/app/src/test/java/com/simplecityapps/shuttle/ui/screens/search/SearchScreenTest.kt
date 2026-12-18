@@ -26,7 +26,7 @@ class SearchScreenTest {
     fun `with nothing searched yet it invites a search`() {
         robot.setContent(SearchScenarios.start)
 
-        robot.assertTextDisplayed("Find artists, albums, songs, genres and playlists")
+        robot.assertTextDisplayed("Artists, albums, songs, genres and playlists")
     }
 
     // The search field is a design-system composable; there is no view-state field to map, only its absence to guard.

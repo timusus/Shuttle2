@@ -12,7 +12,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.designsystem.theme.S2Theme
@@ -32,7 +31,7 @@ class RowMoreButtonTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `a row, an inset row and a top result card centre their overflow glyph on the same keyline`() {
+    fun `a row and an inset row centre their overflow glyph on the same keyline`() {
         composeTestRule.setContent {
             S2Theme {
                 Column(Modifier.width(400.dp).testTag("stack")) {
@@ -45,31 +44,19 @@ class RowMoreButtonTest {
                         onMore = {},
                         edgeInset = 8.dp,
                     )
-                    SearchTopResult(
-                        kind = "Album",
-                        title = AnnotatedString("Card"),
-                        subtitle = null,
-                        playLabel = "Play",
-                        playDescription = "Play card",
-                        onClick = {},
-                        onPlay = {},
-                        modifier = Modifier.fillMaxWidth(),
-                        onMore = {},
-                        artwork = {},
-                    )
                 }
             }
         }
         val rootWidthPx = composeTestRule.onNodeWithTag("stack").fetchSemanticsNode().boundsInRoot.right
         val buttons = composeTestRule.onAllNodesWithContentDescription("More options")
-        val distancesDp = (0 until 3).map { i ->
+        val distancesDp = (0 until 2).map { i ->
             val bounds = buttons[i].fetchSemanticsNode().boundsInRoot
             rootWidthPx - (bounds.left + bounds.right) / 2f
         }
         // mdpi: one px per dp
         val keyline = TrailingActionKeyline.value
         distancesDp.forEach { assertEquals(keyline, it, 0.5f) }
-        (0 until 3).forEach { i ->
+        (0 until 2).forEach { i ->
             val touch = buttons[i].fetchSemanticsNode().touchBoundsInRoot
             assertTrue(touch.width >= 48f && touch.height >= 48f)
         }

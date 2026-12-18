@@ -1,6 +1,9 @@
 package com.simplecityapps.shuttle.ui.screens.search
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -45,7 +48,9 @@ class SearchRobot(private val rule: ComposeContentTestRule) {
     fun setContent(uiState: SearchUiState, theme: ThemeMode = ThemeMode.Light) {
         rule.setContent {
             S2AppTheme(AppThemeState(theme = theme)) {
-                SearchScreen(uiState = uiState, queryState = queryState, callbacks = callbacks())
+                Surface(Modifier.fillMaxSize()) {
+                    SearchScreen(uiState = uiState, queryState = queryState, callbacks = callbacks())
+                }
             }
         }
         rule.waitForIdle()

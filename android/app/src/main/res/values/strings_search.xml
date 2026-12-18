@@ -7,7 +7,7 @@
     <!-- Shown under the search field before anything has been searched for -->
     <string name="search_start_title">Search your library</string>
     <!-- Shown under the search field before anything has been searched for -->
-    <string name="search_start_message">Find artists, albums, songs, genres and playlists</string>
+    <string name="search_start_message">Artists, albums, songs, genres and playlists</string>
     <!-- Filter chip and results header: artists -->
     <string name="search_category_all">All</string>
     <string name="search_category_artists">Artists</string>
