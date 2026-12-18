@@ -11,12 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.designsystem.theme.rowMeta
+
+private const val WrapTitleFontScale = 1.3f
 
 /**
  * The `ListItem` every library row shares: title `rowTitle` (`bodyLarge`) on `onSurface`, secondary
@@ -45,8 +49,21 @@ internal fun MediaRow(
     dragHandle: (@Composable () -> Unit)? = null,
     edgeInset: Dp = 0.dp,
     tabularMeta: Boolean = false,
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int? = null,
 ) {
+    // Above this the meta (a duration) moves under the title, so the title keeps the width and can wrap.
+    val metaBelow = meta != null && LocalDensity.current.fontScale > WrapTitleFontScale
+    val secondary = if (metaBelow) {
+        buildAnnotatedString {
+            append(meta.orEmpty())
+            supporting?.let {
+                append(" · ")
+                append(it)
+            }
+        }
+    } else {
+        supporting
+    }
     ListItem(
         selected = selected,
         onClick = onClick,
@@ -55,7 +72,7 @@ internal fun MediaRow(
         onLongClick = onLongClick,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = leading,
-        supportingContent = supporting?.let {
+        supportingContent = secondary?.let {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     supportingLeading?.invoke(this)
@@ -63,10 +80,10 @@ internal fun MediaRow(
                 }
             }
         },
-        trailingContent = if (meta != null || onMore != null || dragHandle != null) {
+        trailingContent = if ((meta != null && !metaBelow) || onMore != null || dragHandle != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    meta?.let {
+                    meta?.takeUnless { metaBelow }?.let {
                         val style = MaterialTheme.typography.rowMeta
                         Text(it, style = if (tabularMeta) style.copy(fontFeatureSettings = "tnum") else style)
                     }
@@ -82,7 +99,7 @@ internal fun MediaRow(
     ) {
         Text(
             text = title,
-            maxLines = titleMaxLines,
+            maxLines = titleMaxLines ?: if (LocalDensity.current.fontScale > WrapTitleFontScale) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             color = if (titleEmphasis) MaterialTheme.colorScheme.primary else Color.Unspecified,
         )

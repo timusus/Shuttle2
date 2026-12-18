@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -111,46 +112,43 @@ internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
     ) {
-        // The start group takes what the end actions leave. Its count keeps its width until the sort, which drops its label at
-        // large text, no longer fits; then the count is what gives way.
+        // The start group takes what the end actions leave. At large text the count sits above the sort so the sort label,
+        // which says how the list is ordered, always stays.
         val largeText = isLargeText()
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+        val startGroup: @Composable (Modifier) -> Unit = { sortModifier ->
             controls.count?.let { count ->
                 S2Text(
                     count,
-                    modifier = if (largeText) Modifier.weight(1f, fill = false) else Modifier,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             if (controls.sortOptions.isNotEmpty()) {
-                Box(if (largeText) Modifier else Modifier.weight(1f, fill = false)) {
+                Box(sortModifier) {
                     var sorting by remember { mutableStateOf(false) }
                     val current = controls.sortOptions.firstOrNull { it.selected == true }?.label
                     val description = current?.let { stringResource(R.string.library_sort_current, it) } ?: stringResource(R.string.library_sort)
-                    if (largeText) {
-                        S2IconButton(
-                            icon = Icons.Rounded.SwapVert,
-                            contentDescription = description,
-                            onClick = { sorting = true },
-                            modifier = Modifier.testTag("library-sort"),
-                        )
-                    } else {
-                        S2Button(
-                            text = current ?: stringResource(R.string.library_sort),
-                            onClick = { sorting = true },
-                            style = S2ButtonStyle.Text,
-                            icon = Icons.Rounded.SwapVert,
-                            modifier = Modifier
-                                .heightIn(min = S2TouchTarget.minimum)
-                                .semantics { contentDescription = description }
-                                .testTag("library-sort"),
-                        )
-                    }
+                    S2Button(
+                        text = current ?: stringResource(R.string.library_sort),
+                        onClick = { sorting = true },
+                        style = S2ButtonStyle.Text,
+                        icon = Icons.Rounded.SwapVert,
+                        modifier = Modifier
+                            .heightIn(min = S2TouchTarget.minimum)
+                            .semantics { contentDescription = description }
+                            .testTag("library-sort"),
+                    )
                     S2Menu(expanded = sorting, onDismissRequest = { sorting = false }, groups = listOf(controls.sortOptions))
                 }
+            }
+        }
+        if (largeText) {
+            Column(Modifier.weight(1f)) { startGroup(Modifier) }
+        } else {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+                startGroup(Modifier.weight(1f, fill = false))
             }
         }
         controls.viewMode?.let { mode -> ViewModeButton(mode, controls.onViewModeChange) }
