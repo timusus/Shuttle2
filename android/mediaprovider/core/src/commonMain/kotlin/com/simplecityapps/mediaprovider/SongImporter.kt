@@ -120,7 +120,10 @@ internal class SongImporter(
             val removed = (plan as? SyncPlan.Incremental)?.let { songsRemovedOnSource(mediaProvider as IncrementalMediaProvider, existingSongs, songDiff.inserts) }
             val guarded =
                 when {
-                    plan == SyncPlan.Full -> guardDeletes(mediaProvider, existingSongs.size, listing.result.size, fullDeletes, userRemoval, listing.missing, fullPass = true)
+                    plan == SyncPlan.Full -> guardDeletes(mediaProvider, existingSongs.size, listing.result.size, fullDeletes, userRemoval, listing.missing, fullPass = true, partFailed = listing.failure != null)
+
+                    // Songs of the part that failed can't be told from removed ones, and its changes wait for a full sync
+                    listing.failure != null -> DeleteGuard.Decision(apply = emptyList(), heldUnreadable = 0, heldMassRemoval = emptyList(), listingComplete = false)
 
                     removed != null -> guardDeletes(mediaProvider, existingSongs.size, existingSongs.size - removed.songs.size + songDiff.inserts.size, removed.songs, userRemoval, removed.missing, fullPass = false)
 
@@ -147,6 +150,8 @@ internal class SongImporter(
                     )
                 )
             )
+            // After the songs it did read are stored, so the sync reads as failed with them in the library
+            listing.failure?.let { message -> emit(FlowEvent.Failure(message)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -201,7 +206,7 @@ internal class SongImporter(
         val expected = existingSongs.size + inserted.size + sourceState.listingShortfall(mediaProvider.type.name)
         if (mediaProvider.countSongs() == expected) return null
         val listing = mediaProvider.findSongPaths().lastOrNull()
-        if (listing !is FlowEvent.Success) {
+        if (listing !is FlowEvent.Success || listing.failure != null) {
             logger.warn { "Couldn't list the songs ${mediaProvider.type} holds; keeping the ones it may have removed until it can be" }
             return null
         }
@@ -210,7 +215,7 @@ internal class SongImporter(
         // were skipped. So a song absent from one listing is removed only if a second one lacks it too.
         if (existingSongs.any { song -> song.path !in held }) {
             val confirmation = mediaProvider.findSongPaths().lastOrNull()
-            if (confirmation !is FlowEvent.Success) {
+            if (confirmation !is FlowEvent.Success || confirmation.failure != null) {
                 logger.warn { "Couldn't confirm the songs ${mediaProvider.type} no longer holds; keeping them until it can be" }
                 return null
             }
@@ -231,7 +236,7 @@ internal class SongImporter(
     ): List<Song> {
         if (deletes.isEmpty() || mediaProvider !is PathListingMediaProvider) return deletes
         val confirmation = mediaProvider.findSongPaths().lastOrNull()
-        if (confirmation !is FlowEvent.Success) {
+        if (confirmation !is FlowEvent.Success || confirmation.failure != null) {
             logger.warn { "Couldn't confirm the songs ${mediaProvider.type} no longer holds; keeping them until it can be" }
             return emptyList()
         }
@@ -247,9 +252,10 @@ internal class SongImporter(
         deletes: List<Song>,
         userRemoval: Boolean,
         missing: Int,
-        fullPass: Boolean
+        fullPass: Boolean,
+        partFailed: Boolean = false
     ): DeleteGuard.Decision {
-        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass)
+        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass, partFailed)
         if (missing > 0 && decision.listingComplete) {
             logger.info { "${mediaProvider.type} listed $missing fewer songs than it holds, as its last full import did; taking the listing as complete" }
         }

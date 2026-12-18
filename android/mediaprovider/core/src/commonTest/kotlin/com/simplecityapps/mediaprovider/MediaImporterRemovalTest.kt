@@ -378,6 +378,20 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
     }
 
     @Test
+    fun `a library that failed keeps the songs stored - adds the others' and reports the failure`() = runTest {
+        songRepository.stored = listOf(song(id = 1, path = "/failed-library/a"), song(id = 3))
+        server.found = listOf(song(id = 3), song(id = 2, path = "/added"))
+        server.held = server.found.map { it.path }
+        server.partialFailure = "Library B failed"
+
+        serverImporter().import()
+
+        songRepository.changes shouldBe Triple(1, 0, 0)
+        preferences.sourceReachability(server.type.name)?.error shouldBe "Library B failed"
+        preferences.lastFullSyncStart(server.type.name) shouldBe null
+    }
+
+    @Test
     fun `a full import keeps the songs under a root the source couldn't read`() = runTest {
         songRepository.stored = listOf(song(id = 1, path = "jellyfin://library/a/1"), song(id = 2, path = "jellyfin://library/b/2"), song(id = 3))
         server.found = listOf(song(id = 3))

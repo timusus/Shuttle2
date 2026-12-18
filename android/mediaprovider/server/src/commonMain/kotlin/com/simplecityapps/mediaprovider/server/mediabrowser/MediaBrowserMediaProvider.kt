@@ -71,13 +71,12 @@ open class MediaBrowserMediaProvider(
                 concatenated(libraries.map { libraryId -> queryItems(address = address, session = session, libraryId = libraryId, since = since, syncedAt = syncedAt) }, key = Song::path).map { event ->
                     if (event is FlowEvent.Success && since != null) {
                         val played = playedSince(address, session, since, syncedAt)?.filter { song -> song.path in storedPaths }
-                        FlowEvent.Success(
-                            event.result.withPlayedSongs(played).withFavouriteChanges(existingSongs, favouritePaths(address, session)?.associateWith { syncedAt }).withSiblingArtwork(existingSongs),
-                            event.missing
+                        event.withResult(
+                            event.result.withPlayedSongs(played).withFavouriteChanges(existingSongs, favouritePaths(address, session)?.associateWith { syncedAt }).withSiblingArtwork(existingSongs)
                         )
                     } else if (event is FlowEvent.Success) {
                         // A full listing returns every song, so none stored is left to resolve (or is gone from the server)
-                        FlowEvent.Success(event.result.withSiblingArtwork(), event.missing)
+                        event.withResult(event.result.withSiblingArtwork())
                     } else {
                         event
                     }

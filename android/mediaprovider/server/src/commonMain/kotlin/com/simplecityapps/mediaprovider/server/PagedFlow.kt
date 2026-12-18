@@ -173,7 +173,7 @@ fun <T, R> pagedFlow(
 
 /**
  * [listings] run one after another as one listing (a server's libraries, each listed on its own): their progress passes
- * through, their items and [missing][FlowEvent.Success.missing] counts add up, and the first failure ends it. With a [key],
+ * through, their items and [missing][FlowEvent.Success.missing] counts add up, and a failing one doesn't stop the rest: the result carries its message as [FlowEvent.Success.failure], and only every listing failing is a [FlowEvent.Failure]. With a [key],
  * an item an earlier listing held already (a song in two libraries that share a folder) is listed once.
  */
 fun <T> concatenated(
@@ -183,26 +183,33 @@ fun <T> concatenated(
     val items = mutableListOf<T>()
     val seen = HashSet<Any>()
     var missing = 0
+    var succeeded = 0
+    var failure: String? = null
+    var failed = false
     for (listing in listings) {
-        var failed = false
         listing.collect { event ->
             when (event) {
                 is FlowEvent.Success -> {
+                    succeeded++
                     items += if (key == null) event.result else event.result.filter { item -> seen.add(key(item)) }
                     missing += event.missing
+                    if (failure == null) failure = event.failure
                 }
 
                 is FlowEvent.Progress -> emit(FlowEvent.Progress(event.data))
 
                 is FlowEvent.Failure -> {
                     failed = true
-                    emit(FlowEvent.Failure(event.message))
+                    if (failure == null) failure = event.message
                 }
             }
         }
-        if (failed) return@flow
     }
-    emit(FlowEvent.Success(items, missing))
+    if (failed && succeeded == 0) {
+        emit(FlowEvent.Failure(failure))
+    } else {
+        emit(FlowEvent.Success(items, missing, failure))
+    }
 }
 
 /** [pagedFlow], keeping the server's items as they are. */

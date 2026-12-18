@@ -18,6 +18,7 @@ import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.test.AfterTest
@@ -119,11 +120,24 @@ class PlexMediaProviderTest {
     }
 
     @Test
-    fun `a failing second library fails the sync`() {
+    fun `a failing second library still lists the first and reports the failure`() {
         signedIn()
         server.respond(SECTIONS, "sections_two_music.json")
         server.respond(ITEMS, "songs.json")
         server.respond("/library/sections/4/all", code = 500)
+
+        val last = provider.findSongs(emptyList()).events().last()
+
+        last.shouldBeInstanceOf<FlowEvent.Success<List<Song>>>()
+        last.result.isNotEmpty() shouldBe true
+        last.failure.shouldNotBeNull()
+    }
+
+    @Test
+    fun `every library failing fails the sync`() {
+        signedIn()
+        server.respond(SECTIONS, "sections_two_music.json")
+        server.respond(ITEMS, code = 500)
 
         provider.findSongs(emptyList()).events().last().shouldBeInstanceOf<FlowEvent.Failure>()
     }

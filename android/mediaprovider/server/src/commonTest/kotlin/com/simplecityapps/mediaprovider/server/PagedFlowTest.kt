@@ -11,6 +11,8 @@ import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
@@ -278,5 +280,26 @@ class PagedFlowTest {
 
         converted shouldBe listOf(0, 1, 2, 3, 4, 5)
         events.last() shouldBe Event.Success(listOf("#0", "#1", "#2", "#3", "#4", "#5"))
+    }
+
+    @Test
+    fun `a listing that fails after another succeeded keeps the first's items - and carries the failure`() = runTest {
+        val first = flowOf<FlowEvent<List<Int>, MessageProgress>>(FlowEvent.Success(listOf(1, 2)))
+        val second = flowOf<FlowEvent<List<Int>, MessageProgress>>(FlowEvent.Failure("Library B failed"))
+        val third = flowOf<FlowEvent<List<Int>, MessageProgress>>(FlowEvent.Success(listOf(3)))
+
+        val events = concatenated(listOf(first, second, third)).toList()
+
+        val success = events.single() as FlowEvent.Success
+        success.result shouldBe listOf(1, 2, 3)
+        success.failure shouldBe "Library B failed"
+        success.complete shouldBe false
+    }
+
+    @Test
+    fun `every listing failing is a failure with the first's message`() = runTest {
+        val events = concatenated(listOf<Flow<FlowEvent<List<Int>, MessageProgress>>>(flowOf(FlowEvent.Failure("A failed")), flowOf(FlowEvent.Failure("B failed")))).toList().described()
+
+        events shouldBe listOf(Event.Failure("A failed"))
     }
 }

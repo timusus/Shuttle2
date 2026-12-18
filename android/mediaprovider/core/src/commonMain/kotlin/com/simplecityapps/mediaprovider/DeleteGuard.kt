@@ -39,11 +39,13 @@ class DeleteGuard(
         unreadableRoots: Set<String>,
         userRemoval: Boolean = false,
         missing: Int = 0,
-        fullPass: Boolean = true
+        fullPass: Boolean = true,
+        partFailed: Boolean = false
     ): Decision {
-        val listingComplete = missing == 0 || missing == sourceState.listingShortfall(type.name)
+        // A part that failed leaves out songs of unknown number, so the shortfall is no baseline and is neither used nor kept
+        val listingComplete = !partFailed && (missing == 0 || missing == sourceState.listingShortfall(type.name))
         val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass = sourceState.heldDeletes(type.name), userRemoval, listingComplete)
-        if (fullPass) sourceState.setListingShortfall(type.name, missing)
+        if (fullPass && !partFailed) sourceState.setListingShortfall(type.name, missing)
         if (listingComplete) sourceState.setHeldDeletes(type.name, decision.heldMassRemoval.map { song -> song.id }.toSet())
         return decision
     }

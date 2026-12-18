@@ -74,7 +74,7 @@ class PlexMediaProvider(
                     emitAll(
                         concatenated(sections.body.map { section -> queryItems(address, session, section, since, favouritesOnly = false, viewedSince = null) { metadata -> metadata.toSong(type, syncedAt) } }).map { event ->
                             if (event is FlowEvent.Success && since != null) {
-                                FlowEvent.Success(event.result.withPlayedSongs(playedSince(address, session, sections.body, since, syncedAt)).withFavouriteChanges(existingSongs, favourites(address, session, sections.body, syncedAt)), event.missing)
+                                event.withResult(event.result.withPlayedSongs(playedSince(address, session, sections.body, since, syncedAt)).withFavouriteChanges(existingSongs, favourites(address, session, sections.body, syncedAt)))
                             } else {
                                 event
                             }
@@ -236,7 +236,8 @@ class PlexMediaProvider(
     ): Map<String, Instant>? {
         // Checked again here, so a server that ignored the filter can't make every track a favourite
         val event = concatenated(sections.map { section -> queryItems(address, session, section, since = null, favouritesOnly = true, viewedSince = null, streams = false) { metadata -> metadata.favouritedAt(syncedAt)?.let { metadata.songPath to it } } }).last()
-        return (event as? FlowEvent.Success)?.result?.filterNotNull()?.toMap()
+        // A library that failed leaves its favourites out, which would read as unfavourited
+        return (event as? FlowEvent.Success)?.takeIf { it.failure == null }?.result?.filterNotNull()?.toMap()
     }
 
     private fun <R> queryItems(

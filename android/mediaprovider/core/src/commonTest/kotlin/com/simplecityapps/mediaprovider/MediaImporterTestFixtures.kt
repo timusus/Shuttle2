@@ -124,6 +124,9 @@ class ServerProvider(
     var found: List<Song> = emptyList()
     var failure: String? = null
 
+    /** A library that failed while the others listed: the songs [found] come with this failure ([FlowEvent.Success.failure]). */
+    var partialFailure: String? = null
+
     /** How many songs short of its total its listings come to ([FlowEvent.Success.missing]). */
     var missing = 0
 
@@ -159,7 +162,7 @@ class ServerProvider(
         requests += since
         duringListing?.invoke()
         emit(FlowEvent.Progress(MessageProgress(ImportPhase.Fetching, progress = null)))
-        failure?.let { emit(FlowEvent.Failure(it)) } ?: emit(FlowEvent.Success(found, missing))
+        failure?.let { emit(FlowEvent.Failure(it)) } ?: emit(FlowEvent.Success(found, missing, partialFailure))
     }
 
     override fun findPlaylists(existingSongs: List<Song>, knownVersions: Map<String, String>): Flow<FlowEvent<PlaylistListing, MessageProgress>> = flow {
@@ -252,12 +255,16 @@ class FakeClock(var time: Instant) : Clock {
 
 object FakeMediaImportStrings : MediaImportStrings {
     override fun connecting(provider: String) = "Connecting to $provider"
+
     override val fetching = "Fetching"
+
     override fun fetchingSongs(
         count: Int,
         total: Int
     ) = "Fetching $count of $total"
+
     override fun saving(count: Int) = "Saving $count"
+
     override val importError = "Import failed"
 }
 
