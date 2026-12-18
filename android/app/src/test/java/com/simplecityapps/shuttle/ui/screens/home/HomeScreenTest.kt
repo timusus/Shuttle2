@@ -389,7 +389,7 @@ class HomeScreenTest {
     fun `the new design card asks for feedback, opens whats new and closes`() {
         robot.setContent(HomeScenarios.redesign)
 
-        robot.assertTextDisplayed("Shuttle has a new design")
+        robot.assertTextDisplayed("Shuttle Music has a new design")
         robot.tapText("Tell me on Discord")
         robot.tapText("See what's new")
         robot.tapDescription("Dismiss")
@@ -403,6 +403,6 @@ class HomeScreenTest {
     fun `the whats new card is hidden once seen`() {
         robot.setContent(HomeScenarios.content)
 
-        robot.assertTextNotShown("What's new in Shuttle Music")
+        robot.assertTextNotShown("New features and fixes in this version")
     }
 }

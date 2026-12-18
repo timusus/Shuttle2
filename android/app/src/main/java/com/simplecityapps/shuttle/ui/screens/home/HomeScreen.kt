@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,8 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -58,6 +60,8 @@ import com.simplecityapps.shuttle.designsystem.component.S2TopBar
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.component.SectionHeaderStyle
 import com.simplecityapps.shuttle.designsystem.component.StateAction
+import com.simplecityapps.shuttle.designsystem.component.TonalContainer
+import com.simplecityapps.shuttle.designsystem.theme.S2IconSize
 import com.simplecityapps.shuttle.designsystem.theme.S2ShelfTileWidth
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
@@ -393,16 +397,16 @@ private fun WhatsNewCard(
 ) {
     S2Card(modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small)) {
         Row(modifier = Modifier.padding(start = S2Spacing.medium, top = S2Spacing.smallMedium), verticalAlignment = Alignment.CenterVertically) {
-            S2Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            HomeCardIcon(Icons.Rounded.Info)
             S2Text(
-                text = stringResource(R.string.home_whats_new_title),
+                text = stringResource(R.string.home_whats_new_title, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = S2Spacing.smallMedium),
             )
             S2IconButton(icon = Icons.Rounded.Close, contentDescription = stringResource(R.string.home_whats_new_dismiss), onClick = callbacks.onDismissWhatsNew)
         }
         S2Text(
-            text = stringResource(R.string.home_whats_new_message, BuildConfig.VERSION_NAME),
+            text = stringResource(R.string.home_whats_new_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = S2Spacing.medium),
@@ -417,13 +421,20 @@ private fun WhatsNewCard(
 }
 
 @Composable
+private fun HomeCardIcon(icon: ImageVector) {
+    TonalContainer(containerColor = MaterialTheme.colorScheme.primaryContainer, size = S2IconSize.container) {
+        S2Icon(icon, contentDescription = null, modifier = Modifier.size(S2IconSize.medium), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
+
+@Composable
 private fun RedesignCard(
     callbacks: HomeCallbacks,
     modifier: Modifier = Modifier,
 ) {
     S2Card(modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small)) {
         Row(modifier = Modifier.padding(start = S2Spacing.medium, top = S2Spacing.smallMedium), verticalAlignment = Alignment.CenterVertically) {
-            S2Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            HomeCardIcon(Icons.Rounded.AutoAwesome)
             S2Text(
                 text = stringResource(R.string.home_redesign_title),
                 style = MaterialTheme.typography.titleMedium,

@@ -98,16 +98,16 @@
     <string name="home_genre_picks_subtitle">Genres you\'ve been playing</string>
     <!-- Home: one line under the Genre picks header when it shows the library's largest genres (nothing played yet) -->
     <string name="home_genre_picks_largest_subtitle">The biggest genres in your library</string>
-    <!-- Home: card title telling the user this version has release notes they haven't seen -->
-    <string name="home_whats_new_title">What\'s new in Shuttle Music</string>
-    <!-- Home: card message under the What's new title; %1$s is the app version -->
-    <string name="home_whats_new_message">See what changed in version <xliff:g example="2026.09.25" id="version">%1$s</xliff:g></string>
+    <!-- Home: card title for this version's release notes; %1$s is the app version -->
+    <string name="home_whats_new_title">Shuttle Music <xliff:g example="2026.09.25" id="version">%1$s</xliff:g></string>
+    <!-- Home: one line under the What's new title saying what this version brings -->
+    <string name="home_whats_new_message">New features and fixes in this version</string>
     <!-- Home: button on the What's new card that opens the release notes -->
     <string name="home_whats_new_open">See what\'s new</string>
     <!-- Home: content description for the button that dismisses the What's new card -->
     <string name="home_whats_new_dismiss">Dismiss</string>
     <!-- Home: one-time card telling people upgrading from the old app that the design is new -->
-    <string name="home_redesign_title">Shuttle has a new design</string>
+    <string name="home_redesign_title">Shuttle Music has a new design</string>
     <!-- Home: message on the new design card; "I" is the developer -->
     <string name="home_redesign_message">I rebuilt Shuttle from the ground up. Your library, playlists, play counts and settings carried over. I\'m still working on the design, so if something\'s missing or you liked the old way better, I want to hear it.</string>
     <!-- Home: button on the new design card that opens the Discord invite -->
