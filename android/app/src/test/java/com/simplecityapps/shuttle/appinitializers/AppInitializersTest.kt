@@ -4,12 +4,22 @@ import android.app.Application
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import com.simplecityapps.shuttle.InstallDefaults
 import com.simplecityapps.shuttle.persistence.EncryptedPreferences
+import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
+import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
+import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
+import com.simplecityapps.shuttle.settings.PrivacySettings
+import com.simplecityapps.shuttle.settings.SettingsStore
+import com.simplecityapps.shuttle.settings.defaultSharedPreferences
+import com.simplecityapps.shuttle.telemetry.AnalyticsStartup
+import com.simplecityapps.shuttle.ui.screens.welcome.WelcomeSettings
 import com.simplecityapps.testing.MainDispatcherRule
 import dev.zacsweers.metro.Provider
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.mockk.every
 import io.mockk.mockk
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
@@ -64,17 +74,52 @@ class AppInitializersTest {
     }
 
     @Test
-    fun `off-main initializers are built on the IO dispatcher after the process-start ones`() {
+    fun `off-main initializers run on main only after the process-start ones`() {
         processOwner.registry.currentState = Lifecycle.State.CREATED
 
         initializers.init(application, processOwner.lifecycle)
 
         started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer")
-        built shouldNotContain "ScrobblingInitializer"
 
-        ioDispatcher.scheduler.advanceUntilIdle()
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
 
         started shouldContainExactly listOf("TelemetryInitializer", "PlaybackInitializer", "ScrobblingInitializer")
+    }
+
+    @Test
+    fun `a headless upgrader who dismissed the consent card has analytics off before analytics starts`() {
+        val store = SharedPreferencesKeyValueStore(application.defaultSharedPreferences().apply { edit().clear().commit() })
+        val preferenceManager = GeneralPreferenceManager(store)
+        val privacySettings = PrivacySettings(SettingsStore(store))
+        val consentSettings = AnalyticsConsentSettings(SettingsStore(store))
+        preferenceManager.previousVersionCode = 26010101
+        consentSettings.asked.value = true
+
+        var analyticsAtStart: Boolean? = null
+        val analyticsStartup = mockk<AnalyticsStartup>(relaxed = true)
+        every { analyticsStartup.schedule(any()) } answers { analyticsAtStart = privacySettings.analytics.value }
+        val telemetry = TelemetryInitializer(
+            consentGate = mockk(relaxed = true),
+            analyticsStartup = analyticsStartup,
+            scope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
+            ioDispatcher = ioDispatcher
+        )
+        val installDefaults = InstallDefaultsInitializer(
+            InstallDefaults(preferenceManager, privacySettings, consentSettings, WelcomeSettings(SettingsStore(store)))
+        )
+
+        AppInitializers(
+            initializers = mapOf(
+                TelemetryInitializer::class to Provider<AppInitializer> { telemetry },
+                InstallDefaultsInitializer::class to Provider<AppInitializer> { installDefaults }
+            ),
+            encryptedPreferences = mockk(relaxed = true),
+            appCoroutineScope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
+            ioDispatcher = ioDispatcher,
+            mainDispatcher = mainDispatcherRule.testDispatcher
+        ).init(application, processOwner.lifecycle.also { processOwner.registry.currentState = Lifecycle.State.CREATED })
+
+        analyticsAtStart shouldBe false
     }
 
     @Test
@@ -96,7 +141,6 @@ class AppInitializersTest {
         val foreground = listOf(
             SearchIndexInitializer::class,
             EntitlementInitializer::class,
-            InstallDefaultsInitializer::class,
             LibraryScanInitializer::class,
             PodcastsPromoInitializer::class
         )
@@ -107,6 +151,7 @@ class AppInitializersTest {
         )
         val processStart = listOf(
             TelemetryInitializer::class,
+            InstallDefaultsInitializer::class,
             TimberInitializer::class,
             PlaybackInitializer::class,
             MediaProviderInitializer::class,

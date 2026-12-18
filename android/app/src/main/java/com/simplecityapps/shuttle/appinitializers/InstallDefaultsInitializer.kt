@@ -12,4 +12,7 @@ constructor(
     override fun init(application: Application) {
         installDefaults.onLaunch()
     }
+
+    // Before Telemetry (3): its analytics start reads the opt-out this migrates, even in a headless process.
+    override fun priority(): Int = 4
 }

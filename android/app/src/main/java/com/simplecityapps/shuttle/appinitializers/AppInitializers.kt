@@ -49,7 +49,6 @@ fun startupPhase(type: KClass<out AppInitializer>): StartupPhase = when (type) {
 
     SearchIndexInitializer::class,
     EntitlementInitializer::class,
-    InstallDefaultsInitializer::class,
     LibraryScanInitializer::class,
     PodcastsPromoInitializer::class -> StartupPhase.FirstForeground
 
