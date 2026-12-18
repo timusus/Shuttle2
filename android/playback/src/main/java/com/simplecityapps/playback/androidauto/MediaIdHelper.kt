@@ -123,7 +123,7 @@ constructor(
 
     /** The songs matching [query], as playable items whose media ids are the songs' own ids. */
     suspend fun search(query: String): List<MediaItem> = withContext(ioDispatcher) {
-        songRepository.getSongs(SongQuery.Search(query = query)).firstOrNull().orEmpty().map { it.toMediaItem(parentMediaId = "") }
+        songRepository.loadSongs(SongQuery.Search(query = query)).map { it.toMediaItem(parentMediaId = "") }
     }
 
     private suspend fun albumsBy(key: AlbumArtistGroupKey): List<Album> = albumRepository.getAlbums(AlbumQuery.ArtistGroupKey(key)).firstOrNull().orEmpty()

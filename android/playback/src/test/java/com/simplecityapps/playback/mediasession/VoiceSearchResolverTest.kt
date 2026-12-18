@@ -129,6 +129,12 @@ class VoiceSearchResolverTest {
     }
 
     @Test
+    fun `a search before the library has loaded finds the match once it loads`() = runTest {
+        val loading = VoiceSearchResolver(FakeSongRepository(library, loadingFirst = true), FakePlaylistRepository(), Dispatchers.IO)
+        loading.resolve(VoiceSearch("radiohead", Focus.Artist, artist = "Radiohead")) shouldBe VoiceSearchResult.Songs(okComputer + pabloHoney, 0)
+    }
+
+    @Test
     fun `search keys ignore case, accents, punctuation and a leading article`() {
         "The Beatles".searchKey() shouldBe "beatles"
         "Björk".searchKey() shouldBe "bjork"

@@ -21,13 +21,17 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flow
 
 /** A library of [songs], changed only by [insert] and [update], which reports the songs it updated as the real repository does. */
-class FakeSongRepository(private var songs: List<Song>) : SongRepository {
+class FakeSongRepository(private var songs: List<Song>, private val loadingFirst: Boolean = false) : SongRepository {
     /** Buffered, so an update made on the main thread doesn't wait there for a collector that runs on it too. */
     private val _updatedSongIds = MutableSharedFlow<Set<Long>>(extraBufferCapacity = 16)
 
     override val updatedSongIds: SharedFlow<Set<Long>> = _updatedSongIds.asSharedFlow()
 
-    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flow { emit(songs.filter(query.predicate)) }
+    override fun getSongs(query: SongQuery): Flow<List<Song>?> = flow {
+        // The real repository emits null until Room has loaded.
+        if (loadingFirst) emit(null)
+        emit(songs.filter(query.predicate))
+    }
 
     override fun countSongs(): Flow<Int> = flow { emit(songs.count { !it.blacklisted }) }
 

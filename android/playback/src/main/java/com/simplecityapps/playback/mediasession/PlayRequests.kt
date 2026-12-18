@@ -94,7 +94,7 @@ constructor(
         VoiceSearchResult.Anything -> librarySongs()
     }
 
-    private suspend fun librarySongs(): List<Song> = withContext(ioDispatcher) { songRepository.getSongs(SongQuery.All()).firstOrNull().orEmpty() }
+    private suspend fun librarySongs(): List<Song> = withContext(ioDispatcher) { songRepository.loadSongs(SongQuery.All()) }
 
     /**
      * Replaces the queue with [songs], starting at [position], and loads it, returning once it has loaded (or failed

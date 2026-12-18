@@ -117,7 +117,7 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
     ): String? = when (action) {
         "PLAY_ALL" -> {
             val album = intent.getStringExtra("album")
-            val songs = songRepository.getSongs(SongQuery.All()).firstOrNull().orEmpty()
+            val songs = songRepository.loadSongs(SongQuery.All())
                 .filter { song -> album == null || song.album == album }
             check(songs.isNotEmpty()) { if (album == null) "the library has no songs; seed and import first" else "no songs on album '$album'" }
             val index = intent.getIntExtra("index", 0).coerceIn(0, songs.size - 1)

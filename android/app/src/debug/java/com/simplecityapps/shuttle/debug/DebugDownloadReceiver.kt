@@ -119,7 +119,7 @@ class DebugDownloadReceiver : BroadcastReceiver() {
 
     /** The song with `--el song_id N`, or without it the first song from a remote provider. */
     private suspend fun song(intent: Intent): Song {
-        val songs = songRepository.getSongs(SongQuery.All()).firstOrNull().orEmpty()
+        val songs = songRepository.loadSongs(SongQuery.All())
         return if (intent.hasExtra("song_id")) {
             val id = intent.getLongExtra("song_id", -1)
             checkNotNull(songs.firstOrNull { it.id == id }) { "no song with id $id" }

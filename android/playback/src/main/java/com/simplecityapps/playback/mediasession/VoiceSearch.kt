@@ -98,7 +98,7 @@ constructor(
     suspend fun resolve(search: VoiceSearch): VoiceSearchResult {
         if (search.isBlank) return VoiceSearchResult.Anything
         val (songs, playlists) = withContext(ioDispatcher) {
-            songRepository.getSongs(SongQuery.All()).firstOrNull().orEmpty() to
+            songRepository.loadSongs(SongQuery.All()) to
                 playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).firstOrNull().orEmpty()
         }
         val library = Library(songs, playlists)
