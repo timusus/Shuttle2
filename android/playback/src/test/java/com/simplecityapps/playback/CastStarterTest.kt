@@ -3,8 +3,13 @@ package com.simplecityapps.playback
 import android.app.Activity
 import android.app.Application
 import android.os.Looper
+import androidx.media3.common.DeviceInfo
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.TestExoPlayerBuilder
+import com.simplecityapps.shuttle.persistence.DeviceLocalStore
+import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Test
@@ -14,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
-/** When Cast is set up: once the app comes to the foreground, or once the playback service's session starts. */
+/** When Cast is set up: once the app comes to the foreground, or once a headless session starts after casting. */
 // Robolectric: real Application via RuntimeEnvironment.getApplication().
 @RunWith(RobolectricTestRunner::class)
 class CastStarterTest {
@@ -22,15 +27,28 @@ class CastStarterTest {
 
     private val localPlayer: ExoPlayer = TestExoPlayerBuilder(application).build()
 
-    private var castPlayersBuilt = 0
+    private val deviceLocalStore = DeviceLocalStore(InMemoryKeyValueStore())
+
+    private var castPlayer: FakeCastPlayer? = null
 
     private val castStarter =
         CastStarter(
-            AppPlayer(localPlayer) {
-                castPlayersBuilt++
-                null
-            }
+            AppPlayer(localPlayer) { FakeCastPlayer(localPlayer).also { castPlayer = it } },
+            deviceLocalStore
         )
+
+    /** Stands in for the Cast player: plays through the local player, and reports remote while [remote]. */
+    private class FakeCastPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
+        var remote = false
+            set(value) {
+                field = value
+                invalidateState()
+            }
+
+        override fun getState(): State = super.getState().buildUpon()
+            .setDeviceInfo(DeviceInfo.Builder(if (remote) DeviceInfo.PLAYBACK_TYPE_REMOTE else DeviceInfo.PLAYBACK_TYPE_LOCAL).build())
+            .build()
+    }
 
     @After
     fun tearDown() {
@@ -39,36 +57,63 @@ class CastStarterTest {
 
     private fun idleMainLooper() = shadowOf(Looper.getMainLooper()).idle()
 
+    private fun leaveLastProcessCasting() {
+        deviceLocalStore.preference(CastStarter.WasCasting).value = true
+    }
+
     @Test
-    fun `a session started with no activity sets Cast up, once, on a main thread message of its own`() {
+    fun `a session started with no activity leaves Cast alone when the last process wasn't casting`() {
         castStarter.startInForeground(application)
 
         castStarter.startForSession()
-        castPlayersBuilt shouldBe 0
+        idleMainLooper()
+
+        castPlayer shouldBe null
+    }
+
+    @Test
+    fun `a session started with no activity after casting sets Cast up, once, on a main thread message of its own`() {
+        leaveLastProcessCasting()
+        castStarter.startInForeground(application)
+
+        castStarter.startForSession()
+        castPlayer shouldBe null
 
         idleMainLooper()
-        castPlayersBuilt shouldBe 1
+        val built = castPlayer
+        (built != null) shouldBe true
 
         // The app coming to the foreground later, or the session starting again, doesn't set it up again.
         Robolectric.buildActivity(Activity::class.java).setup()
         castStarter.startForSession()
         idleMainLooper()
-        castPlayersBuilt shouldBe 1
+        (castPlayer === built) shouldBe true
     }
 
     @Test
     fun `the app sets Cast up only once an activity starts`() {
         castStarter.startInForeground(application)
         idleMainLooper()
-        castPlayersBuilt shouldBe 0
+        castPlayer shouldBe null
 
         Robolectric.buildActivity(Activity::class.java).setup()
         idleMainLooper()
-        castPlayersBuilt shouldBe 1
+        (castPlayer != null) shouldBe true
+    }
 
-        // A session started after that doesn't set it up again.
-        castStarter.startForSession()
+    @Test
+    fun `playback moving to and from a Cast receiver is remembered for the next headless start`() {
+        castStarter.startInForeground(application)
+        Robolectric.buildActivity(Activity::class.java).setup()
         idleMainLooper()
-        castPlayersBuilt shouldBe 1
+        val wasCasting = deviceLocalStore.preference(CastStarter.WasCasting)
+
+        castPlayer!!.remote = true
+        idleMainLooper()
+        wasCasting.value shouldBe true
+
+        castPlayer!!.remote = false
+        idleMainLooper()
+        wasCasting.value shouldBe false
     }
 }

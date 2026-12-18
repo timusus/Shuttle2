@@ -5,24 +5,33 @@ import android.app.Application
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.DeviceInfo
+import androidx.media3.common.Player
+import com.simplecityapps.shuttle.persistence.DeviceLocalStore
+import com.simplecityapps.shuttle.settings.Setting
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
  * Attaches Cast to [appPlayer] once the app first comes to the foreground ([startInForeground]), or once the playback
- * service starts in a process with no activity, for Android Auto, a media button or a widget ([startForSession]):
+ * service starts in a process with no activity ([startForSession]) while the last process was still casting:
  * whichever comes first, on a main-thread message of its own, so it's never part of the application's, the
- * activity's or the service's start. A process started only in the background for anything else (a library scan, a
- * widget update) never sets Cast up. A Cast session left running resumes once it's attached.
+ * activity's or the service's start. Any other background process (Android Auto, a media button, a library scan)
+ * never sets Cast up. A Cast session left running resumes once it's attached.
  */
 @SingleIn(AppScope::class)
 class CastStarter
 @Inject
 constructor(
-    private val appPlayer: AppPlayer
+    private val appPlayer: AppPlayer,
+    deviceLocalStore: DeviceLocalStore
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val wasCasting = deviceLocalStore.preference(WasCasting)
+
+    private var attached = false
 
     /** Attaches Cast once the first activity starts. */
     fun startInForeground(application: Application) {
@@ -54,13 +63,32 @@ constructor(
         )
     }
 
-    /** Attaches Cast for the playback service's session, which may have started with no activity. */
+    /** Attaches Cast for the playback service's session, if the last process left playback on a Cast receiver. */
     fun startForSession() {
-        attachSoon()
+        if (wasCasting.value) attachSoon()
     }
 
     /** Attaches Cast on a main-thread message of its own. Attaching more than once changes nothing. */
     private fun attachSoon() {
-        mainHandler.post(appPlayer::attachCast)
+        mainHandler.post(::attach)
+    }
+
+    private fun attach() {
+        if (attached) return
+        attached = true
+        appPlayer.attachCast()
+        appPlayer.addListener(
+            object : Player.Listener {
+                override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
+                    val remote = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+                    if (wasCasting.value != remote) wasCasting.value = remote
+                }
+            }
+        )
+    }
+
+    companion object {
+        /** Whether playback was last seen on a Cast receiver, so a headless start can resume its session. */
+        val WasCasting = Setting.boolean("cast_was_remote", false)
     }
 }

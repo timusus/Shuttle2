@@ -168,7 +168,7 @@ class PlaybackService : MediaLibraryService() {
         addSession(session)
         callback.launchMediaButtonUpdates(session)
         callback.launchRootRefreshes(session)
-        // A session started with no activity (Android Auto, a media button) casts too.
+        // A session started with no activity resumes a Cast session the last process left; otherwise Cast waits for the UI.
         castStarter.startForSession()
     }
 
