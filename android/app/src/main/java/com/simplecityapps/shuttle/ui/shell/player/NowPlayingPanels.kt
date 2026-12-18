@@ -177,21 +177,29 @@ private fun NewSleepTimer(
 ) {
     var minutes by rememberSaveable { mutableIntStateOf(DefaultSleepMinutes) }
     var playToEnd by rememberSaveable { mutableStateOf(player.sleepTimerPlayToEnd) }
+    var dragged by rememberSaveable { mutableStateOf(false) }
     val formatMinutes = rememberMinutesFormat()
     RulerValue(formatMinutes(minutes))
     RulerSlider(
         value = minutes / SleepMinutesStep - 1,
         count = SleepTicks,
-        onValueChange = { minutes = (it + 1) * SleepMinutesStep },
+        onValueChange = {
+            dragged = true
+            minutes = (it + 1) * SleepMinutesStep
+        },
         contentDescription = stringResource(R.string.player_sleep_timer_length),
         stateDescription = formatMinutes(minutes),
         tickLabel = { index -> if ((index + 1) % SleepLabelEvery == 0) formatMinutes((index + 1) * SleepMinutesStep) else null },
     )
+    if (!dragged) {
+        Text(stringResource(R.string.player_sleep_timer_drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     SettingsGroup(
         rows = listOf(
             { shapes ->
                 SwitchSetting(
                     title = stringResource(R.string.sleep_timer_play_to_track_end),
+                    summary = stringResource(R.string.sleep_timer_play_to_track_end_summary),
                     checked = playToEnd,
                     onCheckedChange = { playToEnd = it },
                     shapes = shapes,
@@ -201,7 +209,7 @@ private fun NewSleepTimer(
     )
     Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
         S2Button(
-            text = stringResource(R.string.player_sleep_timer_track_end),
+            text = stringResource(R.string.sleep_timer_stop_after_song),
             onClick = { actions.startSleepTimer(0, playToEnd = true) },
             style = S2ButtonStyle.Tonal,
             size = S2ButtonSize.Medium,

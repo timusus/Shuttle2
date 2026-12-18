@@ -32,7 +32,7 @@ private fun copyRow(song: Song, provider: MediaProviderType, state: SongCopyStat
     song = song.copy(mediaProvider = provider),
     provider = provider,
     format = "FLAC",
-    bitRate = "1024 kb/s",
+    bitRate = "1024 kbps",
     bitDepth = "24-bit",
     sampleRate = "96 kHz",
     state = state,

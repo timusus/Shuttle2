@@ -47,6 +47,8 @@
     <string name="player_bar_lyrics">Lyrics</string>
     <!-- Title of the sleep timer's length slider -->
     <string name="player_sleep_timer_length">Length</string>
+    <!-- Hint under the sleep timer's ruler until it has been dragged -->
+    <string name="player_sleep_timer_drag_hint">Drag to set</string>
     <!-- Button that starts the sleep timer -->
     <string name="player_sleep_timer_start">Start timer</string>
     <!-- Button that adds time to a running sleep timer; %1$s is a length such as "5 min" -->

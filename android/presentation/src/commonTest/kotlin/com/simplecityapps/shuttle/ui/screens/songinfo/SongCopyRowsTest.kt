@@ -52,7 +52,7 @@ class SongCopyRowsTest {
         rows.rows.first().let {
             it.provider shouldBe MediaProviderType.Shuttle
             it.format shouldBe "FLAC"
-            it.bitRate shouldBe "900 kb/s"
+            it.bitRate shouldBe "900 kbps"
             it.bitDepth shouldBe "16-bit"
             it.sampleRate shouldBe "44.1 kHz"
         }

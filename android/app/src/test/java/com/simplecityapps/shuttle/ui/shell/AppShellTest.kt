@@ -838,7 +838,7 @@ class AppShellTest {
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.Queue)
 
-        robot.assertTextDisplayed("Up Next")
+        robot.assertTextDisplayed("Up next")
         robot.assertTextDisplayed("2 songs · 6:00 left")
     }
 
@@ -899,20 +899,20 @@ class AppShellTest {
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.SleepTimer)
         robot.setRuler("Length", 2)
-        robot.tapText("Play last song to end")
+        robot.tapText("Let the last song finish")
         robot.tapText("Start timer")
 
         robot.calls shouldContain "startSleepTimer(900000, true)"
         robot.assertReachable("15:00", reachable = true)
-        robot.assertTextDisplayed("Stop Timer")
+        robot.assertTextDisplayed("Stop timer")
     }
 
     @Test
-    fun `End of song starts a timer that stops after the playing song`() {
+    fun `Stop after this song starts a timer that stops after the playing song`() {
         robot.setContent()
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.SleepTimer)
-        robot.tapText("End of song")
+        robot.tapText("Stop after this song")
 
         robot.calls shouldContain "startSleepTimer(0, true)"
     }
@@ -922,7 +922,7 @@ class AppShellTest {
         robot.setContent()
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.SleepTimer)
-        robot.assertTextDisplayed("End of song")
+        robot.assertTextDisplayed("Stop after this song")
         robot.assertTextNotDisplayed("End of work")
     }
 
@@ -962,9 +962,9 @@ class AppShellTest {
         robot.tapText("Add 5 min")
         robot.calls shouldContain "startSleepTimer(390000, false)"
 
-        robot.tapText("Stop Timer")
+        robot.tapText("Stop timer")
         robot.calls shouldContain "stopSleepTimer"
-        robot.assertReachable("Stop Timer", reachable = false)
+        robot.assertReachable("Stop timer", reachable = false)
     }
 
     @Test
@@ -994,7 +994,7 @@ class AppShellTest {
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.PlaybackSound)
         robot.tapText("1.5×")
-        robot.tapText("Album Gain")
+        robot.tapText("Album gain")
 
         robot.calls shouldContain "setPlaybackSpeed(1.5)"
         robot.calls shouldContain "setReplayGainMode(Album)"

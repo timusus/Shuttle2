@@ -7,5 +7,5 @@ appId: com.simplecityapps.shuttle.dev
     timeout: 5000
 - tapOn: "Queue"
 - extendedWaitUntil:
-    visible: "Up Next"
+    visible: "Up next"
     timeout: 10000

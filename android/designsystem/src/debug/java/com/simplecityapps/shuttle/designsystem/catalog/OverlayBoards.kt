@@ -78,7 +78,7 @@ fun ChipBoard(width: BoardWidth) {
             BoardSection("Read-only info (song info)") {
                 Chips {
                     S2InfoChip("FLAC")
-                    S2InfoChip("1024 kb/s")
+                    S2InfoChip("1024 kbps")
                     S2InfoChip("96 kHz")
                 }
             },

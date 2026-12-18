@@ -207,7 +207,7 @@ val Song.displayPath: String
 /** A sample rate in Hz as kHz: 44100 as "44.1 kHz", 22050 as "22.05 kHz", 48000 as "48 kHz". */
 internal fun formatSampleRate(hz: Int): String = if (hz % 1000 == 0) "${hz / 1000} kHz" else "${formatDecimal(hz / 1000.0, 2).trimEnd('0')} kHz"
 
-internal fun formatBitRate(kbps: Int): String = "$kbps kb/s"
+internal fun formatBitRate(kbps: Int): String = "$kbps kbps"
 
 /** A MIME type as the format people know it: "audio/flac" as "FLAC", "audio/mpeg" as "MP3"; null when it names none. */
 internal fun formatName(mimeType: String): String? {

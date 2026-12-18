@@ -98,7 +98,7 @@ class SongInfoScreenTest {
         robot.setState(songInfoReady())
 
         robot.assertTextDisplayedWithoutScrolling("FLAC")
-        robot.assertTextDisplayedWithoutScrolling("1024 kb/s")
+        robot.assertTextDisplayedWithoutScrolling("1024 kbps")
         robot.assertTextDisplayedWithoutScrolling("96 kHz")
     }
 

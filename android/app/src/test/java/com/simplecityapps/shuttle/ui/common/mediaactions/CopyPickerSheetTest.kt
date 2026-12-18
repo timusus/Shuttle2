@@ -43,7 +43,7 @@ class CopyPickerSheetTest {
         setContent()
 
         rule.onNodeWithText("Play from…").assertIsDisplayed()
-        rule.onNodeWithText("FLAC · 900 kb/s").assertIsDisplayed()
+        rule.onNodeWithText("FLAC · 900 kbps").assertIsDisplayed()
         rule.onNodeWithText("Emby").assertIsDisplayed()
         rule.onNodeWithText("Plex").assertIsDisplayed()
         rule.onAllNodesWithTag("action-selected", useUnmergedTree = true).assertCountEquals(1)

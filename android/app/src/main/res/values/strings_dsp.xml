@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Replay Gain is a particular concept which involves adjusting the volumes of tracks on an album, according to an algorithm -->
-    <string name="dsp_replay_gain_title">Replay Gain</string>
+    <string name="dsp_replay_gain_title">ReplayGain</string>
     <!-- Track Gain relates to Replay Gain - a concept which involves adjusting the volumes of tracks on an album, according to an algorithm -->
-    <string name="dsp_replay_gain_track">Track Gain</string>
+    <string name="dsp_replay_gain_track">Track gain</string>
     <!-- Album Gain relates to Replay Gain - a concept which involves adjusting the volumes of tracks on an album, according to an algorithm -->
-    <string name="dsp_replay_gain_album">Album Gain</string>
+    <string name="dsp_replay_gain_album">Album gain</string>
     <!-- An option to disable the 'Replay Gain' feature -->
     <string name="dsp_replay_gain_off">Off</string>
     <!-- Pre-amp, or preamplification - the 'gain' in volume, applied to the sound output, before the Equalizer is used-->

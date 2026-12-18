@@ -200,7 +200,7 @@ class SongInfoViewModelTest {
         val rows = song.infoSections(lyrics = null).flatMap { it.rows }.associate { it.label to it.value }
 
         rows[SongInfoString.SONG_INFO_SIZE] shouldBe "5.00 MB"
-        rows[SongInfoString.SONG_INFO_BIT_RATE] shouldBe "320 kb/s"
+        rows[SongInfoString.SONG_INFO_BIT_RATE] shouldBe "320 kbps"
         rows[SongInfoString.SONG_INFO_BIT_DEPTH] shouldBe "24-bit"
         rows[SongInfoString.SONG_INFO_SAMPLE_RATE] shouldBe "44.1 kHz"
         rows[SongInfoString.SONG_INFO_REPLAY_GAIN_TRACK] shouldBe "-6.50 dB"
@@ -233,7 +233,7 @@ class SongInfoViewModelTest {
 
     @Test
     fun `chips show the format - bit rate and sample rate the song has`() {
-        createSong().copy(mimeType = "audio/flac", bitRate = 1024, sampleRate = 96000).infoChips() shouldBe listOf("FLAC", "1024 kb/s", "96 kHz")
+        createSong().copy(mimeType = "audio/flac", bitRate = 1024, sampleRate = 96000).infoChips() shouldBe listOf("FLAC", "1024 kbps", "96 kHz")
         createSong().copy(mimeType = "audio/mpeg", bitRate = null, sampleRate = 44100).infoChips() shouldBe listOf("MP3", "44.1 kHz")
         createSong().copy(mimeType = "audio/x-wav", audioCodec = "pcm_s24le", bitRate = null, sampleRate = 96000).infoChips() shouldBe listOf("PCM", "96 kHz")
     }
