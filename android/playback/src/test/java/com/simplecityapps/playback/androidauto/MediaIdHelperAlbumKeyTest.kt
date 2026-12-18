@@ -59,6 +59,14 @@ class MediaIdHelperAlbumKeyTest {
     }
 
     @Test
+    fun `an album's songs are listed when the repository emits null before it has them`() = runTest(dispatcher) {
+        val loading = MediaIdHelper(ApplicationProvider.getApplicationContext(), FakePlaylistRepository(), FakeAlbumArtistRepository(), FakeAlbumRepository(listOf(album)), FakeSongRepository(songs, loadingFirst = true), AlbumIndexProvider { AlbumIndex(songs.map { it.identityTags }) }, dispatcher)
+        val item = loading.getChildren("media:/album_root/").single()
+
+        loading.getChildren(item.mediaId).map { it.mediaId } shouldBe listOf("${item.mediaId}1", "${item.mediaId}2")
+    }
+
+    @Test
     fun `a song id kept from before the rule plays the album its song belongs to now`() = runTest(dispatcher) {
         val queue = helper.getPlayQueue("media:/album_root/artist/college/album/drive ost/songs/2")!!
 

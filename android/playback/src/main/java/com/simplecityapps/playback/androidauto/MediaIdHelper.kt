@@ -134,16 +134,13 @@ constructor(
         return songsIn(key).ifEmpty { albumIndex.albumIndex().rekey.album(key)?.takeIf { it != key }?.let { songsIn(it) }.orEmpty() }
     }
 
-    private suspend fun songsIn(key: AlbumGroupKey): List<Song> = songRepository
-        .getSongs(SongQuery.AlbumGroupKeys(listOf(SongQuery.AlbumGroupKey(key))))
-        .firstOrNull()
-        .orEmpty()
+    private suspend fun songsIn(key: AlbumGroupKey): List<Song> = songRepository.loadSongs(SongQuery.AlbumGroupKeys(listOf(SongQuery.AlbumGroupKey(key))))
 
     private suspend fun songsForPlaylist(directory: MediaIdWrapper.Directory.Songs.Playlist): List<Song> = playlistRepository.getPlaylists(PlaylistQuery.PlaylistId(directory.playlistId)).firstOrNull()?.firstOrNull()?.let { playlist ->
         playlistRepository.getSongsForPlaylist(playlist).firstOrNull().orEmpty().map { it.song }
     }.orEmpty()
 
-    private suspend fun favouriteSongs(): List<Song> = songRepository.getSongs(SongQuery.Favourites).firstOrNull().orEmpty()
+    private suspend fun favouriteSongs(): List<Song> = songRepository.loadSongs(SongQuery.Favourites)
 
     private fun AlbumArtist.toMediaItem(parentMediaId: String): MediaItem = browsableItem("${parentMediaId}artist/${groupKey.key}/albums/", name ?: friendlyArtistName, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
 
@@ -285,12 +282,7 @@ constructor(
             }
 
             is MediaIdWrapper.ShuffleAll -> {
-                val songs =
-                    songRepository
-                        .getSongs(SongQuery.All())
-                        .firstOrNull()
-                        .orEmpty()
-                PlayQueue(songs.shuffled(), 0)
+                PlayQueue(songRepository.loadSongs(SongQuery.All()).shuffled(), 0)
             }
 
             else -> {

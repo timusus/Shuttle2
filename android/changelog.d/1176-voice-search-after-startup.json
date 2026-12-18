@@ -1,1 +1,1 @@
-{ "type": "fixes", "text": "Voice search in Android Auto works straight after the app starts.", "commits": [] }
+{ "type": "fixes", "text": "Voice search, and Android Auto albums, favourites and shuffle all, no longer come up empty at random.", "commits": [] }
