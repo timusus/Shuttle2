@@ -45,6 +45,7 @@ import com.simplecityapps.shuttle.ui.screens.settings.scrobbling.ListenBrainzVie
 import com.simplecityapps.shuttle.ui.screens.settings.scrobbling.ScrobblingScreen
 import com.simplecityapps.shuttle.ui.screens.settings.scrobbling.ScrobblingViewModel
 import com.simplecityapps.shuttle.ui.screens.sources.ServerDetailEntry
+import com.simplecityapps.shuttle.ui.screens.sources.SourcesViewModel
 import com.simplecityapps.shuttle.ui.screens.sources.ThisDeviceEntry
 import com.simplecityapps.shuttle.ui.screens.sources.sourcesRows
 import com.simplecityapps.shuttle.ui.shell.AlbumRoute
@@ -124,7 +125,9 @@ fun EntryProviderScope<NavKey>.settingsEntries(navigator: AppNavigator) {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val proViewModel: SettingsProViewModel = metroViewModel()
         val pro by proViewModel.proState.collectAsStateWithLifecycle()
-        SettingsList(navigator, uiState, pro)
+        val sourcesViewModel: SourcesViewModel = metroViewModel()
+        val sources by sourcesViewModel.uiState.collectAsStateWithLifecycle()
+        SettingsList(navigator, uiState, pro, serverCount = sources.servers.count { it.connected })
     }
     entry<SettingsDestinationRoute>(metadata = SettingsDetailPane) { route ->
         SettingsDestinationEntry(route.destination, onNavigateUp = { navigateUp() }, onOpenLink = openLink, onOpenThisDevice = openThisDevice, onOpenServer = openServer)
@@ -172,11 +175,13 @@ internal val SettingsDetailPane: Map<String, Any> = ListDetailSceneStrategy.deta
 internal fun SettingsList(
     navigator: AppNavigator,
     uiState: SettingsUiState,
-    pro: SettingsProState
+    pro: SettingsProState,
+    serverCount: Int = 0
 ) {
     SettingsRootScreen(
         uiState = uiState,
         pro = pro,
+        serverCount = serverCount,
         onNavigateUp = { navigator.back() },
         onOpenDestination = { navigator.replaceAbove(SettingsRoute, SettingsDestinationRoute(it)) },
         onOpenPro = { navigator.open(PaywallRoute(PaywallSource.Settings)) },

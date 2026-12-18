@@ -180,7 +180,7 @@
     <!-- Settings: Description for the fetch lyrics online option -->
     <string name="pref_fetch_lyrics_online_subtitle">Look up lyrics for songs without any on LRCLIB. This sends the song\'s artist, title, album and length to lrclib.net</string>
     <!-- Settings title for the day/night theme option -->
-    <string name="theme_entry_day_night">Day/Night</string>
+    <string name="theme_entry_day_night">Follow system</string>
     <!-- Settings title for the light theme option -->
     <string name="theme_entry_light">Light</string>
     <!-- Settings title for the dark theme option -->
@@ -250,8 +250,13 @@
     <string name="pref_preferred_copy_best_quality">Best quality</string>
     <!-- Settings: Description of the Best quality option -->
     <string name="pref_preferred_copy_best_quality_description">Lossless and higher bitrate first, within your streaming limit</string>
-    <!-- Settings: Summary of the Sources row on the Settings screen. %1$s is the streaming quality used on mobile data, e.g. "320 kbps" -->
-    <string name="settings_sources_summary_streaming">%1$s on mobile data</string>
+    <!-- Settings: Summary of the Sources row on the Settings screen when no server is added -->
+    <string name="settings_sources_summary_none">This phone only</string>
+    <!-- Settings: Summary of the Sources row on the Settings screen, the number of servers added -->
+    <plurals name="settings_sources_summary_servers">
+        <item quantity="one">%1$d server</item>
+        <item quantity="other">%1$d servers</item>
+    </plurals>
     <!-- Settings: Summary of the Library row on the Settings screen. %1$s is how often the library rescans, e.g. "Weekly" or "Never" -->
     <string name="settings_library_summary_rescan">Rescan: %1$s</string>
     <!-- Settings: Title of the switch that makes dark theme backgrounds pure black -->

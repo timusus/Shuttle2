@@ -36,9 +36,11 @@ class SettingsTextTest {
 
     @Test
     fun `the Pro row copy follows ownership`() {
-        proSummaryText(ProSummary.Owned, resources) shouldBe "Thank you for your support"
-        proSummaryText(ProSummary.Upsell, resources) shouldBe "Servers, Android Auto, batch tag editing and ReplayGain"
-        proSummaryText(ProSummary.None, resources) shouldBe null
+        proSummaryText(ProSummary.Owned, resources) shouldBe "Purchased"
+        proSummaryText(ProSummary.NotPurchased, resources) shouldBe "Not purchased"
+        proSummaryText(ProSummary.Checking, resources) shouldBe "Checking…"
+        proSummaryText(ProSummary.Trial(5), resources) shouldBe "Trial: 5 days left"
+        proSummaryText(ProSummary.Trial(1), resources) shouldBe "Trial: 1 day left"
     }
 
     @Test
@@ -46,8 +48,9 @@ class SettingsTextTest {
         summary(Summary.Option(SettingsString.THEME_ENTRY_DARK)) shouldBe "Dark"
         summary(Summary.EqualizerOff) shouldBe "Equalizer off"
         summary(Summary.EqualizerPreset(SettingsScenarios.equalizerOn.equalizerSummary)) shouldBe "Equalizer · Bass boost"
-        summary(Summary.Streaming(SettingsString.PREF_STREAMING_QUALITY_320)) shouldBe "320 kbps on mobile data"
-        summary(Summary.Streaming(SettingsString.PREF_STREAMING_QUALITY_ORIGINAL)) shouldBe "Original on mobile data"
+        summary(Summary.Sources(0)) shouldBe "This phone only"
+        summary(Summary.Sources(1)) shouldBe "1 server"
+        summary(Summary.Sources(2)) shouldBe "2 servers"
         summary(Summary.Rescan(SettingsString.PREF_RESCAN_FREQUENCY_WEEKLY)) shouldBe "Rescan: Weekly"
         summary(Summary.None) shouldBe null
     }

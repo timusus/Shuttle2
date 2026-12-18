@@ -13,15 +13,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** What the Settings root's Shuttle Music Pro row shows, from the resolved [Entitlement]. */
-enum class SettingsProState {
-    /** Play hasn't answered yet, so a purchaser can't be told apart from a new user: just the title, no copy to flash. */
-    Neutral,
+sealed interface SettingsProState {
+    /** Play hasn't answered yet, so a purchaser can't be told apart from a new user. */
+    data object Neutral : SettingsProState
 
-    /** No Pro (the trial counts: it ends in the upsell). */
-    Upsell,
+    /** No Pro and no running trial. */
+    data object Upsell : SettingsProState
+
+    /** The trial is running, with [daysLeft] to go. */
+    data class Trial(val daysLeft: Int) : SettingsProState
 
     /** Pro is owned. */
-    Owned
+    data object Owned : SettingsProState
 }
 
 /** The Settings root's Shuttle Music Pro row, from the resolved [Entitlement]. */
@@ -36,7 +39,8 @@ class SettingsProViewModel @Inject constructor(
 
     private fun Entitlement.toProState(): SettingsProState = when (this) {
         Entitlement.Unknown -> SettingsProState.Neutral
-        is Entitlement.Free, is Entitlement.Trial -> SettingsProState.Upsell
+        is Entitlement.Free -> SettingsProState.Upsell
+        is Entitlement.Trial -> SettingsProState.Trial(daysRemaining())
         is Entitlement.Pro -> SettingsProState.Owned
     }
 }

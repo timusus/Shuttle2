@@ -25,7 +25,7 @@ class SettingsProViewModelTest {
     private fun TestScope.collectedViewModel() = viewModel().also { viewModel -> backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.proState.collect {} } }
 
     @Test
-    fun `while Play hasn't answered the row shows no copy`() = runTest {
+    fun `while Play hasn't answered the row says it is checking`() = runTest {
         val viewModel = collectedViewModel()
         viewModel.proState.value shouldBe SettingsProState.Neutral
     }
@@ -41,7 +41,7 @@ class SettingsProViewModelTest {
         viewModel.proState.value shouldBe SettingsProState.Upsell
 
         entitlement.value = Entitlement.Trial(Clock.System.now() + 3.days)
-        viewModel.proState.value shouldBe SettingsProState.Upsell
+        viewModel.proState.value shouldBe SettingsProState.Trial(3)
 
         // The store's answer dropping away again returns to the neutral row, not the upsell.
         entitlement.value = Entitlement.Unknown

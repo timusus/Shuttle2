@@ -2,7 +2,6 @@ package com.simplecityapps.shuttle.ui.screens.settings
 
 import com.simplecityapps.shuttle.settings.AppearanceSettings
 import com.simplecityapps.shuttle.settings.EqualizerSettings
-import com.simplecityapps.shuttle.settings.StreamingSettings
 import com.simplecityapps.shuttle.ui.screens.settings.model.AndroidSettingsCatalog
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingItem
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
@@ -16,8 +15,16 @@ import kotlin.time.Instant
 data class SettingsRootViewState(val pro: ProSummary, val rows: List<Row>) {
     data class Row(val destination: SettingsDestination, val summary: Summary)
 
-    /** The copy under the Shuttle Music Pro row: none while Play hasn't answered, thanks once owned, else the pitch. */
-    enum class ProSummary { None, Owned, Upsell }
+    /** The status under the Shuttle Music Pro row, so it says where the user stands in every state. */
+    sealed interface ProSummary {
+        data object Checking : ProSummary
+
+        data object NotPurchased : ProSummary
+
+        data class Trial(val daysLeft: Int) : ProSummary
+
+        data object Owned : ProSummary
+    }
 
     sealed interface Summary {
         data object None : Summary
@@ -25,7 +32,8 @@ data class SettingsRootViewState(val pro: ProSummary, val rows: List<Row>) {
         /** The label of the option in use, shown as is. */
         data class Option(val label: StringKey) : Summary
 
-        data class Streaming(val quality: StringKey) : Summary
+        /** [serverCount] servers, or "This phone only" at zero. */
+        data class Sources(val serverCount: Int) : Summary
 
         data class Rescan(val frequency: StringKey) : Summary
 
@@ -37,11 +45,12 @@ data class SettingsRootViewState(val pro: ProSummary, val rows: List<Row>) {
     }
 }
 
-fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState): SettingsRootViewState = SettingsRootViewState(
+fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState, serverCount: Int = 0): SettingsRootViewState = SettingsRootViewState(
     pro = when (pro) {
-        SettingsProState.Neutral -> SettingsRootViewState.ProSummary.None
+        SettingsProState.Neutral -> SettingsRootViewState.ProSummary.Checking
         SettingsProState.Owned -> SettingsRootViewState.ProSummary.Owned
-        SettingsProState.Upsell -> SettingsRootViewState.ProSummary.Upsell
+        SettingsProState.Upsell -> SettingsRootViewState.ProSummary.NotPurchased
+        is SettingsProState.Trial -> SettingsRootViewState.ProSummary.Trial(pro.daysLeft)
     },
     rows = SettingsDestination.entries.map { destination ->
         SettingsRootViewState.Row(
@@ -50,8 +59,7 @@ fun settingsRootViewState(uiState: SettingsUiState, pro: SettingsProState): Sett
                 SettingsDestination.Appearance -> optionLabel(destination, uiState) { it.setting.key == AppearanceSettings.Theme.key }
                     ?.let { SettingsRootViewState.Summary.Option(it) }
 
-                SettingsDestination.Sources -> optionLabel(destination, uiState) { it.setting.key == StreamingSettings.MeteredQuality.key }
-                    ?.let { SettingsRootViewState.Summary.Streaming(it) }
+                SettingsDestination.Sources -> SettingsRootViewState.Summary.Sources(serverCount)
 
                 SettingsDestination.Library -> optionLabel(destination, uiState) { it.showsLastScan }
                     ?.let { SettingsRootViewState.Summary.Rescan(it) }

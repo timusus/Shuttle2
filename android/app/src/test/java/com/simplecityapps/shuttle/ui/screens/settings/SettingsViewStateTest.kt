@@ -29,8 +29,9 @@ class SettingsViewStateTest {
 
     private fun summaryOf(
         destination: SettingsDestination,
-        uiState: SettingsUiState = SettingsUiState()
-    ) = settingsRootViewState(uiState, SettingsProState.Upsell).rows.first { it.destination == destination }.summary
+        uiState: SettingsUiState = SettingsUiState(),
+        serverCount: Int = 0
+    ) = settingsRootViewState(uiState, SettingsProState.Upsell, serverCount).rows.first { it.destination == destination }.summary
 
     private fun navigateTargets(destination: SettingsDestination) = destination(destination).rows()
         .filterIsInstance<Row.Navigate>().associate { it.item.title to it.item.target }
@@ -44,10 +45,11 @@ class SettingsViewStateTest {
     }
 
     @Test
-    fun `the Pro row pitches Pro until it is owned and says nothing before Play answers`() {
-        settingsRootViewState(SettingsUiState(), SettingsProState.Upsell).pro shouldBe SettingsRootViewState.ProSummary.Upsell
+    fun `the Pro row states where the user stands in every state`() {
+        settingsRootViewState(SettingsUiState(), SettingsProState.Upsell).pro shouldBe SettingsRootViewState.ProSummary.NotPurchased
         settingsRootViewState(SettingsUiState(), SettingsProState.Owned).pro shouldBe SettingsRootViewState.ProSummary.Owned
-        settingsRootViewState(SettingsUiState(), SettingsProState.Neutral).pro shouldBe SettingsRootViewState.ProSummary.None
+        settingsRootViewState(SettingsUiState(), SettingsProState.Neutral).pro shouldBe SettingsRootViewState.ProSummary.Checking
+        settingsRootViewState(SettingsUiState(), SettingsProState.Trial(5)).pro shouldBe SettingsRootViewState.ProSummary.Trial(5)
     }
 
     @Test
@@ -89,14 +91,9 @@ class SettingsViewStateTest {
     }
 
     @Test
-    fun `the root sums Sources up as the mobile data cap defaulting to 320 kbps`() {
-        summaryOf(SettingsDestination.Sources) shouldBe SettingsRootViewState.Summary.Streaming(SettingsString.PREF_STREAMING_QUALITY_320)
-    }
-
-    @Test
-    fun `the root keeps an explicitly stored Original mobile data cap`() {
-        summaryOf(SettingsDestination.Sources, SettingsScenarios.streamingOriginalOnMobileData) shouldBe
-            SettingsRootViewState.Summary.Streaming(SettingsString.PREF_STREAMING_QUALITY_ORIGINAL)
+    fun `the root sums Sources up by how many servers are connected`() {
+        summaryOf(SettingsDestination.Sources) shouldBe SettingsRootViewState.Summary.Sources(0)
+        summaryOf(SettingsDestination.Sources, serverCount = 2) shouldBe SettingsRootViewState.Summary.Sources(2)
     }
 
     @Test

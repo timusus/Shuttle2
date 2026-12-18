@@ -109,9 +109,10 @@ fun SettingsRootScreen(
     onOpenDestination: (SettingsDestination) -> Unit,
     onOpenPro: () -> Unit,
     modifier: Modifier = Modifier,
-    selected: SettingsDestination? = null
+    selected: SettingsDestination? = null,
+    serverCount: Int = 0
 ) {
-    val viewState = settingsRootViewState(uiState, pro)
+    val viewState = settingsRootViewState(uiState, pro, serverCount)
     val callbacks = SettingsCallbacks(onNavigateUp = onNavigateUp, onOpenPro = onOpenPro, onOpenDestination = onOpenDestination)
     val onEvent: (SettingsEvent) -> Unit = callbacks::onEvent
     SettingsScaffold(title = stringResource(R.string.settings_menu_settings), onNavigateUp = { onEvent(SettingsEvent.NavigateUp) }, modifier = modifier, root = true) {
