@@ -72,6 +72,9 @@ object S2ShelfTileWidth {
     val compact = 140.dp
 
     val wide = 170.dp
+
+    /** A small artwork-and-label tile, so a row of shortcuts (smart playlists) fits four or more on a phone. */
+    val chip = 76.dp
 }
 
 /** The narrowest a catalogue grid tile gets; a grid fits as many columns of at least this width as the window allows. */

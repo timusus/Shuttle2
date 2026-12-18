@@ -21,12 +21,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
 import com.simplecityapps.shuttle.designsystem.component.PlaylistRow
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
+import com.simplecityapps.shuttle.designsystem.theme.S2ShelfTileWidth
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.SmartPlaylist
@@ -35,8 +35,6 @@ import com.simplecityapps.shuttle.ui.screens.library.playlists.PlaylistListUiSta
 import com.simplecityapps.shuttle.ui.shell.ScrollToTopOnReselect
 import com.simplecityapps.shuttle.ui.shell.ShellTab
 import com.simplecityapps.shuttle.ui.text.stringResource as stringResourceKey
-
-private val SmartTileWidth = 76.dp
 
 /** Playlists: the smart playlists as one compact row, Favorites first, above the user's, with "New playlist" in their header. */
 @Composable
@@ -73,7 +71,7 @@ fun PlaylistsPage(
                         items(state.smartPlaylists, key = { "smart-${it.id}" }) { smartPlaylist ->
                             Column(
                                 modifier = Modifier
-                                    .width(SmartTileWidth)
+                                    .width(S2ShelfTileWidth.chip)
                                     .clip(MaterialTheme.shapes.medium)
                                     .clickable { onSmartPlaylistClick(smartPlaylist) }
                                     .padding(vertical = S2Spacing.xsmall)
