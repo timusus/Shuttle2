@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import com.simplecityapps.playback.chromecast.isRemote
+import com.simplecityapps.shuttle.telemetry.Breadcrumbs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,7 @@ class CastHandover(
         _castDevice.value = device(remote)
         if (remote == wasRemote) return
         Timber.v(if (remote) "Playing on a Cast receiver" else "Playing locally")
+        Breadcrumbs.record("cast", if (remote) "handover to receiver" else "handover to local")
         isSwitching = true
         onSwitch(remote)
     }

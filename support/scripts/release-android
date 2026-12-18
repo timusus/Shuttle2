@@ -98,10 +98,42 @@ ${lease[@]+"${lease[@]}"} ./gradlew :android:app:bundleRelease "${gradle_args[@]
 support/scripts/check-r8-jni-keeps
 support/scripts/check-sentry-proguard-uuid
 
+# A green Gradle run doesn't prove Sentry holds the mapping (the upload task can be skipped as up to date), and Sentry
+# indexes uploads late, so ask it, retrying. The token goes in via a curl config on stdin, never in argv or output.
+sentry_mapping_present() {
+  local uuid file=android/app/build/intermediates/sentry/release/proguard-uuid/sentry-proguard-uuid.properties
+  uuid=$(sed -n 's/^io\.sentry\.ProguardUuids=//p' "$file" | tr -d '[:space:]')
+  [[ -n "$uuid" ]] || { echo "release-android: no ProGuard UUID in $file" >&2; return 1; }
+  local attempt body
+  for attempt in 1 2 3 4 5; do
+    body=$(printf 'header = "Authorization: Bearer %s"\n' "$SENTRY_AUTH_TOKEN" |
+      curl -fsS -K - "${SENTRY_API_BASE:-https://sentry.io/api/0}/projects/shuttle2/s2-android/files/dsyms/?debug_id=$uuid") || body=""
+    if printf '%s' "$body" | jq -e --arg id "$uuid" 'any(.[]?; (.debugId // "" | ascii_downcase) == ($id | ascii_downcase))' >/dev/null 2>&1; then
+      echo "release-android: Sentry holds the mapping for $uuid"
+      return 0
+    fi
+    ((attempt == 5)) || sleep 6
+  done
+  echo "release-android: FAILED. Sentry holds no ProGuard mapping for $uuid; release crashes would be obfuscated" >&2
+  return 1
+}
+
 if ((dry_run)); then
   echo "release-android: dry run built the bundle; nothing uploaded"
 else
+  command -v jq >/dev/null && command -v sentry-cli >/dev/null || { echo "release-android: jq and sentry-cli are required" >&2; exit 1; }
+  sentry_mapping_present || exit 1
   secret get shuttle2 GOOGLE_SERVICE_ACCOUNT --file "$tmp/play-credentials.json"
   ${lease[@]+"${lease[@]}"} ./gradlew :android:app:publishReleaseBundle "${gradle_args[@]}" -PplayCredentials="$tmp/play-credentials.json"
   echo "release-android: uploaded $version_name ($version_code) to the Play internal track"
+  # Release commits let Sentry name the suspect commit and resolve `Fixes S2-ANDROID-1` lines. The build has shipped
+  # by now, so a failure here exits non-zero to be noticed and re-run, not to undo anything.
+  sentry_release="com.simplecityapps.shuttle@$version_name+$version_code"
+  export SENTRY_ORG=shuttle2 SENTRY_PROJECT=s2-android
+  if ! { sentry-cli releases new "$sentry_release" &&
+    sentry-cli releases set-commits --auto "$sentry_release" &&
+    sentry-cli releases finalize "$sentry_release"; }; then
+    echo "release-android: FAILED to send release commits for $sentry_release to Sentry (the build is already uploaded)" >&2
+    exit 1
+  fi
 fi

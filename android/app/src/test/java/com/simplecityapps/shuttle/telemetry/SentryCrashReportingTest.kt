@@ -1,8 +1,10 @@
 package com.simplecityapps.shuttle.telemetry
 
 import io.kotest.matchers.shouldBe
+import io.sentry.Breadcrumb
 import io.sentry.SentryEvent
 import io.sentry.protocol.Message
+import io.sentry.protocol.Request
 import io.sentry.protocol.SentryException
 import org.junit.Test
 
@@ -27,6 +29,48 @@ class SentryCrashReportingTest {
         scrubbed.message?.message shouldBe "Failed %s"
         scrubbed.message?.params shouldBe listOf("<host>")
         scrubbed.exceptions?.map { it.value } shouldBe listOf("Failed to connect to <host>/<ip>", null)
+    }
+
+    @Test
+    fun `request tags extras contexts and breadcrumbs are scrubbed`() {
+        val event = SentryEvent().apply {
+            request = Request().apply {
+                url = "https://music.example.com/library?X-Plex-Token=SECRET"
+                queryString = "u=tim&t=abc&s=salt&p=enc:pw&api_key=KEY"
+                headers = mutableMapOf("Referer" to "http://192.168.1.5:8096/web")
+            }
+            setTag("server", "Tims-NAS.local")
+            setExtra("path", "/storage/emulated/0/Music/song.flac")
+            contexts.put("custom", mapOf("endpoint" to "http://homeserver:8096/Items?api_key=KEY"))
+            breadcrumbs = listOf(
+                Breadcrumb("opened /storage/emulated/0/Music/song.flac").apply { setData("url", "https://x.example.com/a?token=T") }
+            )
+        }
+
+        val scrubbed = SentryCrashReporting.scrub(event)
+
+        scrubbed.request?.url shouldBe "<url>"
+        scrubbed.request?.queryString shouldBe "u=<redacted>&t=<redacted>&s=<redacted>&p=<redacted>&api_key=<redacted>"
+        scrubbed.request?.headers?.get("Referer") shouldBe "<url>"
+        scrubbed.tags?.get("server") shouldBe "<host>"
+        scrubbed.extras?.get("path") shouldBe "<path>"
+        (scrubbed.contexts["custom"] as Map<*, *>)["endpoint"] shouldBe "<url>"
+        scrubbed.breadcrumbs?.single()?.message shouldBe "opened <path>"
+        scrubbed.breadcrumbs?.single()?.data?.get("url") shouldBe "<url>"
+    }
+
+    @Test
+    fun `a breadcrumb is scrubbed on its own`() {
+        val crumb = SentryCrashReporting.scrub(Breadcrumb("GET api_key=KEY from Tims-NAS.local"))
+
+        crumb.message shouldBe "GET api_key=<redacted> from <host>"
+    }
+
+    @Test
+    fun `build channel comes from the installer`() {
+        SentryCrashReporting.buildChannel("com.android.vending", debug = false) shouldBe "play"
+        SentryCrashReporting.buildChannel(null, debug = false) shouldBe "sideload"
+        SentryCrashReporting.buildChannel("com.android.vending", debug = true) shouldBe "debug"
     }
 
     @Test

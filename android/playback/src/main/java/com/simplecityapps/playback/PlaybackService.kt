@@ -38,6 +38,7 @@ import com.simplecityapps.shuttle.entitlement.ServerAccessGate
 import com.simplecityapps.shuttle.pendingintent.PendingIntentCompat
 import com.simplecityapps.shuttle.settings.AppearanceSettings
 import com.simplecityapps.shuttle.settings.ArtworkSettings
+import com.simplecityapps.shuttle.telemetry.Breadcrumbs
 import com.simplecityapps.shuttle.ui.actions.ObserveFavouriteSongIds
 import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
 import dev.zacsweers.metro.AppScope
@@ -130,6 +131,7 @@ class PlaybackService : MediaLibraryService() {
         appGraph<Injector>().inject(this)
         super.onCreate()
         Timber.v("onCreate()")
+        Breadcrumbs.record("service", "start")
 
         NotificationManagerCompat.from(this).createNotificationChannel(
             NotificationChannelCompat.Builder(NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -193,6 +195,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         Timber.v("onDestroy()")
+        Breadcrumbs.record("service", "stop")
         playbackOperations.pause()
         coroutineScope.cancel()
         // The player is the app's, and outlives the service; only the session goes.

@@ -1,6 +1,8 @@
 package com.simplecityapps.shuttle.telemetry
 
 import android.app.Application
+import android.os.Build
+import android.util.Log
 import com.simplecityapps.shuttle.BuildConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -15,9 +17,9 @@ import io.sentry.android.core.SentryAndroidOptions
 import timber.log.Timber
 
 /**
- * Sentry crash and ANR reporting. Not started until the user allows crash reporting ([TelemetryConsentGate]), and
- * closed again if they turn it off, which uninstalls its crash handler. Without a DSN (local builds, tests) it never
- * starts at all.
+ * Sentry crash, ANR and logged-error reporting. Not started until the user allows crash reporting
+ * ([TelemetryConsentGate]), and closed again if they turn it off, which uninstalls its crash handler. Without a DSN
+ * (local builds, tests) it never starts at all.
  */
 @SingleIn(AppScope::class)
 class SentryCrashReporting @Inject constructor(
@@ -26,6 +28,8 @@ class SentryCrashReporting @Inject constructor(
     @Volatile
     private var enabled = false
 
+    private val errorFilter = SentryErrorFilter()
+
     @Synchronized
     override fun setEnabled(enabled: Boolean) {
         if (BuildConfig.SENTRY_DSN.isBlank() || enabled == this.enabled) return
@@ -33,10 +37,19 @@ class SentryCrashReporting @Inject constructor(
         if (enabled) {
             try {
                 SentryAndroid.init(application, ::configure)
+                Breadcrumbs.sink = { category, message ->
+                    Sentry.addBreadcrumb(
+                        Breadcrumb().apply {
+                            this.category = category
+                            this.message = message
+                        }
+                    )
+                }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to initialise Sentry")
             }
         } else {
+            Breadcrumbs.sink = null
             Sentry.close()
         }
     }
@@ -49,32 +62,93 @@ class SentryCrashReporting @Inject constructor(
         options.setDiagnosticLevel(if (BuildConfig.DEBUG) SentryLevel.DEBUG else SentryLevel.ERROR)
         options.isAnrEnabled = true
         options.isEnableAutoSessionTracking = true
-        // Crashes only: no tracing or profiling, and no user identity
+        // Errors only: no tracing or profiling, and no user identity
         options.isSendDefaultPii = false
+        options.setTag("build_channel", buildChannel(installerPackage(), BuildConfig.DEBUG))
         // Belt and braces: an event raised while the SDK closes after an opt-out is dropped
-        options.beforeSend = SentryOptions.BeforeSendCallback { event, _ -> event.takeIf { enabled }?.let(::scrub) }
+        options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
+            event.takeIf { enabled && errorFilter.allows(it) }?.let(::scrub)
+        }
+        options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ -> scrub(breadcrumb) }
+    }
+
+    private fun installerPackage(): String? = try {
+        if (Build.VERSION.SDK_INT >= 30) {
+            application.packageManager.getInstallSourceInfo(application.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            application.packageManager.getInstallerPackageName(application.packageName)
+        }
+    } catch (e: Exception) {
+        null
     }
 
     internal companion object {
+        private const val PLAY_STORE = "com.android.vending"
+
+        /** Where this build came from: the Play Store (any track, closed testing included), a debug build, or a sideload. */
+        fun buildChannel(
+            installer: String?,
+            debug: Boolean
+        ): String = when {
+            debug -> "debug"
+            installer == PLAY_STORE -> "play"
+            else -> "sideload"
+        }
+
+        private fun scrubText(text: String?) = text?.let(TelemetryScrubber::scrub)
+
+        // Strings, and strings inside maps and lists, which is all a tag, extra, context or request field holds
+        private fun scrubValue(value: Any?): Any? = when (value) {
+            is String -> TelemetryScrubber.scrub(value)
+            is Map<*, *> -> value.mapValues { scrubValue(it.value) }
+            is List<*> -> value.map(::scrubValue)
+            else -> value
+        }
+
         /**
-         * Takes addresses, hosts, paths and credentials out of the event's message and each exception's value
-         * ([TelemetryScrubber]), as iOS's `beforeSend` does: an exception message can carry a server's URL.
+         * Takes addresses, hosts, paths and credentials out of everything the event carries as text
+         * ([TelemetryScrubber]), as iOS's `beforeSend` does: an exception message can carry a server's URL, and a
+         * request, tag, context or breadcrumb can too.
          */
         fun scrub(event: SentryEvent): SentryEvent {
             event.message?.let { message ->
-                message.formatted = message.formatted?.let(TelemetryScrubber::scrub)
-                message.message = message.message?.let(TelemetryScrubber::scrub)
+                message.formatted = scrubText(message.formatted)
+                message.message = scrubText(message.message)
                 message.params = message.params?.map(TelemetryScrubber::scrub)
             }
-            event.exceptions?.forEach { exception -> exception.value = exception.value?.let(TelemetryScrubber::scrub) }
+            event.exceptions?.forEach { exception -> exception.value = scrubText(exception.value) }
+            event.request?.let { request ->
+                request.url = scrubText(request.url)
+                // The scrubber matches Subsonic's single-letter params only after a `?` or `&`, which a bare query lacks
+                request.queryString = request.queryString?.let { TelemetryScrubber.scrub("?$it").removePrefix("?") }
+                request.fragment = scrubText(request.fragment)
+                request.cookies = scrubText(request.cookies)
+                request.data = scrubValue(request.data)
+                request.headers = request.headers?.mapValues { scrubText(it.value).orEmpty() }?.toMutableMap()
+            }
+            event.tags = event.tags?.mapValues { scrubText(it.value).orEmpty() }?.toMutableMap()
+            event.extras = event.extras?.mapValues { scrubValue(it.value) }?.toMutableMap()
+            // Typed contexts (device, os, app) hold no user text; only free-form ones can
+            event.contexts.entrySet().toList().forEach { (key, value) ->
+                if (value is String || value is Map<*, *> || value is List<*>) event.contexts.put(key, scrubValue(value))
+            }
+            event.breadcrumbs?.forEach(::scrub)
             return event
+        }
+
+        fun scrub(breadcrumb: Breadcrumb): Breadcrumb {
+            breadcrumb.message = scrubText(breadcrumb.message)
+            breadcrumb.data.entries.toList().forEach { (key, value) -> breadcrumb.setData(key, scrubValue(value)) }
+            return breadcrumb
         }
     }
 }
 
 /**
- * Leaves each logged error as a Sentry breadcrumb, so a crash report shows what went wrong just before it, with
- * addresses, hosts, paths and credentials taken out ([TelemetryScrubber]). A no-op while Sentry isn't running.
+ * Sends each logged error to Sentry as a handled event, and lower-priority logs that carry a throwable as breadcrumbs.
+ * Text is scrubbed in [SentryCrashReporting.scrub], connectivity noise and repeats are dropped by [SentryErrorFilter].
+ * A no-op while Sentry isn't running.
  */
 class SentryBreadcrumbTree : Timber.Tree() {
     override fun log(
@@ -84,8 +158,12 @@ class SentryBreadcrumbTree : Timber.Tree() {
         t: Throwable?
     ) {
         if (t == null) return
-        Sentry.addBreadcrumb(
-            Breadcrumb.error(TelemetryScrubber.scrub("tag: $tag, message: $message, throwable: ${t.message}"))
-        )
+        if (priority >= Log.ERROR) {
+            Sentry.captureException(t) { scope -> scope.setExtra("log_message", message) }
+        } else {
+            Sentry.addBreadcrumb(
+                Breadcrumb.error(TelemetryScrubber.scrub("tag: $tag, message: $message, throwable: ${t.message}"))
+            )
+        }
     }
 }

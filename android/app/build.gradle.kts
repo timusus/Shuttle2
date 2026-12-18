@@ -328,6 +328,9 @@ sentry {
     org = "shuttle2"
     projectName = "s2-android"
     authToken = token
+    // The app ships native libraries (TagLib, decoders); symbols and sources make their crashes readable
+    uploadNativeSymbols = !token.isNullOrEmpty()
+    includeNativeSources = !token.isNullOrEmpty()
     // The SDK is declared above, and nothing uses tracing, so no bytecode instrumentation either
     autoInstallation.enabled = false
     tracingInstrumentation.enabled = false

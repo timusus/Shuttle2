@@ -3,6 +3,7 @@ package com.simplecityapps.playback
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -19,6 +20,7 @@ import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import com.simplecityapps.shuttle.settings.Preference
+import com.simplecityapps.shuttle.telemetry.Breadcrumbs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -184,7 +186,12 @@ class PlaybackFacade(
             reason: Int
         ) {
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) _endOfItemPauses.tryEmit(Unit)
+            Breadcrumbs.record(if (playWhenReady) "play" else "pause", "reason $reason")
             publishState()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Breadcrumbs.record("error", "player error ${error.errorCodeName}")
         }
 
         // A transient audio focus loss holds playback off without changing whether it's set to play.
@@ -194,6 +201,8 @@ class PlaybackFacade(
             mediaItem: MediaItem?,
             reason: Int
         ) {
+            // Auto transitions are a track ending; the rest (seek, skip, playlist change) are the user's or the queue's doing
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) Breadcrumbs.record("skip", "transition reason $reason")
             _playFlow.value = currentPlay()
             publishState()
             progressTicker.publish()
