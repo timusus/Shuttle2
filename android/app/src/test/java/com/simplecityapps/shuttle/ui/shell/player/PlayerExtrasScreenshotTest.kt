@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -145,6 +146,24 @@ class PlayerExtrasScreenshotTest {
         shot("sleep-timer-new")
         robot.tapText("Start timer")
         shot("sleep-timer-running")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun sleepTimerLargeText() {
+        nowPlaying(ArtworkCovers[0])
+        robot.tapPanelButton(NowPlayingPanel.SleepTimer)
+        composeTestRule.onNodeWithText("Start timer").performScrollTo()
+        shot("sleep-timer-new-large-text")
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun sleepTimerLargestText() {
+        nowPlaying(ArtworkCovers[0])
+        robot.tapPanelButton(NowPlayingPanel.SleepTimer)
+        composeTestRule.onNodeWithText("Start timer").performScrollTo()
+        shot("sleep-timer-new-largest-text")
     }
 
     @Test

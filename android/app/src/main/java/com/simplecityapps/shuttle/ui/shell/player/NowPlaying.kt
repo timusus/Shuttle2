@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.shell.player
 import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -107,12 +110,14 @@ internal fun NowPlayingArtwork(
     actions: PlayerActions,
     gap: Dp,
     modifier: Modifier = Modifier,
+    faded: Boolean = false,
 ) {
     var boxModifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium, vertical = gap).testTag(PlayerTestTags.NowPlayingArtwork)
     if (player.current != null) boxModifier = boxModifier.skipSwipe(onNext = actions::skipToNext, onPrevious = actions::skipToPrevious)
     Box(boxModifier, contentAlignment = Alignment.Center) {
         player.current?.let { current ->
-            SongArtwork(current.song, Modifier.widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true), size = ArtworkSize.Hero, image = player.nowPlayingImage)
+            val alpha by animateFloatAsState(if (faded) 0f else 1f, label = "artworkAlpha")
+            SongArtwork(current.song, Modifier.alpha(alpha).widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true), size = ArtworkSize.Hero, image = player.nowPlayingImage)
         }
     }
 }
@@ -233,9 +238,10 @@ internal fun NowPlayingSong(
     gap: Dp,
     onOpenRoute: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
+    artworkFaded: Boolean = false,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.SpaceEvenly) {
-        NowPlayingArtwork(player, actions, gap, Modifier.weight(1f, fill = false))
+        NowPlayingArtwork(player, actions, gap, Modifier.weight(1f, fill = false), faded = artworkFaded)
         NowPlayingTitle(player, actions, onOpenRoute)
     }
 }

@@ -204,21 +204,35 @@ private fun NewSleepTimer(
             },
         ),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+    val stopAfterSong = @Composable { modifier: Modifier ->
         S2Button(
             text = stringResource(R.string.sleep_timer_stop_after_song),
             onClick = { actions.startSleepTimer(0, playToEnd = true) },
             style = S2ButtonStyle.Tonal,
             size = S2ButtonSize.Medium,
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
         )
+    }
+    val start = @Composable { modifier: Modifier ->
         S2Button(
             text = stringResource(R.string.player_sleep_timer_start),
             onClick = { actions.startSleepTimer(minutes * DateUtils.MINUTE_IN_MILLIS, playToEnd) },
             size = S2ButtonSize.Medium,
             icon = Icons.Rounded.Bedtime,
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
         )
+    }
+    // The longer label gets the wider share; at large text the two stack so neither wraps or clips.
+    if (LocalDensity.current.fontScale > BarLabelMaxFontScale) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+            stopAfterSong(Modifier.fillMaxWidth())
+            start(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+            stopAfterSong(Modifier.weight(1.2f))
+            start(Modifier.weight(1f))
+        }
     }
     if (player.work != null) {
         S2Button(

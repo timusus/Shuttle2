@@ -132,7 +132,8 @@ internal fun FullPlayer(
             ) {
                 // An open panel pushes the song up out of view, so accessibility services skip it too.
                 val songHidden = if (player.panel != null) Modifier.clearAndSetSemantics { } else Modifier
-                NowPlayingSong(player, actions, gap = S2Spacing.medium, onOpenRoute = onOpenRoute, modifier = Modifier.weight(1f).then(songHidden))
+                // The scaffold slides the song up under the status bar by the panel's height; only the artwork's bottom edge would show there.
+                NowPlayingSong(player, actions, gap = S2Spacing.medium, onOpenRoute = onOpenRoute, modifier = Modifier.weight(1f).then(songHidden), artworkFaded = player.panel != null)
                 Transport(player, progress, actions, gap = S2Spacing.medium)
             }
         }
