@@ -50,7 +50,6 @@ import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.component.SongRow
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
-import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.format.formatDuration
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.AlbumGroupKey
@@ -244,26 +243,16 @@ internal fun <T> SongsHeader(
             var sorting by remember { mutableStateOf(false) }
             val current = choices.firstOrNull { it.value == sort } ?: choices.first()
             val description = stringResource(R.string.library_sort_current, stringResource(current.label))
-            // At large text the label gives way to the icon alone, as on the library tabs
-            if (isLargeText()) {
-                S2IconButton(
-                    icon = Icons.Rounded.SwapVert,
-                    contentDescription = description,
-                    onClick = { sorting = true },
-                    modifier = Modifier.testTag(sortTag),
-                )
-            } else {
-                S2Button(
-                    text = stringResource(current.shortLabel),
-                    onClick = { sorting = true },
-                    style = S2ButtonStyle.Text,
-                    icon = Icons.Rounded.SwapVert,
-                    modifier = Modifier
-                        .heightIn(min = S2TouchTarget.minimum)
-                        .semantics { contentDescription = description }
-                        .testTag(sortTag),
-                )
-            }
+            S2Button(
+                text = stringResource(current.shortLabel),
+                onClick = { sorting = true },
+                style = S2ButtonStyle.Text,
+                icon = Icons.Rounded.SwapVert,
+                modifier = Modifier
+                    .heightIn(min = S2TouchTarget.minimum)
+                    .semantics { contentDescription = description }
+                    .testTag(sortTag),
+            )
             S2Menu(
                 expanded = sorting,
                 onDismissRequest = { sorting = false },

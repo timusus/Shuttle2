@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkShape
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.S2Action
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
@@ -94,10 +95,13 @@ fun AlbumArtistDetailScreen(
                     pluralString(R.plurals.songsPlural, uiState.songs.size),
                 ).joinToString(" · ")
             },
-            // The artist's own image, else their top album's cover, full-bleed and square.
+            // The artist's own image, else their top album's cover, as a circle with the name below, as album detail does.
             artwork = uiState.hero,
             placeholder = ArtworkPlaceholder.Artist,
-            bleed = true,
+            artworkSize = ArtworkSize.Grid,
+            heroArtwork = { heroModifier ->
+                LibraryArtwork(uiState.hero, ArtworkPlaceholder.Artist, heroModifier, size = ArtworkSize.Grid, shape = ArtworkShape.Circle)
+            },
             onNavigateUp = onNavigateUp,
             onPlay = { onPlay(uiState.songs, 0) },
             onShuffle = onShuffle,
