@@ -199,6 +199,9 @@ private fun SettingsDestinationEntry(
 ) {
     val viewModel: SettingsViewModel = metroViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sourcesViewModel: SourcesViewModel = metroViewModel()
+    val sources by sourcesViewModel.uiState.collectAsStateWithLifecycle()
+    val hasServer = sources.servers.any { it.connected }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -216,7 +219,10 @@ private fun SettingsDestinationEntry(
         }
     }
     SettingsDestinationScreen(
-        screen = AndroidSettingsCatalog.screen(destination).let { if (uiState.lastFmConfigured) it else it.withoutScrobbling() },
+        screen = AndroidSettingsCatalog.screen(destination)
+            .let { if (uiState.lastFmConfigured) it else it.withoutScrobbling() }
+            // Streaming, download and playback-report settings are about servers, so they wait for the first one.
+            .let { if (destination == SettingsDestination.Sources && !hasServer) it.copy(groups = emptyList()) else it },
         uiState = uiState,
         onNavigateUp = onNavigateUp,
         onSwitchChange = viewModel::onSwitchChange,

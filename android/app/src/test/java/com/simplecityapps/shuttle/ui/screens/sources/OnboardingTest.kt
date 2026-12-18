@@ -92,10 +92,10 @@ class OnboardingTest {
     }
 
     @Test
-    fun `sources shows servers first and opens this device from one row`() {
+    fun `sources lists this device, then servers, under one Sources header`() {
         robot.setSources(SourcesScenarios.configured)
 
-        robot.assertTextDisplayed("Servers")
+        robot.assertTextDisplayed("Sources")
         robot.assertTextDisplayed("1,234 songs · Updated 2 hours ago")
         robot.assertTextNotDisplayed("Scan now")
         robot.assertTextNotDisplayed("Folder rules")

@@ -69,7 +69,7 @@ class SettingsTextTest {
             .flatMap { it.rows }.map { it.item.title }
 
         titles.map(::text).containsAll(
-            listOf("Report playback to server", "On Wi-Fi", "On mobile data", "Transcode format", "Download quality")
+            listOf("Report playback to server", "Streaming quality on Wi-Fi", "Streaming quality on mobile data", "Transcode format", "Download quality")
         ) shouldBe true
     }
 

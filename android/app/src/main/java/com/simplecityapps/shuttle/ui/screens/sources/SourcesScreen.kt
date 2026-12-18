@@ -24,10 +24,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.shuttle.R
-import com.simplecityapps.shuttle.designsystem.component.ActionsSetting
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
-import com.simplecityapps.shuttle.designsystem.component.S2Button
-import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2Icon
 import com.simplecityapps.shuttle.designsystem.component.SettingProgress
 import com.simplecityapps.shuttle.designsystem.component.SettingsGroup
@@ -46,41 +43,12 @@ class SourcesActions(
     val onAddServer: () -> Unit,
 )
 
-/** Sources rows ahead of the catalog's switches: servers, then This device; [now] drives the relative "Updated" time. */
+/** Sources rows ahead of the catalog's switches: This device, the servers, then "Add a server"; [now] drives the relative "Updated" time. */
 fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesActions, now: Instant = Clock.System.now()) {
-    item(key = "sources-servers") {
+    item(key = "sources") {
         SettingsGroup(
-            title = stringResource(R.string.sources_servers_title),
-            rows = uiState.servers.filter { it.connected }.map { server ->
-                @Composable { shapes: ListItemShapes ->
-                    LinkSetting(
-                        title = stringResource(server.type.titleRes),
-                        summaryHead = server.account ?: stringResource(R.string.sources_server_connected).takeIf { server.status == SourceStatus.Idle },
-                        summary = serverSyncLine(server, now),
-                        onClick = { actions.onServerClick(server) },
-                        leading = { ProviderMark(server.type, failed = server.status is SourceStatus.Failed) },
-                        summaryIsError = server.status is SourceStatus.Failed,
-                        progress = server.status.progress,
-                        shapes = shapes,
-                        modifier = Modifier.testTag("sources-server-${server.type.name}"),
-                    )
-                }
-            } + @Composable { shapes: ListItemShapes ->
-                ActionsSetting(shapes = shapes) {
-                    S2Button(
-                        text = stringResource(R.string.sources_add_server),
-                        onClick = actions.onAddServer,
-                        style = S2ButtonStyle.Tonal,
-                        icon = Icons.Rounded.Add,
-                        modifier = Modifier.testTag("sources-add-server"),
-                    )
-                }
-            },
-        )
-    }
-    item(key = "sources-this-device") {
-        SettingsGroup(
-            rows = listOf(
+            title = stringResource(R.string.sources_title),
+            rows = listOf<@Composable (ListItemShapes) -> Unit>(
                 @Composable { shapes: ListItemShapes ->
                     LinkSetting(
                         title = stringResource(R.string.sources_this_device),
@@ -96,7 +64,29 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                         modifier = Modifier.testTag("sources-this-device"),
                     )
                 },
-            ),
+            ) + uiState.servers.filter { it.connected }.map { server ->
+                @Composable { shapes: ListItemShapes ->
+                    LinkSetting(
+                        title = stringResource(server.type.titleRes),
+                        summaryHead = server.account ?: stringResource(R.string.sources_server_connected).takeIf { server.status == SourceStatus.Idle },
+                        summary = serverSyncLine(server, now),
+                        onClick = { actions.onServerClick(server) },
+                        leading = { ProviderMark(server.type, failed = server.status is SourceStatus.Failed) },
+                        summaryIsError = server.status is SourceStatus.Failed,
+                        progress = server.status.progress,
+                        shapes = shapes,
+                        modifier = Modifier.testTag("sources-server-${server.type.name}"),
+                    )
+                }
+            } + @Composable { shapes: ListItemShapes ->
+                LinkSetting(
+                    title = stringResource(R.string.sources_add_server),
+                    onClick = actions.onAddServer,
+                    icon = Icons.Rounded.Add,
+                    shapes = shapes,
+                    modifier = Modifier.testTag("sources-add-server"),
+                )
+            },
         )
     }
 }

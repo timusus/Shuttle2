@@ -286,9 +286,9 @@
     <!-- Settings: Summary of the download on Wi-Fi only switch -->
     <string name="pref_download_wifi_only_summary">Offline downloads wait for Wi-Fi</string>
     <!-- Settings: Title of the streaming quality choice used on Wi-Fi and other unmetered networks -->
-    <string name="pref_streaming_quality_unmetered_title">On Wi-Fi</string>
+    <string name="pref_streaming_quality_unmetered_title">Streaming quality on Wi-Fi</string>
     <!-- Settings: Title of the streaming quality choice used on mobile data and other metered networks -->
-    <string name="pref_streaming_quality_metered_title">On mobile data</string>
+    <string name="pref_streaming_quality_metered_title">Streaming quality on mobile data</string>
     <!-- Settings: Streaming quality option that streams each song's original file, uncapped -->
     <string name="pref_streaming_quality_original">Original</string>
     <!-- Settings: Streaming quality option capping streams at 320 kilobits per second -->
@@ -302,7 +302,7 @@
     <!-- Settings: Title of the choice of audio format a server converts songs to when it lowers their quality -->
     <string name="pref_transcode_format_title">Transcode format</string>
     <!-- Settings: Summary under the transcode format choice, naming the servers that can't follow it -->
-    <string name="pref_transcode_format_summary">Plex streams as AAC or MP3 and downloads as MP3. Subsonic streams Opus as MP3, but downloads keep Opus.</string>
+    <string name="pref_transcode_format_summary">Automatic picks a format your server and this phone both support.</string>
     <!-- Settings: Transcode format option that lets the app pick the format that suits this device -->
     <string name="pref_transcode_format_auto">Automatic</string>
     <!-- Settings: Transcode format option for the Opus audio format -->
