@@ -1,0 +1,165 @@
+package com.simplecityapps.shuttle.telemetry
+
+import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeMediaSources
+import com.simplecityapps.fakes.FakePlaybackOperations
+import com.simplecityapps.fakes.FakeQueueOperations
+import com.simplecityapps.fakes.FakeSongImportStateProvider
+import com.simplecityapps.fakes.FakeSongRepository
+import com.simplecityapps.fakes.RecordingAnalytics
+import com.simplecityapps.mediaprovider.SongImportState
+import com.simplecityapps.playback.CastDevice
+import com.simplecityapps.playback.PlaybackState
+import com.simplecityapps.playback.SongLoadFailure
+import com.simplecityapps.playback.queue.QueueItem
+import com.simplecityapps.playback.queue.QueueState
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
+import com.simplecityapps.shuttle.analytics.ImportFailureReason
+import com.simplecityapps.shuttle.analytics.LocalSourceType
+import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
+import com.simplecityapps.shuttle.analytics.OnboardingPath
+import com.simplecityapps.shuttle.analytics.PlaybackErrorKind
+import com.simplecityapps.shuttle.analytics.PurchaseFailureReason
+import com.simplecityapps.shuttle.analytics.SignInFailureReason
+import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.appinitializers.ActivationInitializer
+import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.PaywallSource
+import com.simplecityapps.shuttle.model.MediaProviderType
+import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
+import com.simplecityapps.shuttle.settings.SettingsStore
+import com.simplecityapps.shuttle.ui.promo.PodcastsPromo
+import com.simplecityapps.shuttle.ui.promo.PromoSurface
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** How often an event may fire: once per install, once per session (process), or once per deliberate user action. */
+private enum class Cardinality { Install, Session, Action }
+
+private data class Spec(
+    val properties: Set<String>,
+    val cardinality: Cardinality
+)
+
+/** Every event the app sends. Adding, renaming or widening one means editing this list on purpose. */
+private val catalogue: Map<String, Spec> = mapOf(
+    "paywall_shown" to Spec(setOf("source"), Cardinality.Action),
+    "paywall_dismissed" to Spec(setOf("source"), Cardinality.Action),
+    "purchase_started" to Spec(setOf("product"), Cardinality.Action),
+    "purchase_completed" to Spec(setOf("product", "price_amount", "price_currency"), Cardinality.Action),
+    "purchase_failed" to Spec(setOf("product", "reason"), Cardinality.Action),
+    "purchase_restored" to Spec(setOf("product"), Cardinality.Action),
+    "trial_started" to Spec(emptySet(), Cardinality.Install),
+    "trial_converted" to Spec(setOf("product"), Cardinality.Install),
+    "server_connected" to Spec(setOf("type", "method"), Cardinality.Action),
+    "sign_in_failed" to Spec(setOf("type", "method", "reason"), Cardinality.Action),
+    "onboarding_completed" to Spec(setOf("path"), Cardinality.Install),
+    "entitlement_resolved" to Spec(setOf("source"), Cardinality.Install),
+    "source_added" to Spec(setOf("type"), Cardinality.Action),
+    "import_completed" to Spec(setOf("provider", "song_count_bucket"), Cardinality.Session),
+    "import_failed" to Spec(setOf("provider", "reason"), Cardinality.Session),
+    "playback_started" to Spec(setOf("source_type"), Cardinality.Session),
+    "playback_error" to Spec(setOf("kind", "network"), Cardinality.Session),
+    "cast_session_started" to Spec(emptySet(), Cardinality.Session),
+    "podcasts_promo_shown" to Spec(setOf("surface"), Cardinality.Install),
+    "podcasts_promo_tapped" to Spec(setOf("surface"), Cardinality.Action),
+    "podcasts_promo_dismissed" to Spec(setOf("surface"), Cardinality.Install)
+)
+
+@RunWith(RobolectricTestRunner::class)
+@OptIn(ExperimentalCoroutinesApi::class)
+class AnalyticsCatalogueTest {
+    private val recorder = RecordingAnalytics()
+
+    @Test
+    fun `every event the app can send is in the catalogue with exactly its property keys`() {
+        val monetisation = MonetisationAnalytics(recorder)
+        val activation = ActivationAnalytics(recorder)
+        val promo = PodcastsPromo(SettingsStore(InMemoryKeyValueStore()), RuntimeEnvironment.getApplication(), recorder) { "2026-10-01" }
+
+        monetisation.paywallShown(PaywallSource.Settings)
+        monetisation.paywallDismissed(PaywallSource.Settings)
+        monetisation.purchaseStarted("pro")
+        monetisation.purchaseCompleted("pro", 9.99, "AUD")
+        monetisation.purchaseFailed("pro", PurchaseFailureReason.Cancelled)
+        monetisation.purchaseRestored("pro")
+        monetisation.trialStarted()
+        monetisation.trialConverted("pro")
+        monetisation.serverConnected(MediaProviderType.Plex)
+        monetisation.signInFailed(MediaProviderType.Plex, SignInMethod.Password, SignInFailureReason.Auth)
+        monetisation.onboardingCompleted(OnboardingPath.Server)
+        monetisation.entitlementResolved(Entitlement.Free(trialUsed = false))
+        activation.sourceAdded(LocalSourceType.Saf)
+        activation.importCompleted(MediaProviderType.Jellyfin, 500)
+        activation.importFailed(MediaProviderType.Jellyfin, ImportFailureReason.Error)
+        activation.playbackStarted(MediaProviderType.Jellyfin)
+        activation.playbackError(PlaybackErrorKind.Connection, network = true)
+        activation.castSessionStarted()
+        promo.onShown()
+        promo.onTapped(PromoSurface.Card)
+        promo.onDismissed()
+
+        recorder.events.map { it.name }.toSet() shouldBe catalogue.keys
+        recorder.events.forEach { event -> event.properties.keys shouldBe catalogue.getValue(event.name).properties }
+    }
+
+    @Test
+    fun `fifty tracks and a failing server stay within a bounded number of events`() = runTest(UnconfinedTestDispatcher()) {
+        val playback = FakePlaybackOperations()
+        val queue = FakeQueueOperations()
+        val imports = FakeSongImportStateProvider()
+        val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Jellyfin))) }
+        ActivationInitializer(ActivationAnalytics(recorder), playback, queue, imports, FakeMediaSources(MediaProviderType.Jellyfin), songs, backgroundScope).start()
+
+        repeat(50) { index ->
+            val song = createSong(id = index + 1L, mediaProvider = MediaProviderType.Jellyfin)
+            val item = QueueItem(index + 1L, song, true)
+            queue.queueStateFlow.value = QueueState(listOf(item), item, 0)
+            playback.playbackStateFlow.value = PlaybackState.Playing
+            playback.playbackStateFlow.value = PlaybackState.Paused
+        }
+        repeat(20) { index ->
+            playback.loadFailure.value = SongLoadFailure(index.toLong(), createSong(id = index + 1L), serverUnreachable = true)
+            playback.loadFailure.value = null
+        }
+        repeat(10) {
+            imports.setState(SongImportState.ImportProgress(MediaProviderType.Jellyfin, null, null))
+            imports.setState(SongImportState.ImportComplete(MediaProviderType.Jellyfin, "boom"))
+        }
+        repeat(5) {
+            playback.castDeviceFlow.value = CastDevice("tv")
+            playback.castDeviceFlow.value = null
+        }
+
+        recorder.names.count { it == "playback_started" } shouldBe 1
+        recorder.names.count { it == "playback_error" } shouldBe ActivationAnalytics.MAX_FAILURES_PER_KIND
+        recorder.names.count { it == "import_failed" } shouldBe ActivationAnalytics.MAX_FAILURES_PER_KIND
+        recorder.names.count { it == "cast_session_started" } shouldBe 1
+        recorder.events.size shouldBeLessThanOrEqual 10
+    }
+
+    @Test
+    fun `a first import with songs reports its size as a bucket, and an empty one reports a failure`() = runTest(UnconfinedTestDispatcher()) {
+        val imports = FakeSongImportStateProvider()
+        val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Shuttle))) }
+        ActivationInitializer(ActivationAnalytics(recorder), FakePlaybackOperations(), FakeQueueOperations(), imports, FakeMediaSources(), songs, backgroundScope).start()
+
+        imports.setState(SongImportState.ImportProgress(MediaProviderType.Shuttle, null, null))
+        imports.setState(SongImportState.ImportComplete(MediaProviderType.Shuttle, null))
+        imports.setState(SongImportState.ImportProgress(MediaProviderType.Plex, null, null))
+        imports.setState(SongImportState.ImportComplete(MediaProviderType.Plex, null))
+
+        recorder.events.map { it.name to it.properties } shouldContainExactly listOf(
+            "import_completed" to mapOf("provider" to "shuttle", "song_count_bucket" to "1-99"),
+            "import_failed" to mapOf("provider" to "plex", "reason" to "empty")
+        )
+    }
+}

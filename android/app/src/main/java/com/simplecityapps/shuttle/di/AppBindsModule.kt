@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.di
 
 import com.simplecityapps.mediaprovider.ServerStreamPolicy
+import com.simplecityapps.shuttle.appinitializers.ActivationInitializer
 import com.simplecityapps.shuttle.appinitializers.AppInitializer
 import com.simplecityapps.shuttle.appinitializers.AppearanceInitializer
 import com.simplecityapps.shuttle.appinitializers.DownloadsInitializer
@@ -67,6 +68,10 @@ abstract class AppBindsModule {
     @Binds
     @IntoSet
     abstract fun provideWidgetInitializer(bind: WidgetInitializer): AppInitializer
+
+    @Binds
+    @IntoSet
+    abstract fun provideActivationInitializer(bind: ActivationInitializer): AppInitializer
 
     @Binds
     @IntoSet
