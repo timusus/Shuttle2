@@ -34,6 +34,17 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `an empty library offers adding music and connecting a server`() {
+        robot.setContent(HomeScenarios.empty)
+
+        robot.tapVisibleText("Add music")
+        robot.tapVisibleText("Connect a server")
+
+        robot.addMusicRequests shouldBe 1
+        robot.serverConnectRequests shouldBe 1
+    }
+
+    @Test
     fun `an empty library offers the library's own empty-state actions, when given the slot`() {
         var allowAccessRequested = 0
         var serverConnectRequested = 0
@@ -338,7 +349,8 @@ class HomeScreenTest {
     fun `shuffle all and settings are wired from the top bar`() {
         robot.setContent(HomeScenarios.content)
 
-        robot.tapDescription("Shuffle all")
+        robot.tapDescription("More")
+        robot.tapVisibleText("Shuffle all")
         robot.tapDescription("Settings")
 
         robot.shuffles shouldBe 1

@@ -270,7 +270,7 @@ private fun JumpBackInTile(
                 modifier = Modifier.weight(1f).padding(horizontal = S2Spacing.small),
                 verticalArrangement = Arrangement.spacedBy(S2Spacing.tiny, Alignment.CenterVertically),
             ) {
-                S2Text(title, style = MaterialTheme.typography.tileTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                S2Text(title, style = MaterialTheme.typography.tileTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 S2Text(detail, style = MaterialTheme.typography.tileSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

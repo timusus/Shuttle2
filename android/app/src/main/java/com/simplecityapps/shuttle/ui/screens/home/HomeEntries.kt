@@ -38,6 +38,7 @@ import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.WhatsNewRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
+import com.simplecityapps.shuttle.ui.screens.sources.MusicAccess
 import com.simplecityapps.shuttle.ui.screens.sources.ServerTypePickerRoute
 import com.simplecityapps.shuttle.ui.shell.AppNavigator
 import com.simplecityapps.shuttle.ui.shell.HomeRoute
@@ -111,6 +112,11 @@ private fun HomeDestination(
             uiState = uiState,
             callbacks = HomeCallbacks(
                 onOpenSettings = { onOpen(SettingsRoute) },
+                onAddMusic = {
+                    val needsAccess = (emptyState as? LibraryAvailability.Empty)?.access.let { it != null && it != MusicAccess.Granted }
+                    if (needsAccess) accessRequests.request() else onOpen(SettingsDestinationRoute(SettingsDestination.Sources))
+                },
+                onConnectServer = { connectingServer = true },
                 onShuffleAll = { viewModel.shuffleAll()?.let(actions::dispatch) },
                 onShuffleRandom = viewModel::shuffleRandom,
                 onOpenWhatsNew = {

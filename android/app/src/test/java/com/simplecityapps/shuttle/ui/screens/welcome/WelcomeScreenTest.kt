@@ -19,7 +19,7 @@ class WelcomeScreenTest {
     fun `the welcome offers this device or a server and says analytics are on`() {
         robot.setContent()
 
-        robot.assertTextDisplayed("Welcome to Shuttle Music")
+        robot.assertTextDisplayed("Welcome to Shuttle Music")
         robot.assertTextDisplayed("Music on this device")
         robot.assertTextDisplayed("Connect a server")
         robot.assertTextDisplayed("Crash reports and anonymous analytics are on, to help improve the app.")

@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.screens.home
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Settings
@@ -55,6 +57,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.S2TopBar
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.component.SectionHeaderStyle
+import com.simplecityapps.shuttle.designsystem.component.StateAction
 import com.simplecityapps.shuttle.designsystem.theme.S2ShelfTileWidth
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
@@ -70,6 +73,9 @@ import com.simplecityapps.shuttle.ui.text.resId
 
 data class HomeCallbacks(
     val onOpenSettings: () -> Unit = {},
+    /** The empty state's "Add music": Sources, or the permission prompt while access isn't granted. */
+    val onAddMusic: () -> Unit = {},
+    val onConnectServer: () -> Unit = {},
     val onShuffleAll: () -> Unit = {},
     val onShuffleRandom: (ShuffleBy) -> Unit = {},
     val onOpenWhatsNew: () -> Unit = {},
@@ -115,20 +121,20 @@ fun HomeScreen(
                 actions = {
                     // Cold start has its own, larger Shuffle all.
                     if (uiState is HomeUiState.Content && !uiState.coldStart) {
-                        S2IconButton(icon = Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.home_shuffle_all), onClick = callbacks.onShuffleAll)
                         var menuOpen by remember { mutableStateOf(false) }
                         S2IconButton(
-                            icon = Icons.Rounded.Casino,
-                            contentDescription = stringResource(R.string.home_shuffle_random),
+                            icon = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.home_more),
                             onClick = { menuOpen = true },
-                            modifier = Modifier.testTag(HOME_SHUFFLE_RANDOM_TAG),
+                            modifier = Modifier.testTag(HOME_MORE_TAG),
                         )
                         S2Menu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
                             groups = listOf(
+                                listOf(S2Action(stringResource(R.string.home_shuffle_all), callbacks.onShuffleAll, icon = Icons.Rounded.Shuffle)),
                                 listOf(
-                                    S2Action(stringResource(R.string.home_shuffle_random_artist), { callbacks.onShuffleRandom(ShuffleBy.Artist) }),
+                                    S2Action(stringResource(R.string.home_shuffle_random_artist), { callbacks.onShuffleRandom(ShuffleBy.Artist) }, icon = Icons.Rounded.Casino),
                                     S2Action(stringResource(R.string.home_shuffle_random_genre), { callbacks.onShuffleRandom(ShuffleBy.Genre) }),
                                     S2Action(stringResource(R.string.home_shuffle_random_year), { callbacks.onShuffleRandom(ShuffleBy.Year) }),
                                 ),
@@ -147,11 +153,14 @@ fun HomeScreen(
             HomeUiState.Empty -> if (emptyContent != null) {
                 emptyContent(contentModifier)
             } else {
-                EmptyState(
-                    title = stringResource(R.string.home_empty_title),
-                    message = stringResource(R.string.home_empty_message),
-                    modifier = contentModifier,
-                )
+                Box(contentModifier, contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        title = stringResource(R.string.home_empty_title),
+                        message = stringResource(R.string.home_empty_message),
+                        action = StateAction(stringResource(R.string.home_add_music), callbacks.onAddMusic),
+                        secondaryAction = StateAction(stringResource(R.string.sources_connect_server), callbacks.onConnectServer),
+                    )
+                }
             }
 
             // The bar's scroll behaviour sits inside the pull, so pulling down expands the bar before it refreshes.
@@ -374,7 +383,7 @@ private fun ColdStartCard(
 }
 
 const val HOME_SHUFFLE_ALL_TAG = "home.shuffleAll"
-const val HOME_SHUFFLE_RANDOM_TAG = "home.shuffleRandom"
+const val HOME_MORE_TAG = "home.more"
 const val HOME_COLD_START_HINT_TAG = "home.coldStartHint"
 
 @Composable

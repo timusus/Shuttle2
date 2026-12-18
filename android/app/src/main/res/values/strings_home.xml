@@ -4,14 +4,12 @@
     <string name="btn_shuffle">Shuffle</string>
     <!-- Home: content description for the top bar button that shuffles every song in the library -->
     <string name="home_shuffle_all">Shuffle all</string>
-    <!-- Home: content description for the top bar button that opens the menu of random shuffles -->
-    <string name="home_shuffle_random">Shuffle a random pick</string>
     <!-- Home: menu item that shuffles the songs of a randomly chosen artist -->
-    <string name="home_shuffle_random_artist">Random artist</string>
+    <string name="home_shuffle_random_artist">Shuffle a random artist</string>
     <!-- Home: menu item that shuffles the songs of a randomly chosen genre -->
-    <string name="home_shuffle_random_genre">Random genre</string>
+    <string name="home_shuffle_random_genre">Shuffle a random genre</string>
     <!-- Home: menu item that shuffles the songs of a randomly chosen year -->
-    <string name="home_shuffle_random_year">Random year</string>
+    <string name="home_shuffle_random_year">Shuffle a random year</string>
     <!-- Home: snackbar naming the artist, genre or year a random shuffle picked -->
     <string name="home_shuffle_random_picked">Shuffling %1$s</string>
     <!-- Home: snackbar shown when a random shuffle finds no artist, genre or year to pick -->
@@ -128,6 +126,10 @@
     <string name="home_empty_title">No music yet</string>
     <!-- Home: message of the empty state when the library has no songs -->
     <string name="home_empty_message">Music on this device and on servers you connect shows up here</string>
+    <!-- Home: the empty state's main button, which opens Sources or asks for access to the device's music -->
+    <string name="home_add_music">Add music</string>
+    <!-- Home: content description for the top bar button that opens the shuffle menu -->
+    <string name="home_more">More</string>
     <!-- Home: one-time snackbar telling an upgrader analytics is now on, since it never was before (#481) -->
     <string name="home_analytics_notice_message">Shuttle Music now shares anonymous usage data to help improve the app. You can turn this off in Settings.</string>
     <!-- Home: action on the analytics notice snackbar, opens Settings > Privacy -->

@@ -35,6 +35,10 @@ class HomeRobot(private val rule: ComposeContentTestRule) {
         private set
     var shuffles = 0
         private set
+    var addMusicRequests = 0
+        private set
+    var serverConnectRequests = 0
+        private set
     var whatsNewOpened = 0
         private set
     var whatsNewDismissed = 0
@@ -75,6 +79,8 @@ class HomeRobot(private val rule: ComposeContentTestRule) {
     private fun callbacks() = HomeCallbacks(
         onOpenSettings = { settingsOpened++ },
         onShuffleAll = { shuffles++ },
+        onAddMusic = { addMusicRequests++ },
+        onConnectServer = { serverConnectRequests++ },
         onOpenWhatsNew = { whatsNewOpened++ },
         onDismissWhatsNew = { whatsNewDismissed++ },
         onRedesignFeedback = { redesignFeedback++ },

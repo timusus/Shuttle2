@@ -133,7 +133,7 @@ class OnboardingTest {
         robot.assertTextDisplayed("tim@jellyfin.local")
         robot.assertTextDisplayed("1,842 songs · Updated 2 hours ago")
         robot.assertTextDisplayed("tim@plex.local")
-        robot.assertTextDisplayed("Can't reach")
+        robot.assertTextDisplayed("Can't reach this server. Tap to check the address.")
         robot.assertServerFailed(MediaProviderType.Plex)
         robot.assertServerNotFailed(MediaProviderType.Jellyfin)
         robot.assertTextNotDisplayed("Emby")
