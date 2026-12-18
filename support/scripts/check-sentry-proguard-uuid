@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Refuse the Sentry ProGuard UUID the plugin gives every build when it finds no mapping file.
+#
+# Usage: support/scripts/check-sentry-proguard-uuid [sentry-proguard-uuid.properties]
+#   Run after :android:app:generateSentryProguardUuidRelease (the task exists only with SENTRY_AUTH_TOKEN set) or
+#   anything downstream of it, e.g. bundleRelease. Without that file there is no mapping upload to guard: exits 0
+#   with "skipped" when the build had no token, 2 otherwise.
+#
+# The plugin hashes the mapping when it exists and otherwise picks a random (v4) UUID, unique to the build. The
+# static constant below means every release shares one mapping name, so Sentry deobfuscates later crashes with the
+# wrong names. Fails if the UUID is that constant or not a UUID at all.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+file="${1:-$ROOT/android/app/build/intermediates/sentry/release/proguard-uuid/sentry-proguard-uuid.properties}"
+if [[ ! -f "$file" ]]; then
+    if [[ -z "${1:-}" && -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+        echo "check-sentry-proguard-uuid: skipped: no SENTRY_AUTH_TOKEN, so this build embeds no mapping UUID"
+        exit 0
+    fi
+    echo "check-sentry-proguard-uuid: $file not found; run ./gradlew :android:app:generateSentryProguardUuidRelease first" >&2
+    exit 2
+fi
+
+uuid="$(sed -n 's/^io\.sentry\.ProguardUuids=//p' "$file" | tr -d '[:space:]')"
+if [[ -z "$uuid" ]]; then
+    echo "check-sentry-proguard-uuid: no io.sentry.ProguardUuids in $file" >&2
+    exit 1
+fi
+
+STATIC_HASH_UUID='87036e76-79b3-3fb2-8d5a-31bc14ada9c5'
+if [[ "$uuid" == "$STATIC_HASH_UUID" ]]; then
+    echo "check-sentry-proguard-uuid: FAILED. $uuid is the plugin's no-mapping constant; every release would share it." >&2
+    exit 1
+fi
+if [[ ! "$uuid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    echo "check-sentry-proguard-uuid: FAILED. '$uuid' is not a UUID." >&2
+    exit 1
+fi
+
+echo "check-sentry-proguard-uuid: OK ($uuid)"

@@ -1,0 +1,28 @@
+# Release smoke (support/scripts/release-smoke.sh): from a fresh install of the minified release build, which the
+# caller has launched, grant the music permission, wait for the seeded `playback` fixture to fill the Library, and
+# start "Playback One" from Library > Songs. The script copies this with the appId set to the release package.
+appId: com.simplecityapps.shuttle
+---
+- tapOn: "Music on this device"
+- tapOn:
+    id: "com.android.permissioncontroller:id/permission_deny_button"
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Allow access to music"
+    timeout: 15000
+- tapOn: "Allow access to music"
+- tapOn:
+    id: "com.android.permissioncontroller:id/permission_allow_button"
+- extendedWaitUntil:
+    notVisible: "Allow access to music"
+    timeout: 10000
+- tapOn: "Songs"
+- scrollUntilVisible:
+    element:
+      text: "Playback One"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Playback One"
+- assertVisible:
+    text: "Playback One"
+    index: 1

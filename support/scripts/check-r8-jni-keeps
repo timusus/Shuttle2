@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Prove the release R8 output still has what ktaglib's native code looks up by name.
+#
+# Usage: support/scripts/check-r8-jni-keeps [mapping.txt]
+#   Run after :android:app:minifyReleaseWithR8 (or anything downstream, e.g. bundleRelease or assembleRelease).
+#   With no argument it reads the newer of outputs/mapping/release/mapping.txt and the R8 task's intermediate copy.
+#
+# libktaglib does FindClass/GetMethodID/NewObject on com.simplecityapps.ktaglib.Metadata and AudioProperties, and
+# registers/looks up the natives on KTagLib by name. The aar ships no consumer rules, so nothing but the default
+# native-method rule protects them. Fails if any of the three is absent from the mapping, removed, renamed, or has a
+# constructor whose descriptor R8 rewrote.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+CLASSES="com.simplecityapps.ktaglib.KTagLib com.simplecityapps.ktaglib.Metadata com.simplecityapps.ktaglib.AudioProperties"
+
+mapping="${1:-}"
+if [[ -z "$mapping" ]]; then
+    for candidate in "$ROOT/android/app/build/outputs/mapping/release/mapping.txt" \
+        "$ROOT/android/app/build/intermediates/mapping/release/minifyReleaseWithR8/mapping.txt"; do
+        [[ -f "$candidate" ]] || continue
+        if [[ -z "$mapping" || "$candidate" -nt "$mapping" ]]; then mapping="$candidate"; fi
+    done
+fi
+if [[ -z "$mapping" || ! -f "$mapping" ]]; then
+    echo "check-r8-jni-keeps: no release mapping found; run ./gradlew :android:app:minifyReleaseWithR8 first" >&2
+    exit 2
+fi
+
+echo "check-r8-jni-keeps: reading $mapping"
+
+awk -v classes="$CLASSES" '
+    function fail(msg) { print "FAIL: " msg; failed = 1 }
+    BEGIN { n = split(classes, want, " "); for (i = 1; i <= n; i++) wanted[want[i]] = 1 }
+
+    # A class header is any line that is neither a member (indented) nor a comment.
+    /^[^ #]/ {
+        cur = ""
+        split($0, parts, " -> ")
+        name = parts[1]
+        if (name in wanted) {
+            cur = name
+            seen[name] = 1
+            target = parts[2]; sub(/:$/, "", target)
+            if ($0 ~ /R8\$\$REMOVED/) fail(name " was removed by R8")
+            else if (target != name) fail(name " was renamed to " target "; native FindClass would miss it")
+        }
+        prev = ""
+        next
+    }
+
+    # A residual-signature comment describes the member line just above it: on a constructor it means R8
+    # changed the descriptor native code looks up verbatim. The synthetic default-argument constructors only have
+    # their marker type renamed and native code never calls them.
+    cur != "" && /com\.android\.tools\.r8\.residualsignature/ && prev ~ /<init>\(/ && prev !~ /DefaultConstructorMarker/ {
+        fail(cur " constructor descriptor rewritten by R8: " prev " " $0)
+    }
+
+    { prev = $0 }
+
+    END {
+        for (c in wanted) if (!(c in seen)) fail(c " is not in the mapping")
+        exit failed
+    }
+' "$mapping" || {
+    echo "check-r8-jni-keeps: FAILED. Add keep rules for the class(es) above to android/app/proguard-rules.pro." >&2
+    exit 1
+}
+
+echo "check-r8-jni-keeps: OK (ktaglib's JNI classes keep their names and constructors)"

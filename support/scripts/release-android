@@ -84,8 +84,12 @@ gradle_args=(--no-daemon -PversionCode="$version_code" -PversionName="$version_n
 lease=()
 if command -v lease >/dev/null 2>&1; then lease=(lease --class build --); fi
 
+${lease[@]+"${lease[@]}"} ./gradlew :android:app:bundleRelease "${gradle_args[@]}"
+# Artifact checks on the built bundle's R8 output and Sentry UUID, before anything is uploaded.
+support/scripts/check-r8-jni-keeps
+support/scripts/check-sentry-proguard-uuid
+
 if ((dry_run)); then
-  ${lease[@]+"${lease[@]}"} ./gradlew :android:app:bundleRelease "${gradle_args[@]}"
   echo "release-android: dry run built the bundle; nothing uploaded"
 else
   secret get shuttle2 GOOGLE_SERVICE_ACCOUNT --file "$tmp/play-credentials.json"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.simplecityapps.releasesmoke.probe">
+
+    <!-- Package visibility: without it the bind to the app's service is refused on API 30+. -->
+    <queries>
+        <package android:name="com.simplecityapps.shuttle" />
+    </queries>
+
+    <application android:label="Release smoke probe" />
+
+    <instrumentation
+        android:name="com.simplecityapps.releasesmoke.probe.BrowseProbe"
+        android:targetPackage="com.simplecityapps.releasesmoke.probe" />
+</manifest>
