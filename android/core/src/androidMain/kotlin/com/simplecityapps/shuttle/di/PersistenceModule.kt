@@ -1,12 +1,8 @@
 package com.simplecityapps.shuttle.di
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
-import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.persistence.DeviceLocalStore
+import com.simplecityapps.shuttle.persistence.EncryptedPreferences
 import com.simplecityapps.shuttle.persistence.KeyValueStore
 import com.simplecityapps.shuttle.persistence.SecureStore
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
@@ -34,36 +30,7 @@ class PersistenceModule {
         @ApplicationContext context: Context
     ): DeviceLocalStore = DeviceLocalStore(SharedPreferencesKeyValueStore(context.getSharedPreferences("device_local_preferences", Context.MODE_PRIVATE)))
 
-    @SuppressLint("ApplySharedPref")
     @SingleIn(AppScope::class)
     @Provides
-    fun provideSecureStore(
-        @ApplicationContext context: Context
-    ): SecureStore {
-        var encryptedSharedPreferences = createEncryptedPreferences(context)
-        if (encryptedSharedPreferences == null) {
-            context.getSharedPreferences("encrypted_preferences", Context.MODE_PRIVATE).edit().clear().commit()
-            encryptedSharedPreferences = createEncryptedPreferences(context)
-        }
-        return SharedPreferencesSecureStore(encryptedSharedPreferences ?: context.defaultSharedPreferences())
-    }
-
-    @Synchronized
-    private fun createEncryptedPreferences(context: Context): SharedPreferences? {
-        val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        return try {
-            EncryptedSharedPreferences.create(
-                context,
-                "encrypted_preferences",
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (e: Exception) {
-            logger.error { "Failed to create encrypted preferences" }
-            null
-        }
-    }
+    fun provideSecureStore(encryptedPreferences: EncryptedPreferences): SecureStore = SharedPreferencesSecureStore(encryptedPreferences.preferences)
 }
-
-private val logger = Logger.tagged("PersistenceModule")
