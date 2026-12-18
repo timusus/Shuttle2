@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.telemetry
 
+import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import java.net.SocketException
@@ -11,7 +12,7 @@ import javax.net.ssl.SSLHandshakeException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Decides which logged (handled) errors reach Sentry. Connectivity loss, cancellation and expired credentials are
+ * Decides which logged (handled) errors reach Sentry. Connectivity loss, cancellation and HTTP 401/403 responses are
  * the user's network or server, not bugs, and would swamp the error quota. Modelled on Shuttle Podcasts'
  * `SentryNoiseFilter` and `SentryFingerprintCap`.
  */
@@ -54,8 +55,10 @@ class SentryErrorFilter(
             javaClass.simpleName == "TimeoutCancellationException" ||
             javaClass.simpleName.endsWith("TimeoutException")
 
-        // Ktor's ClientRequestException and OkHttp/Retrofit-style exceptions carry the status in the message
+        // The providers throw RemoteServiceHttpError (usually no message); Ktor's ClientRequestException and
+        // OkHttp/Retrofit-style exceptions carry the status in the message
         private fun Throwable.isHttpAuthFailure(): Boolean {
+            if (this is RemoteServiceHttpError) return httpStatusCode.value == 401 || httpStatusCode.value == 403
             val name = javaClass.simpleName
             val http = name == "ClientRequestException" || name == "HttpException" || name.endsWith("ResponseException")
             return http && message?.let(HTTP_AUTH_FAILURE::containsMatchIn) == true

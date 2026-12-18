@@ -19,6 +19,11 @@ esac
 
 cd "$(git rev-parse --show-toplevel)"
 
+if ! ((dry_run)) && ! { command -v jq >/dev/null && command -v sentry-cli >/dev/null; }; then
+  echo "release-android: jq and sentry-cli are required" >&2
+  exit 1
+fi
+
 if ! command -v secret >/dev/null; then
   echo "release-android: 'secret' not on PATH (devtools/bin)" >&2
   exit 1
@@ -121,19 +126,17 @@ sentry_mapping_present() {
 if ((dry_run)); then
   echo "release-android: dry run built the bundle; nothing uploaded"
 else
-  command -v jq >/dev/null && command -v sentry-cli >/dev/null || { echo "release-android: jq and sentry-cli are required" >&2; exit 1; }
   sentry_mapping_present || exit 1
   secret get shuttle2 GOOGLE_SERVICE_ACCOUNT --file "$tmp/play-credentials.json"
   ${lease[@]+"${lease[@]}"} ./gradlew :android:app:publishReleaseBundle "${gradle_args[@]}" -PplayCredentials="$tmp/play-credentials.json"
   echo "release-android: uploaded $version_name ($version_code) to the Play internal track"
   # Release commits let Sentry name the suspect commit and resolve `Fixes S2-ANDROID-1` lines. The build has shipped
-  # by now, so a failure here exits non-zero to be noticed and re-run, not to undo anything.
+  # by now, so a failure here only warns: commit association is nice-to-have (e.g. no repo integration in Sentry).
   sentry_release="com.simplecityapps.shuttle@$version_name+$version_code"
   export SENTRY_ORG=shuttle2 SENTRY_PROJECT=s2-android
   if ! { sentry-cli releases new "$sentry_release" &&
     sentry-cli releases set-commits --auto "$sentry_release" &&
     sentry-cli releases finalize "$sentry_release"; }; then
-    echo "release-android: FAILED to send release commits for $sentry_release to Sentry (the build is already uploaded)" >&2
-    exit 1
+    echo "release-android: WARNING: could not send release commits for $sentry_release to Sentry; the build is already uploaded, so continuing" >&2
   fi
 fi

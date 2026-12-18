@@ -1,6 +1,8 @@
 package com.simplecityapps.shuttle.telemetry
 
+import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import io.kotest.matchers.shouldBe
+import io.ktor.http.HttpStatusCode
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import java.io.IOException
@@ -37,6 +39,15 @@ class SentryErrorFilterTest {
         filter.shouldReport(ClientRequestException("Client request(GET /Items) invalid: 401 Unauthorized")) shouldBe false
         filter.shouldReport(ClientRequestException("Client request(GET /Items) invalid: 403 Forbidden")) shouldBe false
         filter.shouldReport(ClientRequestException("Client request(GET /Items) invalid: 404 Not Found")) shouldBe true
+    }
+
+    @Test
+    fun `a provider http error is dropped for 401 and 403 but reported for 500`() {
+        val filter = SentryErrorFilter()
+
+        filter.shouldReport(RemoteServiceHttpError(HttpStatusCode.Unauthorized)) shouldBe false
+        filter.shouldReport(RemoteServiceHttpError(HttpStatusCode.Forbidden)) shouldBe false
+        filter.shouldReport(RemoteServiceHttpError(HttpStatusCode.InternalServerError)) shouldBe true
     }
 
     @Test
