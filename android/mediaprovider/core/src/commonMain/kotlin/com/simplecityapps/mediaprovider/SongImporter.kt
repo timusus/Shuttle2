@@ -115,15 +115,17 @@ internal class SongImporter(
             emit(FlowEvent.Progress<SongImportResult, MessageProgress>(MessageProgress(ImportPhase.Saving(listing.result.size), null)))
             val songDiff = SongDiff(existingSongs, listing.result, deleteMissing = plan == SyncPlan.Full).apply()
             // Remote listings page by offset and can skip songs still there, so full-sync deletes are confirmed.
-            val fullDeletes = if (plan == SyncPlan.Full) confirmedRemovals(mediaProvider, songDiff.deletes) else emptyList()
+            // A listing with a failed part applies no deletes, so there's nothing to confirm.
+            val partFailed = listing.failure != null
+            val fullDeletes = if (plan == SyncPlan.Full && !partFailed) confirmedRemovals(mediaProvider, songDiff.deletes) else emptyList()
             // An incremental sync's removals, read from the source's path listing when its count says it needs one
-            val removed = (plan as? SyncPlan.Incremental)?.let { songsRemovedOnSource(mediaProvider as IncrementalMediaProvider, existingSongs, songDiff.inserts) }
+            val removed = (plan as? SyncPlan.Incremental)?.takeUnless { partFailed }?.let { songsRemovedOnSource(mediaProvider as IncrementalMediaProvider, existingSongs, songDiff.inserts) }
             val guarded =
                 when {
-                    plan == SyncPlan.Full -> guardDeletes(mediaProvider, existingSongs.size, listing.result.size, fullDeletes, userRemoval, listing.missing, fullPass = true, partFailed = listing.failure != null)
+                    plan == SyncPlan.Full -> guardDeletes(mediaProvider, existingSongs.size, listing.result.size, fullDeletes, userRemoval, listing.missing, fullPass = true, partFailed = partFailed)
 
                     // Songs of the part that failed can't be told from removed ones, and its changes wait for a full sync
-                    listing.failure != null -> DeleteGuard.Decision(apply = emptyList(), heldUnreadable = 0, heldMassRemoval = emptyList(), listingComplete = false)
+                    partFailed -> DeleteGuard.Decision(apply = emptyList(), heldUnreadable = 0, heldMassRemoval = emptyList(), listingComplete = false)
 
                     removed != null -> guardDeletes(mediaProvider, existingSongs.size, existingSongs.size - removed.songs.size + songDiff.inserts.size, removed.songs, userRemoval, removed.missing, fullPass = false)
 

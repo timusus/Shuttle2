@@ -104,6 +104,22 @@ class DeleteGuardTest {
     }
 
     @Test
+    fun `a pass with a failed part applies nothing - and keeps the stored shortfall and what was held`() {
+        val guard = DeleteGuard(preferences)
+        val deletes = songs(1L..30L)
+        // The first pass stores the shortfall of 3; the second, matching it, holds the mass removal
+        repeat(2) { guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet(), missing = 3) }
+
+        val partial = guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet(), missing = 5, partFailed = true)
+
+        partial.apply.shouldBeEmpty()
+        partial.listingComplete shouldBe false
+        preferences.listingShortfall(MediaProviderType.Shuttle.name) shouldBe 3
+        // Still held from the pass before, so the next whole pass applies it
+        guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet(), missing = 3).apply shouldBe deletes
+    }
+
+    @Test
     fun `a held mass removal outlives the guard - and the next guard's pass applies it`() {
         val deletes = songs(1L..30L)
         DeleteGuard(preferences).deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet()).apply.shouldBeEmpty()

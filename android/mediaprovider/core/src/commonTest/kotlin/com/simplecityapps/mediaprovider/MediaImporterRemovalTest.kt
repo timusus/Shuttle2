@@ -1,6 +1,7 @@
 package com.simplecityapps.mediaprovider
 
 import com.simplecityapps.shuttle.model.MediaProviderType
+import com.simplecityapps.shuttle.persistence.SourceReachability
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
@@ -384,11 +385,44 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         server.held = server.found.map { it.path }
         server.partialFailure = "Library B failed"
 
-        serverImporter().import()
+        val serverImporter = serverImporter()
+        serverImporter.import()
 
         songRepository.changes shouldBe Triple(1, 0, 0)
-        preferences.sourceReachability(server.type.name)?.error shouldBe "Library B failed"
+        preferences.sourceReachability(server.type.name) shouldBe SourceReachability(error = null, checkedAt = clock.time)
+        serverImporter.providerImportStates.value[server.type] shouldBe SongImportState.ImportComplete(server.type, "Library B failed")
+        server.pathListings shouldBe 0
         preferences.lastFullSyncStart(server.type.name) shouldBe null
+    }
+
+    @Test
+    fun `an incremental sync with a failed library adds the others' songs - lists no paths and makes the next sync full`() = runTest {
+        incrementalServer()
+        server.count = 5
+        server.held = listOf("/1", "/2", "/3")
+        server.found = listOf(song(4, "/4"))
+        server.partialFailure = "Library B failed"
+
+        importer.sync(SyncTrigger.Foreground)
+
+        songRepository.changes shouldBe Triple(1, 0, 0)
+        songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
+        server.pathListings shouldBe 0
+        preferences.lastFullSyncStart(server.type.name) shouldBe null
+        preferences.sourceReachability(server.type.name)?.error shouldBe null
+        importer.providerImportStates.value[server.type] shouldBe SongImportState.ImportComplete(server.type, "Library B failed")
+    }
+
+    @Test
+    fun `a periodic sync with a failed library is not worth retrying`() = runTest {
+        songRepository.stored = listOf(song(id = 3))
+        server.found = listOf(song(id = 3), song(id = 2, path = "/added"))
+        server.partialFailure = "Library B failed"
+
+        val result = serverImporter().sync(SyncTrigger.Periodic)
+
+        result shouldBe SyncResult.Ran(mapOf(server.type to ProviderSyncOutcome.Failed("Library B failed", retryable = false)))
+        result.shouldRetry shouldBe false
     }
 
     @Test

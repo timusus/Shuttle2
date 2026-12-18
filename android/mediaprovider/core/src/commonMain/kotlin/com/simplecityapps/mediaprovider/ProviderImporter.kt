@@ -96,8 +96,17 @@ internal class ProviderImporter(
                     }
 
                     is FlowEvent.Failure -> {
-                        pass.failed = ProviderSyncOutcome.Failed(event.message ?: strings.importError)
-                        onSongsFailed(mediaProvider, event.message, quietFailures)
+                        if (pass.stored != null) {
+                            // The server answered and its other libraries are stored: the message says what's missing,
+                            // however the sync started, and its reachability stays as the success left it
+                            val message = event.message ?: strings.importError
+                            logger.warn { "$type synced all but part of its library: $message" }
+                            pass.failed = ProviderSyncOutcome.Failed(message, retryable = false)
+                            states.complete(type, message)
+                        } else {
+                            pass.failed = ProviderSyncOutcome.Failed(event.message ?: strings.importError)
+                            onSongsFailed(mediaProvider, event.message, quietFailures)
+                        }
                     }
                 }
             }
