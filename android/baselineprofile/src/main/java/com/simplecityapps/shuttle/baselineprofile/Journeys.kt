@@ -72,8 +72,9 @@ fun MacrobenchmarkScope.browseLibrary() {
 /** Opens the first album, from Library's Albums page, plays it and opens the player, which it leaves open: the last journey. */
 fun MacrobenchmarkScope.openAlbumAndPlay() {
     require(By.text("Library")).click()
-    // The grid's first item is the sort/controls row, then the albums
-    require(By.res("library-albums")).children[1].click()
+    // The controls row scrolls with the grid and has texts of its own; the first text below it is the first album's title
+    val controlsBottom = require(By.res("library-controls")).visibleBounds.bottom
+    require(By.res("library-albums")).findObjects(By.text(Pattern.compile(".+"))).first { it.visibleBounds.top >= controlsBottom }.click()
     require(By.text("Play")).click()
     require(By.res("player_mini")).click()
     require(By.res("player_now_playing"))
