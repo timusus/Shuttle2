@@ -38,7 +38,7 @@ class HomeScreenTest {
         robot.setContent(HomeScenarios.empty)
 
         robot.tapVisibleText("Add music")
-        robot.tapVisibleText("Connect a server")
+        robot.tapVisibleText("Add a server")
 
         robot.addMusicRequests shouldBe 1
         robot.serverConnectRequests shouldBe 1
