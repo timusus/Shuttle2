@@ -206,7 +206,7 @@ slot_8() {
     home
     open_player
     tap "Sleep timer" --desc
-    tap "Play last song to end"
+    tap "Let the last song finish"
     shot 8 --playing
 }
 

@@ -34,7 +34,7 @@ seed once, then retake slots without it.
 | 3 | Library, Albums sorted by Year (first tiles have varied hues) |
 | 6 | Queue playing from Favorites |
 | 7 | Home (Recently added, Genre picks) |
-| 8 | Sleep timer at 30 min, "Play last song to end" on |
+| 8 | Sleep timer at 30 min, "Let the last song finish" on |
 | eq | Equalizer, kept as evidence of the clipped bands, not a store slot |
 
 Slots 4 (downloads) and 5 (Cast or Android Auto) can't be captured on a lane: downloads need
