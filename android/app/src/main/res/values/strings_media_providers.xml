@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="media_provider_button_authenticate">Authenticate</string>
+    <string name="media_provider_button_authenticate">Sign in</string>
     <string name="media_provider_authenticating">Authenticating…</string>
     <string name="media_provider_authentication_success">Authentication Successful</string>
     <string name="media_provider_title_plex">Plex</string>
@@ -31,7 +31,9 @@
     <string name="media_provider_plex_choose_server">Choose a server</string>
     <!-- Plex sign-in: under a server that belongs to someone else and is shared with the user -->
     <string name="media_provider_plex_server_shared">Shared with you</string>
-    <string name="media_provider_advanced">Advanced</string>
+    <string name="media_provider_more_options">More options</string>
+    <string name="media_provider_fewer_options">Fewer options</string>
+    <string name="media_provider_address_invalid">Enter an address that starts with http:// or https://</string>
     <string name="media_provider_custom_headers">Custom headers</string>
     <string name="media_provider_custom_headers_helper">Sent with every request to this server, for a reverse proxy such as Cloudflare Access or Authelia. Headers the app sets itself, such as Host, Authorization or the server\'s own token, are ignored.</string>
     <string name="media_provider_header_name">Header</string>

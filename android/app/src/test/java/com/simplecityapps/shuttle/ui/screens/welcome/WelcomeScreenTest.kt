@@ -21,7 +21,7 @@ class WelcomeScreenTest {
 
         robot.assertTextDisplayed("Welcome to Shuttle Music")
         robot.assertTextDisplayed("Music on this device")
-        robot.assertTextDisplayed("Connect a server")
+        robot.assertTextDisplayed("Add a server")
         robot.assertTextDisplayed("Crash reports and anonymous analytics are on, to help improve the app.")
         robot.assertTextDisplayed("Privacy settings")
     }
@@ -37,10 +37,10 @@ class WelcomeScreenTest {
     }
 
     @Test
-    fun `connect a server opens the server picker without asking for the music permission`() {
+    fun `add a server opens the server picker without asking for the music permission`() {
         robot.setContent()
 
-        robot.clickText("Connect a server")
+        robot.clickText("Add a server")
 
         robot.assertTextDisplayed(SERVER_PICKER)
         robot.musicAccessRequests shouldBe 0
@@ -49,7 +49,7 @@ class WelcomeScreenTest {
     @Test
     fun `closing the server picker returns to the welcome`() {
         robot.setContent()
-        robot.clickText("Connect a server")
+        robot.clickText("Add a server")
 
         robot.clickText(SERVER_PICKER)
 

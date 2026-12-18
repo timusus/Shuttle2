@@ -28,6 +28,7 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
     var pinCancelled = 0
     var trusted = 0
     val rememberPassword = mutableListOf<Boolean>()
+    val showAdvanced = mutableListOf<Boolean>()
 
     fun setContent(uiState: ServerSignInUiState) {
         rule.setContent {
@@ -46,7 +47,7 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
                     onOpenUrl = { openedUrls += it },
                     onChooseServer = { chosenServers += it },
                     onCancelPin = { pinCancelled++ },
-                    onShowAdvancedChange = {},
+                    onShowAdvancedChange = { showAdvanced += it },
                     onAddHeader = {},
                     onHeaderChange = { _, _, _ -> },
                     onRemoveHeader = {},
@@ -77,7 +78,6 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
     }
 
     fun toggleRememberPassword() {
-        // The first switch: Advanced's comes after it
         rule.onAllNodes(isToggleable())[0].performClick()
     }
 
@@ -91,7 +91,7 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
     }
 
     fun assertAuthenticateEnabled(enabled: Boolean) {
-        val button = rule.onNodeWithText("Authenticate")
+        val button = rule.onNodeWithText("Sign in")
         if (enabled) button.assertIsEnabled() else button.assertIsNotEnabled()
     }
 

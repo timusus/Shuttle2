@@ -22,14 +22,23 @@ class ServerSignInTest {
     fun `Jellyfin asks for an address, username and password`() {
         robot.setContent(serverSignInForm(MediaProviderType.Jellyfin))
 
-        robot.assertTextDisplayed("Jellyfin Media Server")
+        robot.assertTextDisplayed("Add Jellyfin server")
         robot.assertTextDisplayed("e.g. http://my.server.com:8080")
         robot.assertTextDisplayed("Remember password")
         robot.assertFieldCount(3)
     }
 
     @Test
-    fun `the Advanced section lists the custom headers`() {
+    fun `More options asks to show the custom headers`() {
+        robot.setContent(serverSignInForm(MediaProviderType.Jellyfin))
+
+        robot.clickText("More options")
+
+        robot.showAdvanced shouldBe listOf(true)
+    }
+
+    @Test
+    fun `the expanded options list the custom headers`() {
         val form = ServerSignInForm(headers = listOf(CustomHeader("CF-Access-Client-Id", "id")), showAdvanced = true)
         robot.setContent(ServerSignInUiState(MediaProviderType.Jellyfin, form = form))
 
@@ -53,14 +62,14 @@ class ServerSignInTest {
     fun `Emby shows its own title`() {
         robot.setContent(serverSignInForm(MediaProviderType.Emby))
 
-        robot.assertTextDisplayed("Emby Media Server")
+        robot.assertTextDisplayed("Add Emby server")
     }
 
     @Test
     fun `Plex asks for no address or password - it signs in with plex_tv`() {
         robot.setContent(serverSignInForm(MediaProviderType.Plex))
 
-        robot.assertTextDisplayed("Plex Media Server, through your Plex account")
+        robot.assertTextDisplayed("Add Plex server")
         robot.assertTextDisplayed("Sign in to your Plex account in the browser, then come back here. Shuttle Music connects to your Plex Media Server for you.")
         robot.assertFieldCount(0)
         robot.clickText("Sign in with Plex")
@@ -96,7 +105,7 @@ class ServerSignInTest {
     fun `Subsonic says an API key can stand in for the username and password`() {
         robot.setContent(serverSignInForm(MediaProviderType.Subsonic))
 
-        robot.assertTextDisplayed("Navidrome / Subsonic server")
+        robot.assertTextDisplayed("Add Navidrome / Subsonic server")
         robot.assertTextDisplayed("e.g. http://my.server.com:4533")
         robot.assertTextDisplayed("Leave empty to sign in with an API key as the password")
         robot.assertFieldCount(3)
@@ -144,11 +153,11 @@ class ServerSignInTest {
     }
 
     @Test
-    fun `Authenticate and Close are forwarded`() {
+    fun `Sign in and Cancel are forwarded`() {
         robot.setContent(serverSignInForm())
 
-        robot.clickText("Authenticate")
-        robot.clickText("Close")
+        robot.clickText("Sign in")
+        robot.clickText("Cancel")
 
         robot.authenticated shouldBe 1
         robot.dismissed shouldBe 1
@@ -175,7 +184,7 @@ class ServerSignInTest {
         robot.assertTextDisplayed("Authenticating…")
         robot.assertFieldCount(0)
         robot.assertAuthenticateEnabled(false)
-        robot.assertTextDisplayed("Close")
+        robot.assertTextDisplayed("Cancel")
     }
 
     @Test

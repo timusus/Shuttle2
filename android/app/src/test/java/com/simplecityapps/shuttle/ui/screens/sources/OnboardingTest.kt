@@ -27,7 +27,7 @@ class OnboardingTest {
         robot.setEmptyState(LibraryAvailability.Empty(MusicAccess.NotRequested))
 
         robot.clickText("Allow access to music")
-        robot.clickText("Connect a server")
+        robot.clickText("Add a server")
 
         robot.allowAccessClicks shouldBe 1
         robot.connectServerClicks shouldBe 1

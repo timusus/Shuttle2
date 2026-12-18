@@ -26,7 +26,6 @@ fun ServerTypePickerSheet(
             S2Action(
                 label = stringResource(type.titleRes),
                 onClick = { onTypeSelected(type) },
-                supporting = stringResource(type.descriptionRes),
                 leading = { ProviderMark(type) },
             )
         },

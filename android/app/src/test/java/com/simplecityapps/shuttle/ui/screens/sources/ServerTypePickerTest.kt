@@ -19,21 +19,11 @@ class ServerTypePickerTest {
     fun `shows a row for each server type`() {
         robot.setContent()
 
-        robot.assertTextDisplayed("Connect a server")
+        robot.assertTextDisplayed("Add a server")
         robot.assertTextDisplayed("Jellyfin")
         robot.assertTextDisplayed("Emby")
         robot.assertTextDisplayed("Plex")
         robot.assertTextDisplayed("Navidrome / Subsonic")
-    }
-
-    @Test
-    fun `each row says what the server is`() {
-        robot.setContent()
-
-        robot.assertTextDisplayed("Free, open-source media server")
-        robot.assertTextDisplayed("Media server with optional Emby Premiere")
-        robot.assertTextDisplayed("Plex Media Server, through your Plex account")
-        robot.assertTextDisplayed("Navidrome, gonic, Airsonic and other Subsonic-compatible music servers")
     }
 
     @Test

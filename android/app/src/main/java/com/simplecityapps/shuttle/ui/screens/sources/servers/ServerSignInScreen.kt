@@ -29,10 +29,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -104,7 +106,11 @@ internal fun ServerSignInForm(
         onDismiss = actions.onDismiss,
         confirmLabel = stringResource(if (uiState.signsInWithPin) R.string.media_provider_button_sign_in_with_plex else R.string.media_provider_button_authenticate),
         onConfirm = actions.onAuthenticate,
-        dismissLabel = stringResource(R.string.dialog_button_close),
+        // These steps carry their own Cancel
+        dismissLabel = when (uiState.step) {
+            is ServerSignInStep.AwaitingCode, is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer -> null
+            else -> stringResource(R.string.dialog_button_cancel)
+        },
         confirmEnabled = uiState.step == ServerSignInStep.Form,
         error = (uiState.step as? ServerSignInStep.Failed)?.message,
     ) {
@@ -149,17 +155,31 @@ private fun SignInFields(
             S2Text(stringResource(R.string.paywall_server_disclosure))
         }
         val addressMissing = ServerSignInField.Address in form.missing
+        var addressBlurred by rememberSaveable { mutableStateOf(false) }
+        var addressFocused by remember { mutableStateOf(false) }
+        val addressInvalid = addressBlurred && !addressMissing && form.address.isNotBlank() && !form.address.trim().hasHttpScheme()
         OutlinedTextField(
             value = form.address,
             onValueChange = actions.onAddressChange,
             label = { S2Text(stringResource(R.string.media_provider_config_hint_address)) },
             supportingText = {
-                S2Text(if (addressMissing) required else stringResource(uiState.type.addressHelperRes))
+                S2Text(
+                    when {
+                        addressMissing -> required
+                        addressInvalid -> stringResource(R.string.media_provider_address_invalid)
+                        else -> stringResource(uiState.type.addressHelperRes)
+                    },
+                )
             },
-            isError = addressMissing,
+            isError = addressMissing || addressInvalid,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged {
+                    if (addressFocused && !it.isFocused) addressBlurred = true
+                    addressFocused = it.isFocused
+                },
         )
         if (uiState.addressSuggestions.isNotEmpty()) {
             AddressSuggestions(uiState.addressSuggestions, actions.onAddressChange)
@@ -218,13 +238,19 @@ private fun SwitchRow(
     }
 }
 
-/** Custom headers for a reverse proxy in front of the server, behind an Advanced toggle as most servers need none. */
+private fun String.hasHttpScheme() = startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
+
+/** Custom headers for a reverse proxy in front of the server, behind a More options button as most servers need none. */
 @Composable
 private fun AdvancedSection(
     form: ServerSignInForm,
     actions: ServerSignInActions,
 ) {
-    SwitchRow(stringResource(R.string.media_provider_advanced), form.showAdvanced, actions.onShowAdvancedChange)
+    S2Button(
+        text = stringResource(if (form.showAdvanced) R.string.media_provider_fewer_options else R.string.media_provider_more_options),
+        onClick = { actions.onShowAdvancedChange(!form.showAdvanced) },
+        style = S2ButtonStyle.Text,
+    )
     if (!form.showAdvanced) return
     S2Text(stringResource(R.string.media_provider_custom_headers), style = MaterialTheme.typography.titleSmall)
     S2Text(stringResource(R.string.media_provider_custom_headers_helper), style = MaterialTheme.typography.bodySmall)

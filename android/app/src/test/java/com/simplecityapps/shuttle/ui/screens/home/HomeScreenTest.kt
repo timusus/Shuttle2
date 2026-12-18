@@ -64,7 +64,7 @@ class HomeScreenTest {
 
         robot.assertTextDisplayed("Allow access to music")
         robot.tapVisibleText("Allow access to music")
-        robot.tapVisibleText("Connect a server")
+        robot.tapVisibleText("Add a server")
 
         allowAccessRequested shouldBe 1
         serverConnectRequested shouldBe 1
