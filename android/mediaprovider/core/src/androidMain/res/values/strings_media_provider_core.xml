@@ -65,11 +65,11 @@
     <!-- Favorites playlist name - user's favorite songs -->
     <string name="playlist_title_favorites">Favorites</string>
     <!-- 'Most Played' playlist name - playlist of songs with highest play count -->
-    <string name="playlist_title_most_played">Most Played</string>
+    <string name="playlist_title_most_played">Most played</string>
     <!-- 'Recently Added' playlist name - playlist of songs which have been recently added -->
-    <string name="playlist_title_recently_added">Recently Added</string>
+    <string name="playlist_title_recently_added">Recently added</string>
     <!-- 'Recent Releases' playlist name - playlist of songs released this year or last -->
-    <string name="playlist_title_recent_releases">Recent Releases</string>
+    <string name="playlist_title_recent_releases">Recent releases</string>
     <!-- 'History' playlist name - playlist of songs which have been recently played -->
     <string name="playlist_title_history">History</string>
     <!-- 'Downloaded' playlist name - playlist of songs downloaded to the device -->

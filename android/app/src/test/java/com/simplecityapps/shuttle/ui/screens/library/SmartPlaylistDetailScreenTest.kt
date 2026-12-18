@@ -23,7 +23,7 @@ class SmartPlaylistDetailScreenTest {
     fun `shows the smart playlist's name and songs`() {
         robot.setSmartPlaylist(readySmartPlaylistDetail())
 
-        robot.assertTextDisplayed("Recently Added")
+        robot.assertTextDisplayed("Recently added")
         robot.assertTextDisplayed("3 songs", substring = true)
         robot.assertTextDisplayed("Chlorophyll Loop")
     }

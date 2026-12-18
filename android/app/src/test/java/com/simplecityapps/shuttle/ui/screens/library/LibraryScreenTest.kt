@@ -575,8 +575,10 @@ class LibraryScreenTest {
             pages = LibraryPageStates(playlists = readyPlaylistList(listOf(playlist), smartPlaylists = smartPlaylists)),
         )
 
-        robot.assertTextDisplayed("Recently Added")
-        robot.clickText("Recently Added")
+        robot.assertTextDisplayed("Your playlists")
+        robot.assertTextDisplayed("Smart playlists")
+        robot.assertTextDisplayed("Recently added")
+        robot.clickText("Recently added")
         robot.lastSmartPlaylistClicked shouldBe SmartPlaylistId.RecentlyAdded.smartPlaylist
 
         robot.clickText("Road trip")
