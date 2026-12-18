@@ -67,11 +67,11 @@ subprojects {
 
         // Linux renders Compose text and rounded-corner anti-aliasing a little differently than
         // the macOS-recorded docs/design Roborazzi goldens (observed diffs peak at ~0.15% of
-        // pixels, #458). Tolerate it only on Linux -- the WSL box and ubuntu-latest CI both hit
+        // pixels, #458; the dark catalog artwork/grid-tile scrims peak at ~0.21%, #1084). Tolerate it only on Linux -- the WSL box and ubuntu-latest CI both hit
         // this -- via a system property the affected tests read as s2.roborazzi.changeThreshold;
         // macOS, where the goldens are recorded, gets no override and compares exactly.
         if (System.getProperty("os.name").orEmpty().contains("Linux", ignoreCase = true)) {
-            systemProperty("s2.roborazzi.changeThreshold", "0.0016")
+            systemProperty("s2.roborazzi.changeThreshold", "0.0025")
         }
 
         // :android:app's tests are the longest task on the landing critical path (#542). Forks are a
