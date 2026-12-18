@@ -1,5 +1,10 @@
 appId: com.simplecityapps.shuttle.dev
 ---
+- tapOn: "Playlists"
+- scrollUntilVisible:
+    element: "Favorites"
+    direction: UP
+    timeout: 20000
 - tapOn: "Favorites"
 - waitForAnimationToEnd
 - assertVisible: "1.song.*"

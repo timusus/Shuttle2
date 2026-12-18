@@ -2,6 +2,10 @@ appId: com.simplecityapps.shuttle.dev
 ---
 - tapOn: "Playlists"
 - waitForAnimationToEnd
+# user playlists sit below the auto-playlists section
+- scrollUntilVisible:
+    element: "Upgrade List"
+    timeout: 20000
 - assertVisible: "Upgrade List"
 - assertVisible: "s2-seed"
 - takeScreenshot: new-2-playlists
