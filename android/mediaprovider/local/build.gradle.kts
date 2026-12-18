@@ -69,6 +69,13 @@ kotlin {
             implementation(libs.androidx.junit)
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.room.testing)
+            // The remote providers' first import over a 1.0.10 library
+            implementation(project(":android:mediaprovider:server"))
+            implementation(project(":android:mediaprovider:server-testing"))
+            implementation(project(":android:mediaprovider:jellyfin"))
+            implementation(project(":android:mediaprovider:emby"))
+            implementation(project(":android:mediaprovider:plex"))
+            implementation(project(":android:networking"))
         }
     }
 }
