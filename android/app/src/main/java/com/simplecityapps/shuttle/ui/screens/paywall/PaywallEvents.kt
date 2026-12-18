@@ -44,4 +44,5 @@ class PaywallCallbacks(
 fun PaywallViewState.Tap.event(): PaywallEvent = when (this) {
     PaywallViewState.Tap.StartTrial -> PaywallEvent.StartTrial
     PaywallViewState.Tap.Purchase -> PaywallEvent.Purchase
+    PaywallViewState.Tap.Retry -> PaywallEvent.Retry
 }

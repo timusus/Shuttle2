@@ -22,7 +22,7 @@ class PaywallScreenTest {
     fun `a free user sees the trial offer, the benefits and the lifetime price`() {
         robot.setContent(PaywallScenarios.free)
 
-        robot.assertDisplayed(TRIAL_AVAILABLE)
+        robot.assertDisplayed(DISCLOSURE_WITH_TRIAL)
         robot.assertDisplayed(TRIAL_TERMS)
         robot.assertDisplayed("What you get")
         robot.assertDisplayed("Download songs from your server to play offline")
@@ -41,7 +41,7 @@ class PaywallScreenTest {
 
         robot.assertNotShown("Get Shuttle Music Pro")
         robot.tapText("Start 14-day free trial")
-        robot.tapText("Buy now")
+        robot.tapText("Buy once for $9.99")
 
         robot.trialStarts shouldBe 1
         robot.purchases shouldBe 1
@@ -53,9 +53,10 @@ class PaywallScreenTest {
 
         robot.assertDisplayed("9 days left in your free trial")
         robot.assertDisplayed(TRIAL_TERMS)
-        robot.assertEnabled("Get Shuttle Music Pro")
+        robot.assertDisplayed(DISCLOSURE_NO_TRIAL)
+        robot.assertEnabled("Unlock for $9.99")
         robot.assertNotShown("Start 14-day free trial")
-        robot.assertNotShown("Buy now")
+        robot.assertNotShown("Buy once for $9.99")
     }
 
     @Test
@@ -72,7 +73,6 @@ class PaywallScreenTest {
         robot.setContent(PaywallScenarios.checking)
 
         robot.assertDisplayed("Checking your purchases with Google Play…")
-        robot.assertNotShown(TRIAL_AVAILABLE)
         robot.assertNotShown(TRIAL_TERMS)
     }
 
@@ -81,7 +81,9 @@ class PaywallScreenTest {
         robot.setContent(PaywallScenarios.trialEnded)
 
         robot.assertNotShown("Start 14-day free trial")
-        robot.tapText("Get Shuttle Music Pro")
+        robot.assertNotShown(DISCLOSURE_WITH_TRIAL)
+        robot.assertDisplayed(DISCLOSURE_NO_TRIAL)
+        robot.tapText("Unlock for $9.99")
 
         robot.purchases shouldBe 1
     }
@@ -121,7 +123,7 @@ class PaywallScreenTest {
         robot.assertDisplayed("Loading price…")
         robot.assertEnabled("Start 14-day free trial")
         robot.assertNotEnabled("Buy now")
-        robot.assertNotShown("Couldn't load prices")
+        robot.assertNotShown(PRICES_UNAVAILABLE)
     }
 
     @Test
@@ -130,7 +132,9 @@ class PaywallScreenTest {
 
         robot.assertDisplayed("Your free trial has ended. Upgrade to keep using Shuttle Music Pro.")
         robot.assertDisplayed("Price unavailable")
-        robot.assertNotEnabled("Get Shuttle Music Pro")
+        robot.assertDisplayed(PRICES_UNAVAILABLE)
+        robot.assertNotShown("Get Shuttle Music Pro")
+        robot.assertNotShown("Unlock for $9.99")
         robot.tapText("Retry")
 
         robot.retries shouldBe 1
@@ -141,6 +145,8 @@ class PaywallScreenTest {
         robot.setContent(PaywallScenarios.pro)
 
         robot.assertDisplayed("You have Shuttle Music Pro. Thank you for supporting Shuttle Music.")
+        robot.assertNotShown(DISCLOSURE_WITH_TRIAL)
+        robot.assertNotShown(DISCLOSURE_NO_TRIAL)
         robot.assertNotShown("Get Shuttle Music Pro")
         robot.assertNotShown("Manage subscription")
     }
@@ -150,7 +156,16 @@ class PaywallScreenTest {
         robot.setContent(PaywallScenarios.free)
 
         robot.assertDisplayed("Your server, offline and in the car")
-        robot.assertDisplayed("Free for music on this phone. Pro is a one-time unlock, with a 14-day free trial.")
+        robot.assertDisplayed(DISCLOSURE_WITH_TRIAL)
+    }
+
+    @Test
+    fun `the free features sit apart from what Pro buys, and the download row does not contradict them`() {
+        robot.setContent(PaywallScenarios.free)
+
+        robot.assertDisplayed("Free without Pro")
+        robot.assertDisplayed("Local playback, Chromecast, the equalizer and editing one song's tags. Songs you have already downloaded keep playing.")
+        robot.assertNotShown("Local playback, Chromecast, the equalizer, editing one song's tags and downloaded songs stay free")
     }
 
     @Test
@@ -158,8 +173,7 @@ class PaywallScreenTest {
         robot.setContent(PaywallScenarios.pending)
 
         robot.assertDisplayed("Your purchase is waiting for payment. Shuttle Music Pro unlocks as soon as Google Play confirms it.")
-        robot.assertNotEnabled("Get Shuttle Music Pro")
-        robot.assertNotShown(TRIAL_AVAILABLE)
+        robot.assertNotEnabled("Unlock for $9.99")
         robot.tapText("Restore purchases")
 
         robot.restores shouldBe 1
@@ -184,7 +198,9 @@ class PaywallScreenTest {
     }
 
     private companion object {
-        const val TRIAL_AVAILABLE = "Try Shuttle Music Pro free for 14 days. Nothing is charged, and local playback stays free."
+        const val DISCLOSURE_WITH_TRIAL = "Free for music on this phone. Pro is a one-time unlock, with a 14-day free trial."
+        const val DISCLOSURE_NO_TRIAL = "Free for music on this phone. Pro is a one-time unlock."
+        const val PRICES_UNAVAILABLE = "Couldn't load prices. Check your connection and that Google Play is signed in."
         const val TRIAL_TERMS = "After the trial, server songs, Android Auto, batch tag editing and turning on ReplayGain ask you to upgrade. Downloaded songs, music on this phone and your saved settings keep working."
     }
 }

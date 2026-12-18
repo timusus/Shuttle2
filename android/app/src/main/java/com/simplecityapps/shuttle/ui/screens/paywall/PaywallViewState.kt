@@ -7,7 +7,10 @@ import com.simplecityapps.shuttle.entitlement.ProSource
 
 /** What the paywall shows for a [PaywallUiState]: which blocks appear, which buttons are enabled, which copy and which tap does what. */
 data class PaywallViewState(
-    val status: Copy,
+    /** The one line under the headline: what is free and what Pro costs. Null for a Pro user. */
+    val disclosure: Copy?,
+    /** Null while the trial is on offer: the disclosure already says so. */
+    val status: Copy?,
     val explainsTrialEnd: Boolean,
     /** Null for a Pro user, who has nothing to buy. */
     val purchaseBar: PurchaseBar?,
@@ -29,13 +32,13 @@ data class PaywallViewState(
     data class PurchaseBar(val buttons: List<Button>)
 
     data class Button(
-        @StringRes val label: Int,
+        val label: Copy,
         val tap: Tap,
         val enabled: Boolean,
         val emphasis: Emphasis
     )
 
-    enum class Tap { StartTrial, Purchase }
+    enum class Tap { StartTrial, Purchase, Retry }
 
     enum class Emphasis { Filled, Outlined }
 }
@@ -44,9 +47,14 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
     val status = uiState.status
     val isPro = status is PaywallStatus.Pro
     return PaywallViewState(
+        disclosure = when (status) {
+            is PaywallStatus.Pro -> null
+            PaywallStatus.TrialAvailable -> PaywallViewState.Copy.Res(R.string.paywall_disclosure)
+            else -> PaywallViewState.Copy.Res(R.string.paywall_disclosure_no_trial)
+        },
         status = when (status) {
             PaywallStatus.Checking -> PaywallViewState.Copy.Res(R.string.paywall_status_checking)
-            PaywallStatus.TrialAvailable -> PaywallViewState.Copy.Res(R.string.paywall_status_trial_available)
+            PaywallStatus.TrialAvailable -> null
             PaywallStatus.TrialEnded -> PaywallViewState.Copy.Res(R.string.paywall_status_trial_ended)
             is PaywallStatus.Trial -> PaywallViewState.Copy.Plural(R.plurals.paywall_status_trial, status.daysLeft)
             is PaywallStatus.PurchasePending -> PaywallViewState.Copy.Res(R.string.paywall_status_purchase_pending)
@@ -72,15 +80,41 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
     )
 }
 
+/** The buy button names its price; while prices load it says what it does without one, and when they failed it becomes Retry. */
+private fun buyButton(uiState: PaywallUiState, withTrial: Boolean): PaywallViewState.Button {
+    val emphasis = if (withTrial) PaywallViewState.Emphasis.Outlined else PaywallViewState.Emphasis.Filled
+    val price = uiState.offer?.formattedPrice
+    return when {
+        price != null -> PaywallViewState.Button(
+            PaywallViewState.Copy.Res(if (withTrial) R.string.paywall_buy_once_price else R.string.paywall_unlock_price, listOf(price)),
+            PaywallViewState.Tap.Purchase,
+            uiState.canPurchase,
+            emphasis
+        )
+
+        uiState.offersUnavailable -> PaywallViewState.Button(PaywallViewState.Copy.Res(R.string.paywall_retry), PaywallViewState.Tap.Retry, enabled = true, emphasis)
+
+        else -> PaywallViewState.Button(
+            PaywallViewState.Copy.Res(if (withTrial) R.string.paywall_buy_now else R.string.paywall_purchase),
+            PaywallViewState.Tap.Purchase,
+            uiState.canPurchase,
+            emphasis
+        )
+    }
+}
+
 private fun purchaseBar(uiState: PaywallUiState): PaywallViewState.PurchaseBar = when (uiState.primaryAction) {
     PaywallPrimaryAction.StartTrial -> PaywallViewState.PurchaseBar(
         listOf(
-            PaywallViewState.Button(R.string.paywall_start_trial, PaywallViewState.Tap.StartTrial, enabled = true, PaywallViewState.Emphasis.Filled),
-            PaywallViewState.Button(R.string.paywall_buy_now, PaywallViewState.Tap.Purchase, uiState.canPurchase, PaywallViewState.Emphasis.Outlined)
+            PaywallViewState.Button(
+                PaywallViewState.Copy.Res(R.string.paywall_start_trial),
+                PaywallViewState.Tap.StartTrial,
+                enabled = true,
+                PaywallViewState.Emphasis.Filled
+            ),
+            buyButton(uiState, withTrial = true)
         )
     )
 
-    PaywallPrimaryAction.Purchase -> PaywallViewState.PurchaseBar(
-        listOf(PaywallViewState.Button(R.string.paywall_purchase, PaywallViewState.Tap.Purchase, uiState.canPurchase, PaywallViewState.Emphasis.Filled))
-    )
+    PaywallPrimaryAction.Purchase -> PaywallViewState.PurchaseBar(listOf(buyButton(uiState, withTrial = false)))
 }

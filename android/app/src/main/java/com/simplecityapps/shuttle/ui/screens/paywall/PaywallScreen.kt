@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.mediaprovider.iconResId
 import com.simplecityapps.shuttle.R
-import com.simplecityapps.shuttle.designsystem.component.ErrorState
 import com.simplecityapps.shuttle.designsystem.component.S2BottomActionBar
 import com.simplecityapps.shuttle.designsystem.component.S2Button
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonSize
@@ -49,7 +48,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2LargeTopBar
 import com.simplecityapps.shuttle.designsystem.component.S2SnackbarHost
 import com.simplecityapps.shuttle.designsystem.component.S2Text
-import com.simplecityapps.shuttle.designsystem.component.StateAction
+import com.simplecityapps.shuttle.designsystem.theme.S2IconSize
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.ui.screens.sources.ServerTypes
 
@@ -95,9 +94,21 @@ fun PaywallScreen(
             contentPadding = PaddingValues(horizontal = S2Spacing.medium, vertical = S2Spacing.small),
             verticalArrangement = Arrangement.spacedBy(S2Spacing.medium)
         ) {
-            item(key = "pitch") { Pitch() }
-            item(key = "status") { StatusCard(viewState.status, viewState.explainsTrialEnd) }
+            item(key = "pitch") { Pitch(viewState.disclosure) }
+            if (viewState.status != null) {
+                item(key = "status") { StatusCard(viewState.status, viewState.explainsTrialEnd) }
+            } else if (viewState.explainsTrialEnd) {
+                item(key = "terms") {
+                    S2Text(stringResource(R.string.paywall_trial_terms), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (viewState.showPricesError) {
+                item(key = "error") {
+                    S2Text(stringResource(R.string.paywall_prices_unavailable), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
             item(key = "benefits") { Benefits() }
+            item(key = "free") { FreeFeatures() }
             if (viewState.showManageSubscription) {
                 item(key = "manage") {
                     S2Button(
@@ -109,15 +120,6 @@ fun PaywallScreen(
                 }
             }
             viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer) } }
-            if (viewState.showPricesError) {
-                item(key = "error") {
-                    ErrorState(
-                        title = stringResource(R.string.paywall_prices_unavailable),
-                        message = stringResource(R.string.paywall_prices_unavailable_message),
-                        action = StateAction(stringResource(R.string.paywall_retry)) { onEvent(PaywallEvent.Retry) }
-                    )
-                }
-            }
             if (viewState.showRestore || viewState.showRedeemCode) {
                 item(key = "account") {
                     Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
@@ -156,14 +158,16 @@ fun PaywallScreen(
 
 /** The pitch, then what's free and what Pro costs, in the first lines as Play's disclosure rules expect. */
 @Composable
-private fun Pitch() {
+private fun Pitch(disclosure: PaywallViewState.Copy?) {
     Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
         S2Text(stringResource(R.string.paywall_headline), style = MaterialTheme.typography.headlineSmall)
-        S2Text(
-            stringResource(R.string.paywall_disclosure),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (disclosure != null) {
+            S2Text(
+                disclosure.resolve(),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -176,7 +180,7 @@ private fun PurchaseBar(
     S2BottomActionBar {
         bar.buttons.forEach { button ->
             S2Button(
-                text = stringResource(button.label),
+                text = button.label.resolve(),
                 onClick = { onEvent(button.tap.event()) },
                 style = when (button.emphasis) {
                     PaywallViewState.Emphasis.Filled -> S2ButtonStyle.Filled
@@ -223,22 +227,34 @@ private fun Benefits() {
         // Offline and the car lead: that's what Plex Pass and Emby Premiere charge for, while streaming alone is free elsewhere
         Benefit(stringResource(R.string.paywall_benefit_downloads)) { BenefitIcon(Icons.Rounded.CloudDownload) }
         Benefit(stringResource(R.string.paywall_benefit_android_auto)) { BenefitIcon(Icons.Rounded.DirectionsCar) }
-        Benefit(stringResource(R.string.paywall_benefit_streaming)) { ServerMarks() }
+        Benefit(stringResource(R.string.paywall_benefit_streaming), below = { ServerMarks() }) { BenefitIcon(Icons.Rounded.Dns) }
         Benefit(stringResource(R.string.paywall_benefit_batch_tag_edit)) { BenefitIcon(Icons.Rounded.Edit) }
         Benefit(stringResource(R.string.paywall_benefit_replay_gain)) { BenefitIcon(Icons.Rounded.GraphicEq) }
-        Benefit(stringResource(R.string.paywall_benefit_free)) { BenefitIcon(Icons.Rounded.CheckCircle) }
     }
 }
 
-/** A benefit, with [leading] centred in a slot wide enough for the three server marks, so every row's text lines up. */
+/** What stays free, apart from the list of what Pro buys. */
+@Composable
+private fun FreeFeatures() {
+    Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+        SectionTitle(stringResource(R.string.paywall_free_heading))
+        S2Text(stringResource(R.string.paywall_free_features), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** A benefit: [leading] in a fixed-width slot so every row's text lines up, with [below] under the text. */
 @Composable
 private fun Benefit(
     text: String,
+    below: (@Composable () -> Unit)? = null,
     leading: @Composable () -> Unit
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.medium), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(BenefitLeadingWidth), contentAlignment = Alignment.Center) { leading() }
-        S2Text(text, style = MaterialTheme.typography.bodyLarge)
+        Box(Modifier.width(S2IconSize.medium), contentAlignment = Alignment.Center) { leading() }
+        Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+            S2Text(text, style = MaterialTheme.typography.bodyLarge)
+            below?.invoke()
+        }
     }
 }
 
@@ -259,7 +275,6 @@ private fun ServerMarks() {
 
 private val ServerMarkSize = 20.dp
 private val ServerMarkSpacing = 4.dp
-private val BenefitLeadingWidth = ServerMarkSize * ServerTypes.size + ServerMarkSpacing * (ServerTypes.size - 1)
 
 /** The premium glyph beside the heading. */
 private val HeroIconSize = 32.dp

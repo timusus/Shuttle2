@@ -12,8 +12,8 @@
     <string name="paywall_headline">Your server, offline and in the car</string>
     <!-- Shuttle Music Pro screen: the first line under the headline; says plainly what is free and what Pro costs -->
     <string name="paywall_disclosure">Free for music on this phone. Pro is a one-time unlock, with a 14-day free trial.</string>
-    <!-- Shuttle Music Pro screen: status when the user has never had the free trial -->
-    <string name="paywall_status_trial_available">Try Shuttle Music Pro free for 14 days. Nothing is charged, and local playback stays free.</string>
+    <!-- Shuttle Music Pro screen: the disclosure line once the free trial is running or over -->
+    <string name="paywall_disclosure_no_trial">Free for music on this phone. Pro is a one-time unlock.</string>
     <!-- Shuttle Music Pro screen: before and during the trial, what stops once it ends -->
     <string name="paywall_trial_terms">After the trial, server songs, Android Auto, batch tag editing and turning on ReplayGain ask you to upgrade. Downloaded songs, music on this phone and your saved settings keep working.</string>
     <!-- Shuttle Music Pro screen: status when the free trial has ended -->
@@ -36,7 +36,9 @@
     <string name="paywall_benefit_streaming">Jellyfin, Emby, Plex and Navidrome in one app</string>
     <string name="paywall_benefit_batch_tag_edit">Edit the tags of many songs at once</string>
     <string name="paywall_benefit_replay_gain">ReplayGain volume levelling by track or album</string>
-    <string name="paywall_benefit_free">Local playback, Chromecast, the equalizer, editing one song\'s tags and downloaded songs stay free</string>
+    <!-- Shuttle Music Pro screen: heading of what stays free -->
+    <string name="paywall_free_heading">Free without Pro</string>
+    <string name="paywall_free_features">Local playback, Chromecast, the equalizer and editing one song\'s tags. Songs you have already downloaded keep playing.</string>
     <!-- Empty Library: offer of the Pro trial, which the user may skip -->
     <string name="onboarding_trial_message">Try Shuttle Music Pro free for 14 days. Local playback stays free.</string>
     <!-- Empty Library: button that hides the trial offer for good -->
@@ -50,13 +52,15 @@
     <string name="paywall_price_loading">Loading price…</string>
     <!-- Shuttle Music Pro screen: shown instead of a price when prices can't be loaded -->
     <string name="paywall_price_unavailable">Price unavailable</string>
-    <!-- Shuttle Music Pro screen: title when Google Play prices can't be loaded -->
-    <string name="paywall_prices_unavailable">Couldn\'t load prices</string>
-    <!-- Shuttle Music Pro screen: message when Google Play prices can't be loaded -->
-    <string name="paywall_prices_unavailable_message">Check your connection and that Google Play is signed in.</string>
+    <!-- Shuttle Music Pro screen: shown under the status when Google Play prices can't be loaded -->
+    <string name="paywall_prices_unavailable">Couldn\'t load prices. Check your connection and that Google Play is signed in.</string>
     <string name="paywall_retry">Retry</string>
-    <!-- Shuttle Music Pro screen: the purchase button -->
+    <!-- Shuttle Music Pro screen: the purchase button while the price loads -->
     <string name="paywall_purchase">Get Shuttle Music Pro</string>
+    <!-- Shuttle Music Pro screen: the purchase button with Play's price, e.g. 'Unlock for $14.99' -->
+    <string name="paywall_unlock_price">Unlock for <xliff:g example="$14.99" id="price">%1$s</xliff:g></string>
+    <!-- Shuttle Music Pro screen: the purchase button below Start free trial, with Play's price -->
+    <string name="paywall_buy_once_price">Buy once for <xliff:g example="$14.99" id="price">%1$s</xliff:g></string>
     <!-- Shuttle Music Pro screen: the main button before the trial has started -->
     <string name="paywall_start_trial">Start 14-day free trial</string>
     <!-- Shuttle Music Pro screen: the purchase button before the trial has started, below Start free trial -->

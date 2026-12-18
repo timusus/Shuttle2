@@ -9,20 +9,18 @@ import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 class PaywallViewStateTest {
-    private fun startTrial(buyEnabled: Boolean) = listOf(
-        Button(R.string.paywall_start_trial, Tap.StartTrial, enabled = true, Emphasis.Filled),
-        Button(R.string.paywall_buy_now, Tap.Purchase, buyEnabled, Emphasis.Outlined)
-    )
+    private val startTrialButton = Button(Copy.Res(R.string.paywall_start_trial), Tap.StartTrial, enabled = true, Emphasis.Filled)
 
-    private fun purchase(enabled: Boolean) = listOf(Button(R.string.paywall_purchase, Tap.Purchase, enabled, Emphasis.Filled))
+    private fun buy(label: Copy, enabled: Boolean = true, tap: Tap = Tap.Purchase, emphasis: Emphasis) = Button(label, tap, enabled, emphasis)
 
     @Test
-    fun `a free user is offered the trial first with the lifetime price and an enabled buy`() {
+    fun `a free user is offered the trial first with the price on an enabled buy`() {
         val state = paywallViewState(PaywallScenarios.free)
 
-        state.status shouldBe Copy.Res(R.string.paywall_status_trial_available)
+        state.disclosure shouldBe Copy.Res(R.string.paywall_disclosure)
+        state.status shouldBe null
         state.explainsTrialEnd shouldBe true
-        state.purchaseBar?.buttons shouldBe startTrial(buyEnabled = true)
+        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_once_price, listOf("$9.99")), emphasis = Emphasis.Outlined))
         state.offer shouldBe Copy.Res(R.string.paywall_price_once, listOf("$9.99"))
         state.showPricesError shouldBe false
         state.showRestore shouldBe true
@@ -33,18 +31,20 @@ class PaywallViewStateTest {
     fun `the trial shows the days left and offers Pro`() {
         val state = paywallViewState(PaywallScenarios.trial)
 
+        state.disclosure shouldBe Copy.Res(R.string.paywall_disclosure_no_trial)
         state.status shouldBe Copy.Plural(R.plurals.paywall_status_trial, count = 9)
         state.explainsTrialEnd shouldBe true
-        state.purchaseBar?.buttons shouldBe purchase(enabled = true)
+        state.purchaseBar?.buttons shouldBe listOf(buy(Copy.Res(R.string.paywall_unlock_price, listOf("$9.99")), emphasis = Emphasis.Filled))
     }
 
     @Test
     fun `after the trial the only action buys and nothing explains the trial end`() {
         val state = paywallViewState(PaywallScenarios.trialEnded)
 
+        state.disclosure shouldBe Copy.Res(R.string.paywall_disclosure_no_trial)
         state.status shouldBe Copy.Res(R.string.paywall_status_trial_ended)
         state.explainsTrialEnd shouldBe false
-        state.purchaseBar?.buttons shouldBe purchase(enabled = true)
+        state.purchaseBar?.buttons shouldBe listOf(buy(Copy.Res(R.string.paywall_unlock_price, listOf("$9.99")), emphasis = Emphasis.Filled))
     }
 
     @Test
@@ -60,16 +60,16 @@ class PaywallViewStateTest {
         val state = paywallViewState(PaywallScenarios.loading)
 
         state.offer shouldBe Copy.Res(R.string.paywall_price_loading)
-        state.purchaseBar?.buttons shouldBe startTrial(buyEnabled = false)
+        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_now), enabled = false, emphasis = Emphasis.Outlined))
         state.showPricesError shouldBe false
     }
 
     @Test
-    fun `unavailable prices show the error and disable buying`() {
+    fun `unavailable prices show the error and the buy button becomes retry`() {
         val state = paywallViewState(PaywallScenarios.pricesUnavailable)
 
         state.offer shouldBe Copy.Res(R.string.paywall_price_unavailable)
-        state.purchaseBar?.buttons shouldBe purchase(enabled = false)
+        state.purchaseBar?.buttons shouldBe listOf(buy(Copy.Res(R.string.paywall_retry), tap = Tap.Retry, emphasis = Emphasis.Filled))
         state.showPricesError shouldBe true
     }
 
@@ -92,6 +92,7 @@ class PaywallViewStateTest {
     fun `a lifetime Pro user sees their status and nothing to buy redeem restore or manage`() {
         val state = paywallViewState(PaywallScenarios.pro)
 
+        state.disclosure shouldBe null
         state.status shouldBe Copy.Res(R.string.paywall_status_pro)
         state.purchaseBar shouldBe null
         state.offer shouldBe null
