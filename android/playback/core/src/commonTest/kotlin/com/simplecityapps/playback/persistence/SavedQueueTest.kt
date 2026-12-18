@@ -91,6 +91,18 @@ class SavedQueueTest {
     }
 
     @Test
+    fun `a queue saved by 1_0_10 restores the songs still in the library and skips removed ids and entries that are not ids`() = runTest {
+        manager.queueIds = "1,99,x,2,,3"
+        manager.shuffleQueueIds = "3,2,oops,1"
+
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+
+        saved.songs shouldBe listOf(a, b, c)
+        saved.shuffleSongs shouldBe listOf(c, b, a)
+        saved.position shouldBe 0
+    }
+
+    @Test
     fun `a saved queue none of whose songs are left reads as none`() = runTest {
         writer.saveQueue(listOf(a, b), listOf(a, b))
 

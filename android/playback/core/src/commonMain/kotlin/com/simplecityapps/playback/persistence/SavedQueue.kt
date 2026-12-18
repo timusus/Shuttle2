@@ -147,4 +147,5 @@ private fun remainingQueuePosition(
     return QueuePosition(position = minOf(keptBefore, keptCount - 1), fromStart = !kept[position])
 }
 
-private fun String?.toSongIds(): List<Long>? = this?.split(',')?.map { id -> id.toLong() }
+// An entry that isn't an id is skipped rather than failing the whole restore
+private fun String?.toSongIds(): List<Long>? = this?.split(',')?.mapNotNull { id -> id.toLongOrNull() }
