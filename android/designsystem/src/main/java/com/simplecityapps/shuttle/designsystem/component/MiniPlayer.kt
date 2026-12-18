@@ -82,11 +82,12 @@ fun S2MiniPlayer(
                         else -> Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                S2PlayPauseIconButton(playing, onPlayPause, buffering = buffering)
+                S2PlayPauseIconButton(playing, onPlayPause)
                 S2TransportButton(nextIcon, nextContentDescription, onNext, onHold = onNextHold)
             }
             S2PlaybackProgress(
                 progress = if (buffering) null else progress,
+                // Buffering is a state of the line, never a replacement for the play/pause button.
                 playing = playing,
                 modifier = Modifier
                     .fillMaxWidth()

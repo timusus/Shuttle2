@@ -98,22 +98,16 @@ fun S2PlayPauseButton(
     }
 }
 
-/** Mini player play/pause: stays enabled while buffering, so a tap still pauses. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Mini player play/pause: always shows its icon, so a tap still pauses while buffering. */
 @Composable
 fun S2PlayPauseIconButton(
     playing: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    buffering: Boolean = false,
 ) {
     val label = stringResource(if (playing) R.string.ds_pause else R.string.ds_play)
     IconButton(onClick = onClick, modifier = modifier.size(S2TouchTarget.minimum).semantics { contentDescription = label }) {
-        if (buffering) {
-            LoadingIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(S2IconSize.medium))
-        } else {
-            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
-        }
+        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
     }
 }
 

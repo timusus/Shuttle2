@@ -106,6 +106,7 @@ class PlayerViewModelTest {
     private val onlineLyricsEnabled = MutableStateFlow(false)
     private val onlineLyrics = object : OnlineLyricsSource {
         override val enabled: Flow<Boolean> = onlineLyricsEnabled
+
         override suspend fun lookup(song: Song): String? = "Online line".takeIf { onlineLyricsEnabled.value }
     }
     private val gatedSongs = MutableSharedFlow<Song>()
@@ -420,8 +421,34 @@ class PlayerViewModelTest {
         state.repeatMode shouldBe S2RepeatMode.One
 
         playbackOperations.playbackStateFlow.value = PlaybackState.Loading
-        viewModel.uiState.value.player.buffering shouldBe true
         viewModel.uiState.value.player.playing shouldBe false
+    }
+
+    @Test
+    fun `a load that ends within the delay never shows buffering`() = runTest {
+        val viewModel = viewModel()
+        queueOperations.queueStateFlow.value = queueOf(songs("One"))
+
+        playbackOperations.playbackStateFlow.value = PlaybackState.Loading
+        advanceTimeBy(400)
+        viewModel.uiState.value.player.buffering shouldBe false
+
+        playbackOperations.playbackStateFlow.value = PlaybackState.Playing
+        advanceTimeBy(1_000)
+        viewModel.uiState.value.player.buffering shouldBe false
+    }
+
+    @Test
+    fun `a load that outlasts the delay shows buffering until playback resumes`() = runTest {
+        val viewModel = viewModel()
+        queueOperations.queueStateFlow.value = queueOf(songs("One"))
+
+        playbackOperations.playbackStateFlow.value = PlaybackState.Loading
+        advanceTimeBy(600)
+        viewModel.uiState.value.player.buffering shouldBe true
+
+        playbackOperations.playbackStateFlow.value = PlaybackState.Playing
+        viewModel.uiState.value.player.buffering shouldBe false
     }
 
     @Test

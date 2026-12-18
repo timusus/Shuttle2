@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -140,11 +141,21 @@ class PlayerViewModel @AssistedInject constructor(
             Extras(favourites, seed, sleepTimer, replayGainMode)
         }
 
+    // Held back so a load that finishes at once never flashes a loading indicator.
+    private val buffering: Flow<Boolean> = playbackStateSource.playbackStateFlow
+        .map { it == PlaybackState.Loading }
+        .distinctUntilChanged()
+        .transformLatest { loading ->
+            if (loading) delay(BUFFERING_DELAY_MS)
+            emit(loading)
+        }
+        .onStart { emit(false) }
+        .distinctUntilChanged()
+
     private val player: Flow<PlayerUiState> =
         combine(queue, observePlayback(), extras) { queue, playback, extras ->
             queue.toPlayerUiState(savedSong).copy(
                 playing = playback.state == PlaybackState.Playing,
-                buffering = playback.state == PlaybackState.Loading,
                 shuffle = playback.shuffleMode == ShuffleMode.On,
                 repeatMode = playback.repeatMode.toS2RepeatMode(),
                 favourite = queue.currentItem?.song?.id?.let { it in extras.favouriteIds } ?: false,
@@ -157,6 +168,8 @@ class PlayerViewModel @AssistedInject constructor(
                 playbackSpeed = playback.speed,
                 replayGainMode = extras.replayGainMode,
             )
+        }.combine(buffering) { state, buffering ->
+            state.copy(buffering = buffering)
         }.combine(observeSetting(PlayerSettings.ShowRemainingTime)) { state, showRemainingTime ->
             state.copy(showRemainingTime = showRemainingTime)
         }.let(observeNowPlayingDecor::decorate).combine(lyrics) { state, lyrics ->
@@ -311,6 +324,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     internal companion object {
         const val PANEL_KEY = "now_playing_panel"
+
+        const val BUFFERING_DELAY_MS = 500L
 
         /**
          * The shared actions that make sense on the playing song or a queue row: not Play, Shuffle or the queue verbs,
