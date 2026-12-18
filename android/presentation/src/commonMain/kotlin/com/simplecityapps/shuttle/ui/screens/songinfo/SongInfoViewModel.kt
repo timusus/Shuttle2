@@ -9,6 +9,7 @@ import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
 import com.simplecityapps.shuttle.ui.actions.ClearPrimaryCopy
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.ObserveCopyContext
 import com.simplecityapps.shuttle.ui.actions.ObserveSongs
@@ -53,7 +54,8 @@ data class SongInfoUiState(
 /** One song's details, kept current with the library (a tag edit shows up straight away). */
 class SongInfoViewModel @AssistedInject constructor(
     @Assisted songId: Long,
-    private val observeSongs: ObserveSongs,
+    observeSongs: ObserveSongs,
+    private val loadSongs: LoadSongs,
     loadLyrics: LoadLyrics,
     observeCopyContext: ObserveCopyContext,
     private val playFromCopy: PlayFromCopy,
@@ -108,7 +110,7 @@ class SongInfoViewModel @AssistedInject constructor(
         val song = merged ?: return
         viewModelScope.launch {
             events.postSourceChoiceFailure(logger) {
-                val albumSongs = observeSongs(SongQuery.AlbumGroupKey(song.albumGroupKey), includeUnavailable = true).first()
+                val albumSongs = loadSongs(SongQuery.AlbumGroupKey(song.albumGroupKey), includeUnavailable = true)
                 setAlbumPrimarySource(albumSongs, copy.mediaProvider)
             }
         }

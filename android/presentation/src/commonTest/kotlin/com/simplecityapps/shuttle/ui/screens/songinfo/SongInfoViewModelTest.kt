@@ -10,7 +10,9 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.copyAlbumKey
 import com.simplecityapps.shuttle.model.copyKey
 import com.simplecityapps.shuttle.ui.actions.ClearPrimaryCopy
+import com.simplecityapps.shuttle.ui.actions.FilterPlayableSongs
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.NoOnlineLyrics
 import com.simplecityapps.shuttle.ui.actions.ObserveSongs
@@ -55,6 +57,7 @@ class SongInfoViewModelTest {
     private fun viewModel(songId: Long) = SongInfoViewModel(
         songId,
         ObserveSongs(songRepository, FakeOfflineSongs().filter),
+        LoadSongs(songRepository, FilterPlayableSongs(FakeOfflineSongs().modeSource, FakeOfflineSongs().statusSource)),
         LoadLyrics(songRepository, NoOnlineLyrics),
         fixedCopyContext(),
         PlayFromCopy(queue, playback, PlaySongs(queue, playback)),

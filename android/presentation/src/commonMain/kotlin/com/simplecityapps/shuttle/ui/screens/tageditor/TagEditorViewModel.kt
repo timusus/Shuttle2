@@ -3,7 +3,7 @@ package com.simplecityapps.shuttle.ui.screens.tageditor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.shuttle.query.SongQuery
-import com.simplecityapps.shuttle.ui.actions.ObserveSongs
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  */
 class TagEditorViewModel @AssistedInject constructor(
     @Assisted songIds: List<Long>,
-    observeSongs: ObserveSongs,
+    loadSongs: LoadSongs,
     private val readSongTags: ReadSongTags,
     private val writeSongTags: WriteSongTags,
     private val tagFileAccess: TagFileAccess,
@@ -53,7 +53,7 @@ class TagEditorViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            val songs = observeSongs(SongQuery.SongIds(songIds), includeUnavailable = true).first()
+            val songs = loadSongs(SongQuery.SongIds(songIds), includeUnavailable = true)
                 .sortedBy { songIds.indexOf(it.id) }
             val tags = readSongTags(songs) { read, total -> _uiState.value = TagEditorUiState.Reading(TagProgress(read, total)) }
             editable = tags.editable

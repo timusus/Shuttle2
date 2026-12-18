@@ -4,7 +4,8 @@ import com.simplecityapps.createAudioFile
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.FakeOfflineSongs
 import com.simplecityapps.fakes.FakeSongRepository
-import com.simplecityapps.shuttle.ui.actions.ObserveSongs
+import com.simplecityapps.shuttle.ui.actions.FilterPlayableSongs
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.test.AfterTest
@@ -37,7 +38,7 @@ class TagEditorViewModelTest {
 
     private fun TestScope.viewModel(vararg songIds: Long) = TagEditorViewModel(
         songIds.toList(),
-        ObserveSongs(songRepository, FakeOfflineSongs().filter),
+        LoadSongs(songRepository, FilterPlayableSongs(FakeOfflineSongs().modeSource, FakeOfflineSongs().statusSource)),
         ReadSongTags(tagFileAccess),
         WriteSongTags(tagFileAccess, songRepository),
         tagFileAccess,

@@ -25,6 +25,7 @@ import com.simplecityapps.shuttle.ui.actions.ExcludeSongs
 import com.simplecityapps.shuttle.ui.actions.FavouriteSongs
 import com.simplecityapps.shuttle.ui.actions.FilterPlayableSongs
 import com.simplecityapps.shuttle.ui.actions.FindGoToTarget
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.actions.MediaActionHandler
 import com.simplecityapps.shuttle.ui.actions.MediaStoreSongDeleter
 import com.simplecityapps.shuttle.ui.actions.ObserveAlbums
@@ -105,6 +106,7 @@ class TestMediaActions(
     val restorePlaylistSongs = RestorePlaylistSongs(playlistRepository)
     val favouriteSongs = FavouriteSongs(songRepository, resolveSongs)
     val observeSongs = ObserveSongs(songRepository, offline.filter)
+    val loadSongs = LoadSongs(songRepository, filterPlayableSongs)
     val observeAlbums = ObserveAlbums(albumRepository, offline.groups(songRepository))
     val observeArtists = ObserveArtists(albumArtistRepository, offline.groups(songRepository))
     val observeArtistAlbums = ObserveArtistAlbums(albumRepository, songRepository)

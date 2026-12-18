@@ -9,8 +9,8 @@ import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.sorting.AlbumSortOrder
 import com.simplecityapps.shuttle.sorting.albumLetterIndex
+import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.actions.ObserveAlbums
-import com.simplecityapps.shuttle.ui.actions.ObserveSongs
 import com.simplecityapps.shuttle.ui.actions.ShuffleAlbums
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.common.SelectionState
@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 @ContributesIntoMap(AppScope::class)
 class AlbumListViewModel @Inject constructor(
     observeAlbums: ObserveAlbums,
-    private val observeSongs: ObserveSongs,
+    private val loadSongs: LoadSongs,
     private val shuffleAlbums: ShuffleAlbums,
     readSetting: ReadLibraryViewSetting,
     private val saveSetting: SaveLibraryViewSetting,
@@ -104,7 +104,7 @@ class AlbumListViewModel @Inject constructor(
         viewModelScope.launch {
             // ShuffleAlbums groups songs by albumGroupKey without reordering within a group, so
             // each album's songs must already be in track order before it shuffles the album order.
-            val allSongs = observeSongs().firstOrNull().orEmpty()
+            val allSongs = loadSongs()
                 .sortedWith(compareBy({ it.albumGroupKey.key }, { it.albumGroupKey.albumArtistGroupKey?.key }, { it.disc }, { it.track }))
             val result = shuffleAlbums(allSongs)
             if (result is ShuffleAlbums.Result.Failure) events.post(AlbumListEvent.ShuffleFailed(result.message))

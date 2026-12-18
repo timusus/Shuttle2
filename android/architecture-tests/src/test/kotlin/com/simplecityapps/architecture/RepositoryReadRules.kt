@@ -1,5 +1,7 @@
 package com.simplecityapps.architecture
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -22,10 +24,35 @@ class RepositoryReadRules {
         )
     }
 
-    private companion object {
-        val REPOSITORY_MODULES = listOf("android/mediaprovider/local/", "android/domain/")
+    @Test
+    fun `the chained first pattern matches library reads on any receiver`() {
+        listOf(
+            "songRepository.observeSongs(SongQuery.All()).first()",
+            "songs.observeSongs(q).first()",
+            "albumRepository\n    .getAlbums(AlbumQuery.All())\n    .firstOrNull()",
+            "playlists.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).first()",
+            "artists.getAlbumArtists(AlbumArtistQuery.Credited()).first()",
+        ).forEach { source -> assertTrue(source, CHAINED_FIRST.containsMatchIn(source)) }
+    }
 
-        /** A library read that has a `load*` twin, followed, across lines too, by `.first` / `.firstOrNull`. */
-        val CHAINED_FIRST = Regex("""\w*[Rr]epository\s*\.\s*(observeSongs|getAlbums|getAlbumArtists|getPlaylists)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.\s*(first|firstOrNull)\b""")
+    @Test
+    fun `the chained first pattern ignores reads that are not one-shot`() {
+        listOf(
+            "songRepository.observeSongs(SongQuery.All()).map { it.size }.first()",
+            "songRepository.observeSongs(SongQuery.All()).collect { }",
+            "songRepository.loadSongs(SongQuery.All()).first()",
+            "genreRepository.getGenres(GenreQuery.All()).first()",
+        ).forEach { source -> assertFalse(source, CHAINED_FIRST.containsMatchIn(source)) }
+    }
+
+    private companion object {
+        /** Where the reads are defined and implemented, and so may call each other freely. */
+        val REPOSITORY_MODULES = listOf(
+            "android/mediaprovider/local/",
+            "android/domain/src/commonMain/kotlin/com/simplecityapps/mediaprovider/repository/",
+        )
+
+        /** A library read that has a `load*` twin, on any receiver, followed, across lines too, by `.first` / `.firstOrNull`. */
+        val CHAINED_FIRST = Regex("""\b(observeSongs|getAlbums|getAlbumArtists|getPlaylists)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.\s*(first|firstOrNull)\b""")
     }
 }
