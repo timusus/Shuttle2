@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.telemetry
 
 import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeInstallMilestones
 import com.simplecityapps.fakes.FakeMediaSources
 import com.simplecityapps.fakes.FakePlaybackOperations
 import com.simplecityapps.fakes.FakeQueueOperations
@@ -34,6 +35,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -64,11 +66,11 @@ private val catalogue: Map<String, Spec> = mapOf(
     "onboarding_completed" to Spec(setOf("path"), Cardinality.Install),
     "entitlement_resolved" to Spec(setOf("source"), Cardinality.Install),
     "source_added" to Spec(setOf("type"), Cardinality.Action),
-    "import_completed" to Spec(setOf("provider", "song_count_bucket"), Cardinality.Session),
+    "import_completed" to Spec(setOf("provider", "song_count_bucket"), Cardinality.Install),
     "import_failed" to Spec(setOf("provider", "reason"), Cardinality.Session),
-    "playback_started" to Spec(setOf("source_type"), Cardinality.Session),
+    "playback_started" to Spec(setOf("source_type"), Cardinality.Install),
     "playback_error" to Spec(setOf("kind", "network"), Cardinality.Session),
-    "cast_session_started" to Spec(emptySet(), Cardinality.Session),
+    "cast_session_started" to Spec(emptySet(), Cardinality.Install),
     "podcasts_promo_shown" to Spec(setOf("surface"), Cardinality.Install),
     "podcasts_promo_tapped" to Spec(setOf("surface"), Cardinality.Action),
     "podcasts_promo_dismissed" to Spec(setOf("surface"), Cardinality.Install)
@@ -82,7 +84,7 @@ class AnalyticsCatalogueTest {
     @Test
     fun `every event the app can send is in the catalogue with exactly its property keys`() {
         val monetisation = MonetisationAnalytics(recorder)
-        val activation = ActivationAnalytics(recorder)
+        val activation = ActivationAnalytics(recorder, FakeInstallMilestones())
         val promo = PodcastsPromo(SettingsStore(InMemoryKeyValueStore()), RuntimeEnvironment.getApplication(), recorder) { "2026-10-01" }
 
         monetisation.paywallShown(PaywallSource.Settings)
@@ -111,14 +113,73 @@ class AnalyticsCatalogueTest {
         recorder.events.forEach { event -> event.properties.keys shouldBe catalogue.getValue(event.name).properties }
     }
 
-    @Test
-    fun `fifty tracks and a failing server stay within a bounded number of events`() = runTest(UnconfinedTestDispatcher()) {
+    /** One launch of the app: a fresh [ActivationAnalytics] over the install's persisted [milestones]. */
+    private fun TestScope.launchApp(
+        milestones: FakeInstallMilestones,
+        mediaSources: FakeMediaSources = FakeMediaSources(MediaProviderType.Jellyfin)
+    ): Triple<FakePlaybackOperations, FakeQueueOperations, FakeSongImportStateProvider> {
         val playback = FakePlaybackOperations()
         val queue = FakeQueueOperations()
         val imports = FakeSongImportStateProvider()
         val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Jellyfin))) }
-        ActivationInitializer(ActivationAnalytics(recorder), playback, queue, imports, FakeMediaSources(MediaProviderType.Jellyfin), songs, backgroundScope).start()
+        ActivationInitializer(ActivationAnalytics(recorder, milestones), playback, queue, imports, mediaSources, songs, backgroundScope).start()
+        return Triple(playback, queue, imports)
+    }
 
+    private fun playTrack(
+        playback: FakePlaybackOperations,
+        queue: FakeQueueOperations
+    ) {
+        val song = createSong(id = 1, mediaProvider = MediaProviderType.Jellyfin)
+        val item = QueueItem(1, song, true)
+        queue.queueStateFlow.value = QueueState(listOf(item), item, 0)
+        playback.playbackStateFlow.value = PlaybackState.Playing
+        playback.playbackStateFlow.value = PlaybackState.Paused
+    }
+
+    private fun importWithoutError(imports: FakeSongImportStateProvider) {
+        imports.setState(SongImportState.ImportProgress(MediaProviderType.Jellyfin, null, null))
+        imports.setState(SongImportState.ImportComplete(MediaProviderType.Jellyfin, null))
+    }
+
+    @Test
+    fun `once per install events are sent on the first launch only`() = runTest(UnconfinedTestDispatcher()) {
+        val milestones = FakeInstallMilestones()
+        repeat(2) {
+            val (playback, queue, imports) = launchApp(milestones)
+            importWithoutError(imports)
+            playTrack(playback, queue)
+            playback.castDeviceFlow.value = CastDevice("tv")
+        }
+
+        recorder.names shouldContainExactly listOf("import_completed", "playback_started", "cast_session_started")
+    }
+
+    @Test
+    fun `events offered before capture is on are sent once it is`() = runTest(UnconfinedTestDispatcher()) {
+        val (playback, queue, imports) = launchApp(FakeInstallMilestones())
+        recorder.capturingNow = false
+        importWithoutError(imports)
+        playTrack(playback, queue)
+        recorder.names shouldBe emptyList()
+
+        recorder.capturingNow = true
+        importWithoutError(imports)
+        playTrack(playback, queue)
+        importWithoutError(imports)
+        playTrack(playback, queue)
+
+        recorder.names shouldContainExactly listOf("import_completed", "playback_started")
+    }
+
+    @Test
+    fun `fifty tracks and a failing server send exactly the events the catalogue allows`() = runTest(UnconfinedTestDispatcher()) {
+        val mediaSources = FakeMediaSources(MediaProviderType.Jellyfin)
+        val (playback, queue, imports) = launchApp(FakeInstallMilestones(), mediaSources)
+        val monetisation = MonetisationAnalytics(recorder)
+
+        mediaSources.enable(MediaProviderType.MediaStore)
+        monetisation.trialConverted("pro")
         repeat(50) { index ->
             val song = createSong(id = index + 1L, mediaProvider = MediaProviderType.Jellyfin)
             val item = QueueItem(index + 1L, song, true)
@@ -143,14 +204,25 @@ class AnalyticsCatalogueTest {
         recorder.names.count { it == "playback_error" } shouldBe ActivationAnalytics.MAX_FAILURES_PER_KIND
         recorder.names.count { it == "import_failed" } shouldBe ActivationAnalytics.MAX_FAILURES_PER_KIND
         recorder.names.count { it == "cast_session_started" } shouldBe 1
-        recorder.events.size shouldBeLessThanOrEqual 10
+        recorder.names.count { it == "source_added" } shouldBe 1
+        recorder.names.count { it == "trial_converted" } shouldBe 1
+        recorder.events.size shouldBe 10
+
+        // Whatever the scenario, an event may not outrun its catalogue cardinality
+        recorder.names.groupingBy { it }.eachCount().forEach { (name, count) ->
+            when (catalogue.getValue(name).cardinality) {
+                Cardinality.Install -> count shouldBeLessThanOrEqual 1
+                Cardinality.Session -> count shouldBeLessThanOrEqual ActivationAnalytics.MAX_FAILURES_PER_KIND
+                Cardinality.Action -> Unit
+            }
+        }
     }
 
     @Test
     fun `a first import with songs reports its size as a bucket, and an empty one reports a failure`() = runTest(UnconfinedTestDispatcher()) {
         val imports = FakeSongImportStateProvider()
         val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Shuttle))) }
-        ActivationInitializer(ActivationAnalytics(recorder), FakePlaybackOperations(), FakeQueueOperations(), imports, FakeMediaSources(), songs, backgroundScope).start()
+        ActivationInitializer(ActivationAnalytics(recorder, FakeInstallMilestones()), FakePlaybackOperations(), FakeQueueOperations(), imports, FakeMediaSources(), songs, backgroundScope).start()
 
         imports.setState(SongImportState.ImportProgress(MediaProviderType.Shuttle, null, null))
         imports.setState(SongImportState.ImportComplete(MediaProviderType.Shuttle, null))

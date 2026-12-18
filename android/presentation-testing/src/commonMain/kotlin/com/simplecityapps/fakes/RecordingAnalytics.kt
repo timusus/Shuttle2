@@ -11,11 +11,16 @@ class RecordingAnalytics : Analytics {
 
     val events = mutableListOf<Event>()
 
+    /** False drops events, as the real backend does until it is set up and opted in. */
+    var capturingNow = true
+
+    override val isCapturing: Boolean get() = capturingNow
+
     override fun capture(
         event: String,
         properties: Map<String, Any>
     ) {
-        events += Event(event, properties)
+        if (capturingNow) events += Event(event, properties)
     }
 
     /** The super properties registered, by name. */

@@ -8,20 +8,21 @@ import kotlin.concurrent.atomics.AtomicReference
 
 /**
  * The install-to-playback funnel and its failures. Properties are enums or buckets, never urls, names or paths.
- * One instance lives for the process, which is the session: the once-per-session events and the per-kind caps on
- * failures are counted here, so a broken server can't flood PostHog whatever the call sites do.
+ * The milestones go out once per install and the failures at most [MAX_FAILURES_PER_KIND] per kind per session (one
+ * instance lives for the process), so a broken server can't flood PostHog whatever the call sites do. Nothing is
+ * counted until [Analytics.isCapturing]: an event offered before capture is on stays available for later.
+ * Not for the main thread: the milestone flags are read from preferences.
  */
 @SingleIn(AppScope::class)
 class ActivationAnalytics
 @Inject
 constructor(
-    private val analytics: Analytics
+    private val analytics: Analytics,
+    private val milestones: InstallMilestones
 ) {
-    /** What this session has sent: the once-only events, and how many failures of each kind. */
+    /** What this process has already handled: milestones (sent now or found reported), and failures per kind. */
     private data class Sent(
-        val playback: Boolean = false,
-        val cast: Boolean = false,
-        val imports: Set<MediaProviderType> = emptySet(),
+        val milestones: Set<String> = emptySet(),
         val failures: Map<String, Int> = emptyMap()
     )
 
@@ -39,25 +40,19 @@ constructor(
     /** A local source was switched on by the user; servers report through [MonetisationAnalytics.serverConnected]. */
     fun sourceAdded(type: LocalSourceType) = analytics.capture("source_added", mapOf("type" to type.value))
 
-    /** A provider's import ended without error: once per provider per session, not once per sync. */
+    /** The first import that ended without error on this install, not one per sync. */
     fun importCompleted(
         provider: MediaProviderType,
         songCount: Int
-    ) {
-        if (!claim { if (provider in it.imports) null else it.copy(imports = it.imports + provider) }) return
-        analytics.capture("import_completed", mapOf("provider" to provider.analyticsValue, "song_count_bucket" to songCountBucket(songCount)))
-    }
+    ) = captureOnce("import_completed", mapOf("provider" to provider.analyticsValue, "song_count_bucket" to songCountBucket(songCount)))
 
     fun importFailed(
         provider: MediaProviderType,
         reason: ImportFailureReason
     ) = captureFailure("import_failed:${provider.analyticsValue}:${reason.value}", "import_failed", mapOf("provider" to provider.analyticsValue, "reason" to reason.value))
 
-    /** The first song to play this session. */
-    fun playbackStarted(source: MediaProviderType) {
-        if (!claim { if (it.playback) null else it.copy(playback = true) }) return
-        analytics.capture("playback_started", mapOf("source_type" to source.analyticsValue))
-    }
+    /** The first song to play on this install. */
+    fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue))
 
     /** [network] is whether the failure was a connection error rather than the song itself. */
     fun playbackError(
@@ -65,10 +60,22 @@ constructor(
         network: Boolean
     ) = captureFailure("playback_error:${kind.value}", "playback_error", mapOf("kind" to kind.value, "network" to network))
 
-    /** The first Cast session this session. */
-    fun castSessionStarted() {
-        if (!claim { if (it.cast) null else it.copy(cast = true) }) return
-        analytics.capture("cast_session_started")
+    /** The first Cast session on this install. */
+    fun castSessionStarted() = captureOnce("cast_session_started", emptyMap())
+
+    private fun captureOnce(
+        event: String,
+        properties: Map<String, Any>
+    ) {
+        if (!analytics.isCapturing) return
+        if (event in sent.load().milestones) return
+        if (milestones.isReported(event)) {
+            claim { if (event in it.milestones) null else it.copy(milestones = it.milestones + event) }
+            return
+        }
+        if (!claim { if (event in it.milestones) null else it.copy(milestones = it.milestones + event) }) return
+        analytics.capture(event, properties)
+        milestones.markReported(event)
     }
 
     private fun captureFailure(
@@ -76,6 +83,7 @@ constructor(
         event: String,
         properties: Map<String, Any>
     ) {
+        if (!analytics.isCapturing) return
         val sentOne = claim {
             val seen = it.failures[key] ?: 0
             if (seen >= MAX_FAILURES_PER_KIND) null else it.copy(failures = it.failures + (key to seen + 1))
