@@ -201,6 +201,6 @@ class PaywallScreenTest {
         const val DISCLOSURE_WITH_TRIAL = "Free for music on this phone. Pro is a one-time unlock, with a 14-day free trial."
         const val DISCLOSURE_NO_TRIAL = "Free for music on this phone. Pro is a one-time unlock."
         const val PRICES_UNAVAILABLE = "Couldn't load prices. Check your connection and that Google Play is signed in."
-        const val TRIAL_TERMS = "After the trial, server songs, Android Auto, batch tag editing and turning on ReplayGain ask you to upgrade. Downloaded songs, music on this phone and your saved settings keep working."
+        const val TRIAL_TERMS = "After the trial, server songs, Android Auto, batch tag editing and turning on ReplayGain ask you to upgrade. Music on this phone and your saved settings keep working."
     }
 }

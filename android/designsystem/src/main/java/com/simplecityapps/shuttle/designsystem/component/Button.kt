@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.simplecityapps.shuttle.designsystem.preview.S2Preview
@@ -54,6 +55,7 @@ fun S2Button(
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     textContentColor: Color = Color.Unspecified,
+    scaleIconWithText: Boolean = false,
 ) {
     val height = size.height
     val shapes = ButtonDefaults.shapesFor(height)
@@ -61,7 +63,8 @@ fun S2Button(
     val sizedModifier = modifier.heightIn(min = height)
     val content: @Composable RowScope.() -> Unit = {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)))
+            val iconSize = ButtonDefaults.iconSizeFor(height)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(if (scaleIconWithText) iconSize * LocalDensity.current.fontScale else iconSize))
             Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(height)))
         }
         Text(text, style = ButtonDefaults.textStyleFor(height))

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -103,18 +104,19 @@ private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
  */
 @Composable
 internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier = Modifier) {
+    val largeText = isLargeText()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ControlsRowHeight)
             .padding(start = S2Spacing.medium, end = S2Spacing.small)
+            .then(if (largeText) Modifier.padding(vertical = S2Spacing.small) else Modifier)
             .testTag("library-controls"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
     ) {
         // The start group takes what the end actions leave. At large text the count sits above the sort so the sort label,
         // which says how the list is ordered, always stays.
-        val largeText = isLargeText()
         val startGroup: @Composable (Modifier) -> Unit = { sortModifier ->
             controls.count?.let { count ->
                 S2Text(
@@ -135,7 +137,10 @@ internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier
                         onClick = { sorting = true },
                         style = S2ButtonStyle.Text,
                         icon = Icons.Rounded.SwapVert,
+                        scaleIconWithText = largeText,
                         modifier = Modifier
+                            // Pulls the button's own start padding back so its icon lines up with the count above.
+                            .then(if (largeText) Modifier.offset(x = -S2Spacing.smallMedium) else Modifier)
                             .heightIn(min = S2TouchTarget.minimum)
                             .semantics { contentDescription = description }
                             .testTag("library-sort"),
