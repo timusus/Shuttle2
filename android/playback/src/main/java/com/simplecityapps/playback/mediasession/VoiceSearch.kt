@@ -99,7 +99,7 @@ constructor(
         if (search.isBlank) return VoiceSearchResult.Anything
         val (songs, playlists) = withContext(ioDispatcher) {
             songRepository.loadSongs(SongQuery.All()) to
-                playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).firstOrNull().orEmpty()
+                playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
         }
         val library = Library(songs, playlists)
         val focused = when (search.focus) {

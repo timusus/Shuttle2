@@ -156,8 +156,8 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             val songTitle = intent.getStringExtra("song")
             requireNotNull(playlistName) { "missing --es playlist <name>" }
             requireNotNull(songTitle) { "missing --es song <title>" }
-            val playlist = playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).firstOrNull()
-                ?.firstOrNull { it.name == playlistName }
+            val playlist = playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
+                .firstOrNull { it.name == playlistName }
                 ?: throw IllegalArgumentException("no playlist named '$playlistName'")
             val playlistSong = playlistRepository.getSongsForPlaylist(playlist).firstOrNull()
                 ?.firstOrNull { it.song.name == songTitle }
@@ -260,7 +260,7 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             put("playingEntries", playingEntries.get())
             put("libraryImporting", mediaImporter.isImporting)
             put("librarySongCount", songRepository.countSongs().first())
-            put("libraryPlaylistCount", playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).firstOrNull()?.size ?: JSONObject.NULL)
+            put("libraryPlaylistCount", playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null)).size)
         }
     }
 

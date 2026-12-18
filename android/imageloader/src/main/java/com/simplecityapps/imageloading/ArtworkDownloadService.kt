@@ -125,8 +125,8 @@ class ArtworkDownloadService :
 
         launch {
             val models: List<Any> =
-                albumRepository.getAlbums(AlbumQuery.All()).first() +
-                    albumArtistRepository.getAlbumArtists(AlbumArtistQuery.All()).first()
+                albumRepository.loadAlbums(AlbumQuery.All()) +
+                    albumArtistRepository.loadAlbumArtists(AlbumArtistQuery.All())
 
             models
                 .asFlow()

@@ -59,7 +59,7 @@ class LibraryBackupManager @Inject constructor(
     override suspend fun buildBackupJson(): String? = withContext(ioDispatcher) {
         try {
             val songs = songRepository.loadSongs(SongQuery.All(includeExcluded = true))
-            val playlists = playlistRepository.getPlaylists(PlaylistQuery.All(null)).first()
+            val playlists = playlistRepository.loadPlaylists(PlaylistQuery.All(null))
             val backedPlaylists = playlists.map { playlist ->
                 val members = playlistRepository.getSongsForPlaylist(playlist).first()
                 BackedUpPlaylist(

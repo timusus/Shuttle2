@@ -88,7 +88,7 @@ class VoiceLibrary(
         .take(limit)
 
     /** The names of the playlists, biggest first (they carry no play count), for Siri's vocabulary. */
-    suspend fun topPlaylistNames(limit: Int): List<String> = playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).first()
+    suspend fun topPlaylistNames(limit: Int): List<String> = playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
         .sortedByDescending { it.songCount }
         .map { it.name }
         .take(limit)

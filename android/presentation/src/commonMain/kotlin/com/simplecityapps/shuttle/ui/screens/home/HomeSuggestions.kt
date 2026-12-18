@@ -61,7 +61,7 @@ class ResolveHomeItems @Inject constructor(
             .takeIf { it.isNotEmpty() }?.let { suggestionsRepository.albumArtists(it) }.orEmpty().associateBy { it.groupKey }
         val genres = if (contexts.any { it is PlayContext.Genre }) reads.genres { suggestionsRepository.genres() }.associateBy { it.name } else emptyMap()
         val playlists = if (contexts.any { it is PlayContext.Playlist }) {
-            reads.playlists { playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).first() }.associateBy { it.id }
+            reads.playlists { playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null)) }.associateBy { it.id }
         } else {
             emptyMap()
         }

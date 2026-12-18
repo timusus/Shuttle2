@@ -15,7 +15,7 @@ class AppIntentLibrary(
     private val playlistRepository: PlaylistRepository,
 ) {
     /** Every provider's playlists as they are now. */
-    suspend fun playlists(): List<Playlist> = playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).first()
+    suspend fun playlists(): List<Playlist> = playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
 
     /** Shuffles the whole library, resolved as it plays, as Home's Shuffle All does. */
     fun shuffleAll(): MediaAction = MediaAction.Shuffle(MediaSelection.SongsMatching(SongQuery.All()))

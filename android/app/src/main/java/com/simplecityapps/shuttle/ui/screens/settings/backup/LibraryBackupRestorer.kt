@@ -71,7 +71,7 @@ class LibraryBackupRestorer(
                 return@forEach
             }
             // Read afresh each time: an earlier backup playlist may have created this one.
-            val known = playlistRepository.getPlaylists(PlaylistQuery.All(null)).first()
+            val known = playlistRepository.loadPlaylists(PlaylistQuery.All(null))
             val target = known.firstOrNull { backedUp.externalId != null && it.mediaProvider == provider && it.externalId == backedUp.externalId }
                 ?: known.firstOrNull { it.mediaProvider == provider && it.name.equals(backedUp.name, ignoreCase = true) }
             if (target == null) {

@@ -8,9 +8,13 @@ import com.simplecityapps.shuttle.sorting.CollationStrength
 import com.simplecityapps.shuttle.sorting.PlaylistSongSortOrder
 import com.simplecityapps.shuttle.sorting.localeCollator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 interface PlaylistRepository {
     fun getPlaylists(query: PlaylistQuery): Flow<List<Playlist>>
+
+    /** The playlists matching [query] once the library has loaded; one-shot reads use this, not `getPlaylists(...).first()`. */
+    suspend fun loadPlaylists(query: PlaylistQuery): List<Playlist> = getPlaylists(query).first()
 
     suspend fun createPlaylist(
         name: String,

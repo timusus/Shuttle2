@@ -5,7 +5,6 @@ import com.simplecityapps.mediaprovider.repository.albums.AlbumRepository
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistQuery
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistRepository
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.firstOrNull
 
 /** Finds the album or artist screen a "Go to album" or "Go to artist" action opens, for a single song or album. */
 class FindGoToTarget @Inject constructor(
@@ -19,8 +18,8 @@ class FindGoToTarget @Inject constructor(
         Destination.Album -> {
             val song = (selection as? MediaSelection.Songs)?.songs?.singleOrNull()
             song?.let {
-                albumRepository.getAlbums(AlbumQuery.AlbumGroupKey(it.albumGroupKey))
-                    .firstOrNull()?.firstOrNull()
+                albumRepository.loadAlbums(AlbumQuery.AlbumGroupKey(it.albumGroupKey))
+                    .firstOrNull()
                     ?.let(NavigationTarget::Album)
             }
         }
@@ -33,8 +32,8 @@ class FindGoToTarget @Inject constructor(
                 else -> null
             }
             groupKey?.let {
-                albumArtistRepository.getAlbumArtists(AlbumArtistQuery.AlbumArtistGroupKey(it))
-                    .firstOrNull()?.firstOrNull()
+                albumArtistRepository.loadAlbumArtists(AlbumArtistQuery.AlbumArtistGroupKey(it))
+                    .firstOrNull()
                     ?.let(NavigationTarget::AlbumArtist)
             }
         }

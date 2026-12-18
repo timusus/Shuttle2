@@ -64,11 +64,11 @@ constructor(
             is MediaIdWrapper.Directory.Root -> rootChildren
 
             is MediaIdWrapper.Directory.Artists -> {
-                artistRepository.getAlbumArtists(AlbumArtistQuery.All()).firstOrNull().orEmpty().map { it.toMediaItem(mediaId) }
+                artistRepository.loadAlbumArtists(AlbumArtistQuery.All()).map { it.toMediaItem(mediaId) }
             }
 
             is MediaIdWrapper.Directory.Albums.All -> {
-                albumRepository.getAlbums(AlbumQuery.All()).firstOrNull().orEmpty().map { it.toMediaItem(mediaId) }
+                albumRepository.loadAlbums(AlbumQuery.All()).map { it.toMediaItem(mediaId) }
             }
 
             is MediaIdWrapper.Directory.Albums.Artist -> {
@@ -78,7 +78,7 @@ constructor(
             }
 
             is MediaIdWrapper.Directory.Playlists -> {
-                listOf(favourites) + playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null)).firstOrNull().orEmpty().map { it.toMediaItem(mediaId) }
+                listOf(favourites) + playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null)).map { it.toMediaItem(mediaId) }
             }
 
             is MediaIdWrapper.Directory.Songs.Favourites -> {
@@ -126,7 +126,7 @@ constructor(
         songRepository.loadSongs(SongQuery.Search(query = query)).map { it.toMediaItem(parentMediaId = "") }
     }
 
-    private suspend fun albumsBy(key: AlbumArtistGroupKey): List<Album> = albumRepository.getAlbums(AlbumQuery.ArtistGroupKey(key)).firstOrNull().orEmpty()
+    private suspend fun albumsBy(key: AlbumArtistGroupKey): List<Album> = albumRepository.loadAlbums(AlbumQuery.ArtistGroupKey(key))
 
     /** The album's songs; an id Auto kept from before album identities names the album by its old key, which is tried when nothing matches. */
     private suspend fun songsForAlbum(directory: MediaIdWrapper.Directory.Songs.Album): List<Song> {
@@ -136,7 +136,7 @@ constructor(
 
     private suspend fun songsIn(key: AlbumGroupKey): List<Song> = songRepository.loadSongs(SongQuery.AlbumGroupKeys(listOf(SongQuery.AlbumGroupKey(key))))
 
-    private suspend fun songsForPlaylist(directory: MediaIdWrapper.Directory.Songs.Playlist): List<Song> = playlistRepository.getPlaylists(PlaylistQuery.PlaylistId(directory.playlistId)).firstOrNull()?.firstOrNull()?.let { playlist ->
+    private suspend fun songsForPlaylist(directory: MediaIdWrapper.Directory.Songs.Playlist): List<Song> = playlistRepository.loadPlaylists(PlaylistQuery.PlaylistId(directory.playlistId)).firstOrNull()?.let { playlist ->
         playlistRepository.getSongsForPlaylist(playlist).firstOrNull().orEmpty().map { it.song }
     }.orEmpty()
 
