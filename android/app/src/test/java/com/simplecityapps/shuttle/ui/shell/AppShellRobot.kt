@@ -467,7 +467,7 @@ class AppShellRobot(
     /** Taps the Now Playing bar's button for [panel], which opens it or, if it is open, closes it. Lyrics is in the More menu. */
     fun tapPanelButton(panel: NowPlayingPanel) {
         val button = when (panel) {
-            NowPlayingPanel.Queue -> hasText("Queue")
+            NowPlayingPanel.Queue -> hasContentDescription("Queue")
 
             NowPlayingPanel.SleepTimer -> hasContentDescription("Sleep timer", substring = true)
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +54,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +63,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
@@ -71,7 +76,6 @@ import com.simplecityapps.shuttle.designsystem.component.S2Button
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonSize
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2ExpandableSheetScaffold
-import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2IconButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PanelSheet
@@ -304,7 +308,7 @@ internal fun NowPlayingBar(
                 val context = LocalContext.current
                 val showOutputs = { SystemOutputSwitcherDialogController.showDialog(context) }
                 BarLabelled(stringResource(R.string.player_bar_output), stringResource(R.string.player_output), selected = null, onClick = { showOutputs() }) { buttonModifier ->
-                    OutputButton(buttonModifier)
+                    BarButton(Icons.Rounded.SpeakerGroup, checked = false, onClick = { showOutputs() }, modifier = buttonModifier)
                 }
             }
             val openQueue = { onPanel(NowPlayingPanel.Queue) }
@@ -323,7 +327,7 @@ internal fun NowPlayingBar(
             val extraActions = listOf(lyrics, clearQueue)
             val showMore = { player.current?.let { mediaActions.showActions(it.actionsTarget(extraActions = extraActions)) } ?: Unit }
             BarLabelled(stringResource(R.string.player_bar_more), stringResource(DesignR.string.ds_more_options), selected = null, onClick = { showMore() }) { buttonModifier ->
-                S2IconButton(icon = Icons.Rounded.MoreVert, contentDescription = null, onClick = { showMore() }, modifier = buttonModifier)
+                BarButton(Icons.Rounded.MoreVert, checked = false, onClick = { showMore() }, modifier = buttonModifier)
             }
         }
     }
@@ -364,7 +368,7 @@ private fun Modifier.swipeUpToOpen(
  * [content] takes the modifier that leaves the button's own semantics to this node.
  */
 @Composable
-private fun BarLabelled(
+private fun RowScope.BarLabelled(
     label: String,
     description: String,
     selected: Boolean?,
@@ -372,8 +376,11 @@ private fun BarLabelled(
     enabled: Boolean = true,
     content: @Composable (Modifier) -> Unit,
 ) {
+    // Five labels no longer fit side by side once text grows: icons only, as in landscape.
+    val showLabel = LocalDensity.current.fontScale <= BarLabelMaxFontScale
     Column(
         modifier = Modifier
+            .weight(1f)
             .clickable(enabled = enabled, interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
@@ -385,9 +392,13 @@ private fun BarLabelled(
         Box(Modifier.height(S2TouchTarget.minimum), contentAlignment = Alignment.Center) {
             content(Modifier.clearAndSetSemantics { })
         }
-        Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        if (showLabel) {
+            Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }
+
+private const val BarLabelMaxFontScale = 1.3f
 
 @Composable
 private fun BarButton(
@@ -422,7 +433,7 @@ private fun BarValueButton(
         onClick = onClick,
         style = if (checked) S2ButtonStyle.Tonal else S2ButtonStyle.Text,
         size = S2ButtonSize.ExtraSmall,
-        textContentColor = PlayerTextButtonColor,
+        textContentColor = if (checked) PlayerTextButtonColor else MaterialTheme.colorScheme.onSurfaceVariant,
         icon = icon,
         modifier = modifier,
     )

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,13 +43,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.mediarouter.app.MediaRouteButton
-import androidx.mediarouter.app.SystemOutputSwitcherDialogController
 import androidx.navigation3.runtime.NavKey
 import com.google.android.gms.cast.framework.CastButtonFactory
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.R as DesignR
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
-import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControlsSize
@@ -60,7 +56,6 @@ import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
-import com.simplecityapps.shuttle.designsystem.theme.artworkRole
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
@@ -82,11 +77,11 @@ internal fun CastButton(
     onView: ((View) -> Unit)? = null,
 ) {
     val description = stringResource(R.string.player_cast)
-    val tint = artworkRole(MaterialTheme.colorScheme.onSurfaceVariant, PlayerControlsColor).toArgb()
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     AndroidView(
         factory = { context ->
-            // The route button reads AppCompat colours from its context; don't depend on the host activity's theme for them.
-            MediaRouteButton(ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_DayNight_NoActionBar)).also { button ->
+            // The route button and the chooser it opens take their theme from this context, not the host activity's.
+            MediaRouteButton(ContextThemeWrapper(context, R.style.Theme_Shuttle_MediaRoute)).also { button ->
                 CastButtonFactory.setUpMediaRouteButton(context.applicationContext, button)
                 button.contentDescription = description
                 if (onView != null) {
@@ -102,18 +97,6 @@ internal fun CastButton(
             }
         },
         modifier = modifier.size(S2TouchTarget.minimum),
-    )
-}
-
-/** Where Cast can't start (no Play services): a plain button that opens Android's output switcher for Bluetooth and wired outputs. */
-@Composable
-internal fun OutputButton(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    S2IconButton(
-        icon = Icons.Rounded.SpeakerGroup,
-        contentDescription = stringResource(R.string.player_output),
-        onClick = { SystemOutputSwitcherDialogController.showDialog(context) },
-        modifier = modifier,
     )
 }
 
@@ -157,13 +140,23 @@ internal fun NowPlayingTitle(
                 ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
             } else {
                 Text(text = current?.title.orEmpty(), style = titleStyle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = current?.let { it.song.loneComposerSubtitle(it.artist, it.album) } ?: listOfNotNull(current?.artist, current?.album).joinToString(" • "),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val subtitleStyle = MaterialTheme.typography.titleLarge
+                val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+                val composerSubtitle = current?.let { it.song.loneComposerSubtitle(it.artist, it.album) }
+                if (composerSubtitle == null && largeText) {
+                    // Each on its own line, so a long artist never hides the album.
+                    listOfNotNull(current?.artist, current?.album).forEach { line ->
+                        Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    Text(
+                        text = composerSubtitle ?: listOfNotNull(current?.artist, current?.album).joinToString(" • "),
+                        style = subtitleStyle,
+                        color = subtitleColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val castingTo = player.castingTo()
             val loadFailure = player.loadFailure
