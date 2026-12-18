@@ -103,14 +103,14 @@ class AppInitializersTest {
         val offMain = listOf(
             ScrobblingInitializer::class,
             PlaybackReportingInitializer::class,
-            FavouriteSyncInitializer::class,
-            DownloadsInitializer::class
+            FavouriteSyncInitializer::class
         )
         val processStart = listOf(
             TelemetryInitializer::class,
             TimberInitializer::class,
             PlaybackInitializer::class,
             MediaProviderInitializer::class,
+            DownloadsInitializer::class,
             WidgetInitializer::class,
             ShortcutInitializer::class,
             AppearanceInitializer::class

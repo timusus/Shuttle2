@@ -31,7 +31,11 @@ enum class StartupPhase {
     /** Built and run on main in Application.onCreate: what every start needs before anything else runs. */
     ProcessStart,
 
-    /** Built off main, as building it reads disk or the secure store, then run on main. Every start, headless included. */
+    /**
+     * Built off main, as building it reads disk or the secure store, then run on main. Every start, headless included.
+     * Nothing here may resolve a provider that waits on main (DownloadManager does, so Downloads is [ProcessStart]):
+     * main resolving the same singleton meanwhile would deadlock on its lock. No test can see the provider graph.
+     */
     BuiltOffMain,
 
     /** Built and run on main at the process's first ON_START: work only the UI needs, which headless starts skip. */
@@ -41,8 +45,7 @@ enum class StartupPhase {
 fun startupPhase(type: KClass<out AppInitializer>): StartupPhase = when (type) {
     ScrobblingInitializer::class,
     PlaybackReportingInitializer::class,
-    FavouriteSyncInitializer::class,
-    DownloadsInitializer::class -> StartupPhase.BuiltOffMain
+    FavouriteSyncInitializer::class -> StartupPhase.BuiltOffMain
 
     SearchIndexInitializer::class,
     EntitlementInitializer::class,
