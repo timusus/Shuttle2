@@ -7,6 +7,7 @@ import com.simplecityapps.mediaprovider.Progress
 import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.networking.retrofit.error.NetworkError
 import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
@@ -294,6 +295,18 @@ class PagedFlowTest {
         success.result shouldBe listOf(1, 2, 3)
         success.failure shouldBe "Library B failed"
         success.complete shouldBe false
+    }
+
+    @Test
+    fun `a listing that fails without a message still makes the result partial`() = runTest {
+        val first = flowOf<FlowEvent<List<Int>, MessageProgress>>(FlowEvent.Success(listOf(1)))
+        val second = flowOf<FlowEvent<List<Int>, MessageProgress>>(FlowEvent.Failure(null))
+
+        val success = concatenated(listOf(first, second)).toList().single() as FlowEvent.Success
+
+        success.result shouldBe listOf(1)
+        success.complete shouldBe false
+        success.failure.shouldNotBeNull()
     }
 
     @Test

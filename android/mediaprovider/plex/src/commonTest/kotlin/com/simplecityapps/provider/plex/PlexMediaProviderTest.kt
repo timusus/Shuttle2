@@ -129,7 +129,7 @@ class PlexMediaProviderTest {
         val last = provider.findSongs(emptyList()).events().last()
 
         last.shouldBeInstanceOf<FlowEvent.Success<List<Song>>>()
-        last.result.isNotEmpty() shouldBe true
+        last.result.map { it.name } shouldContainExactly listOf("Opening", "Duet", "B-Side")
         last.failure.shouldNotBeNull()
     }
 
@@ -138,6 +138,7 @@ class PlexMediaProviderTest {
         signedIn()
         server.respond(SECTIONS, "sections_two_music.json")
         server.respond(ITEMS, code = 500)
+        server.respond("/library/sections/4/all", code = 500)
 
         provider.findSongs(emptyList()).events().last().shouldBeInstanceOf<FlowEvent.Failure>()
     }

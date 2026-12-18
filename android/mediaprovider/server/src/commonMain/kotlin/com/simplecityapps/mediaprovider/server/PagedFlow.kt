@@ -193,7 +193,10 @@ fun <T> concatenated(
                     succeeded++
                     items += if (key == null) event.result else event.result.filter { item -> seen.add(key(item)) }
                     missing += event.missing
-                    if (failure == null) failure = event.failure
+                    if (event.failure != null) {
+                        failed = true
+                        if (failure == null) failure = event.failure
+                    }
                 }
 
                 is FlowEvent.Progress -> emit(FlowEvent.Progress(event.data))
@@ -208,9 +211,12 @@ fun <T> concatenated(
     if (failed && succeeded == 0) {
         emit(FlowEvent.Failure(failure))
     } else {
-        emit(FlowEvent.Success(items, missing, failure))
+        // A failed listing that gave no message still makes the result partial
+        emit(FlowEvent.Success(items, missing, if (failed) failure ?: PART_FAILED_MESSAGE else null))
     }
 }
+
+private const val PART_FAILED_MESSAGE = "Part of the library couldn't be read"
 
 /** [pagedFlow], keeping the server's items as they are. */
 fun <T> pagedFlow(

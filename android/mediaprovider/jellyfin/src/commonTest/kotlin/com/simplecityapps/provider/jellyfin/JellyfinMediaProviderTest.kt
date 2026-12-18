@@ -20,6 +20,7 @@ import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -556,6 +557,21 @@ class JellyfinMediaProviderTest {
 
         server.requestsTo(ITEMS).map { it.url.parameters["parentId"] } shouldContainExactly
             listOf("lib-music", "lib-untyped", "lib-mixed", "lib-unknown")
+    }
+
+    @Test
+    fun `a library that fails still lists the others and reports the failure`() {
+        signedIn()
+        server.respond(VIEWS, "views_mixed.json")
+        server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio", "parentId" to "lib-music"))
+        for (library in listOf("lib-untyped", "lib-mixed", "lib-unknown")) {
+            server.respond(ITEMS, code = 500, query = mapOf("includeItemTypes" to "Audio", "parentId" to library))
+        }
+
+        val last = provider.findSongs(emptyList()).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>()
+
+        last.result.map { it.name } shouldContainExactly listOf("Opening", "Duet", "B-Side")
+        last.failure.shouldNotBeNull()
     }
 
     @Test
