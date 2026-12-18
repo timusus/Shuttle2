@@ -52,6 +52,7 @@ fun DownloadsScreen(
         confirmRemoveAll = step.showing
         if (step.confirmed) onEvent(DownloadsEvent.RemoveAll)
     }
+    var albumToRemove by remember { mutableStateOf<DownloadedAlbum?>(null) }
     val context = LocalContext.current
 
     SettingsScaffold(
@@ -102,11 +103,30 @@ fun DownloadsScreen(
                         S2Menu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
-                            groups = listOf(listOf(S2Action(stringResource(R.string.media_action_remove_download), { onEvent(DownloadsEvent.RemoveAlbum(album)) }, destructive = true)))
+                            groups = listOf(listOf(S2Action(stringResource(R.string.media_action_remove_download), { albumToRemove = album }, destructive = true)))
                         )
                     }
                 }
             }
+        }
+    }
+
+    albumToRemove?.let { album ->
+        S2Dialog(
+            title = stringResource(
+                R.string.downloads_remove_album_title,
+                album.name ?: stringResource(com.simplecityapps.core.R.string.unknown),
+                Formatter.formatShortFileSize(context, album.bytes)
+            ),
+            onDismissRequest = { albumToRemove = null },
+            confirmLabel = stringResource(R.string.downloads_remove_confirm),
+            onConfirm = {
+                albumToRemove = null
+                onEvent(DownloadsEvent.RemoveAlbum(album))
+            },
+            dismissLabel = stringResource(android.R.string.cancel)
+        ) {
+            S2Text(stringResource(R.string.downloads_remove_all_message))
         }
     }
 

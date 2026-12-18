@@ -107,6 +107,23 @@ class DownloadsViewModelTest {
     }
 
     @Test
+    fun `removing an album leaves its songs that are still downloading`() = runTest(mainDispatcher) {
+        songRepository.setSongs(listOf(remoteSong(1, "beta"), remoteSong(2, "beta"), remoteSong(3, "beta")))
+        statuses.value = DownloadStatuses(
+            states = mapOf(
+                "jellyfin://1" to SongDownloadStatus.Downloaded,
+                "jellyfin://2" to SongDownloadStatus.Downloading
+            )
+        )
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.onRemoveAlbum(viewModel.uiState.value.albums.single())
+
+        songDownloader.removed.map { it.path } shouldBe listOf("jellyfin://1")
+    }
+
+    @Test
     fun `removing all removes the downloads of every server type`() = runTest(mainDispatcher) {
         viewModel().onRemoveAll()
 

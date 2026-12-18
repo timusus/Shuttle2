@@ -57,14 +57,28 @@ class DownloadsScreenTest {
     }
 
     @Test
-    fun `an album's menu removes just that album`() {
+    fun `an album's menu asks first and then removes just that album`() {
         val albums = listOf(downloadedAlbum(), downloadedAlbum(name = "Low Tide", songCount = 1))
         robot.setContent(readyDownloads(albums, storageBytes = 80_000_000L))
 
         robot.tapFirstAlbumRemove()
+        robot.removedAlbum shouldBe null
+        robot.assertDisplayed("Remove Night Drive (80 MB)?")
+        robot.tapText("Remove")
 
         robot.removedAlbum shouldBe albums[0]
         robot.removeAllCount shouldBe 0
+    }
+
+    @Test
+    fun `cancelling an album's removal keeps it`() {
+        robot.setContent(readyDownloads(listOf(downloadedAlbum()), storageBytes = 80_000_000L))
+
+        robot.tapFirstAlbumRemove()
+        robot.tapText("Cancel")
+
+        robot.removedAlbum shouldBe null
+        robot.assertNotShown("Remove Night Drive (80 MB)?")
     }
 
     @Test

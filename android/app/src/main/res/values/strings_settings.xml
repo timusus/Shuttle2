@@ -103,6 +103,8 @@
     <string name="downloads_more_options">Downloads options</string>
     <!-- Downloads screen: confirmation dialog title for removing every download; %1$s is the storage they use, e.g. 240 MB -->
     <string name="downloads_remove_all_title">Remove %1$s of downloads?</string>
+    <!-- Downloads screen: confirmation dialog title for removing one album's downloads; %1$s is the album name, %2$s the storage it uses, e.g. 60 MB -->
+    <string name="downloads_remove_album_title">Remove %1$s (%2$s)?</string>
     <!-- Downloads screen: confirmation dialog message for removing every download -->
     <string name="downloads_remove_all_message">Downloaded music is deleted from this device. It stays on your server.</string>
     <!-- Settings: Title for the option that hides songs shorter than a chosen length from the library -->
