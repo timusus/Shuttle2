@@ -425,17 +425,19 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `a load that ends within the delay never shows buffering`() = runTest {
+    fun `a load buffers at once but the delayed signal never surfaces if it ends within the delay`() = runTest {
         val viewModel = viewModel()
         queueOperations.queueStateFlow.value = queueOf(songs("One"))
 
         playbackOperations.playbackStateFlow.value = PlaybackState.Loading
         advanceTimeBy(400)
-        viewModel.uiState.value.player.buffering shouldBe false
+        viewModel.uiState.value.player.buffering shouldBe true
+        viewModel.uiState.value.player.bufferingDelayed shouldBe false
 
         playbackOperations.playbackStateFlow.value = PlaybackState.Playing
         advanceTimeBy(1_000)
         viewModel.uiState.value.player.buffering shouldBe false
+        viewModel.uiState.value.player.bufferingDelayed shouldBe false
     }
 
     @Test
@@ -446,9 +448,11 @@ class PlayerViewModelTest {
         playbackOperations.playbackStateFlow.value = PlaybackState.Loading
         advanceTimeBy(600)
         viewModel.uiState.value.player.buffering shouldBe true
+        viewModel.uiState.value.player.bufferingDelayed shouldBe true
 
         playbackOperations.playbackStateFlow.value = PlaybackState.Playing
         viewModel.uiState.value.player.buffering shouldBe false
+        viewModel.uiState.value.player.bufferingDelayed shouldBe false
     }
 
     @Test

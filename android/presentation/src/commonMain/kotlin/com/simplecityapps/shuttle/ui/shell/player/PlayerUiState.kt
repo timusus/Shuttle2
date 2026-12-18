@@ -50,6 +50,8 @@ data class PlayerUiState(
     val items: List<PlayerSong>,
     val playing: Boolean = false,
     val buffering: Boolean = false,
+    /** [buffering] held back a moment, so the mini player never flashes a loading line on a quick load. */
+    val bufferingDelayed: Boolean = false,
     val shuffle: Boolean = false,
     val repeatMode: S2RepeatMode = S2RepeatMode.Off,
     val favourite: Boolean = false,

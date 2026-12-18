@@ -141,10 +141,12 @@ class PlayerViewModel @AssistedInject constructor(
             Extras(favourites, seed, sleepTimer, replayGainMode)
         }
 
-    // Held back so a load that finishes at once never flashes a loading indicator.
-    private val buffering: Flow<Boolean> = playbackStateSource.playbackStateFlow
+    private val loading: Flow<Boolean> = playbackStateSource.playbackStateFlow
         .map { it == PlaybackState.Loading }
         .distinctUntilChanged()
+
+    // Held back so a load that finishes at once never flashes a loading indicator on the mini player.
+    private val bufferingDelayed: Flow<Boolean> = loading
         .transformLatest { loading ->
             if (loading) delay(BUFFERING_DELAY_MS)
             emit(loading)
@@ -168,8 +170,10 @@ class PlayerViewModel @AssistedInject constructor(
                 playbackSpeed = playback.speed,
                 replayGainMode = extras.replayGainMode,
             )
-        }.combine(buffering) { state, buffering ->
+        }.combine(loading.onStart { emit(false) }) { state, buffering ->
             state.copy(buffering = buffering)
+        }.combine(bufferingDelayed) { state, delayed ->
+            state.copy(bufferingDelayed = delayed)
         }.combine(observeSetting(PlayerSettings.ShowRemainingTime)) { state, showRemainingTime ->
             state.copy(showRemainingTime = showRemainingTime)
         }.let(observeNowPlayingDecor::decorate).combine(lyrics) { state, lyrics ->

@@ -398,7 +398,7 @@ private fun RowScope.BarLabelled(
     }
 }
 
-private const val BarLabelMaxFontScale = 1.3f
+internal const val BarLabelMaxFontScale = 1.3f
 
 @Composable
 private fun BarButton(

@@ -143,7 +143,8 @@ internal fun NowPlayingTitle(
                 val subtitleStyle = MaterialTheme.typography.titleLarge
                 val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
                 val composerSubtitle = current?.let { it.song.loneComposerSubtitle(it.artist, it.album) }
-                if (composerSubtitle == null && largeText) {
+                // Splits where the bar drops its labels, so the two large-text changes arrive together.
+                if (composerSubtitle == null && LocalDensity.current.fontScale > BarLabelMaxFontScale) {
                     // Each on its own line, so a long artist never hides the album.
                     listOfNotNull(current?.artist, current?.album).forEach { line ->
                         Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)

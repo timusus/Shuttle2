@@ -85,9 +85,9 @@ fun S2MiniPlayer(
                 S2PlayPauseIconButton(playing, onPlayPause)
                 S2TransportButton(nextIcon, nextContentDescription, onNext, onHold = onNextHold)
             }
+            // Buffering is a state of the line, never a replacement for the play/pause button.
             S2PlaybackProgress(
                 progress = if (buffering) null else progress,
-                // Buffering is a state of the line, never a replacement for the play/pause button.
                 playing = playing,
                 modifier = Modifier
                     .fillMaxWidth()
