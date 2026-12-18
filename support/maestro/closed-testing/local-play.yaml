@@ -1,0 +1,50 @@
+# Closed-testing smoke 2: minified release install (package com.simplecityapps.shuttle) with the `playback`
+# fixture seeded. Plays "Playback One" from Library > Songs, then pause, resume, skip next and seek by taps.
+appId: com.simplecityapps.shuttle
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Library"
+# The fixture seed grants the music permission; a bare device would show this prompt.
+- runFlow:
+    when:
+      visible: "Allow access to music"
+    commands:
+      - tapOn: "Allow access to music"
+      - tapOn:
+          id: "com.android.permissioncontroller:id/permission_allow_button"
+- tapOn: "Songs"
+- scrollUntilVisible:
+    element:
+      text: "Playback One"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Playback One"
+- assertVisible:
+    text: "Playback One"
+    index: 1
+- tapOn:
+    text: "Playback One"
+    index: 1
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Pause"
+- takeScreenshot: local-play-playing
+- tapOn:
+    text: "Pause"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Play"
+- takeScreenshot: local-play-paused
+- tapOn:
+    text: "Play"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Pause"
+- tapOn:
+    text: "Next"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Playback Three"
+- takeScreenshot: local-play-skipped
+- tapOn:
+    text: "Seek"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Pause"
+- takeScreenshot: local-play-seeked

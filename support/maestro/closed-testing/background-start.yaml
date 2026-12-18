@@ -1,0 +1,18 @@
+# Closed-testing smoke 3, part 1: start "Playback One" from the seeded Songs list, then background the app.
+# Wait two minutes by hand, check `dumpsys media_session` still reports PLAYING, then run background-notification.yaml.
+appId: com.simplecityapps.shuttle
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Library"
+- tapOn: "Songs"
+- scrollUntilVisible:
+    element:
+      text: "Playback One"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Playback One"
+- assertVisible:
+    text: "Playback One"
+    index: 1
+- pressKey: home

@@ -1,0 +1,27 @@
+# Closed-testing smoke 3, part 2: after two minutes backgrounded, open the shade and drive the media
+# notification's own controls (content descriptions, as TalkBack reads them).
+appId: com.simplecityapps.shuttle
+---
+- swipe:
+    start: 50%, 0%
+    end: 50%, 50%
+    duration: 600
+- swipe:
+    start: 50%, 10%
+    end: 50%, 60%
+    duration: 600
+- assertVisible: "Pause"
+- takeScreenshot: background-notification
+- tapOn:
+    text: "Pause"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Play"
+- tapOn:
+    text: "Next track"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Pause"
+- tapOn:
+    text: "Pause"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Play"
+- takeScreenshot: background-notification-controls
