@@ -1,16 +1,27 @@
 package com.simplecityapps.shuttle.ui.screens.library
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
 import com.simplecityapps.shuttle.designsystem.component.PlaylistRow
@@ -25,7 +36,9 @@ import com.simplecityapps.shuttle.ui.shell.ScrollToTopOnReselect
 import com.simplecityapps.shuttle.ui.shell.ShellTab
 import com.simplecityapps.shuttle.ui.text.stringResource as stringResourceKey
 
-/** Playlists: the smart playlists, Favorites first, pinned above the user's, with "New playlist" in their header. */
+private val SmartTileWidth = 76.dp
+
+/** Playlists: the smart playlists as one compact row, Favorites first, above the user's, with "New playlist" in their header. */
 @Composable
 fun PlaylistsPage(
     state: PlaylistListUiState,
@@ -47,17 +60,38 @@ fun PlaylistsPage(
     LibraryContent(content, stringResource(R.string.playlist_list_empty), modifier, state.scanProgress, controls, hasItems = true) {
         val listState = rememberLazyListState()
         ScrollToTopOnReselect(ShellTab.Library, listState)
-        val headerCount = controlsItemCount(controls) + 1 + state.smartPlaylists.size + 1
+        val headerCount = controlsItemCount(controls) + 1 + 1 + 1
         Box(modifier.fillMaxSize()) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("library-playlists")) {
                 controlsItem(controls)
                 item(key = "smart-header") { SectionHeader(title = stringResource(R.string.library_smart_playlists)) }
-                items(state.smartPlaylists, key = { "smart-${it.id}" }) { smartPlaylist ->
-                    PlaylistRow(
-                        name = stringResourceKey(smartPlaylist.id.nameKey),
-                        onClick = { onSmartPlaylistClick(smartPlaylist) },
-                        artwork = { LibraryArtwork(null, smartPlaylist.placeholder) },
-                    )
+                item(key = "smart-row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = S2Spacing.medium),
+                        horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
+                    ) {
+                        items(state.smartPlaylists, key = { "smart-${it.id}" }) { smartPlaylist ->
+                            Column(
+                                modifier = Modifier
+                                    .width(SmartTileWidth)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable { onSmartPlaylistClick(smartPlaylist) }
+                                    .padding(vertical = S2Spacing.xsmall)
+                                    .testTag("library-smart-playlist"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(S2Spacing.xsmall),
+                            ) {
+                                LibraryArtwork(null, smartPlaylist.placeholder)
+                                S2Text(
+                                    text = stringResourceKey(smartPlaylist.id.nameKey),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
                 }
                 item(key = "playlists-header") {
                     SectionHeader(

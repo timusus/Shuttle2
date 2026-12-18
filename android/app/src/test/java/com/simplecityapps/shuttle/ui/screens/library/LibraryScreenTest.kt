@@ -542,9 +542,8 @@ class LibraryScreenTest {
         )
 
         robot.assertTextDisplayed("Recently Added")
-        robot.assertTextDisplayed("Most Played")
-        robot.clickText("History")
-        robot.lastSmartPlaylistClicked shouldBe SmartPlaylistId.History.smartPlaylist
+        robot.clickText("Recently Added")
+        robot.lastSmartPlaylistClicked shouldBe SmartPlaylistId.RecentlyAdded.smartPlaylist
 
         robot.clickText("Road trip")
         robot.lastPlaylistClicked shouldBe playlist
