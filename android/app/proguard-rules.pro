@@ -48,3 +48,9 @@
 # AppInitializers names each initializer's trace section ("S2 init <Name>") after its class, which the startup
 # benchmark measures (docs/performance/android-startup.md)
 -keepnames class * implements com.simplecityapps.shuttle.appinitializers.AppInitializer
+
+# libktaglib does FindClass/GetMethodID/NewObject on these by name and ships no consumer rules; renaming a class,
+# member or constructor descriptor breaks local tag reading in release only (support/scripts/check-r8-jni-keeps).
+-keep class com.simplecityapps.ktaglib.KTagLib { *; }
+-keep class com.simplecityapps.ktaglib.Metadata { *; }
+-keep class com.simplecityapps.ktaglib.AudioProperties { *; }
