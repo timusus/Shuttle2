@@ -8,16 +8,16 @@ installs over it. Status: **kept** (unchanged), **migrated** (converted, tested)
 
 | Data | Status | Notes |
 |---|---|---|
-| Database, schema 40 → 57 | migrated | Every migration is additive; `LegacyReleaseUpgradeTest` opens a 1.0.10 database through the whole chain. |
+| Database, schema 40 → 62 | migrated | Every migration is additive; `LegacyReleaseUpgradeTest` opens a 1.0.10 database through the whole chain. |
 | Songs, ids, exclude flags | migrated | The first import keys songs by path and keeps their ids. 1.0.10 SAF songs (`content://` paths) are remapped to file paths by id first (`LegacySafSongsImportTest`). MediaStore, `jellyfin://item/`, `emby://item/` and `plex://` paths are unchanged. |
 | Playlists | migrated | Kept with their entries. A legacy SAF song the remap can't match is deleted on the first import, with its playlist entries. |
 | Favourites | migrated | The Favorites playlist becomes `favouritedAt` flags (45 → 46); pending remote favourites move to `pending_favourites` (52 → 53). |
 | Play counts, last played | kept | Columns on the song row, which keeps its id. |
-| Play history (`play_events`) | **BROKEN** for SAF users (#1023) | Seeded from `lastCompleted` (48 → 49) with the legacy path; the remap rewrites only `songs.path`, and history joins on path. MediaStore and remote users are unaffected. |
-| Resume points | **BROKEN** when a path is remapped (#1023) | Same path join as history. |
-| Saved queue | untested (#1025) | Restored by song id, which survives the import. |
-| Remote (Jellyfin/Emby/Plex) reimport over legacy rows | untested (#1025) | |
-| Real `TaglibMediaProvider` remap, music permission declined | untested (#1025) | |
+| Play history (`play_events`) | migrated (#1023, fixed) | Seeded from `lastCompleted` (48 → 49) with the legacy path; `remapPaths` now rewrites `play_events` and resume points in the same transaction (`SongPathRemapHistoryTest`). |
+| Resume points | migrated (#1023, fixed) | Same remap. |
+| Saved queue | migrated | Restored by song id, which survives the import; a malformed entry is skipped rather than failing the restore (`SavedQueueTest`). |
+| Remote (Jellyfin/Emby/Plex) reimport over legacy rows | untested (#1025, open) | |
+| Real `TaglibMediaProvider` remap, music permission declined | tested (`LegacySafSongsRealProviderImportTest`; #1025 stays open for the remaining gaps) | |
 
 ## Settings
 
@@ -36,7 +36,7 @@ installs over it. Status: **kept** (unchanged), **migrated** (converted, tested)
 |---|---|---|
 | `s2_iap_full_version`, `s2_iap_full_version_low` | migrated | Pro (legacy lifetime). |
 | `s2_subscription_full_version_monthly`, `_yearly`, `_yearly_low` | migrated | Pro while the subscription is active. |
-| All of the above, first launch before Play answers | **BROKEN** (#1024) | `Entitlement.Unknown`: server streaming refused until Play answers once. |
+| All of the above, first launch before Play answers | migrated (#1024, fixed) | Pro is seeded once from 1.0.10's `app_purchased_date` until Play answers; Play's first answer replaces it. |
 | A PENDING legacy purchase | lost by design (#1024) | 1.0.10 counted it as paid; the rewrite waits for PURCHASED. |
 | 1.0.10 trial state | lost by design | Ignored (`EntitlementRepository`). |
 
@@ -44,7 +44,7 @@ Mapping covered by `EntitlementResolverTest` and `PurchaseEntitlementTest`; devi
 
 ## Analytics and crash reporting
 
-Current behaviour, pending the default decision in #481. `pref_crash_reporting` and `pref_firebase_analytics` keep
+Firebase is replaced by Sentry and PostHog (#481); see `docs/release/play-declarations.md`. `pref_crash_reporting` and `pref_firebase_analytics` keep
 their keys but now default to on (1.0.10 defaulted off). A 1.0.10 user who toggled either keeps that choice; one who
 never did gets both on, and `InstallDefaults` shows the one-time "analytics is now on" notice on the first launch
 after the upgrade.
@@ -60,8 +60,8 @@ after the upgrade.
 4. Verify: library, playlists, exclude flag and play counts are all there; Favorites holds both songs
    (device-checks.md "Favorites" section); settings kept; the queue restores; Pro still shows; the analytics notice
    appears once.
-5. History: Home's history-based shelves (Heavy Rotation, Rediscover) count the songs played in step 2. Expect SAF
-   songs' history missing until #1023 is fixed.
+5. History: Home's history-based shelves (Heavy Rotation, Rediscover) count the songs played in step 2, SAF songs
+   included (#1023).
 6. Repeat 1–3 with Play unreachable at first launch but the server reachable (Wi-Fi with no internet, server on the
-   LAN): Pro features other than streaming work; streaming from the server is refused until Play answers (#1024).
+   LAN): Pro shows and streaming from the server works from the seeded entitlement (#1024).
 7. Legacy SKU restores: device-checks.md, "legacy SKU" items (#940).
