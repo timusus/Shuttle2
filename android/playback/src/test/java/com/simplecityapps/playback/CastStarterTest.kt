@@ -31,9 +31,16 @@ class CastStarterTest {
 
     private var castPlayer: FakeCastPlayer? = null
 
+    private var remoteWhenAttached = false
+
     private val castStarter =
         CastStarter(
-            AppPlayer(localPlayer) { FakeCastPlayer(localPlayer).also { castPlayer = it } },
+            AppPlayer(localPlayer) {
+                FakeCastPlayer(localPlayer).also {
+                    it.remote = remoteWhenAttached
+                    castPlayer = it
+                }
+            },
             deviceLocalStore
         )
 
@@ -99,6 +106,16 @@ class CastStarterTest {
         Robolectric.buildActivity(Activity::class.java).setup()
         idleMainLooper()
         (castPlayer != null) shouldBe true
+    }
+
+    @Test
+    fun `playback already on a Cast receiver when Cast attaches is remembered`() {
+        remoteWhenAttached = true
+        castStarter.startInForeground(application)
+        Robolectric.buildActivity(Activity::class.java).setup()
+        idleMainLooper()
+
+        deviceLocalStore.preference(CastStarter.WasCasting).value shouldBe true
     }
 
     @Test

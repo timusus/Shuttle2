@@ -77,14 +77,18 @@ constructor(
         if (attached) return
         attached = true
         appPlayer.attachCast()
+        // A session already remote when Cast attaches reports no change, so record it now.
+        record(appPlayer.deviceInfo)
         appPlayer.addListener(
             object : Player.Listener {
-                override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
-                    val remote = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
-                    if (wasCasting.value != remote) wasCasting.value = remote
-                }
+                override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) = record(deviceInfo)
             }
         )
+    }
+
+    private fun record(deviceInfo: DeviceInfo) {
+        val remote = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+        if (wasCasting.value != remote) wasCasting.value = remote
     }
 
     companion object {

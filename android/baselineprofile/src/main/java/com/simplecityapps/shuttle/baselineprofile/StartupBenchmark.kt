@@ -51,8 +51,8 @@ class StartupBenchmark {
 }
 
 /** ShuttleApplication.onCreate's steps, and each AppInitializer (their release names survive R8: proguard-rules.pro). */
-private val APPLICATION_SECTIONS = listOf("S2 app inject", "S2 app setDayNightMode", "S2 app installDefaults") +
+private val APPLICATION_SECTIONS = listOf("S2 app inject", "S2 app setDayNightMode") +
     listOf(
-        "Telemetry", "Timber", "Playback", "PlaybackReporting", "Scrobbling", "Widget", "MediaProvider", "Entitlement",
+        "InstallDefaults", "Telemetry", "Timber", "Playback", "PlaybackReporting", "Scrobbling", "Widget", "MediaProvider", "Entitlement",
         "Shortcut", "Downloads", "Appearance", "SearchIndex", "FavouriteSync",
     ).map { "S2 init ${it}Initializer" }
