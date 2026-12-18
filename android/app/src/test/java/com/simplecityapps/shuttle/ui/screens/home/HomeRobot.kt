@@ -41,6 +41,12 @@ class HomeRobot(private val rule: ComposeContentTestRule) {
         private set
     var refreshes = 0
         private set
+    var redesignFeedback = 0
+        private set
+    var redesignWhatsNew = 0
+        private set
+    var redesignDismissed = 0
+        private set
     val openedItems = mutableListOf<HomeItem>()
     val actions = mutableListOf<MediaAction>()
     val shownActions = mutableListOf<MediaActionsTarget>()
@@ -71,6 +77,9 @@ class HomeRobot(private val rule: ComposeContentTestRule) {
         onShuffleAll = { shuffles++ },
         onOpenWhatsNew = { whatsNewOpened++ },
         onDismissWhatsNew = { whatsNewDismissed++ },
+        onRedesignFeedback = { redesignFeedback++ },
+        onRedesignWhatsNew = { redesignWhatsNew++ },
+        onDismissRedesign = { redesignDismissed++ },
         onRefresh = { refreshes++ },
         onOpenItem = { openedItems += it },
         onAction = { actions += it },

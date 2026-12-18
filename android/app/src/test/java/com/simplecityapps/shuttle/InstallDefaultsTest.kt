@@ -6,6 +6,7 @@ import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
 import com.simplecityapps.shuttle.settings.PrivacySettings
+import com.simplecityapps.shuttle.settings.RedesignNoticeSettings
 import com.simplecityapps.shuttle.settings.SettingsStore
 import com.simplecityapps.shuttle.settings.defaultSharedPreferences
 import com.simplecityapps.shuttle.ui.screens.welcome.WelcomeSettings
@@ -23,7 +24,44 @@ class InstallDefaultsTest {
     private val privacySettings = PrivacySettings(SettingsStore(store))
     private val analyticsConsentSettings = AnalyticsConsentSettings(SettingsStore(store))
     private val welcomeSettings = WelcomeSettings(SettingsStore(store))
-    private val installDefaults = InstallDefaults(preferenceManager, privacySettings, analyticsConsentSettings, welcomeSettings)
+    private val redesignNoticeSettings = RedesignNoticeSettings(SettingsStore(store))
+    private val installDefaults = InstallDefaults(preferenceManager, privacySettings, analyticsConsentSettings, welcomeSettings, redesignNoticeSettings)
+
+    @Test
+    fun `an upgrade from the pre-rewrite app queues the new design card`() {
+        preferenceManager.previousVersionCode = 10100005
+
+        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+
+        redesignNoticeSettings.pending.value shouldBe true
+    }
+
+    @Test
+    fun `a new install does not queue the new design card`() {
+        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+
+        redesignNoticeSettings.pending.value shouldBe false
+    }
+
+    @Test
+    fun `an upgrade between rewrite versions does not queue the new design card`() {
+        preferenceManager.previousVersionCode = 26092301
+
+        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+
+        redesignNoticeSettings.pending.value shouldBe false
+    }
+
+    @Test
+    fun `a relaunch after a dismissed new design card does not queue it again`() {
+        preferenceManager.previousVersionCode = 10100005
+        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+        redesignNoticeSettings.pending.value = false
+
+        installDefaults.onLaunch(versionCode = 26092501, versionName = "2026.09.25")
+
+        redesignNoticeSettings.pending.value shouldBe false
+    }
 
     @Test
     fun `a new install turns crash reporting and analytics on, has no changelog to show, and queues the welcome`() {

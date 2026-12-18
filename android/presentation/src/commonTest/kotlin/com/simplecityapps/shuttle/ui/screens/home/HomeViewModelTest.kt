@@ -25,6 +25,7 @@ import com.simplecityapps.shuttle.platform.AppVersion
 import com.simplecityapps.shuttle.query.SongQuery
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
 import com.simplecityapps.shuttle.settings.ReadSetting
+import com.simplecityapps.shuttle.settings.RedesignNoticeSettings
 import com.simplecityapps.shuttle.settings.SaveSetting
 import com.simplecityapps.shuttle.settings.SettingsStore
 import com.simplecityapps.shuttle.ui.actions.MediaAction
@@ -485,6 +486,33 @@ class HomeViewModelTest {
 
         (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
         preferenceManager.lastViewedChangelogVersion shouldBe VERSION_NAME
+    }
+
+    @Test
+    fun `a pending new design card replaces whats new and ends once handled`() = runTest(testDispatcher) {
+        preferenceManager.lastViewedChangelogVersion = "2020.01.01"
+        RedesignNoticeSettings(settingsStore).pending.value = true
+        suggestions.songCount.value = 1
+        val viewModel = viewModel()
+        (viewModel.uiState.value as HomeUiState.Content).showRedesign shouldBe true
+        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+
+        viewModel.onRedesignHandled()
+        runCurrent()
+
+        (viewModel.uiState.value as HomeUiState.Content).showRedesign shouldBe false
+        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+        RedesignNoticeSettings(settingsStore).pending.value shouldBe false
+    }
+
+    @Test
+    fun `without the new design flag an upgrade gets the normal whats new card`() = runTest(testDispatcher) {
+        preferenceManager.lastViewedChangelogVersion = "2020.01.01"
+        suggestions.songCount.value = 1
+
+        val content = viewModel().uiState.value as HomeUiState.Content
+        content.showRedesign shouldBe false
+        content.showWhatsNew shouldBe true
     }
 
     @Test

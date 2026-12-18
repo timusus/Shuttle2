@@ -1,5 +1,8 @@
 package com.simplecityapps.shuttle.ui.screens.home
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -10,8 +13,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
@@ -41,6 +46,16 @@ import com.simplecityapps.shuttle.ui.shell.SettingsRoute
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 
+private const val DISCORD_INVITE = "https://discord.gg/YkhSuHJ"
+
+private fun openDiscord(context: Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, DISCORD_INVITE.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        // codehealth-ignore empty-catch: no browser (some TVs, stripped ROMs); there is nowhere to send the user
+    }
+}
+
 fun EntryProviderScope<NavKey>.homeEntries(navigator: AppNavigator) {
     entry<HomeRoute> {
         HomeDestination(onOpen = navigator::open, onNavigate = navigator::openTarget)
@@ -56,6 +71,7 @@ private fun HomeDestination(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Home reloads as it comes on screen, and while it's off screen only as the hour turns
     HomeVisibilityEffect(viewModel::onVisibilityChanged)
+    val context = LocalContext.current
     val promoViewModel: PodcastsPromoViewModel = metroViewModel()
     val showPodcastsPromo by promoViewModel.uiState.collectAsStateWithLifecycle()
     val emptyViewModel: LibraryEmptyViewModel = metroViewModel()
@@ -102,6 +118,15 @@ private fun HomeDestination(
                     onOpen(WhatsNewRoute)
                 },
                 onDismissWhatsNew = viewModel::onWhatsNewHandled,
+                onRedesignFeedback = {
+                    viewModel.onRedesignHandled()
+                    openDiscord(context)
+                },
+                onRedesignWhatsNew = {
+                    viewModel.onRedesignHandled()
+                    onOpen(WhatsNewRoute)
+                },
+                onDismissRedesign = viewModel::onRedesignHandled,
                 showPodcastsPromo = showPodcastsPromo,
                 onGetPodcasts = promoViewModel::onGetIt,
                 onDismissPodcasts = promoViewModel::onDismiss,

@@ -108,6 +108,14 @@
     <string name="home_whats_new_open">See what\'s new</string>
     <!-- Home: content description for the button that dismisses the What's new card -->
     <string name="home_whats_new_dismiss">Dismiss</string>
+    <!-- Home: one-time card telling people upgrading from the old app that the design is new -->
+    <string name="home_redesign_title">Shuttle has a new design</string>
+    <!-- Home: message on the new design card; "I" is the developer -->
+    <string name="home_redesign_message">I rebuilt Shuttle from the ground up. Your library, playlists, play counts and settings carried over. I\'m still working on the design, so if something\'s missing or you liked the old way better, I want to hear it.</string>
+    <!-- Home: button on the new design card that opens the Discord invite -->
+    <string name="home_redesign_discord">Tell me on Discord</string>
+    <!-- Home: content description for the button that closes the new design card -->
+    <string name="home_redesign_dismiss">Dismiss</string>
     <!-- Home: one-time card promoting the Shuttle Podcasts app -->
     <string name="home_podcasts_promo_title" translatable="false">Shuttle Podcasts</string>
     <!-- Home: message under the Shuttle Podcasts card title -->

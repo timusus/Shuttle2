@@ -74,6 +74,10 @@ data class HomeCallbacks(
     val onShuffleRandom: (ShuffleBy) -> Unit = {},
     val onOpenWhatsNew: () -> Unit = {},
     val onDismissWhatsNew: () -> Unit = {},
+    /** The new design card's buttons and close icon; each one ends the card. */
+    val onRedesignFeedback: () -> Unit = {},
+    val onRedesignWhatsNew: () -> Unit = {},
+    val onDismissRedesign: () -> Unit = {},
     /** The one-time Shuttle Podcasts card; shown after What's new. */
     val showPodcastsPromo: Boolean = false,
     val onGetPodcasts: () -> Unit = {},
@@ -233,6 +237,9 @@ private fun HomeShelves(
         modifier = modifier,
         contentPadding = PaddingValues(bottom = S2Spacing.large)
     ) {
+        if (content.showRedesign) {
+            item(key = "redesign") { RedesignCard(callbacks, Modifier.animateItem()) }
+        }
         if (content.showWhatsNew) {
             item(key = "whats-new") { WhatsNewCard(callbacks, Modifier.animateItem()) }
         }
@@ -397,6 +404,34 @@ private fun WhatsNewCard(
             style = S2ButtonStyle.Text,
             modifier = Modifier.padding(S2Spacing.xsmall),
         )
+    }
+}
+
+@Composable
+private fun RedesignCard(
+    callbacks: HomeCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    S2Card(modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small)) {
+        Row(modifier = Modifier.padding(start = S2Spacing.medium, top = S2Spacing.smallMedium), verticalAlignment = Alignment.CenterVertically) {
+            S2Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            S2Text(
+                text = stringResource(R.string.home_redesign_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(horizontal = S2Spacing.smallMedium),
+            )
+            S2IconButton(icon = Icons.Rounded.Close, contentDescription = stringResource(R.string.home_redesign_dismiss), onClick = callbacks.onDismissRedesign)
+        }
+        S2Text(
+            text = stringResource(R.string.home_redesign_message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small),
+        )
+        Row(modifier = Modifier.padding(S2Spacing.xsmall), horizontalArrangement = Arrangement.spacedBy(S2Spacing.xsmall)) {
+            S2Button(text = stringResource(R.string.home_redesign_discord), onClick = callbacks.onRedesignFeedback, style = S2ButtonStyle.Text)
+            S2Button(text = stringResource(R.string.home_whats_new_open), onClick = callbacks.onRedesignWhatsNew, style = S2ButtonStyle.Text)
+        }
     }
 }
 

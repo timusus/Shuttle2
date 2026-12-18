@@ -6,6 +6,7 @@ import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
 import com.simplecityapps.shuttle.settings.ReadSetting
+import com.simplecityapps.shuttle.settings.RedesignNoticeSettings
 import com.simplecityapps.shuttle.settings.SaveSetting
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
@@ -36,6 +37,8 @@ sealed interface HomeUiState {
 
     data class Content(
         val showWhatsNew: Boolean,
+        /** The one-time new design card for pre-rewrite upgraders; it replaces [showWhatsNew]. */
+        val showRedesign: Boolean = false,
         /** The suggestion sections, in order; empty ones are left out. */
         val sections: List<HomeSection>,
         val events: List<PendingEvent<HomeEvent>> = emptyList(),
@@ -74,6 +77,7 @@ class HomeViewModel @Inject constructor(
     private val pickRandomShuffle: PickRandomShuffle,
 ) : ViewModel() {
     private val whatsNewPending = MutableStateFlow(isWhatsNewPending())
+    private val redesignPending = MutableStateFlow(readSetting(RedesignNoticeSettings.Pending))
     private val events = PendingEvents<HomeEvent>()
     private val visible = MutableStateFlow(false)
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -134,12 +138,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(sectionsWithCovers, whatsNewPending, events.flow, refreshing) { (sections, covers), whatsNew, pendingEvents, refreshing ->
+    val uiState: StateFlow<HomeUiState> = combine(sectionsWithCovers, whatsNewPending, redesignPending, events.flow, refreshing) { (sections, covers), whatsNew, redesign, pendingEvents, refreshing ->
         if (sections == null) {
             HomeUiState.Empty
         } else {
             HomeUiState.Content(
-                showWhatsNew = whatsNew,
+                showWhatsNew = whatsNew && !redesign,
+                showRedesign = redesign,
                 sections = sections,
                 events = pendingEvents,
                 covers = covers,
@@ -188,6 +193,14 @@ class HomeViewModel @Inject constructor(
     fun onWhatsNewHandled() {
         markChangelogViewed()
         whatsNewPending.value = false
+    }
+
+    /** A button or the close icon: the card never shows again, and the notes it points to count as seen. */
+    fun onRedesignHandled() {
+        saveSetting(RedesignNoticeSettings.Pending, false)
+        markChangelogViewed()
+        whatsNewPending.value = false
+        redesignPending.value = false
     }
 
     fun onEventHandled(id: Long) = events.consume(id)

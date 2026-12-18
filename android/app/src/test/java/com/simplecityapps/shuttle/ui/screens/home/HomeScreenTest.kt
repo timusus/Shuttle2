@@ -374,6 +374,20 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the new design card asks for feedback, opens whats new and closes`() {
+        robot.setContent(HomeScenarios.redesign)
+
+        robot.assertTextDisplayed("Shuttle has a new design")
+        robot.tapText("Tell me on Discord")
+        robot.tapText("See what's new")
+        robot.tapDescription("Dismiss")
+
+        robot.redesignFeedback shouldBe 1
+        robot.redesignWhatsNew shouldBe 1
+        robot.redesignDismissed shouldBe 1
+    }
+
+    @Test
     fun `the whats new card is hidden once seen`() {
         robot.setContent(HomeScenarios.content)
 

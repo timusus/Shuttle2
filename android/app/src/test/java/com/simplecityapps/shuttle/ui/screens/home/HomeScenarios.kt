@@ -91,6 +91,8 @@ object HomeScenarios {
 
     val whatsNew = content.copy(showWhatsNew = true)
 
+    val redesign = content.copy(showRedesign = true)
+
     private fun progress(
         songName: String?,
         fraction: Float,

@@ -67,6 +67,9 @@ class HomeScreenshotTest {
     fun whatsNew() = shot("whats-new", HomeScenarios.whatsNew)
 
     @Test
+    fun redesign() = shot("redesign", HomeScenarios.redesign)
+
+    @Test
     @Config(qualifiers = "w1024dp-h768dp-xhdpi")
     fun expanded() = shot("expanded", HomeScenarios.content)
 
