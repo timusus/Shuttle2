@@ -137,6 +137,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
         fontScale: Float = 1f,
         trialDaysLeft: Int? = null,
         compactHeight: Boolean = false,
+        offlineMode: OfflineModeState = OfflineModeState(),
     ) {
         this.layoutDirection = layoutDirection
         rule.setContent {
@@ -147,7 +148,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
                 LocalDensity provides Density(density.density, fontScale),
                 LocalShellLayout provides ShellLayout(if (compactHeight) ShellWidth.Expanded else ShellWidth.Compact, compactHeight),
             ) {
-                S2Theme { Screen(uiState, chrome, controls, pages, trialDaysLeft) }
+                S2Theme { Screen(uiState, chrome, controls, pages, trialDaysLeft, offlineMode) }
             }
         }
         rule.waitForIdle()
@@ -182,9 +183,17 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
         rule.waitForIdle()
     }
 
-    fun assertOfflineToggleNotDisplayed() {
-        rule.onAllNodesWithTag("library-offline-mode").fetchSemanticsNodes().isEmpty() || error("The offline toggle is shown")
+    var offlineToggled = false
+        private set
+
+    fun openOverflow() {
+        rule.onNodeWithTag("library-overflow").performClick()
+        rule.waitForIdle()
     }
+
+    fun overflowShown(): Boolean = rule.onAllNodesWithTag("library-overflow").fetchSemanticsNodes().isNotEmpty()
+
+    fun offlineChipShown(): Boolean = rule.onAllNodesWithTag("library-offline-chip").fetchSemanticsNodes().isNotEmpty()
 
     /**
      * The Albums tab with its view toggle wired to the page, as the destination wires both to the tab ViewModel: the
@@ -200,6 +209,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
                     LibraryTabControls(viewMode = viewMode, onViewModeChange = { viewMode = it }),
                     LibraryPageStates(albums = albums.copy(viewMode = viewMode)),
                     trialDaysLeft = null,
+                    offlineMode = OfflineModeState(),
                 )
             }
         }
@@ -207,7 +217,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
     }
 
     @Composable
-    private fun Screen(uiState: LibraryUiState, chrome: LibraryTabChrome, controls: LibraryTabControls, pages: LibraryPageStates, trialDaysLeft: Int?) {
+    private fun Screen(uiState: LibraryUiState, chrome: LibraryTabChrome, controls: LibraryTabControls, pages: LibraryPageStates, trialDaysLeft: Int?, offlineMode: OfflineModeState) {
         val capturingChrome = LibraryTabChrome(
             selection = chrome.selection,
             selectedCount = chrome.selectedCount,
@@ -246,6 +256,8 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
             onOpenSettings = { settingsOpened = true },
             trialDaysLeft = trialDaysLeft,
             onOpenTrial = { trialOpened = true },
+            offlineMode = offlineMode,
+            onToggleOffline = { offlineToggled = true },
         ) { tab -> Page(tab, pages, capturingControls) }
     }
 
@@ -460,9 +472,10 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
         rule.waitForIdle()
     }
 
-    /** Taps the top bar's "Edit tabs" action. */
+    /** Opens the top bar overflow and taps its "Edit tabs" item. */
     fun openTabEditor() {
-        rule.onNodeWithTag("library-edit-tabs").performClick()
+        openOverflow()
+        rule.onNodeWithText("Edit tabs").performClick()
         rule.waitForIdle()
     }
 

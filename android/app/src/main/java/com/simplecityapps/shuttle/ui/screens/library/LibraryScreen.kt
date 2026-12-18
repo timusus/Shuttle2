@@ -24,19 +24,18 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,6 +52,7 @@ import com.simplecityapps.shuttle.designsystem.component.EmptyState
 import com.simplecityapps.shuttle.designsystem.component.S2Action
 import com.simplecityapps.shuttle.designsystem.component.S2ActionChip
 import com.simplecityapps.shuttle.designsystem.component.S2IconButton
+import com.simplecityapps.shuttle.designsystem.component.S2Menu
 import com.simplecityapps.shuttle.designsystem.component.S2ModalSheet
 import com.simplecityapps.shuttle.designsystem.component.S2Scaffold
 import com.simplecityapps.shuttle.designsystem.component.S2SelectionToolbar
@@ -95,8 +95,8 @@ fun LibraryScreen(
     /** Days left in the server trial, in its last days only: shown as a chip in the top bar that runs [onOpenTrial]. */
     trialDaysLeft: Int? = null,
     onOpenTrial: () -> Unit = {},
-    /** Whether Offline mode is on; the top bar's cloud icon shows it and runs [onToggleOffline]. */
-    offlineMode: Boolean = false,
+    /** Offline mode: the overflow switch shows only when [OfflineModeState.available], and a chip shows while it is on. */
+    offlineMode: OfflineModeState = OfflineModeState(),
     onToggleOffline: () -> Unit = {},
     /** Shown in place of the tabs while the library has no songs. */
     emptyLibrary: (@Composable (Modifier) -> Unit)? = null,
@@ -149,7 +149,7 @@ private fun LibraryTopBar(
     chrome: LibraryTabChrome,
     trialDaysLeft: Int?,
     onOpenTrial: () -> Unit,
-    offlineMode: Boolean,
+    offlineMode: OfflineModeState,
     onToggleOffline: () -> Unit,
     emptyLibrary: Boolean,
     onEditTabs: () -> Unit,
@@ -190,24 +190,34 @@ private fun LibraryTopBar(
                         modifier = Modifier.testTag("library-trial-chip"),
                     )
                 }
-                // With no songs there is nothing to take offline.
-                if (!emptyLibrary) {
-                    S2IconButton(
-                        icon = if (offlineMode) Icons.Rounded.CloudOff else Icons.Rounded.Cloud,
-                        contentDescription = stringResource(if (offlineMode) R.string.library_offline_mode_on else R.string.library_offline_mode_off),
+                if (offlineMode.enabled) {
+                    S2ActionChip(
+                        label = stringResource(R.string.library_offline_chip),
                         onClick = onToggleOffline,
-                        modifier = Modifier.testTag("library-offline-mode"),
-                    )
-                }
-                if (!emptyLibrary) {
-                    S2IconButton(
-                        icon = Icons.Rounded.Tune,
-                        contentDescription = stringResource(R.string.library_edit_tabs),
-                        onClick = onEditTabs,
-                        modifier = Modifier.testTag("library-edit-tabs"),
+                        modifier = Modifier.testTag("library-offline-chip"),
                     )
                 }
                 S2IconButton(icon = Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_menu_settings), onClick = onOpenSettings)
+                // With no songs there is nothing to take offline or to arrange.
+                if (!emptyLibrary) {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    S2IconButton(
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.library_more_options),
+                        onClick = { menuOpen = true },
+                        modifier = Modifier.testTag("library-overflow"),
+                    )
+                    S2Menu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        groups = listOf(
+                            listOfNotNull(
+                                S2Action(stringResource(R.string.library_offline_mode), onToggleOffline, selected = offlineMode.enabled).takeIf { offlineMode.available },
+                                S2Action(stringResource(R.string.library_edit_tabs), onEditTabs),
+                            ),
+                        ),
+                    )
+                }
             }
             S2TopBar(title = stringResource(R.string.title_library), actions = barActions)
         }

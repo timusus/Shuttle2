@@ -160,6 +160,40 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `without a server the overflow offers Edit tabs and no Offline mode`() {
+        robot.setContent(libraryState(), offlineMode = OfflineModeState(available = false))
+
+        robot.openOverflow()
+
+        robot.assertTextDisplayed("Edit tabs")
+        robot.assertTextNotDisplayed("Offline mode")
+    }
+
+    @Test
+    fun `with a server the overflow switches Offline mode`() {
+        robot.setContent(libraryState(), offlineMode = OfflineModeState(available = true))
+
+        robot.openOverflow()
+        robot.clickText("Offline mode")
+
+        robot.offlineToggled shouldBe true
+    }
+
+    @Test
+    fun `the Offline chip shows while Offline mode is on`() {
+        robot.setContent(libraryState(), offlineMode = OfflineModeState(enabled = true, available = true))
+
+        robot.offlineChipShown() shouldBe true
+    }
+
+    @Test
+    fun `no Offline chip shows while Offline mode is off`() {
+        robot.setContent(libraryState(), offlineMode = OfflineModeState(enabled = false, available = true))
+
+        robot.offlineChipShown() shouldBe false
+    }
+
+    @Test
     fun `no chip shows outside the trial's last days`() {
         robot.setContent(libraryState())
 
@@ -658,11 +692,11 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun `an empty library offers to add a folder and has no offline toggle`() {
+    fun `an empty library offers to add a folder and has no overflow`() {
         robot.setEmptyLibrary(LibraryAvailability.Empty(MusicAccess.Granted))
 
         robot.assertTextDisplayed("Add folder")
-        robot.assertOfflineToggleNotDisplayed()
+        robot.overflowShown() shouldBe false
         robot.clickText("Add folder")
 
         robot.addFolderClicked shouldBe true

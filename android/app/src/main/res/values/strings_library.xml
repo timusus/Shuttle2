@@ -104,9 +104,13 @@
     </plurals>
     <!-- Content description of the Library top bar's overflow button -->
     <string name="library_more_options">More options</string>
-    <!-- Library top bar: switch for Offline mode, which shows only local and downloaded songs; the label names the state it is in -->
-    <string name="library_offline_mode_on">Offline mode on</string>
-    <string name="library_offline_mode_off">Offline mode off</string>
+    <!-- Library top bar overflow: checkable switch for Offline mode, which shows only local and downloaded songs -->
+    <string name="library_offline_mode">Offline mode</string>
+    <!-- Library top bar chip shown only while Offline mode is on; tapping it turns Offline mode off -->
+    <string name="library_offline_chip">Offline</string>
+    <!-- Snackbar after turning Offline mode on or off from the Library top bar -->
+    <string name="library_offline_mode_on_message">Offline mode on. Showing downloaded and on-device songs.</string>
+    <string name="library_offline_mode_off_message">Offline mode off.</string>
     <!-- Library tab label for folders -->
     <string name="library_tab_folders">Folders</string>
     <!-- Playlists tab: section over the built-in smart playlists -->

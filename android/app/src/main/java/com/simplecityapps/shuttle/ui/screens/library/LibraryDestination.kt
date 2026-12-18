@@ -1,11 +1,13 @@
 package com.simplecityapps.shuttle.ui.screens.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import com.simplecityapps.shuttle.ui.screens.sources.ServerTypePickerRoute
 import com.simplecityapps.shuttle.ui.shell.LocalShellSnackbarHostState
 import com.simplecityapps.shuttle.ui.shell.SettingsRoute
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.launch
 
 /**
  * The Library destination: wires [LibraryScreen] to [LibraryViewModel], the existing tab ViewModels and the shared
@@ -52,6 +55,9 @@ fun LibraryDestination(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val offlineViewModel: OfflineModeViewModel = metroViewModel()
     val offlineMode by offlineViewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = LocalShellSnackbarHostState.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val trialViewModel: LibraryTrialChipViewModel = metroViewModel()
     val trialDaysLeft by trialViewModel.uiState.collectAsStateWithLifecycle()
     val trialOffer = rememberTrialOffer()
@@ -92,7 +98,18 @@ fun LibraryDestination(
             },
             onOpenSettings = { onOpen(SettingsRoute) },
             offlineMode = offlineMode,
-            onToggleOffline = offlineViewModel::toggle,
+            onToggleOffline = {
+                val turningOn = !offlineMode.enabled
+                offlineViewModel.toggle()
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(if (turningOn) R.string.library_offline_mode_on_message else R.string.library_offline_mode_off_message),
+                        actionLabel = resources.getString(R.string.media_action_undo),
+                    )
+                    if (result == SnackbarResult.ActionPerformed) offlineViewModel.toggle()
+                }
+            },
             trialDaysLeft = trialDaysLeft,
             onOpenTrial = { onOpen(PaywallRoute(PaywallSource.LibraryTrialChip)) },
             emptyLibrary = (content as? LibraryAvailability.Empty)?.let { empty ->
