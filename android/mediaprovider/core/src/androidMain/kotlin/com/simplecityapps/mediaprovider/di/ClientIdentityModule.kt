@@ -29,7 +29,7 @@ object ClientIdentityModule {
         } ?: "1.0"
 
         return ClientIdentity(
-            id = securePreferenceManager.getOrCreateClientId(),
+            idSource = { securePreferenceManager.getOrCreateClientId() },
             clientName = "Shuttle2.0",
             version = version,
             deviceName = Build.MODEL

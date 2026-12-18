@@ -45,11 +45,12 @@ class SecurePreferenceLastFmSessionStore
 constructor(
     private val securePreferenceManager: SecurePreferenceManager
 ) : LastFmSessionStore {
-    private val _session = MutableStateFlow(readSession())
-    override val session: StateFlow<LastFmSession?> = _session.asStateFlow()
+    // Lazy: the first secure-store open is slow, so construction (at startup, possibly on main) must not touch it
+    private val _session by lazy { MutableStateFlow(readSession()) }
+    override val session: StateFlow<LastFmSession?> get() = _session.asStateFlow()
 
-    private val _pendingToken = MutableStateFlow(securePreferenceManager.getString(KEY_PENDING_TOKEN))
-    override val pendingToken: StateFlow<String?> = _pendingToken.asStateFlow()
+    private val _pendingToken by lazy { MutableStateFlow(securePreferenceManager.getString(KEY_PENDING_TOKEN)) }
+    override val pendingToken: StateFlow<String?> get() = _pendingToken.asStateFlow()
 
     override val lastUsername: String? get() = securePreferenceManager.getString(KEY_LAST_USERNAME)
 

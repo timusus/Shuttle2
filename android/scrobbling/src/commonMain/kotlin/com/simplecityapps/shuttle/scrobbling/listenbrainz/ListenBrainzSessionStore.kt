@@ -33,8 +33,9 @@ class SecurePreferenceListenBrainzSessionStore
 constructor(
     private val securePreferenceManager: SecurePreferenceManager
 ) : ListenBrainzSessionStore {
-    private val _account = MutableStateFlow(readAccount())
-    override val account: StateFlow<ListenBrainzAccount?> = _account.asStateFlow()
+    // Lazy: the first secure-store open is slow, so construction (at startup, possibly on main) must not touch it
+    private val _account by lazy { MutableStateFlow(readAccount()) }
+    override val account: StateFlow<ListenBrainzAccount?> get() = _account.asStateFlow()
 
     override val lastUsername: String? get() = securePreferenceManager.getString(KEY_LAST_USERNAME)
 

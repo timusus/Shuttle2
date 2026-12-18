@@ -18,6 +18,17 @@ class ClientIdentityTest {
     }
 
     @Test
+    fun `identity reads the client id once on first use`() {
+        var reads = 0
+        val identity = ClientIdentity({ reads++.toString() }, "c", "1", "d")
+        reads shouldBe 0
+
+        identity.id shouldBe "0"
+        identity.id shouldBe "0"
+        reads shouldBe 1
+    }
+
+    @Test
     fun `client id is not blank`() {
         SecurePreferenceManager(store).getOrCreateClientId().isBlank() shouldBe false
     }
