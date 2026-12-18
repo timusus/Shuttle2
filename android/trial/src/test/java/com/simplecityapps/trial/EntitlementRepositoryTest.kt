@@ -45,6 +45,7 @@ class EntitlementRepositoryTest {
         override var cachedPro: CachedPro? = null,
         override var legacySeedSettled: Boolean = false,
         override var entitlementResolvedLogged: Boolean = false,
+        override var trialConvertedLogged: Boolean = false,
         override var pendingDisclosure: ProFeature? = null,
         override var trialOfferDismissed: Boolean = false
     ) : EntitlementStore
@@ -196,6 +197,22 @@ class EntitlementRepositoryTest {
 
         owned.value = emptySet()
         advanceTimeBy(15.days)
+        runCurrent()
+        owned.value = setOf(ProductIds.PRO_LIFETIME)
+        runCurrent()
+
+        verify(exactly = 1) { analytics.trialConverted(any()) }
+    }
+
+    @Test
+    fun `a refund and a second purchase during the trial report one conversion per install`() = runTest {
+        val repository = repository()
+        repository.startTrialIfEligible()
+        runCurrent()
+
+        owned.value = setOf(ProductIds.PRO_LIFETIME)
+        runCurrent()
+        owned.value = emptySet()
         runCurrent()
         owned.value = setOf(ProductIds.PRO_LIFETIME)
         runCurrent()

@@ -106,10 +106,11 @@ class EntitlementRepository(
                 val started = trialStartedAt.value
                 val previous = before
                 before = now
-                if (previous == null || started == null) return@collect
+                if (previous == null || started == null || store.trialConvertedLogged) return@collect
                 val at = clock.now()
                 val wasTrial = resolveEntitlement(previous, null, started, at, false) is Entitlement.Trial
                 if (wasTrial && resolveEntitlement(now, null, started, at, false) is Entitlement.Pro) {
+                    store.trialConvertedLogged = true
                     analytics.trialConverted((now - previous).firstOrNull().orEmpty())
                 }
             }
