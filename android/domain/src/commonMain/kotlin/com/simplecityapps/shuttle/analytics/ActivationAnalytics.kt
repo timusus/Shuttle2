@@ -1,0 +1,134 @@
+package com.simplecityapps.shuttle.analytics
+
+import com.simplecityapps.shuttle.model.MediaProviderType
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.atomics.AtomicReference
+
+/**
+ * The install-to-playback funnel and its failures. Properties are enums or buckets, never urls, names or paths.
+ * One instance lives for the process, which is the session: the once-per-session events and the per-kind caps on
+ * failures are counted here, so a broken server can't flood PostHog whatever the call sites do.
+ */
+@SingleIn(AppScope::class)
+class ActivationAnalytics
+@Inject
+constructor(
+    private val analytics: Analytics
+) {
+    /** What this session has sent: the once-only events, and how many failures of each kind. */
+    private data class Sent(
+        val playback: Boolean = false,
+        val cast: Boolean = false,
+        val imports: Set<MediaProviderType> = emptySet(),
+        val failures: Map<String, Int> = emptyMap()
+    )
+
+    private val sent = AtomicReference(Sent())
+
+    /** Applies [change] to [sent] and returns whether it did: null from [change] means nothing to send. */
+    private fun claim(change: (Sent) -> Sent?): Boolean {
+        while (true) {
+            val current = sent.load()
+            val next = change(current) ?: return false
+            if (sent.compareAndSet(current, next)) return true
+        }
+    }
+
+    /** A local source was switched on by the user; servers report through [MonetisationAnalytics.serverConnected]. */
+    fun sourceAdded(type: LocalSourceType) = analytics.capture("source_added", mapOf("type" to type.value))
+
+    /** A provider's import ended without error: once per provider per session, not once per sync. */
+    fun importCompleted(
+        provider: MediaProviderType,
+        songCount: Int
+    ) {
+        if (!claim { if (provider in it.imports) null else it.copy(imports = it.imports + provider) }) return
+        analytics.capture("import_completed", mapOf("provider" to provider.analyticsValue, "song_count_bucket" to songCountBucket(songCount)))
+    }
+
+    fun importFailed(
+        provider: MediaProviderType,
+        reason: ImportFailureReason
+    ) = captureFailure("import_failed:${provider.analyticsValue}:${reason.value}", "import_failed", mapOf("provider" to provider.analyticsValue, "reason" to reason.value))
+
+    /** The first song to play this session. */
+    fun playbackStarted(source: MediaProviderType) {
+        if (!claim { if (it.playback) null else it.copy(playback = true) }) return
+        analytics.capture("playback_started", mapOf("source_type" to source.analyticsValue))
+    }
+
+    /** [network] is whether the failure was a connection error rather than the song itself. */
+    fun playbackError(
+        kind: PlaybackErrorKind,
+        network: Boolean
+    ) = captureFailure("playback_error:${kind.value}", "playback_error", mapOf("kind" to kind.value, "network" to network))
+
+    /** The first Cast session this session. */
+    fun castSessionStarted() {
+        if (!claim { if (it.cast) null else it.copy(cast = true) }) return
+        analytics.capture("cast_session_started")
+    }
+
+    private fun captureFailure(
+        key: String,
+        event: String,
+        properties: Map<String, Any>
+    ) {
+        val sentOne = claim {
+            val seen = it.failures[key] ?: 0
+            if (seen >= MAX_FAILURES_PER_KIND) null else it.copy(failures = it.failures + (key to seen + 1))
+        }
+        if (sentOne) analytics.capture(event, properties)
+    }
+
+    private val MediaProviderType.analyticsValue: String get() = name.lowercase()
+
+    companion object {
+        /** Failures of one kind sent per session. */
+        const val MAX_FAILURES_PER_KIND = 3
+    }
+}
+
+/** A bucket, so the library's exact size is never sent. */
+fun songCountBucket(count: Int): String = when {
+    count <= 0 -> "0"
+    count < 100 -> "1-99"
+    count < 1_000 -> "100-999"
+    count < 10_000 -> "1000-9999"
+    else -> "10000+"
+}
+
+/** Which local source the user added. */
+enum class LocalSourceType(
+    val value: String
+) {
+    /** The device's media library. */
+    Local("local"),
+
+    /** Folders granted through the Storage Access Framework. */
+    Saf("saf"),
+}
+
+/** Why an import failed, as a bucket: the error's own text never leaves the device. */
+enum class ImportFailureReason(
+    val value: String
+) {
+    /** The importer reported an error. */
+    Error("error"),
+
+    /** The import finished without an error but found no songs. */
+    Empty("empty"),
+}
+
+/** What went wrong playing a song. */
+enum class PlaybackErrorKind(
+    val value: String
+) {
+    /** A connection error reaching a server or file. */
+    Connection("connection"),
+
+    /** The song itself couldn't be loaded or decoded. */
+    Song("song"),
+}

@@ -99,6 +99,22 @@ class EntitlementRepository(
             }
             .launchIn(coroutineScope)
 
+        // Pro arriving from Play while the trial runs; Play's first answer is the baseline, so a restore isn't a conversion
+        coroutineScope.launch {
+            var before: Set<String>? = null
+            owned.filterNotNull().collect { now ->
+                val started = trialStartedAt.value
+                val previous = before
+                before = now
+                if (previous == null || started == null) return@collect
+                val at = clock.now()
+                val wasTrial = resolveEntitlement(previous, null, started, at, false) is Entitlement.Trial
+                if (wasTrial && resolveEntitlement(now, null, started, at, false) is Entitlement.Pro) {
+                    analytics.trialConverted((now - previous).firstOrNull().orEmpty())
+                }
+            }
+        }
+
         // The first answer, once per install: how many existing buyers there are is what this measures
         coroutineScope.launch {
             val resolved = entitlement.first { it !is Entitlement.Unknown }

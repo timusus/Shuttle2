@@ -184,6 +184,26 @@ class EntitlementRepositoryTest {
     }
 
     @Test
+    fun `buying Pro during the trial reports a conversion, and buying after it ended does not`() = runTest {
+        val repository = repository()
+        repository.startTrialIfEligible()
+        runCurrent()
+
+        owned.value = setOf(ProductIds.PRO_LIFETIME)
+        runCurrent()
+
+        verify(exactly = 1) { analytics.trialConverted(ProductIds.PRO_LIFETIME) }
+
+        owned.value = emptySet()
+        advanceTimeBy(15.days)
+        runCurrent()
+        owned.value = setOf(ProductIds.PRO_LIFETIME)
+        runCurrent()
+
+        verify(exactly = 1) { analytics.trialConverted(any()) }
+    }
+
+    @Test
     fun `the trial is given only once`() = runTest {
         val repository = repository()
         assertEquals(TrialStart.Started, repository.startTrialIfEligible())

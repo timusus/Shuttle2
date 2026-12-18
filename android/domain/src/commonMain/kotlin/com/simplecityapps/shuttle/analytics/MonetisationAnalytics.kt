@@ -23,7 +23,22 @@ constructor(
 
     fun purchaseStarted(productId: String) = analytics.capture("purchase_started", mapOf("product" to productId))
 
-    fun purchaseCompleted(productId: String) = analytics.capture("purchase_completed", mapOf("product" to productId))
+    /** [priceAmount] is in [currency] (Play's own, never converted), or null when the product's details weren't loaded. */
+    fun purchaseCompleted(
+        productId: String,
+        priceAmount: Double? = null,
+        currency: String? = null
+    ) {
+        val properties = mutableMapOf<String, Any>("product" to productId)
+        if (priceAmount != null && currency != null) {
+            properties["price_amount"] = priceAmount
+            properties["price_currency"] = currency
+        }
+        analytics.capture("purchase_completed", properties)
+    }
+
+    /** Pro was bought while the trial was running. */
+    fun trialConverted(productId: String) = analytics.capture("trial_converted", mapOf("product" to productId))
 
     fun purchaseFailed(
         productId: String,

@@ -236,7 +236,10 @@ class PlayBilling(
     @Synchronized
     private fun onPurchasesUpdated(purchases: List<Purchase>) {
         val purchased = purchases.purchasedProductIds()
-        purchased.forEach { analytics.purchaseCompleted(it) }
+        purchased.forEach { productId ->
+            val price = productDetails[productId]?.oneTimePurchaseOfferDetails
+            analytics.purchaseCompleted(productId, price?.let { it.priceAmountMicros / MICROS_PER_UNIT }, price?.priceCurrencyCode)
+        }
         if (purchased.isNotEmpty()) {
             _ownedProductIds.value = _ownedProductIds.value.orEmpty() + purchased
         }
@@ -260,6 +263,7 @@ class PlayBilling(
     companion object {
         private const val INITIAL_RETRY_DELAY = 1000L
         private const val MAX_RETRY_DELAY = 60_000L
+        private const val MICROS_PER_UNIT = 1_000_000.0
     }
 }
 

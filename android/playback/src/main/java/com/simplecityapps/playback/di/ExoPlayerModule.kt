@@ -5,14 +5,12 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tracing.trace
 import com.simplecityapps.playback.dsp.crossfade.CrossfadeOutputTap
-import com.simplecityapps.playback.dsp.crossfade.crossfadeSkipped
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.AudioTrackMonitor
 import com.simplecityapps.playback.exoplayer.EqualizerAudioProcessor
 import com.simplecityapps.playback.exoplayer.ExoPlayerFactory
 import com.simplecityapps.playback.settings.PlaybackSettings
-import com.simplecityapps.shuttle.analytics.Analytics
 import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.downloads.di.DownloadCache
 import com.simplecityapps.shuttle.streaming.DeliveredFormats
@@ -38,7 +36,6 @@ class ExoPlayerModule {
         songUriResolver: SongUriResolver,
         @DownloadCache downloadCache: Cache,
         playbackSettings: PlaybackSettings,
-        analytics: Analytics,
         okHttpClient: OkHttpClient,
         deliveredFormats: DeliveredFormats,
         // Only a debug build binds one; release falls back to the default.
@@ -53,7 +50,6 @@ class ExoPlayerModule {
         downloadCache,
         { playbackSettings.crossfadeDurationMs.value.toLong() },
         { skip ->
-            analytics.crossfadeSkipped(skip)
             // The tap is bound in debug builds only: there, say why a transition played without its crossfade.
             if (crossfadeOutputTap.isPresent) Timber.w("Crossfade skipped: ${skip.value}")
         },

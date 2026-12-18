@@ -1,11 +1,6 @@
 package com.simplecityapps.playback.dsp.crossfade
 
-import com.simplecityapps.shuttle.analytics.Analytics
-
-/**
- * Why one song played into the next without the crossfade it should have had: [Crossfade] reports one for each such
- * transition, so the testing tracks show how often, and why, crossfade silently doesn't happen on real devices.
- */
+/** Why one song played into the next without the crossfade it should have had: [Crossfade] reports one for each such transition. */
 enum class CrossfadeSkip(val value: String) {
     /** The tail wasn't decoded in time to clip the playing item: it landed too close to the item's end, or never. */
     TailLate("tail_late"),
@@ -37,6 +32,3 @@ enum class CrossfadeSkip(val value: String) {
     /** Audio offload is on: the hardware decodes, and the app's processors, the mixer among them, never see the audio. */
     Offload("offload")
 }
-
-/** Records a [CrossfadeSkip] as a `crossfade_skipped` event, with its [CrossfadeSkip.value] as the `reason`. */
-fun Analytics.crossfadeSkipped(reason: CrossfadeSkip) = capture("crossfade_skipped", mapOf("reason" to reason.value))
