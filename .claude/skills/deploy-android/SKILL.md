@@ -130,6 +130,13 @@ detach tail release-android 40
 `release-android --dry-run` builds the bundle without uploading. A "missing secret" failure names the
 `secret set shuttle2 <NAME>` command to run.
 
+## Staged rollout
+
+- `support/scripts/play promote --tracks alpha,production --previous supersede [--hold] [--dry-run]` promotes internal in one Play edit (production at 5%).
+- `support/scripts/play rollout 0.2|0.5|complete|halt [--dry-run]` moves the live production release; steps 5% → 20% → 50% → 100%.
+- `support/scripts/play rollout-gate` says whether the next step is due: dwell 24h/48h/48h, Play crash < 1.09% and ANR < 0.47% for the new code, crash ≤ 0.3 points above the previous code (Sentry: unavailable for now).
+- Always `--dry-run` first; `halt` is the same command without the gate.
+
 ## Error Recovery
 
 - **Test failures:** Investigate and report — never skip tests

@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Play Store promote, staged rollout and rollout gate for Shuttle Music (release-android uploads to internal).
+#
+#   play promote --tracks alpha|beta|production[,...] [--version-code N] [--rollout F] [--previous complete|supersede]
+#                [--hold] [--dry-run]
+#                                  promote the internal release (default: the newest completed) to those tracks in ONE
+#                                  Play edit; production defaults to a 5% staged rollout (F=1 is 100%). A live staged
+#                                  production release needs --previous: complete finishes it to 100% in the same edit,
+#                                  supersede drops it. --hold (Managed Publishing on) implies supersede, refuses
+#                                  complete, and needs the marker from `play confirm-managed-publishing`.
+#   play rollout <F|complete|halt> [--dry-run] [--yes]
+#                                  change the live production rollout in place; halt keeps the fraction
+#   play rollout-gate              is the next step due? dwell, Play vitals (Sentry: unavailable); exit 0 due, 1 not, 2 unknown
+#   play confirm-managed-publishing  record that Play Console shows "Managed publishing on"
+#   play version-exists --version-code N   exit 0 if Play holds that uploaded build, 1 if not, 2 on error
+#
+# --dry-run opens a Play edit, prints the planned change and deletes the edit without committing.
+# Exit 3: committed, Play does not report it yet; 4: commit outcome unknown; 5: committed, not sent for review.
+# Secret: `secret get shuttle2 GOOGLE_SERVICE_ACCOUNT`.
+set -euo pipefail
+
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+HERE="$(dirname "$SELF")"
+PACKAGE=com.simplecityapps.shuttle
+MANAGED_FILE="${PLAY_MANAGED_PUBLISHING_FILE:-$HOME/.config/shuttle2/managed-publishing}"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+usage() {
+  sed -n '2,/^set -/p' "$SELF" | sed '$d' | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+log() { printf '\n==> %s\n' "$*"; }
+
+load_play_credentials() {
+  local creds="$TMP_DIR/play-credentials.json"
+  (umask 077; secret get shuttle2 GOOGLE_SERVICE_ACCOUNT --file "$creds") || {
+    echo "error: secret GOOGLE_SERVICE_ACCOUNT unavailable; run: secret set shuttle2 GOOGLE_SERVICE_ACCOUNT --file <key.json>" >&2
+    return 1
+  }
+  PLAY_CREDENTIALS_FILE="$creds"
+  export PLAY_CREDENTIALS_FILE
+}
+
+# True for a number with 0 < F <= 1.
+validate_fraction() {
+  awk -v f="$1" 'BEGIN { exit !(f ~ /^[0-9]*\.?[0-9]+$/ && f + 0 > 0 && f + 0 <= 1) }'
+}
+
+is_full_fraction() {
+  awk -v f="$1" 'BEGIN { exit !(f + 0 == 1) }'
+}
+
+py() {
+  local script="$1"
+  shift
+  uv run --quiet --script "$HERE/$script" "$@"
+}
+
+cmd_promote() {
+  [ -n "$TRACKS" ] || { echo "error: promote needs --tracks alpha|beta|production[,...]" >&2; exit 2; }
+  ROLLOUT="${ROLLOUT:-0.05}"
+  validate_fraction "$ROLLOUT" || { echo "error: --rollout needs 0 < F <= 1, got $ROLLOUT" >&2; exit 2; }
+  if [ "$HOLD" = 1 ]; then
+    [ "$PREVIOUS" != complete ] || { echo "error: --hold refuses --previous complete" >&2; exit 2; }
+    PREVIOUS=supersede
+    if [ ! -f "$MANAGED_FILE" ]; then
+      echo "error: --hold needs Managed Publishing on; check Play Console > Publishing overview, then run: play confirm-managed-publishing" >&2
+      [ "$DRY_RUN" = 1 ] || exit 2
+    fi
+  fi
+  local args=(--package "$PACKAGE" --tracks "$TRACKS" --fraction "$ROLLOUT")
+  if [ -n "$VERSION_CODE" ]; then args+=(--version-code "$VERSION_CODE"); fi
+  if [ -n "$PREVIOUS" ]; then args+=(--previous "$PREVIOUS"); fi
+  if [ "$DRY_RUN" = 1 ]; then args+=(--dry-run); fi
+  log "Promoting internal to $TRACKS in one edit (production fraction $ROLLOUT)"
+  # A dry run with --version-code and no credentials prints the offline plan.
+  if [ "$DRY_RUN" = 1 ] && [ -n "$VERSION_CODE" ]; then load_play_credentials 2> /dev/null || true; else load_play_credentials; fi
+  local rc=0 out="$TMP_DIR/promote.out"
+  py play_promote.py "${args[@]}" | tee "$out" || rc=${PIPESTATUS[0]}
+  if [ "$DRY_RUN" = 0 ] && { [ "$rc" = 0 ] || [ "$rc" = 3 ] || [ "$rc" = 5 ]; } && [ -n "$VERSION_CODE" ]; then
+    case ",$TRACKS," in *,production,*) py play_gate.py record --code "$VERSION_CODE" --fraction "$ROLLOUT" ;; esac
+    [ "$HOLD" = 0 ] || echo "submitted for review, held: publish in Play Console"
+  fi
+  return "$rc"
+}
+
+cmd_rollout() {
+  local arg="$ROLLOUT_ARG" status action fraction=()
+  case "$arg" in
+    complete) status=completed; action=complete ;;
+    halt) status=halted; action=halt ;;
+    "") echo "error: rollout needs <F|complete|halt>" >&2; exit 2 ;;
+    *)
+      validate_fraction "$arg" || { echo "error: rollout needs a fraction 0 < F < 1, complete or halt, got $arg" >&2; exit 2; }
+      ! is_full_fraction "$arg" || { echo "error: use 'rollout complete' for 100%" >&2; exit 2; }
+      status=inProgress
+      action=fraction
+      fraction=(--fraction "$arg")
+      ;;
+  esac
+  local dry=()
+  if [ "$DRY_RUN" = 1 ]; then dry=(--dry-run); fi
+  if [ "$DRY_RUN" = 0 ] && [ "$ASSUME_YES" = 0 ]; then
+    echo "This changes the live production rollout to: $arg ($status)."
+    printf 'Type "rollout" to continue: '
+    local reply=""
+    read -r reply || true
+    [ "$reply" = rollout ] || { echo "aborted"; exit 1; }
+  fi
+  load_play_credentials
+  log "Production rollout: $arg ($status)"
+  local out="$TMP_DIR/rollout.out" rc=0
+  py play_rollout.py --package "$PACKAGE" --action "$action" \
+    ${fraction[@]+"${fraction[@]}"} ${dry[@]+"${dry[@]}"} | tee "$out" || rc=${PIPESTATUS[0]}
+  if [ "$DRY_RUN" = 0 ] && [ "$action" = fraction ] && { [ "$rc" = 0 ] || [ "$rc" = 3 ] || [ "$rc" = 5 ]; }; then
+    local code
+    code=$(sed -n 's/^staged-version-code: //p' "$out" | head -n 1)
+    [ -z "$code" ] || py play_gate.py record --code "$code" --fraction "$arg"
+  fi
+  return "$rc"
+}
+
+cmd_rollout_gate() {
+  load_play_credentials
+  py play_gate.py check
+}
+
+cmd_confirm_managed_publishing() {
+  mkdir -p "$(dirname "$MANAGED_FILE")"
+  printf '%s %s\n' "$(date -u +%Y-%m-%d)" "${USER:-unknown}" > "$MANAGED_FILE"
+  echo "recorded in $MANAGED_FILE"
+}
+
+cmd_version_exists() {
+  [ -n "$VERSION_CODE" ] || { echo "usage: play version-exists --version-code N" >&2; exit 2; }
+  load_play_credentials || exit 2
+  py play_version_exists.py --package "$PACKAGE" --version-code "$VERSION_CODE"
+}
+
+[ $# -gt 0 ] || usage 2
+SUBCOMMAND="$1"
+shift
+
+DRY_RUN=0
+ASSUME_YES=0
+HOLD=0
+VERSION_CODE=""
+TRACKS=""
+ROLLOUT=""
+PREVIOUS=""
+ROLLOUT_ARG=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1 ;;
+    --yes) ASSUME_YES=1 ;;
+    --hold) HOLD=1 ;;
+    --version-code) VERSION_CODE="${2:?--version-code needs a value}"; shift ;;
+    --tracks | --track) TRACKS="${2:?--tracks needs a value}"; shift ;;
+    --rollout) ROLLOUT="${2:?--rollout needs a value}"; shift ;;
+    --previous) PREVIOUS="${2:?--previous needs complete|supersede}"; shift ;;
+    -h | --help) usage 0 ;;
+    -*) echo "unknown option: $1" >&2; usage 2 ;;
+    *) [ "$SUBCOMMAND" = rollout ] && [ -z "$ROLLOUT_ARG" ] || { echo "unexpected argument: $1" >&2; usage 2; }
+       ROLLOUT_ARG="$1" ;;
+  esac
+  shift
+done
+
+case "$SUBCOMMAND" in
+  promote) cmd_promote ;;
+  rollout) cmd_rollout ;;
+  rollout-gate) cmd_rollout_gate ;;
+  confirm-managed-publishing) cmd_confirm_managed_publishing ;;
+  version-exists) cmd_version_exists ;;
+  -h | --help | help) usage 0 ;;
+  *) echo "unknown subcommand: $SUBCOMMAND" >&2; usage 2 ;;
+esac
