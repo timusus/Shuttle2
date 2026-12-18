@@ -1,0 +1,1 @@
+# Read a repository once with its load* function (loadSongs, loadAlbums, ...), not .first()/.firstOrNull() on get*/observe*

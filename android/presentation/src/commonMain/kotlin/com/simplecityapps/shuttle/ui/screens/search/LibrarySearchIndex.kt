@@ -78,7 +78,7 @@ class LibrarySearchIndex @Inject constructor(
         if (warming?.isActive == true) return
         warming = scope.launch(dispatcher) {
             val started = TimeSource.Monotonic.markNow()
-            songRepository.observeSongs(SongQuery.All()).first()
+            songRepository.loadSongs(SongQuery.All())
             logger.info { "Search index: songs loaded in ${started.elapsedNow()}" }
             var built = false
             index.collect {
