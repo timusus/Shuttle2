@@ -117,7 +117,6 @@ fun SongRow(
         } else {
             null
         },
-        titleEmphasis = playing,
         selected = selected,
         enabled = enabled,
         onLongClick = onLongClick,

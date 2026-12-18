@@ -46,7 +46,6 @@ internal fun MediaRow(
     meta: String? = null,
     leading: (@Composable () -> Unit)? = null,
     supportingLeading: (@Composable RowScope.() -> Unit)? = null,
-    titleEmphasis: Boolean = false,
     selected: Boolean = false,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
@@ -114,7 +113,6 @@ internal fun MediaRow(
             text = title,
             maxLines = titleMaxLines ?: if (LocalDensity.current.fontScale > WrapTitleFontScale) 2 else 1,
             overflow = TextOverflow.Ellipsis,
-            color = if (titleEmphasis) MaterialTheme.colorScheme.primary else Color.Unspecified,
         )
     }
 }

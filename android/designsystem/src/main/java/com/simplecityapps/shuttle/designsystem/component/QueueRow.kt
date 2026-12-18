@@ -81,7 +81,6 @@ fun QueueRow(
             } else {
                 null
             },
-            titleEmphasis = current,
             // Titles wrap at large text so they stay readable, not cut to a few letters.
             titleMaxLines = if (LocalDensity.current.fontScale > LargeFontScale) 2 else 1,
             onLongClick = onLongClick,
