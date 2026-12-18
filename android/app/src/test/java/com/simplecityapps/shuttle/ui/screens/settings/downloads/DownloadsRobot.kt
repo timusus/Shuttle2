@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.settings.downloads
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +17,9 @@ class DownloadsRobot(private val rule: ComposeContentTestRule) {
     var openedAlbum: DownloadedAlbum? = null
         private set
 
+    var removedAlbum: DownloadedAlbum? = null
+        private set
+
     fun setContent(uiState: DownloadsUiState) {
         rule.setContent {
             S2AppTheme(AppThemeState()) {
@@ -23,6 +27,7 @@ class DownloadsRobot(private val rule: ComposeContentTestRule) {
                     uiState = uiState,
                     onNavigateUp = {},
                     onRemoveAll = { removeAllCount++ },
+                    onRemoveAlbum = { removedAlbum = it },
                     onOpenAlbum = { openedAlbum = it }
                 )
             }
@@ -34,7 +39,13 @@ class DownloadsRobot(private val rule: ComposeContentTestRule) {
     }
 
     fun tapRemoveAll() {
-        rule.onNodeWithContentDescription("Remove all").performClick()
+        rule.onNodeWithContentDescription("Downloads options").performClick()
+        rule.onNodeWithText("Remove all downloads").performClick()
+    }
+
+    fun tapFirstAlbumRemove() {
+        rule.onAllNodesWithContentDescription("More options")[0].performClick()
+        rule.onNodeWithText("Remove download").performClick()
     }
 
     fun assertDisplayed(text: String) {
@@ -46,7 +57,7 @@ class DownloadsRobot(private val rule: ComposeContentTestRule) {
     }
 
     fun assertRemoveAllAvailable(available: Boolean) {
-        val node = rule.onNodeWithContentDescription("Remove all")
+        val node = rule.onNodeWithContentDescription("Downloads options")
         if (available) node.assertIsDisplayed() else node.assertDoesNotExist()
     }
 }

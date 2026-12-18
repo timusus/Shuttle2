@@ -286,6 +286,7 @@ private fun DownloadsEntry(onNavigateUp: () -> Unit, onOpenAlbum: (DownloadedAlb
         uiState = uiState,
         onNavigateUp = onNavigateUp,
         onRemoveAll = viewModel::onRemoveAll,
+        onRemoveAlbum = viewModel::onRemoveAlbum,
         onOpenAlbum = onOpenAlbum
     )
 }

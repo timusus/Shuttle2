@@ -25,7 +25,8 @@ data class DownloadedAlbum(
     val artist: String?,
     val songCount: Int,
     val bytes: Long,
-    val cover: Song
+    val cover: Song,
+    val songs: List<Song> = listOf(cover)
 )
 
 /** [storageBytes] is everything downloads hold, including songs still downloading or no longer in the library. */
@@ -55,12 +56,17 @@ class DownloadsViewModel @Inject constructor(
                     artist = cover.friendlyArtistName,
                     songCount = albumSongs.size,
                     bytes = albumSongs.sumOf { statuses.sizes[it.path] ?: 0L },
-                    cover = cover
+                    cover = cover,
+                    songs = albumSongs
                 )
             }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name.orEmpty() })
         DownloadsUiState(albums = albums, storageBytes = statuses.storageBytes, loading = false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadsUiState())
+
+    fun onRemoveAlbum(album: DownloadedAlbum) {
+        album.songs.forEach(songDownloader::remove)
+    }
 
     fun onRemoveAll() {
         viewModelScope.launch {

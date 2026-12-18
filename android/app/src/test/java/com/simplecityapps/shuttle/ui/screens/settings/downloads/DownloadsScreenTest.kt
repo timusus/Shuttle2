@@ -49,17 +49,27 @@ class DownloadsScreenTest {
 
         robot.tapRemoveAll()
         robot.removeAllCount shouldBe 0
-        robot.assertDisplayed("Remove all downloads?")
-        robot.tapText("Remove all")
+        robot.assertDisplayed("Remove 88 MB of downloads?")
+        robot.tapText("Remove")
 
         robot.removeAllCount shouldBe 1
-        robot.assertNotShown("Remove all downloads?")
+        robot.assertNotShown("Remove 88 MB of downloads?")
+    }
+
+    @Test
+    fun `an album's menu removes just that album`() {
+        val albums = listOf(downloadedAlbum(), downloadedAlbum(name = "Low Tide", songCount = 1))
+        robot.setContent(readyDownloads(albums, storageBytes = 80_000_000L))
+
+        robot.tapFirstAlbumRemove()
+
+        robot.removedAlbum shouldBe albums[0]
+        robot.removeAllCount shouldBe 0
     }
 
     @Test
     fun `cancelling remove all keeps the downloads`() {
         robot.setContent(readyDownloads())
-
         robot.tapRemoveAll()
         robot.tapText("Cancel")
 

@@ -12,16 +12,20 @@ class DownloadsEventsTest {
         val callbacks = DownloadsCallbacks(
             onNavigateUp = { reached += "up" },
             onRemoveAll = { reached += "remove all" },
+            onRemoveAlbum = {
+                reached += "remove album"
+                opened += it
+            },
             onOpenAlbum = {
                 reached += "open"
                 opened += it
             }
         )
 
-        listOf(DownloadsEvent.NavigateUp, DownloadsEvent.RemoveAll, DownloadsEvent.OpenAlbum(album))
+        listOf(DownloadsEvent.NavigateUp, DownloadsEvent.RemoveAll, DownloadsEvent.RemoveAlbum(album), DownloadsEvent.OpenAlbum(album))
             .forEach(callbacks::onEvent)
 
-        reached shouldBe listOf("up", "remove all", "open")
-        opened shouldBe listOf(album)
+        reached shouldBe listOf("up", "remove all", "remove album", "open")
+        opened shouldBe listOf(album, album)
     }
 }

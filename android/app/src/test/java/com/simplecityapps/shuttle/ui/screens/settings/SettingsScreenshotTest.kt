@@ -193,6 +193,7 @@ class SettingsScreenshotTest {
             ),
             onNavigateUp = {},
             onRemoveAll = {},
+            onRemoveAlbum = {},
             onOpenAlbum = {}
         )
     }
