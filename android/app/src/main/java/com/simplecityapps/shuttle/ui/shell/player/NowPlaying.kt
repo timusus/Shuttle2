@@ -379,8 +379,8 @@ internal fun NowPlayingSong(
 }
 
 /**
- * The seek bar over the transport controls, [gap] below them. The Large controls sit closer to the
- * edges than the seek bar, and scale down where even that doesn't fit.
+ * The seek bar over the transport controls, [gap] below them. The controls spread to the seek bar's width
+ * (up to their maximum), and scale down where they don't fit.
  */
 @Composable
 internal fun Transport(

@@ -3,7 +3,9 @@ package com.simplecityapps.shuttle.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -141,69 +143,86 @@ fun S2PlayerControls(
 ) {
     val sources = remember { List(5) { MutableInteractionSource() } }
     val skipModifier = size.skipContainer?.let { Modifier.size(it) } ?: Modifier
-    ButtonGroup(overflowIndicator = {}, modifier = modifier.scaleDownToFit(size.width), verticalAlignment = Alignment.CenterVertically) {
-        customItem(
-            buttonGroupContent = {
-                ToggleIcon(Icons.Rounded.Shuffle, stringResource(R.string.ds_shuffle), shuffle, onShuffleChange, Modifier.animateWidth(sources[0]), sources[0], size)
-            },
-            menuContent = {},
-        )
-        customItem(
-            buttonGroupContent = {
-                S2TransportButton(
-                    previousIcon,
-                    previousContentDescription,
-                    onPrevious,
-                    Modifier.animateWidth(sources[1]).then(skipModifier),
-                    onHold = onPreviousHold,
-                    size = size.skip,
-                    interactionSource = sources[1],
-                )
-            },
-            menuContent = {},
-        )
-        customItem(
-            buttonGroupContent = {
-                S2PlayPauseButton(playing, onPlayPause, Modifier.animateWidth(sources[2]), buffering = buffering, size = size.playPause, interactionSource = sources[2])
-            },
-            menuContent = {},
-        )
-        customItem(
-            buttonGroupContent = {
-                S2TransportButton(
-                    nextIcon,
-                    nextContentDescription,
-                    onNext,
-                    Modifier.animateWidth(sources[3]).then(skipModifier),
-                    onHold = onNextHold,
-                    size = size.skip,
-                    interactionSource = sources[3],
-                )
-            },
-            menuContent = {},
-        )
-        customItem(
-            buttonGroupContent = {
-                ToggleIcon(
-                    icon = if (repeatMode == S2RepeatMode.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    contentDescription = stringResource(
-                        when (repeatMode) {
-                            S2RepeatMode.Off -> R.string.ds_repeat_off
-                            S2RepeatMode.All -> R.string.ds_repeat_all
-                            S2RepeatMode.One -> R.string.ds_repeat_one
-                        },
-                    ),
-                    checked = repeatMode != S2RepeatMode.Off,
-                    onCheckedChange = { onRepeatClick() },
-                    modifier = Modifier.animateWidth(sources[4]),
-                    interactionSource = sources[4],
-                    size = size,
-                )
-            },
-            menuContent = {},
-        )
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // Extra width up to MaxWidth goes into the gaps, so the toggles sit near the seek bar's ends.
+        val buttons = size.width - ButtonGap * 4
+        // Whole dp, rounded down: a gap that rounds up in pixels overflows the group, and it drops Repeat.
+        val gap = ((maxWidth.coerceAtMost(MaxWidth) - buttons) / 4).value.toInt().dp.coerceAtLeast(ButtonGap)
+        ButtonGroup(
+            overflowIndicator = {},
+            modifier = Modifier.scaleDownToFit(buttons + gap * 4),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            customItem(
+                buttonGroupContent = {
+                    ToggleIcon(Icons.Rounded.Shuffle, stringResource(R.string.ds_shuffle), shuffle, onShuffleChange, Modifier.animateWidth(sources[0]), sources[0], size)
+                },
+                menuContent = {},
+            )
+            customItem(
+                buttonGroupContent = {
+                    S2TransportButton(
+                        previousIcon,
+                        previousContentDescription,
+                        onPrevious,
+                        Modifier.animateWidth(sources[1]).then(skipModifier),
+                        onHold = onPreviousHold,
+                        size = size.skip,
+                        interactionSource = sources[1],
+                    )
+                },
+                menuContent = {},
+            )
+            customItem(
+                buttonGroupContent = {
+                    S2PlayPauseButton(playing, onPlayPause, Modifier.animateWidth(sources[2]), buffering = buffering, size = size.playPause, interactionSource = sources[2])
+                },
+                menuContent = {},
+            )
+            customItem(
+                buttonGroupContent = {
+                    S2TransportButton(
+                        nextIcon,
+                        nextContentDescription,
+                        onNext,
+                        Modifier.animateWidth(sources[3]).then(skipModifier),
+                        onHold = onNextHold,
+                        size = size.skip,
+                        interactionSource = sources[3],
+                    )
+                },
+                menuContent = {},
+            )
+            customItem(
+                buttonGroupContent = {
+                    ToggleIcon(
+                        icon = if (repeatMode == S2RepeatMode.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription = stringResource(
+                            when (repeatMode) {
+                                S2RepeatMode.Off -> R.string.ds_repeat_off
+                                S2RepeatMode.All -> R.string.ds_repeat_all
+                                S2RepeatMode.One -> R.string.ds_repeat_one
+                            },
+                        ),
+                        checked = repeatMode != S2RepeatMode.Off,
+                        onCheckedChange = { onRepeatClick() },
+                        modifier = Modifier.animateWidth(sources[4]),
+                        interactionSource = sources[4],
+                        size = size,
+                    )
+                },
+                menuContent = {},
+            )
+        }
     }
 }
+
+/** `ButtonGroup`'s own gap, which [S2PlayerControlsSize.width] assumes. */
+private val ButtonGap = 12.dp
+
+/** The widest the transport spreads; beyond it the row stays centred rather than stretching under a wide seek bar. */
+private val MaxWidth = 400.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
