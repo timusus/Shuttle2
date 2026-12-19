@@ -42,7 +42,7 @@ The by-hand full Android verify command is in `.claude/rules/remote-build.md`; i
 ## Modules
 
 - `:android:app` UI, DI setup, presenters, navigation. `:android:playback` ExoPlayer wrapper, PlaybackFacade, PlaybackService, queue.
-- `:android:domain` plain Kotlin/JVM: models, queries and sort orders, repository and playback/queue operations interfaces, shared `ui/actions` use cases.
+- `:android:domain` Kotlin Multiplatform (`s2.kmp-library`): models, queries and sort orders, repository and playback/queue operations interfaces, shared `ui/actions` use cases.
 - `:android:mediaprovider:core` MediaProvider interface, MediaImporter, M3U, import worker; `:server` shared paging, sync skeleton, credentials, direct-play formats for Jellyfin/Emby/Plex; `:local` MediaStore/TagLib; `:jellyfin|emby|plex`; `:subsonic` Subsonic/OpenSubsonic (Navidrome): `search3` sync with album-by-album fallback, raw or transcoded streams under the quality cap.
 - `:android:downloads` offline; `:android:saf` Storage Access Framework; `:android:trial` Play Billing; `:android:core` utilities, logging, DI qualifiers, Metro worker factory; `:android:networking` Ktor + OkHttp (Darwin on iOS); `:android:imageloader` Coil artwork.
 - `:shared` + `ios/`: the iOS composition root and app (`.claude/rules/ios.md`).
@@ -56,7 +56,7 @@ The by-hand full Android verify command is in `.claude/rules/remote-build.md`; i
 
 ## Build configuration
 
-Kotlin 2.x, Java 17 with desugaring; the Gradle daemon runs on JDK 21 (pinned in `gradle/gradle-daemon-jvm.properties`). Min SDK 24, target/compile 36. Media3 with local FLAC/Opus decoder AARs in `android/app/libs` (`support/scripts/build-media3-decoders.sh`). Version catalog `gradle/libs.versions.toml`; versions come from git tags `vYYMMDDNN` (code `YYMMDDNN`, name `YYYY.MM.DD`); debug builds use the `.dev` suffix. `gradle.properties` pins the Kotlin daemon to 4g and 6 workers (`remote-build.sh --max-workers` overrides); `:android:app` tests fork twice (2g each).
+Kotlin 2.x, Java 17 with desugaring; the Gradle daemon runs on JDK 21 (pinned in `gradle/gradle-daemon-jvm.properties`). Min SDK 24, compileSdk 37, targetSdk 36. Media3 with local FLAC/Opus decoder AARs in `android/app/libs` (`support/scripts/build-media3-decoders.sh`). Version catalog `gradle/libs.versions.toml`; versions come from git tags `vYYMMDDNN` (code `YYMMDDNN`, name `YYYY.MM.DD`); debug builds use the `.dev` suffix. `gradle.properties` pins the Kotlin daemon to 4g and 6 workers (`remote-build.sh --max-workers` overrides); `:android:app` tests fork twice (2g each).
 
 ## Style, branches, tests
 

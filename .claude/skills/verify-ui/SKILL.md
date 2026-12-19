@@ -52,9 +52,9 @@ Each screen's tests live in three files alongside each other, e.g.
 `android/app/src/test/java/com/simplecityapps/shuttle/ui/screens/library/songs/`:
 
 ```
-SongListTest.kt        # test cases
-SongListRobot.kt       # selector/interaction encapsulation
-SongListScenarios.kt   # ViewState factories
+<Screen>Test.kt        # test cases
+<Screen>Robot.kt       # selector/interaction encapsulation
+<Screen>Scenarios.kt   # ViewState factories
 ```
 
 ### Robot responsibilities — keep it thin
@@ -102,9 +102,7 @@ fun `context menu invokes onAddToQueue`() {
 
 The `FastScroller` overlay causes `DropdownMenu` popups to be immediately dismissed under
 Robolectric. Context menu tests that need dropdowns should render the list *item*
-composable directly (e.g. `GenreListItem`) rather than the full list. The robot encapsulates
-this — see `GenreListRobot.setItemContent()`.
-
+composable directly (e.g. `GenreListItem`) rather than the full list.
 ## Step 4: Run and Verify
 
 ```bash

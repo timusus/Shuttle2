@@ -28,7 +28,7 @@ Rejected alternatives:
 - `ObservableObject`/Combine: it invalidates the whole object, and iOS 17 superseded it.
 - TCA: it adds a second state system beside the shared Kotlin ViewModels.
 
-Enforced by codehealth (`codehealth/rules/arch-ios/`) in view code under `Features/` and `Components/`:
+Enforced by codehealth (rule files `.claude/codehealth/rules/ios-*.yml`) in view code under `Features/` and `Components/`:
 
 | Rule | Check |
 |---|---|

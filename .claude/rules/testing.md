@@ -18,7 +18,7 @@ levers: `docs/testing/strategy.md`.
 
 - Behaviour changes update tests; bug fixes start with a failing test.
 - A Room version bump commits the new schema JSON and extends the migration tests in
-  `android/mediaprovider/local/src/test/.../data/room/migrations/` (`MigrationTestHelper`): add the migration to
+  `android/mediaprovider/local/src/androidHostTest/.../data/room/migrations/` (`MigrationTestHelper`): add the migration to
   `ALL_MIGRATIONS`; the full-chain test covers it.
 
 **Coroutines:** `kotlinx-coroutines-test` is on the classpath; replace Main with the repo's `MainDispatcherRule`
@@ -105,10 +105,10 @@ Each Compose screen has a **robot** that encapsulates selectors and interaction 
 
 **Files per screen:**
 ```
-songs/
-  SongListTest.kt        # test cases
-  SongListRobot.kt       # selector/interaction encapsulation
-  SongListScenarios.kt   # ViewState factories
+<screen>/
+  <Screen>Test.kt        # test cases
+  <Screen>Robot.kt       # selector/interaction encapsulation
+  <Screen>Scenarios.kt   # ViewState factories
 ```
 
 **Robot responsibilities:** `setContent(viewState)` (renders with callback captures), `assertTextDisplayed/NotDisplayed`,
@@ -188,5 +188,4 @@ schemas as assets need it. Details in `docs/testing/strategy.md`.
 
 ## Known Robolectric Limitations
 
-- **FastScroller + DropdownMenu:** The `FastScroller` overlay causes `DropdownMenu` popups to be immediately dismissed under Robolectric. Context menu tests that need dropdowns should render the list *item* composable directly (e.g. `GenreListItem`) rather than the full list. The robots encapsulate this — see `setItemContent()` in `GenreListRobot`, `PlaylistListRobot`, `AlbumListRobot`, `AlbumArtistListRobot` and `FolderListRobot`.
-- **Text field inside a Dialog window:** Compose never goes idle under Robolectric when a `TextField` is focused in a `Dialog`, so the test hangs. Test the dialog's form composable on its own, outside the dialog (see `CreatePlaylistFormTest`), and stop screen-level tests at the step that opens the dialog.
+- **FastScroller + DropdownMenu:** The `FastScroller` overlay causes `DropdownMenu` popups to be immediately dismissed under Robolectric. Context menu tests that need dropdowns should render the list *item* composable directly (e.g. `GenreListItem`) rather than the full list.- **Text field inside a Dialog window:** Compose never goes idle under Robolectric when a `TextField` is focused in a `Dialog`, so the test hangs. Test the dialog's form composable on its own, outside the dialog (see `CreatePlaylistFormTest`), and stop screen-level tests at the step that opens the dialog.
