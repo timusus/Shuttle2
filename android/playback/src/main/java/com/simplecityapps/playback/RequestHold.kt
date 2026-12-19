@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
  * The service reports every start to [onStart] and Media3's stopping it to [onStopped]. A service started otherwise
  * (by Media3 as playback starts, or by an intent) needs no hold, and a hold never stops it: [stopSelf] (the platform's
  * `stopSelf(startId)`) is called only for the hold's own start, while nothing else has started the service. Media3
- * also stops the service on a media button intent for no session, unreported; until the next start, requests then go
- * unheld.
+ * also stops the service, unreported, on a media button intent for which `onGetSession` returns null (ours never
+ * does) and on a stale start intent; until the next start, requests then go unheld.
  */
 class RequestHold(
     private val scope: CoroutineScope,
