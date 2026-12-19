@@ -5,18 +5,24 @@ source "$(dirname "$0")/_lib.sh"
 source "$(dirname "$0")/_controller.sh"
 
 install_controller
-start_playback
+if [ -n "${S2_REMOTE:-}" ]; then
+    start_playback_remote
+    target="$SEARCH_TITLE"
+else
+    start_playback
+    target="Playback Three"
+fi
 
-result="$(ctl compat-search --es query "'Playback Three'")"
+result="$(ctl compat-search --es query "'${target}'")"
 expect_in "$result" "result=ok"
-wait_for 10 "s['state'] == 'Playing' and s['title'] == 'Playback Three'"
-echo "  search played Playback Three"
+wait_for 15 "s['state'] == 'Playing' and s['title'] == '${target}'"
+echo "  search played ${target}"
 
 size="$(state queueSize)"
 s2 PAUSE >/dev/null
 wait_for 5 "s['state'] == 'Paused'"
 result="$(ctl compat-search --es query "''")"
 expect_in "$result" "result=ok"
-wait_for 10 "s['state'] == 'Playing' and s['title'] == 'Playback Three' and s['queueSize'] == ${size}"
+wait_for 10 "s['state'] == 'Playing' and s['title'] == '${target}' and s['queueSize'] == ${size}"
 echo "  empty search resumed the queue"
 pass

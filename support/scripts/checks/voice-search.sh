@@ -9,10 +9,12 @@
 # Grows the library beyond `playback`, so it reseeds `playback` on exit for the checks after it.
 source "$(dirname "$0")/_lib.sh"
 
-"${CHECKS_ROOT}/support/scripts/remote-emu.sh" reset >/dev/null
-trap restore_playback_fixture EXIT
-"${CHECKS_ROOT}/support/scripts/seed-test-media.sh" library --skip-onboarding >/dev/null 2>&1
-wait_for 30 "s['librarySongCount'] == 97 and s['libraryPlaylistCount'] >= 4 and not s['libraryImporting']"
+if [ -z "${S2_REMOTE:-}" ]; then
+    "${CHECKS_ROOT}/support/scripts/remote-emu.sh" reset >/dev/null
+    trap restore_playback_fixture EXIT
+    "${CHECKS_ROOT}/support/scripts/seed-test-media.sh" library --skip-onboarding >/dev/null 2>&1
+    wait_for 30 "s['librarySongCount'] == 97 and s['libraryPlaylistCount'] >= 4 and not s['libraryImporting']"
+fi
 
 # search <query> [<focus> [<extra key> <value>]...]: the intent Assistant sends. Each value is
 # single-quoted for the device shell, as adb shell joins its arguments into one command line.
@@ -27,6 +29,36 @@ search() {
     done
     adb_retry shell am start -a android.media.action.MEDIA_PLAY_FROM_SEARCH -p "$APP_ID" "${args[@]}" >/dev/null
 }
+
+# Under --remote the server's library has none of the fixture's names: a song search by a title taken
+# from the library, an empty search, and the cold start with the app force-stopped.
+if [ -n "${S2_REMOTE:-}" ]; then
+    start_playback_remote
+    target="$SEARCH_TITLE"
+    s2 NEXT >/dev/null
+    search "$target" vnd.android.cursor.item/audio android.intent.extra.title "$target"
+    wait_for 30 "s['state'] == 'Playing' and s['title'] == '${target}'"
+    echo "  song: ${target}"
+
+    s2 PAUSE >/dev/null
+    wait_for 5 "s['state'] == 'Paused'"
+    search ""
+    wait_for 10 "s['state'] == 'Playing' and s['title'] == '${target}'"
+    echo "  empty: resumed ${target}"
+
+    s2 PAUSE >/dev/null
+    wait_for 5 "s['state'] == 'Paused'"
+    s2 NEXT >/dev/null
+    adb_retry shell am force-stop "$APP_ID"
+    since="$(adb_retry shell date "+%m-%d\ %H:%M:%S.000" | tr -d '\r')"
+    search "$target" vnd.android.cursor.item/audio android.intent.extra.title "$target"
+    wait_for 30 "s['state'] == 'Playing' and s['title'] == '${target}'"
+    crash="$(adb_retry logcat -d -b crash -b main -b system -T "$since" | grep -E "ForegroundService.*Exception|FATAL EXCEPTION|DidNotStartInTime" || true)"
+    [ -z "$crash" ] || fail "$(head -1 <<<"$crash")"
+    echo "  cold start: ${target}"
+    pass
+    exit 0
+fi
 
 s2 SHUFFLE --ez enabled false >/dev/null
 s2 REPEAT --es mode off >/dev/null

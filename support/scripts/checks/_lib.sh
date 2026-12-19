@@ -232,6 +232,23 @@ start_playback() {
     wait_for 10 "s['state'] == 'Playing' and s['title'] == 'Playback One' and s['queueSize'] == 5"
 }
 
+# Under --remote the library is the server's, so there is no fixture to assert on: plays the whole
+# library from the start, then sets SEARCH_TITLE to the third queued title made of letters, digits
+# and spaces (safe to put in a query) for a search check to look for.
+start_playback_remote() {
+    launch_app
+    s2 SHUFFLE --ez enabled false >/dev/null
+    s2 REPEAT --es mode off >/dev/null
+    S2_DEBUG_TIMEOUT=40 s2 PLAY_ALL >/dev/null
+    wait_for 40 "s['state'] == 'Playing' and s['queueSize'] > 3"
+    SEARCH_TITLE="$(s2 DUMP_STATE | python3 -c '
+import json, re, sys
+titles = json.load(sys.stdin)["queueTitles"][2:]
+print(next((t for t in titles if t and re.fullmatch(r"[A-Za-z0-9 ]{4,}", t) and t == t.strip()), ""))')"
+    [ -n "$SEARCH_TITLE" ] || fail "no plain-text title among the first queued songs to search for"
+    echo "  searching for '${SEARCH_TITLE}'"
+}
+
 # Position advances while playing: two samples a second apart.
 assert_progressing() {
     local a b
