@@ -88,7 +88,8 @@ data class SongData(
     // Each entry is "name", or "name" + [PERFORMER_ROLE_SEPARATOR] + "role": the list column's ';' separator can't split a name.
     @ColumnInfo(name = "performers") var performers: List<String>? = null,
     // Derived from album, disc and track on every write, so a tag edit moves the song to its new block.
-    @ColumnInfo(name = "copyBlockingHash") var copyBlockingHash: Long? = copyBlockingHash(album, disc, track)
+    @ColumnInfo(name = "copyBlockingHash") var copyBlockingHash: Long? = copyBlockingHash(album, disc, track),
+    @ColumnInfo(name = "serverLibraryId") var serverLibraryId: String? = null
 ) {
     @PrimaryKey(autoGenerate = true)
     var id: Long = 0
@@ -150,7 +151,8 @@ fun Song.toSongData(mediaProviderType: MediaProviderType): SongData = SongData(
     movementNumber = movementNumber,
     movementTotal = movementTotal,
     showMovement = showMovement,
-    performers = performers?.map { performer -> performer.role?.let { role -> "${performer.name}$PERFORMER_ROLE_SEPARATOR$role" } ?: performer.name }
+    performers = performers?.map { performer -> performer.role?.let { role -> "${performer.name}$PERFORMER_ROLE_SEPARATOR$role" } ?: performer.name },
+    serverLibraryId = serverLibraryId
 ).apply {
     id = this@toSongData.id
 }
@@ -189,7 +191,7 @@ const val SONG_COLUMNS =
         "artworkVersion, dateAdded, favouritedAt, albumArtists, artistsTag, artistDisplay, compilation, mbTrackId, " +
         "mbAlbumId, mbReleaseGroupId, mbArtistIds, mbAlbumArtistIds, serverAlbumId, serverArtistIds, " +
         "serverAlbumArtistIds, artworkItemId, composer, composerSort, conductor, arranger, work, movementName, " +
-        "movementNumber, movementTotal, showMovement, performers, albumArtistDisplay, copyBlockingHash"
+        "movementNumber, movementTotal, showMovement, performers, albumArtistDisplay, copyBlockingHash, serverLibraryId"
 
 /** [SONG_COLUMNS], each qualified by the `songs` table, for a join. */
 const val SONG_COLUMNS_QUALIFIED =
@@ -202,4 +204,4 @@ const val SONG_COLUMNS_QUALIFIED =
         "songs.compilation, songs.mbTrackId, songs.mbAlbumId, songs.mbReleaseGroupId, songs.mbArtistIds, " +
         "songs.mbAlbumArtistIds, songs.serverAlbumId, songs.serverArtistIds, songs.serverAlbumArtistIds, songs.artworkItemId, " +
         "songs.composer, songs.composerSort, songs.conductor, songs.arranger, songs.work, songs.movementName, " +
-        "songs.movementNumber, songs.movementTotal, songs.showMovement, songs.performers, songs.albumArtistDisplay, songs.copyBlockingHash"
+        "songs.movementNumber, songs.movementTotal, songs.showMovement, songs.performers, songs.albumArtistDisplay, songs.copyBlockingHash, songs.serverLibraryId"

@@ -45,6 +45,13 @@ interface MediaProvider {
     val unreadableRoots: Set<String> get() = emptySet()
 
     /**
+     * The server music libraries, by id to name, that an earlier listing held and the last one didn't, for less than
+     * two weeks: a library that drops out for a while is down, not removed. The import keeps the stored
+     * songs whose [Song.serverLibraryId] is among them ([DeleteGuard]) and names them in the source's sync status.
+     */
+    val unavailableLibraries: Map<String, String> get() = emptyMap()
+
+    /**
      * The paths of stored songs the last [findSongs] found to be from an older scanner that this one can't read again,
      * which the import keeps rather than deleting as missing ([DeleteGuard]). A remote source has none.
      */

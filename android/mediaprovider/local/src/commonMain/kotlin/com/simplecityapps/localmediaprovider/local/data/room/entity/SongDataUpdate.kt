@@ -63,7 +63,8 @@ data class SongDataUpdate(
     @ColumnInfo(name = "movementTotal") var movementTotal: Int? = null,
     @ColumnInfo(name = "showMovement") var showMovement: Boolean? = null,
     @ColumnInfo(name = "performers") var performers: List<String>? = null,
-    @ColumnInfo(name = "copyBlockingHash") var copyBlockingHash: Long? = null
+    @ColumnInfo(name = "copyBlockingHash") var copyBlockingHash: Long? = null,
+    @ColumnInfo(name = "serverLibraryId") var serverLibraryId: String? = null
 )
 
 fun SongData.toSongDataUpdate(): SongDataUpdate = SongDataUpdate(
@@ -116,7 +117,8 @@ fun SongData.toSongDataUpdate(): SongDataUpdate = SongDataUpdate(
     movementTotal = movementTotal,
     showMovement = showMovement,
     performers = performers,
-    copyBlockingHash = copyBlockingHash
+    copyBlockingHash = copyBlockingHash,
+    serverLibraryId = serverLibraryId
 )
 
 /** A merged song writes its own copy's date added, not the earliest of its copies it shows. */

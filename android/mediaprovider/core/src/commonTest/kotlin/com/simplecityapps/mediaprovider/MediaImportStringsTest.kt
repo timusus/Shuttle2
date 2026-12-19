@@ -14,6 +14,7 @@ class MediaImportStringsTest {
             ) = "Fetching $count of $total songs"
             override fun saving(count: Int) = "Saving $count songs…"
             override val importError = "Import failed"
+            override fun libraryUnavailable(names: String) = "Library $names unavailable"
         }
 
     private fun describe(progress: MessageProgress) = strings.describe(progress, provider = "Jellyfin")

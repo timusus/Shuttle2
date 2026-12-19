@@ -17,6 +17,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -56,7 +57,8 @@ class EmbyMediaProviderTest {
         ItemsService(client, MediaBrowserServer.Emby, clientIdentity),
         object : Clock {
             override fun now() = Instant.parse("2026-10-04T09:00:00Z")
-        }
+        },
+        SourceStateStore(InMemoryKeyValueStore())
     )
 
     @AfterTest

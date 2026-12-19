@@ -27,6 +27,7 @@ import com.simplecityapps.provider.plex.http.TranscodeService
 import com.simplecityapps.provider.plex.http.UserService
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -81,8 +82,9 @@ class PlexMediaProviderModule {
         plexStrings: PlexStrings,
         authenticationManager: PlexAuthenticationManager,
         itemsService: ItemsService,
-        clock: Clock
-    ): PlexMediaProvider = PlexMediaProvider(strings, plexStrings, authenticationManager, itemsService, clock)
+        clock: Clock,
+        sourceState: SourceStateStore
+    ): PlexMediaProvider = PlexMediaProvider(strings, plexStrings, authenticationManager, itemsService, clock, sourceState)
 
     @Provides
     @SingleIn(AppScope::class)

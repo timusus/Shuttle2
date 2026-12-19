@@ -17,6 +17,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -28,6 +29,7 @@ import io.ktor.client.request.HttpRequestData
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -58,9 +60,12 @@ class JellyfinMediaProviderTest {
             authenticationManager,
             ItemsService(client, MediaBrowserServer.Jellyfin, clientIdentity),
             object : Clock {
-                override fun now() = Instant.parse("2026-10-04T09:00:00Z")
-            }
+                override fun now() = now
+            },
+            SourceStateStore(InMemoryKeyValueStore())
         )
+
+    private var now = Instant.parse("2026-10-04T09:00:00Z")
 
     @AfterTest
     fun tearDown() {
@@ -583,6 +588,51 @@ class JellyfinMediaProviderTest {
         sync().map { it.path } shouldContainExactly listOf("jellyfin://item/song-1", "jellyfin://item/song-2", "jellyfin://item/song-3")
         provider.findSongPaths().events().last().shouldBeInstanceOf<FlowEvent.Success<List<String>>>().result shouldContainExactly
             listOf("jellyfin://item/song-1", "jellyfin://item/song-2", "jellyfin://item/song-3")
+    }
+
+    @Test
+    fun `songs carry the library that listed them`() {
+        signedIn()
+        server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio"))
+
+        sync().map { it.serverLibraryId }.distinct() shouldContainExactly listOf("lib-music")
+    }
+
+    @Test
+    fun `a library that drops out of the listing is unavailable - by name - until it's listed again`() {
+        signedIn()
+        server.respond(VIEWS, "views_mixed.json")
+        server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio"))
+        sync()
+        provider.unavailableLibraries shouldBe emptyMap()
+
+        server.respond(VIEWS, "views.json")
+        sync()
+
+        provider.unavailableLibraries shouldBe mapOf("lib-untyped" to "Everything", "lib-mixed" to "Mixed", "lib-unknown" to "Something New")
+
+        server.respond(VIEWS, "views_mixed.json")
+        sync()
+
+        provider.unavailableLibraries shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a library missing from every listing for two weeks is no longer unavailable - it's removed`() {
+        signedIn()
+        server.respond(VIEWS, "views_mixed.json")
+        server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio"))
+        sync()
+        server.respond(VIEWS, "views.json")
+        sync()
+
+        now += 13.days
+        sync()
+        provider.unavailableLibraries.keys shouldContainExactly setOf("lib-untyped", "lib-mixed", "lib-unknown")
+
+        now += 1.days
+        sync()
+        provider.unavailableLibraries shouldBe emptyMap()
     }
 
     @Test

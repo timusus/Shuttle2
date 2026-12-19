@@ -579,5 +579,6 @@ internal fun SongData.toSong(pool: ValuePool = ValuePool()): Song = Song(
     movementTotal = movementTotal,
     showMovement = showMovement,
     performers = performers?.toPerformers(),
-    copyBlockingHash = copyBlockingHash
+    copyBlockingHash = copyBlockingHash,
+    serverLibraryId = pool.string(serverLibraryId)
 )

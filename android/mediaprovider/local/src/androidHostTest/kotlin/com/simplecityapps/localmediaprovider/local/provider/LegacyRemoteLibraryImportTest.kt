@@ -302,7 +302,8 @@ class LegacyRemoteLibraryImportTest {
             strings,
             JellyfinAuthenticationManager(client, store, identity, StreamProfile.Android),
             com.simplecityapps.mediaprovider.server.mediabrowser.ItemsService(client, MediaBrowserServer.Jellyfin, identity),
-            clock
+            clock,
+            SourceStateStore(InMemoryKeyValueStore())
         )
     }
 
@@ -313,7 +314,8 @@ class LegacyRemoteLibraryImportTest {
             strings,
             EmbyAuthenticationManager(client, store, identity, StreamProfile.Android),
             com.simplecityapps.mediaprovider.server.mediabrowser.ItemsService(client, MediaBrowserServer.Emby, identity),
-            clock
+            clock,
+            SourceStateStore(InMemoryKeyValueStore())
         )
     }
 
@@ -332,7 +334,8 @@ class LegacyRemoteLibraryImportTest {
             },
             PlexAuthenticationManager(UserService(client), store, identity),
             com.simplecityapps.provider.plex.http.ItemsService(client),
-            clock
+            clock,
+            SourceStateStore(InMemoryKeyValueStore())
         )
     }
 

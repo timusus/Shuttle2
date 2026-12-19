@@ -19,6 +19,9 @@ interface MediaImportStrings {
 
     /** A provider's import failed. */
     val importError: String
+
+    /** The server stopped listing the music libraries named in [names], so their songs are kept for now. */
+    fun libraryUnavailable(names: String): String
 }
 
 /** [progress] in the user's words: the provider's own [MessageProgress.detail] if it has one, else its phase and count. */

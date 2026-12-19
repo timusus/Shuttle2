@@ -81,6 +81,8 @@ class BundleMediaImportStrings @Inject constructor() : MediaImportStrings {
 
     override val importError: String get() = localized("media_import_error", "An error occurred importing songs")
 
+    override fun libraryUnavailable(names: String): String = localized("media_import_library_unavailable", "Library %1\$@ unavailable").withArguments(names)
+
     private fun Int.formatted(): String = NSNumberFormatter().apply { numberStyle = NSNumberFormatterDecimalStyle }.stringFromNumber(NSNumber(int = this)) ?: toString()
 }
 

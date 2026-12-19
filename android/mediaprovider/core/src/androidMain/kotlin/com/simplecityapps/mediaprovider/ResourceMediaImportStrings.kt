@@ -25,5 +25,7 @@ class ResourceMediaImportStrings @Inject constructor(
 
     override val importError: String get() = context.getString(R.string.media_import_error)
 
+    override fun libraryUnavailable(names: String): String = context.getString(R.string.media_import_library_unavailable, names)
+
     private fun Int.formatted(): String = NumberFormat.getIntegerInstance().format(this)
 }

@@ -58,7 +58,9 @@ class SongDiff(
         lastModified = newData.lastModified ?: oldData.lastModified,
         // The server's date for a remote song, which replaces an older import stamp; otherwise (local songs) the one
         // stamped when the song first reached the library, which a tag edit or rescan doesn't move
-        dateAdded = newData.dateAdded ?: oldData.dateAdded
+        dateAdded = newData.dateAdded ?: oldData.dateAdded,
+        // Songs fetched outside a library listing (recent plays) don't know their library
+        serverLibraryId = newData.serverLibraryId ?: oldData.serverLibraryId
     )
 
     /** Keeps stored stream properties unless the file was re-encoded, since a server may omit a field the old encode had. */

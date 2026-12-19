@@ -19,7 +19,8 @@ data class MediaContainer(
 @Serializable
 data class Directory(
     @SerialName("key") val key: String,
-    @SerialName("type") val type: String? = null
+    @SerialName("type") val type: String? = null,
+    @SerialName("title") val title: String? = null
 )
 
 /** A track. Only [key] is always there: a track the server hasn't analysed yet has no duration or media, and a loose one no album or artist. */

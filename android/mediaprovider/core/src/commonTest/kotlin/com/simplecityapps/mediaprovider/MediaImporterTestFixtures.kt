@@ -132,6 +132,8 @@ class ServerProvider(
 
     override var unreadableRoots: Set<String> = emptySet()
 
+    override var unavailableLibraries: Map<String, String> = emptyMap()
+
     /** How many songs it says it holds, or null for a count it can't read. */
     var count: Int? = null
 
@@ -266,6 +268,8 @@ object FakeMediaImportStrings : MediaImportStrings {
     override fun saving(count: Int) = "Saving $count"
 
     override val importError = "Import failed"
+
+    override fun libraryUnavailable(names: String) = "Library $names unavailable"
 }
 
 /** A repository whose queries all return [stored]; anything else fails the test. */

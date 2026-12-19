@@ -436,6 +436,25 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
     }
 
     @Test
+    fun `a full import keeps the songs of a library the server stopped listing and names it - until the library is taken as removed`() = runTest {
+        songRepository.stored = listOf(song(id = 1, path = "/live/1").copy(serverLibraryId = "lib-live"), song(id = 2, path = "/live/2").copy(serverLibraryId = "lib-live"), song(id = 3).copy(serverLibraryId = "lib-main"))
+        server.found = listOf(song(id = 3).copy(serverLibraryId = "lib-main"))
+        server.held = server.found.map { it.path }
+        server.unavailableLibraries = mapOf("lib-live" to "Live")
+
+        val serverImporter = serverImporter()
+        serverImporter.import()
+
+        songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
+        serverImporter.providerImportStates.value[server.type] shouldBe SongImportState.ImportComplete(server.type, "Library Live unavailable")
+
+        server.unavailableLibraries = emptyMap()
+        serverImporter.import()
+
+        songRepository.deleted[server.type]?.map { it.path } shouldBe listOf("/live/1", "/live/2")
+    }
+
+    @Test
     fun `a full import keeps the songs under a root the source couldn't read`() = runTest {
         songRepository.stored = listOf(song(id = 1, path = "jellyfin://library/a/1"), song(id = 2, path = "jellyfin://library/b/2"), song(id = 3))
         server.found = listOf(song(id = 3))

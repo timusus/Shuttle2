@@ -9,6 +9,7 @@ import com.simplecityapps.mediaprovider.PlaylistUpdateData
 import com.simplecityapps.mediaprovider.losslessBitDepth
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.Page
+import com.simplecityapps.mediaprovider.server.ServerLibraries
 import com.simplecityapps.mediaprovider.server.ServerSession
 import com.simplecityapps.mediaprovider.server.ServerStrings
 import com.simplecityapps.mediaprovider.server.atStoredPrecision
@@ -28,6 +29,7 @@ import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.albumArtworkSong
 import com.simplecityapps.shuttle.model.musicBrainzIds
 import com.simplecityapps.shuttle.model.toTagYearDate
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -42,13 +44,19 @@ open class MediaBrowserMediaProvider(
     private val strings: ServerStrings,
     private val authenticationManager: MediaBrowserAuthenticationManager,
     private val itemsService: ItemsService,
-    private val clock: Clock
+    private val clock: Clock,
+    sourceState: SourceStateStore
 ) : IncrementalMediaProvider {
     private val server = authenticationManager.server
 
     private val logger = Logger.tagged("${server.name}MediaProvider")
 
     override val type = server.type
+
+    private val libraries = ServerLibraries(type, sourceState, clock)
+
+    override val unavailableLibraries: Map<String, String>
+        get() = libraries.unavailable
 
     override fun findSongs(existingSongs: List<Song>): Flow<FlowEvent<List<Song>, MessageProgress>> = findSongs(existingSongs, since = null)
 
@@ -75,6 +83,7 @@ open class MediaBrowserMediaProvider(
                             event.result.withPlayedSongs(played).withFavouriteChanges(existingSongs, favouritePaths(address, session)?.associateWith { syncedAt }).withSiblingArtwork(existingSongs)
                         )
                     } else if (event is FlowEvent.Success) {
+                        logger.info { "Full listing: ${event.result.groupingBy { song -> song.serverLibraryId }.eachCount()} songs by library" }
                         // A full listing returns every song, so none stored is left to resolve (or is gone from the server)
                         event.withResult(event.result.withSiblingArtwork())
                     } else {
@@ -121,23 +130,26 @@ open class MediaBrowserMediaProvider(
         session: ServerSession<AuthenticatedCredentials>,
         read: suspend FlowCollector<FlowEvent<T, MessageProgress>>.(List<String>, Boolean) -> Unit
     ) {
-        val libraries =
+        val listing =
             session.request { credentials ->
                 authenticationManager.checkSession(credentials, itemsService.libraries(address, credentials.accessToken, credentials.userId))
-            }.map { result -> result.items.filter { library -> isMusicLibrary(library.collectionType) }.map(Item::id) to countsAcrossLibraries(result.items.map(Item::collectionType)) }
-        when (libraries) {
-            is NetworkResult.Success<Pair<List<String>, Boolean>> -> {
-                if (libraries.body.first.isEmpty()) {
+            }.map { result -> result.items.filter { library -> isMusicLibrary(library.collectionType) } to countsAcrossLibraries(result.items.map(Item::collectionType)) }
+        when (listing) {
+            is NetworkResult.Success<Pair<List<Item>, Boolean>> -> {
+                val music = listing.body.first
+                if (music.isEmpty()) {
                     logger.error { "Found no library that may hold music" }
                     emit(FlowEvent.Failure(strings.musicLibraryMissing))
                 } else {
-                    read(libraries.body.first, libraries.body.second)
+                    libraries.listed(music.associate { library -> library.id to (library.name ?: library.id) })
+                    logger.info { "Music libraries: ${music.map(Item::id)}, unavailable: ${libraries.unavailable.keys}" }
+                    read(music.map(Item::id), listing.body.second)
                 }
             }
 
             is NetworkResult.Failure -> {
-                logger.error(libraries.error) { libraries.error.userDescription() }
-                emit(FlowEvent.Failure(libraries.error.userDescription()))
+                logger.error(listing.error) { listing.error.userDescription() }
+                emit(FlowEvent.Failure(listing.error.userDescription()))
             }
         }
     }
@@ -271,7 +283,7 @@ open class MediaBrowserMediaProvider(
         libraryId: String,
         since: Instant?,
         syncedAt: Instant
-    ): Flow<FlowEvent<List<Song>, MessageProgress>> = pagedFlow(key = Item::id, convert = { item -> item.toSong(server, syncedAt) }) { offset, limit ->
+    ): Flow<FlowEvent<List<Song>, MessageProgress>> = pagedFlow(key = Item::id, convert = { item -> item.toSong(server, syncedAt).copy(serverLibraryId = libraryId) }) { offset, limit ->
         session.request { credentials ->
             authenticationManager.checkSession(
                 credentials,

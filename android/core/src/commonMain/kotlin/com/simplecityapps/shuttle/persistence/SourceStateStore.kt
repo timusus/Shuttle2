@@ -100,6 +100,26 @@ class SourceStateStore @Inject constructor(
         since: Instant?
     ) = store.putInstant("held_deletes_since_$source", since)
 
+    /** The music libraries [source]'s server has listed, each with when a listing first lacked it, for `ServerLibraries`. */
+    fun serverLibraries(source: String): List<KnownServerLibrary> = store.getString("server_libraries_$source", null)
+        ?.lineSequence()
+        ?.mapNotNull { line ->
+            line.split('\t', limit = 3).takeIf { it.size == 3 }?.let { (id, missingSince, name) ->
+                KnownServerLibrary(id, name, missingSince.toLongOrNull()?.let(Instant::fromEpochMilliseconds))
+            }
+        }
+        ?.toList()
+        .orEmpty()
+
+    fun setServerLibraries(
+        source: String,
+        libraries: List<KnownServerLibrary>
+    ) = store.putString(
+        "server_libraries_$source",
+        // The name last: it's the server's text, and only the last field can hold a tab
+        libraries.joinToString("\n") { library -> "${library.id}\t${library.missingSince?.toEpochMilliseconds() ?: ""}\t${library.name.replace('\n', ' ')}" }.ifEmpty { null }
+    )
+
     /**
      * Songs of [source] that failed to play for want of their file, format or server copy (not a connection), so another
      * copy ranks above them until one plays again or the next successful import of [source] clears them all.
@@ -228,6 +248,7 @@ class SourceStateStore @Inject constructor(
             remove("source_updated_$source")
             remove("listing_shortfall_$source")
             remove("skipped_files_$source")
+            remove("server_libraries_$source")
             remove(missingSongsKey(source))
         }
     }
@@ -275,6 +296,13 @@ class SourceStateStore @Inject constructor(
         const val TAG_READ_STRIKES = "tag_read_strikes"
     }
 }
+
+/** A server music library a listing held, and when a listing first lacked it since; null while it's listed. */
+data class KnownServerLibrary(
+    val id: String,
+    val name: String,
+    val missingSince: Instant? = null
+)
 
 /** How a source's import ended at [checkedAt]: [error] is its message when the source couldn't be imported from, null when it went through. */
 data class SourceReachability(

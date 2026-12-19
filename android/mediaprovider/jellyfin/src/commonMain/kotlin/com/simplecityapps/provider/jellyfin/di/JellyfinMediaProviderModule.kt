@@ -23,6 +23,7 @@ import com.simplecityapps.provider.jellyfin.JellyfinAuthenticationManager
 import com.simplecityapps.provider.jellyfin.JellyfinMediaProvider
 import com.simplecityapps.provider.jellyfin.JellyfinRemoteArtworkProvider
 import com.simplecityapps.shuttle.model.MediaProviderType
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -69,8 +70,9 @@ class JellyfinMediaProviderModule {
         strings: ServerStrings,
         authenticationManager: JellyfinAuthenticationManager,
         @Named("JellyfinItemsService") itemsService: ItemsService,
-        clock: Clock
-    ): JellyfinMediaProvider = JellyfinMediaProvider(strings, authenticationManager, itemsService, clock)
+        clock: Clock,
+        sourceState: SourceStateStore
+    ): JellyfinMediaProvider = JellyfinMediaProvider(strings, authenticationManager, itemsService, clock, sourceState)
 
     @Provides
     @IntoSet

@@ -74,6 +74,8 @@ data class Song(
     val serverAlbumId: String? = null,
     val serverArtistIds: List<String>? = null,
     val serverAlbumArtistIds: List<String>? = null,
+    // The server music library the song was listed in, so a library that drops out of the listing holds its songs back.
+    val serverLibraryId: String? = null,
     // The album this song belongs to in its library, as [AlbumIdentityRule] decided it over the library's songs; null for
     // a song read on its own (one being imported, or opened from another app), which is then its album's only song.
     val albumIdentity: AlbumIdentity? = null,

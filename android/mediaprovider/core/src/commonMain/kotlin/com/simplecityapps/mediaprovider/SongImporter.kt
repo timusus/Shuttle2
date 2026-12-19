@@ -153,7 +153,11 @@ internal class SongImporter(
                 )
             )
             // After the songs it did read are stored, so the sync reads as failed with them in the library
-            listing.failure?.let { message -> emit(FlowEvent.Failure(message)) }
+            val unavailable = mediaProvider.unavailableLibraries.values
+            when {
+                listing.failure != null -> emit(FlowEvent.Failure(listing.failure))
+                unavailable.isNotEmpty() -> emit(FlowEvent.Failure(strings.libraryUnavailable(unavailable.joinToString(", "))))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -257,7 +261,10 @@ internal class SongImporter(
         fullPass: Boolean,
         partFailed: Boolean = false
     ): DeleteGuard.Decision {
-        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass, partFailed, mediaProvider.legacyPaths)
+        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass, partFailed, mediaProvider.legacyPaths, mediaProvider.unavailableLibraries.keys)
+        if (decision.heldUnavailable > 0) {
+            logger.warn { "Keeping ${decision.heldUnavailable} ${mediaProvider.type} songs of libraries it no longer lists: ${mediaProvider.unavailableLibraries}" }
+        }
         if (missing > 0 && decision.listingComplete) {
             logger.info { "${mediaProvider.type} listed $missing fewer songs than it holds, as its last full import did; taking the listing as complete" }
         }

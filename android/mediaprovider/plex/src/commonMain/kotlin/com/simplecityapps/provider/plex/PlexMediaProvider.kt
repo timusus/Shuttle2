@@ -8,6 +8,7 @@ import com.simplecityapps.mediaprovider.PlaylistListing
 import com.simplecityapps.mediaprovider.PlaylistUpdateData
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.Page
+import com.simplecityapps.mediaprovider.server.ServerLibraries
 import com.simplecityapps.mediaprovider.server.ServerSession
 import com.simplecityapps.mediaprovider.server.ServerStrings
 import com.simplecityapps.mediaprovider.server.atStoredPrecision
@@ -27,6 +28,7 @@ import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.isLosslessCodec
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -41,12 +43,18 @@ class PlexMediaProvider(
     private val plexStrings: PlexStrings,
     private val authenticationManager: PlexAuthenticationManager,
     private val itemsService: ItemsService,
-    private val clock: Clock
+    private val clock: Clock,
+    sourceState: SourceStateStore
 ) : IncrementalMediaProvider {
     override val type: MediaProviderType
         get() = MediaProviderType.Plex
 
     private val logger = Logger.tagged("PlexMediaProvider")
+
+    private val libraries = ServerLibraries(MediaProviderType.Plex, sourceState, clock)
+
+    override val unavailableLibraries: Map<String, String>
+        get() = libraries.unavailable
 
     override fun findSongs(existingSongs: List<Song>): Flow<FlowEvent<List<Song>, MessageProgress>> = findSongs(existingSongs, since = null)
 
@@ -72,7 +80,10 @@ class PlexMediaProvider(
                     emit(FlowEvent.Failure(plexStrings.musicLibraryMissing))
                 } else {
                     emitAll(
-                        concatenated(sections.body.map { section -> queryItems(address, session, section, since, favouritesOnly = false, viewedSince = null) { metadata -> metadata.toSong(type, syncedAt) } }).map { event ->
+                        concatenated(sections.body.map { section -> queryItems(address, session, section, since, favouritesOnly = false, viewedSince = null) { metadata -> metadata.toSong(type, syncedAt).copy(serverLibraryId = section) } }).map { event ->
+                            if (event is FlowEvent.Success && since == null) {
+                                logger.info { "Full listing: ${event.result.groupingBy { song -> song.serverLibraryId }.eachCount()} songs by section" }
+                            }
                             if (event is FlowEvent.Success && since != null) {
                                 event.withResult(event.result.withPlayedSongs(playedSince(address, session, sections.body, since, syncedAt)).withFavouriteChanges(existingSongs, favourites(address, session, sections.body, syncedAt)))
                             } else {
@@ -122,7 +133,15 @@ class PlexMediaProvider(
         address: String,
         session: ServerSession<AuthenticatedCredentials>
     ): NetworkResult<List<String>> = session.request { credentials -> authenticationManager.checkSession(credentials, itemsService.sections(url = address, token = credentials.accessToken)) }
-        .map { result -> result.mediaContainer.directories.orEmpty().filter { it.type == "artist" }.map { it.key } }
+        .map { result ->
+            val music = result.mediaContainer.directories.orEmpty().filter { it.type == "artist" }
+            // A listing with no music section fails the sync, so it says nothing about which sections went
+            if (music.isNotEmpty()) {
+                libraries.listed(music.associate { section -> section.key to (section.title ?: section.key) })
+                logger.info { "Music sections: ${music.map { it.key }}, unavailable: ${libraries.unavailable.keys}" }
+            }
+            music.map { it.key }
+        }
 
     private suspend fun <T> FlowCollector<FlowEvent<T, MessageProgress>>.emitSectionsFailure(failure: NetworkResult.Failure) {
         logger.error(failure.error) { failure.error.userDescription() }

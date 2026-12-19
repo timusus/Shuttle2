@@ -10,6 +10,7 @@ import kotlin.time.Duration.Companion.days
  * Which of an import's deletes [MediaImporter] applies. Deleting a song takes its play history and playlist places
  * with it, and a source that fails part way can look like one that holds fewer songs, so some deletes are held back:
  * - those under a root the provider couldn't read this time ([MediaProvider.unreadableRoots]), for as long as it can't;
+ * - those in a server library the listing lacks ([MediaProvider.unavailableLibraries]), for as long as it's unavailable;
  * - every legacy song ([MediaProvider.legacyPaths], which the provider decides), whatever the count and even in a
  *   [userRemoval], until a file matches it or the user removes or excludes its folder. They count toward no mass removal;
  * - a mass removal, of more than [MAX_DELETED_FRACTION] of the source's songs (and more than [MIN_GUARDED_DELETES]) or
@@ -47,7 +48,8 @@ class DeleteGuard(
         missing: Int = 0,
         fullPass: Boolean = true,
         partFailed: Boolean = false,
-        legacyPaths: Set<String> = emptySet()
+        legacyPaths: Set<String> = emptySet(),
+        unavailableLibraries: Set<String> = emptySet()
     ): Decision {
         // A part that failed leaves out songs of unknown number, so the shortfall is no baseline and is neither used nor kept
         val listingComplete = !partFailed && (missing == 0 || missing == sourceState.listingShortfall(type.name))
@@ -56,7 +58,7 @@ class DeleteGuard(
         // A server that drops a library for an hour lists the same songs gone twice; only a day apart does it look deliberate
         val confirmable = heldSince != null && now - heldSince >= MIN_CONFIRMATION_DELAY
         val heldLastPass = if (confirmable) sourceState.heldDeletes(type.name) else emptySet()
-        val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass, userRemoval, listingComplete, legacyPaths)
+        val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass, userRemoval, listingComplete, legacyPaths, unavailableLibraries)
         if (fullPass && !partFailed) sourceState.setListingShortfall(type.name, missing)
         if (listingComplete) {
             val held = decision.heldMassRemoval.map { song -> song.id }.toSet()
@@ -73,6 +75,7 @@ class DeleteGuard(
      * @property heldMassRemoval the deletes held back as a mass removal, which the next pass applies if they're still gone
      * @property heldIncomplete how many deletes were held back for the listing being incomplete
      * @property heldLegacy how many deletes were held back for being a legacy document-path song no file matched
+     * @property heldUnavailable how many deletes were held back for being in a server library that's unavailable
      * @property listingComplete whether the listing held everything the source said it holds, or came as short of it as the
      *   last full pass did
      */
@@ -82,7 +85,8 @@ class DeleteGuard(
         val heldMassRemoval: List<Song>,
         val heldIncomplete: Int = 0,
         val listingComplete: Boolean = true,
-        val heldLegacy: Int = 0
+        val heldLegacy: Int = 0,
+        val heldUnavailable: Int = 0
     ) {
         /**
          * Whether the source's next sync should be a full pass: one is waiting to confirm a mass removal, or this listing
@@ -103,7 +107,8 @@ class DeleteGuard(
 
         /**
          * Of [deletes], those a full pass that found [foundCount] songs, of a source holding [existingCount], applies:
-         * none under [unreadableRoots] (path prefixes, each ending in a separator), and, of a mass removal, only those
+         * none under [unreadableRoots] (path prefixes, each ending in a separator) or in [unavailableLibraries] (server
+         * library ids), and, of a mass removal, only those
          * [heldLastPass] held back too, unless it's a [userRemoval]: the user took those songs out of what's read, so they go
          * at once. A listing that isn't [listingComplete] applies none. None at [legacyPaths] is applied, and those are
          * left out of a mass removal's count and of the songs it's a fraction of.
@@ -116,20 +121,22 @@ class DeleteGuard(
             heldLastPass: Set<Long>,
             userRemoval: Boolean = false,
             listingComplete: Boolean = true,
-            legacyPaths: Set<String> = emptySet()
+            legacyPaths: Set<String> = emptySet(),
+            unavailableLibraries: Set<String> = emptySet()
         ): Decision {
             val (legacy, others) = deletes.partition { song -> song.path in legacyPaths }
-            val (unreadable, readable) = others.partition { song -> unreadableRoots.any { root -> song.path.startsWith(root) } }
+            val (unavailable, listed) = others.partition { song -> song.serverLibraryId in unavailableLibraries }
+            val (unreadable, readable) = listed.partition { song -> unreadableRoots.any { root -> song.path.startsWith(root) } }
             if (!listingComplete) {
-                return Decision(apply = emptyList(), heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldIncomplete = readable.size, listingComplete = false, heldLegacy = legacy.size)
+                return Decision(apply = emptyList(), heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldIncomplete = readable.size, listingComplete = false, heldLegacy = legacy.size, heldUnavailable = unavailable.size)
             }
             val massRemoval =
                 !userRemoval &&
                     readable.isNotEmpty() &&
                     (foundCount == 0 || (readable.size > MIN_GUARDED_DELETES && readable.size > (existingCount - legacy.size) * MAX_DELETED_FRACTION))
-            if (!massRemoval) return Decision(apply = readable, heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldLegacy = legacy.size)
+            if (!massRemoval) return Decision(apply = readable, heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldLegacy = legacy.size, heldUnavailable = unavailable.size)
             val (confirmed, unconfirmed) = readable.partition { song -> song.id in heldLastPass }
-            return Decision(apply = confirmed, heldUnreadable = unreadable.size, heldMassRemoval = unconfirmed, heldLegacy = legacy.size)
+            return Decision(apply = confirmed, heldUnreadable = unreadable.size, heldMassRemoval = unconfirmed, heldLegacy = legacy.size, heldUnavailable = unavailable.size)
         }
     }
 }

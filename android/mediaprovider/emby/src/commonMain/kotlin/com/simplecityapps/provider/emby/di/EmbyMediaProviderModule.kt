@@ -23,6 +23,7 @@ import com.simplecityapps.provider.emby.EmbyAuthenticationManager
 import com.simplecityapps.provider.emby.EmbyMediaProvider
 import com.simplecityapps.provider.emby.EmbyRemoteArtworkProvider
 import com.simplecityapps.shuttle.model.MediaProviderType
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -69,8 +70,9 @@ class EmbyMediaProviderModule {
         strings: ServerStrings,
         authenticationManager: EmbyAuthenticationManager,
         @Named("EmbyItemsService") itemsService: ItemsService,
-        clock: Clock
-    ): EmbyMediaProvider = EmbyMediaProvider(strings, authenticationManager, itemsService, clock)
+        clock: Clock,
+        sourceState: SourceStateStore
+    ): EmbyMediaProvider = EmbyMediaProvider(strings, authenticationManager, itemsService, clock, sourceState)
 
     @Provides
     @IntoSet

@@ -15,6 +15,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
+import com.simplecityapps.shuttle.persistence.SourceStateStore
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -52,7 +53,8 @@ class PlexMediaProviderTest {
         ItemsService(client),
         object : Clock {
             override fun now() = syncTime
-        }
+        },
+        SourceStateStore(InMemoryKeyValueStore())
     )
 
     @AfterTest

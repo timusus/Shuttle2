@@ -269,6 +269,7 @@ class MediaImportWorkerTest {
         ) = "Fetching $count of $total"
         override fun saving(count: Int) = "Saving $count"
         override val importError = "Import failed"
+        override fun libraryUnavailable(names: String) = "Library $names unavailable"
     }
 
     private object EmptySongRepository : SongRepository {
