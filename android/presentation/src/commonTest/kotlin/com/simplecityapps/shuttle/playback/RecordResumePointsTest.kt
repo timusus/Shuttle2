@@ -300,6 +300,60 @@ class RecordResumePointsTest {
         playHistory.resumePoints[album]?.finished shouldBe true
     }
 
+    @Test
+    fun `pausing in an added song after a context song played through leaves the point at the next context song's start`() {
+        recordResumePoints.start()
+        setCurrent(1)
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[1].id * 100 + 1, songs[1]))
+
+        setCurrent(2, queue = withAdded, added = setOf(2))
+        playTo(5_000, step = 1_000)
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(foreign, 5_000))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 2, positionMs = 0).copy(trackCount = 4)
+    }
+
+    @Test
+    fun `pausing in an added song straight after the context song played through leaves the point at the next context song's start`() {
+        recordResumePoints.start()
+        setCurrent(1)
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[1].id * 100 + 1, songs[1]))
+
+        setCurrent(2, queue = withAdded, added = setOf(2))
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 2, positionMs = 0).copy(trackCount = 4)
+    }
+
+    @Test
+    fun `with shuffle on the track is the song's place in the shuffled order`() {
+        recordResumePoints.start()
+        setCurrent(1, shuffleMode = ShuffleMode.On, queue = shuffled)
+        playTo(1_000, step = 1_000)
+
+        playHistory.resumePoints[album] shouldBe point(track = 1, positionMs = 1_000, queue = shuffled).copy(shuffled = true)
+    }
+
+    @Test
+    fun `with shuffle on only the last song in the shuffled order finishes the context`() {
+        recordResumePoints.start()
+        setCurrent(1, shuffleMode = ShuffleMode.On, queue = shuffled)
+        playTo(10_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(shuffled[1].id * 100 + 1, shuffled[1]))
+        playHistory.resumePoints[album]?.finished shouldBe false
+
+        setCurrent(3, shuffleMode = ShuffleMode.On, queue = shuffled)
+        playTo(10_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(shuffled[3].id * 100 + 3, shuffled[3]))
+        playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    private val shuffled = listOf(songs[2], songs[0], songs[3], songs[1])
+
     private val foreign = createSong(id = 99, duration = 200_000, path = "/music/99.flac")
     private val withAdded = songs.take(2) + foreign + songs.drop(2)
     private val withAddedAtEnd = songs + foreign

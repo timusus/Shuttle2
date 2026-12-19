@@ -49,19 +49,24 @@ class QueueMarksTest {
         queue.setQueueIfContentVersion(queue.queueStateFlow.value.contentVersion, newQueue, ShuffleMode.Off)
     }
 
+    private fun addToQueue(
+        songs: List<com.simplecityapps.shuttle.model.Song>,
+        addedOutsideContext: Boolean = true
+    ) = runBlocking { queue.addToQueue(songs, addedOutsideContext) }
+
     @Test
     fun `songs added to a queue are marked, and songs added to an empty queue are not`() {
-        runBlocking { queue.addToQueue(songs.take(2)) }
+        addToQueue(songs.take(2))
         marks() shouldBe listOf(false, false)
 
-        runBlocking { queue.addToQueue(songs.drop(2)) }
+        addToQueue(songs.drop(2))
         marks() shouldBe listOf(false, false, true, true)
     }
 
     @Test
     fun `songs put back as part of the context are not marked`() {
-        runBlocking { queue.addToQueue(songs.take(2)) }
-        runBlocking { queue.addToQueue(songs.drop(2), addedOutsideContext = false) }
+        addToQueue(songs.take(2))
+        addToQueue(songs.drop(2), addedOutsideContext = false)
 
         marks() shouldBe listOf(false, false, false, false)
     }
@@ -69,7 +74,7 @@ class QueueMarksTest {
     @Test
     fun `setting a queue of the songs it holds makes them all its context`() {
         setQueue(songs.take(2))
-        runBlocking { queue.addToQueue(songs.drop(2)) }
+        addToQueue(songs.drop(2))
         marks() shouldBe listOf(false, false, true, true)
 
         setQueue(songs)

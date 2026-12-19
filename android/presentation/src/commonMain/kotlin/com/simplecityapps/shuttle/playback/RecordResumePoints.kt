@@ -92,17 +92,7 @@ class RecordResumePoints(
                     val outgoing = current
                     outgoing?.let { save(it) }
                     current = item?.let { Current(it.uid, it.song, it.addedOutsideContext) }
-                    // The next song takes the point at once: a pause before its first tick would leave the point at the outgoing song's end.
-                    if (outgoing?.playedThrough == true && queueOperations.playContext == outgoing.context) {
-                        current?.takeUnless { it.addedOutsideContext }?.let {
-                            it.context = outgoing.context
-                            it.positionMs = 0
-                            it.track = state.contextPosition()
-                            it.trackCount = state.items.count { item -> !item.addedOutsideContext }
-                            it.shuffled = state.shuffleMode == ShuffleMode.On
-                            save(it, promptly = true)
-                        }
-                    }
+                    handOff(outgoing, state)
                 }
                 current?.apply {
                     track = state.contextPosition()
@@ -153,12 +143,42 @@ class RecordResumePoints(
     }
 
     /** The current item's index among the context's songs, skipping added ones. */
-    private fun QueueState.contextPosition(): Int? = currentPosition?.let { position -> items.take(position).count { !it.addedOutsideContext } }
+    private fun QueueState.contextPosition(): Int? = currentPosition?.let { contextPositionAt(it) }
+
+    private fun QueueState.contextPositionAt(position: Int): Int = items.take(position).count { !it.addedOutsideContext }
+
+    /**
+     * After [outgoing] played through, the next context song takes the point at once: a pause before its first tick would
+     * leave the point at the outgoing song's end. An added song in between carries the hand-off on, and the point goes
+     * to the context song after it right away, as it's the one a pause there should resume.
+     */
+    private fun handOff(
+        outgoing: Current?,
+        state: QueueState
+    ) {
+        if (outgoing?.playedThrough != true || queueOperations.playContext != outgoing.context) return
+        val now = current ?: return
+        val position = state.currentPosition ?: return
+        val target = if (now.addedOutsideContext) {
+            now.context = outgoing.context
+            now.playedThrough = true
+            val next = (position + 1 until state.items.size).firstOrNull { !state.items[it].addedOutsideContext } ?: return
+            Current(state.items[next].uid, state.items[next].song, addedOutsideContext = false).also { it.track = state.contextPositionAt(next) }
+        } else {
+            now.also { it.track = state.contextPositionAt(position) }
+        }
+        target.context = outgoing.context
+        target.positionMs = 0
+        target.trackCount = state.items.count { item -> !item.addedOutsideContext }
+        target.shuffled = state.shuffleMode == ShuffleMode.On
+        save(target, promptly = true)
+    }
 
     private fun save(
         point: Current,
         promptly: Boolean = false
     ) {
+        if (point.addedOutsideContext) return
         val context = point.context?.takeIf { it != PlayContext.None } ?: return
         val track = point.track ?: return
         val resumePoint = ResumePoint(
