@@ -261,19 +261,19 @@ class SessionCallback(
         if (!isTrustedCaller(browser)) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return scope.listenableFuture(mainImmediateDispatcher) {
             if (!carAccess.mayUseLibrary(browser)) return@listenableFuture LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED)
-            val results = searchResults(query)
+            val results = search(query)
             session.notifySearchResultChanged(browser, query, results.size, params)
             LibraryResult.ofVoid(params)
         }
     }
 
-    /** The last query's results: the car asks for them right after [onSearch], and again for each page. Only touched on the main thread. */
+    /** The last search's results: the car asks for them right after [onSearch], and again for each page. Only touched on the main thread. */
     private var lastSearch: Pair<String, List<MediaItem>>? = null
 
-    private suspend fun searchResults(query: String): List<MediaItem> {
-        lastSearch?.takeIf { (cached, _) -> cached == query }?.let { (_, results) -> return results }
-        return mediaIdHelper.search(query).also { results -> lastSearch = query to results }
-    }
+    /** Each [onSearch] searches afresh, so a library change shows on the next search. */
+    private suspend fun search(query: String): List<MediaItem> = mediaIdHelper.search(query).also { results -> lastSearch = query to results }
+
+    private suspend fun searchResults(query: String): List<MediaItem> = lastSearch?.takeIf { (cached, _) -> cached == query }?.second ?: search(query)
 
     override fun onGetSearchResult(
         session: MediaLibrarySession,

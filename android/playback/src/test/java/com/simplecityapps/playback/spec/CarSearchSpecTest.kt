@@ -59,5 +59,16 @@ class CarSearchSpecTest {
         harness.songRepository.searchEntryLoads.get() shouldBe 2
     }
 
+    @Test
+    fun `searching again for the same words searches the library again`() {
+        val harness = harness(testSong(1, name = "Moon"))
+        val browser = harness.connect()
+
+        harness.await(browser.search("moon", null))
+        harness.await(browser.search("moon", null))
+
+        harness.songRepository.searchEntryLoads.get() shouldBe 2
+    }
+
     private fun harness(vararg songs: Song) = SessionHarness(songs = songs.toList(), car = true).also { harnesses += it }
 }
