@@ -8,7 +8,7 @@ import kotlin.test.assertSame
 
 class ValuePoolTest {
     // Builds a new String instance, as a cursor does for each row.
-    private fun fresh(value: String) = String(value.toCharArray())
+    private fun fresh(value: String) = value.toCharArray().concatToString()
 
     private fun row(name: String, year: Int?) = createSongData(album = "Album").copy(
         name = name,
