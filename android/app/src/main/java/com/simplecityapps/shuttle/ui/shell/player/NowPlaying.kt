@@ -438,7 +438,7 @@ internal fun Transport(
 }
 
 /** The slider's empty 48dp touch inset above its track is pulled this far under the title, so the title reads as sitting on the seek bar. */
-private val SeekTitleOverlap = S2Spacing.small
+private val SeekTitleOverlap = S2Spacing.smallMedium
 
 private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)

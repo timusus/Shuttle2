@@ -181,7 +181,7 @@ fun S2SeekBar(
  * The slider and the tappable end label each pad their content out to a 48dp touch target, which leaves the
  * times about 32dp under the track. Pulling the row up by this much leaves one [S2Spacing.small] step.
  */
-private val SeekTimesPullUp = S2Spacing.medium + S2Spacing.small
+private val SeekTimesPullUp = S2Spacing.medium + S2Spacing.smallMedium
 
 private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
@@ -193,12 +193,12 @@ private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints
 private const val UnknownDurationLabel = "--:--"
 
 /** The track's thickness at rest, and while dragged. */
-private val SeekTrackHeight = 16.dp
+private val SeekTrackHeight = 8.dp
 private val SeekTrackDraggingHeight = 24.dp
 
 /** The thumb is a bar this wide, standing this much taller than the track. */
 private val SeekThumbWidth = 4.dp
-private val SeekThumbOverhang = 20.dp
+private val SeekThumbOverhang = 16.dp
 
 /** The loaded stretch is the primary colour at this opacity, starting this far past the thumb's gap. */
 private const val SeekBufferedAlpha = 0.24f
