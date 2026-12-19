@@ -287,6 +287,11 @@ on the old session library does a second later), then the service is held starte
 not the saved queue. (#1179) — JVM (`spec/MediaSessionSpecTest`); the real unbind on a large library is device-only:
 *Media session through Media3*.
 
+**RS-71: a request that plays nothing, made while music plays, leaves it playing.** Given music playing with no app
+connected, when a controller asks to play a search that finds nothing or an item that doesn't resolve, then
+disconnects, then the music plays on and the service isn't stopped: the hold only keeps a service started that nothing
+else has. (#1179) — JVM (`spec/MediaSessionSpecTest`).
+
 **RS-47: an app that isn't trusted can play but can't browse or change the queue.** Given a controller that isn't the
 system, S2 or a caller the app knows (Android Auto and its desktop head unit, Android Automotive, Wear OS or Google
 Assistant, by package name), when it connects, then its browse root is empty and it can't add,

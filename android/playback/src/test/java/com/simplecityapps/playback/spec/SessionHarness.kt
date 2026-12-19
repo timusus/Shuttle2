@@ -1,8 +1,10 @@
 package com.simplecityapps.playback.spec
 
+import android.os.Looper
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.google.common.util.concurrent.ListenableFuture
+import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.RequestHold
 import com.simplecityapps.playback.androidauto.MediaIdHelper
 import com.simplecityapps.playback.chromecast.FakeSongRepository
@@ -25,6 +27,7 @@ import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.ui.actions.ObserveFavouriteSongIds
 import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
+import java.time.Duration
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The media session over the real playback stack of a [PlaybackHarness], as the playback service builds it, with a
@@ -67,8 +71,16 @@ class SessionHarness(
     /** The playback service's own scope, which the session's callback and player run in; it ends as the service does. */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Whether the playback service is started, so that controllers unbinding ([disconnect]) don't destroy it. */
+    /**
+     * Whether the playback service is started: by a request's hold, or by Media3 as playback starts (it starts the
+     * service in the foreground then, and leaves it started when playback pauses). Started, controllers unbinding
+     * ([disconnect]) don't destroy it.
+     */
     var serviceStarted = false
+        private set
+
+    /** Whether the service was destroyed, as PlaybackService.onDestroy goes: playback paused and the session's work ended. */
+    var serviceDestroyed = false
         private set
 
     private var latestStartId = 0
@@ -76,14 +88,28 @@ class SessionHarness(
     private val requestHold: RequestHold =
         RequestHold(
             serviceScope,
-            startSelf = {
-                serviceStarted = true
-                val startId = ++latestStartId
-                // As the system calls onStartCommand: on the main thread, after the start returns.
-                serviceScope.launch(Dispatchers.Main) { requestHold.onStarted(startId) }
-            },
-            stopSelf = { startId -> if (startId == latestStartId) serviceStarted = false }
+            startSelf = { start(hold = true) },
+            stopSelf = { startId ->
+                if (startId == latestStartId) {
+                    serviceStarted = false
+                    destroyIfUnused()
+                }
+            }
         )
+
+    private fun start(hold: Boolean) {
+        serviceStarted = true
+        val startId = ++latestStartId
+        // As the system calls onStartCommand: on the main thread, after the start returns.
+        serviceScope.launch(Dispatchers.Main) { requestHold.onStart(startId, byHold = hold) }
+    }
+
+    private fun destroyIfUnused() {
+        if (serviceDestroyed || browsers.isNotEmpty() || serviceStarted) return
+        serviceDestroyed = true
+        playback.playbackOperations.pause()
+        serviceScope.cancel()
+    }
 
     private val browsers = mutableListOf<MediaBrowser>()
 
@@ -133,6 +159,9 @@ class SessionHarness(
         session = MediaLibrarySession.Builder(context, player, callback).setId("session-${sessions++}").build()
         callback.launchMediaButtonUpdates(session)
         callback.launchRootRefreshes(session)
+        serviceScope.launch {
+            playback.playbackOperations.playbackStateFlow.collect { state -> if (state == PlaybackState.Playing) start(hold = false) }
+        }
     }
 
     /** A browser connected to the session, as Android Auto's or a Bluetooth head unit's is, telling [listener] what the session sends it. */
@@ -140,23 +169,29 @@ class SessionHarness(
 
     /**
      * Disconnects [browser], as an app does once it has asked for something. Bound by no one then, the service is
-     * destroyed unless it's started, as PlaybackService.onDestroy goes: playback pauses and what the session was doing
-     * ends.
+     * destroyed ([serviceDestroyed]) unless it's started.
      */
     fun disconnect(browser: MediaBrowser) {
         browser.release()
         browsers -= browser
         playback.idle()
-        if (browsers.isEmpty() && !serviceStarted) {
-            playback.run { playback.playbackOperations.pause() }
-            serviceScope.cancel()
-        }
+        destroyIfUnused()
+        playback.idle()
     }
 
     /** Turns the main looper, where the session and the playback stack live, until [future] is done. */
     fun <T> await(future: ListenableFuture<T>): T {
         playback.runUntil { future.isDone }
         return future.get()
+    }
+
+    /**
+     * Lets [ms] of the main thread's time pass, running the session's and service's delayed work (a hold's settle or
+     * timeout) as it falls due. The player's clock doesn't move.
+     */
+    fun passMainTime(ms: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        playback.idle()
     }
 
     fun release() {

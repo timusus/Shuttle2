@@ -15,6 +15,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.simplecityapps.playback.PlaybackState
+import com.simplecityapps.playback.RequestHold
 import com.simplecityapps.playback.androidauto.MediaIdHelper
 import com.simplecityapps.playback.mediasession.CarAccess
 import com.simplecityapps.playback.mediasession.SessionCallback
@@ -346,9 +347,41 @@ class MediaSessionSpecTest {
         harness.playback.runUntil { harness.playback.playbackOperations.playbackStateFlow.value == PlaybackState.Playing }
         queue.getQueue().map { it.song } shouldBe listOf(songs[1])
 
-        // Once Media3 has played what was asked, the service is no longer held started.
-        harness.playback.runUntil { !harness.serviceStarted }
+        // Past the hold, the service stays started for the playback Media3 started it for.
+        harness.passMainTime(RequestHold.SETTLE_MS * 2)
+        harness.serviceDestroyed shouldBe false
+        harness.serviceStarted shouldBe true
         harness.playback.playbackOperations.playbackStateFlow.value shouldBe PlaybackState.Playing
+    }
+
+    @Test
+    fun `RS-71 a request that plays nothing, made while music plays, leaves it playing once the app asking disconnects`() {
+        // As an assistant asks for something that isn't in the library (#1179 review): the service Media3 started for
+        // the music must stay started.
+        val songs = listOf(song(1), song(2))
+        val harness = sessionHarness(songs = songs)
+        val player = harness.connect()
+        player.setMediaItem(searchItem("Song1"))
+        player.prepare()
+        player.play()
+        harness.playback.runUntil { harness.playback.playbackOperations.playbackStateFlow.value == PlaybackState.Playing }
+        harness.disconnect(player)
+        harness.passMainTime(RequestHold.SETTLE_MS * 2)
+        harness.serviceDestroyed shouldBe false
+
+        listOf(searchItem("Nothing like it"), MediaItem.Builder().setMediaId("song-404").build()).forEach { item ->
+            val assistant = harness.connect()
+            assistant.setMediaItem(item)
+            assistant.prepare()
+            assistant.play()
+            harness.playback.idle()
+            harness.disconnect(assistant)
+            harness.passMainTime(RequestHold.SETTLE_MS * 2)
+
+            harness.serviceDestroyed shouldBe false
+            harness.playback.playbackOperations.playbackStateFlow.value shouldBe PlaybackState.Playing
+            harness.playback.queueOperations.getQueue().map { it.song } shouldBe listOf(songs[0])
+        }
     }
 
     @Test

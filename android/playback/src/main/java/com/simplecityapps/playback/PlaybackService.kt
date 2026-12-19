@@ -194,10 +194,17 @@ class PlaybackService : MediaLibraryService() {
         flags: Int,
         startId: Int
     ): Int {
+        // Before Media3 sees the start, which it may stop at once.
+        requestHold.onStart(startId, byHold = intent?.action == ACTION_HOLD)
         val result = super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_HOLD) requestHold.onStarted(startId)
         if (intent != null) handleStart(intent, foregroundStarts, foregroundHold, playbackOperations, queueOperations, playRequests::playSearch, playRequests::shuffleAll)
         return result
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // Media3 stops the service here unless playback is ongoing.
+        if (!isPlaybackOngoing) requestHold.onStopped()
     }
 
     override fun onUpdateNotificationAsync(
