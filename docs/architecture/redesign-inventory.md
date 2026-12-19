@@ -364,7 +364,7 @@ Expressive grouped sections and search, five destinations instead of nine.
 ## 8. Changelog, trial and purchase
 
 Decided model (owner, 2026-09-25; detail in [`monetisation.md`](../product/monetisation.md)): **no
-playback penalty, no nag dialogs.** A 14-day, no-card trial starts at the first server connection;
+playback penalty, no nag dialogs.** A 14-day, no-card trial starts only when the user chooses it;
 the paywall appears only at add-server, trial end and Settings > S2 Pro. All five legacy product
 IDs are grandfathered to Pro forever; new server downloads need Pro, existing downloads keep
 playing. `:android:trial` (#380) has landed with the penalty code deleted, and `ServerAccessGate`
@@ -375,12 +375,12 @@ Compose paywall (`ui/screens/paywall/`), which Settings > S2 Pro opens too.
 | Flow | Today | Verdict | Redesign |
 |---|---|---|---|
 | Changelog | Bottom sheet on launch when the version changed and `changelog_show_on_launch`; newest entries expanded; its own "show on launch" switch; also from App info | Change | No launch popup: a dismissible "What's new in 2026.10" card at the top of Home, full list under About |
-| Server trial | No server-scoped trial exists; the whole app degraded instead, via the penalty removed below | Decided: new | A 14-day, no-card trial starts at the first server connection, recorded server-side on the existing device backend so reinstalling doesn't reset it. Every current non-payer gets one fresh trial at cutover |
+| Server trial | No server-scoped trial exists; the whole app degraded instead, via the penalty removed below | Decided: new | A 14-day, no-card trial starts only when the user chooses it, recorded server-side on the existing device backend so reinstalling doesn't reset it. Every current non-payer gets one fresh trial at cutover |
 | Trial nag dialog / ring | Dialog every 3 days in Trial, daily when Expired (`last_viewed_trial_dialog`); days-left ring in the Library toolbar and collapsed Queue header | Drop | No nag dialogs. A trial chip in the Library top bar for the last 3 days of the trial only; the paywall itself surfaces only at add-server, trial end and Settings > S2 Pro |
 | Expiry penalty | `TrialInitializer` raised playback speed by 2 %/day after expiry, capped at 1.5× | **Dropped** (owner decision 6, superseded) | No penalty, no reduced quality. At trial end, remote libraries stay visible and browsable with a small lock; tapping play on a remote song opens the paywall and remote queue items are skipped with a snackbar. Local playback, settings and downloaded songs are untouched |
 | Grandfathering | Five products (`s2_subscription_full_version_monthly/_yearly/_yearly_low`, `s2_iap_full_version`, `_low`) each independently unlock everything | Decided | Any of the five legacy SKUs grants Pro forever, whichever the user holds; legacy subscribers keep their existing renewal price. The products stop being sold but stay in the entitlement set indefinitely |
 | Downloads | `:android:downloads` has no UI; nothing is gated | Change | New downloads from a connected server require Pro; songs already downloaded before or during Pro keep playing after a trial or subscription ends |
-| Purchase | Lists Play Billing products from a hardcoded SKU list (monthly, yearly, lifetime; `_low` variants by Remote Config `pricing_tier`) | Change | One modal sheet, three Expressive plan cards: Lifetime ($14.99, preselected, "Best value"), Annual ($5.99/yr), Monthly ($1.49/mo) |
+| Purchase | Lists Play Billing products from a hardcoded SKU list (monthly, yearly, lifetime; `_low` variants by Remote Config `pricing_tier`) | Change | One modal sheet with one Lifetime plan card ($9.99) |
 | Thank you | Once after purchase (`thank_you_dialog_viewed`), auto-closes after 8 s | Change | Snackbar or a one-off card; no dialog. Existing legacy-SKU holders get a one-off "You already own S2 Pro" message instead |
 | Promo code | Hidden: five taps on the trial dialog icon in 2 s → email prompt → `PromoCodeService` → `PromoCodeDialogFragment` (shown by `LibraryFragment`, which owns the listener) | Change | Made visible in Settings > S2 Pro (the five-tap easter egg is dropped); owned by the paywall sheet, not `LibraryFragment` |
 | Review prompt | Play in-app review ≥7 days after purchase, at most every 30 days | Keep | Unchanged, from `ShellViewModel` |
@@ -485,7 +485,7 @@ Audited against the code on 2026-09-26; device-only checks are in [device-checks
 - [x] Crash reporting and analytics toggles; Remote Config still refreshes as decided (#476)
 - [x] File logging, copy logs (the debug live log is dropped on purpose, #471: logcat covers it)
 - [x] Changelog reachable; licences
-- [ ] Purchase (Lifetime and Annual plan cards; no monthly plan, per #380), thank-you, promo code path (visible in Settings > S2 Pro), review prompt — gap #418
+- [ ] Purchase (Lifetime plan card only; annual plan deactivated), thank-you, promo code path (visible in Settings > S2 Pro), review prompt — gap #418
 - [x] Grandfathering: all 5 legacy product IDs (monthly, yearly, yearly_low, iap_full_version, iap_full_version_low) still grant Pro
 - [ ] Server trial: starts on the first server stream or download (#488), 14 days no card, trial chip in Library top bar for the last 3 days — gap #418
 - [x] Paywall entry points: add-server (before connecting), trial end (on tapping play on a remote song), Settings > S2 Pro

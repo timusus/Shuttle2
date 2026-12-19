@@ -77,7 +77,7 @@ The rows are the parity checklist in
 
 | 1.0.10 feature | Compose replacement | Coverage | Gap |
 |---|---|---|---|
-| Purchase: Lifetime, Annual, Monthly plan cards; thank-you; promo code; review prompt | `screens/paywall/PaywallScreen` (hosted by `PaywallHost`), `ReviewPrompt` | `PaywallScreenTest`, `PaywallViewModelTest`, `PaywallScreenshotTest`, `ReviewPromptTest` | Thank-you, promo code: #418 |
+| Purchase: Lifetime plan card; thank-you; promo code; review prompt | `screens/paywall/PaywallScreen` (hosted by `PaywallHost`), `ReviewPrompt` | `PaywallScreenTest`, `PaywallViewModelTest`, `PaywallScreenshotTest`, `ReviewPromptTest` | Thank-you, promo code: #418 |
 | Grandfathering: 5 legacy product IDs grant Pro | `android/trial` `EntitlementResolver` | `EntitlementResolverTest` | |
 | Server trial: 14 days on first server connection; trial chip in the Library top bar | `android/trial` `EntitlementRepository`, `ServerAccessGate` | `EntitledServerStreamPolicyTest`, `EntitlementResolverTest` | Trial chip: #418 |
 | Paywall entry points: add server, trial end, Settings > S2 Pro | `PaywallHost` in `MainActivity`, `ServerAccessGate` | `PaywallViewModelTest`, `SourcesViewModelTest`, `SettingsScreenTest` | |

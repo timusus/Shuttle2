@@ -1,6 +1,6 @@
 # Monetisation
 
-Status: strategy settled 2026-10-11 (owner decisions on #380; the annual plan is dropped). The entitlement layer
+Status: strategy settled 2026-10-11 (owner decisions on #380). Android sells lifetime only; the beta has no sale. The entitlement layer
 (`:android:trial`), the Pro gates (#939) and the Android paywall (#380: disclosure and offline + car pitch first,
 Lifetime only, opt-in trial, pending purchases shown) are implemented; iOS is separate work.
 
@@ -23,8 +23,8 @@ is offline and car, set against Plex Pass and Emby Premiere.
   launch.
 - **iOS Pro gates:** servers and CarPlay. ReplayGain (Track, Album, Off and pre-amp) is entirely free on iOS, which has
   no advanced modes.
-- **Trial:** the existing 14-day trial (no card, app-side, not a Play trial offer), now always opt-in: it used to start
-  silently on first Pro use. It is offered, never started silently, in three places: onboarding ("Start 14-day free trial", says local playback stays free; "Not now" dismisses it for good, and the
+- **Trial:** the 14-day trial (no card, app-side, not a Play trial offer). The user starts it; it never starts on first
+  Pro use. It is offered in three places: onboarding ("Start 14-day free trial", says local playback stays free; "Not now" dismisses it for good, and the
   paywall and gates still offer the trial), the
   first server added (start / buy lifetime / cancel; starting the trial or buying closes the paywall and the add resumes at the sign-in for the
   type the user chose; closing it unchanged forgets the add), and any Pro gate (servers, Android Auto, batch tag editing,
@@ -84,12 +84,12 @@ paid player sampled), and confirm the lifetime purchase works. No orders have co
 
 ## Play Console setup (owner)
 
-1. Deactivate the `annual` base plan of subscription `s2_pro` for new buyers. Existing subscribers keep it.
-2. Create one-time product `s2_pro_lifetime` at $9.99 through the one-time-products API (the old `inappproducts` API
-   is deprecated). Regional prices set manually: lifetime A$14.99 / £8.99 / €9.99; keep the existing manual
-   emerging-market prices (₹260 lifetime) rather than auto-conversion.
-3. Launch sale: a one-time-product discount to $7.99 for 30 days (not a lower base price). Afterwards, run a price
-   experiment at $9.99 / $12.99 / $14.99 and judge it on revenue per paywall view, since ~500 orders a year is thin.
+1. The `annual` base plan of subscription `s2_pro` is deactivated for new buyers. Existing subscribers keep it.
+2. One-time product `s2_pro_lifetime` at $9.99, created through the one-time-products API (the old `inappproducts` API
+   is deprecated). Regional prices are set for IN, BR, MX, TR and ID; keep the manual emerging-market prices (₹260
+   lifetime) rather than auto-conversion. Lifetime is also A$14.99 / £8.99 / €9.99.
+3. No launch sale. Later, a price experiment at $9.99 / $12.99 / $14.99, judged on revenue per paywall view, since
+   ~500 orders a year is thin.
 4. Leave the five legacy products' base plans and prices untouched.
 
 ## iOS (StoreKit 2, #609)
