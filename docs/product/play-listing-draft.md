@@ -37,7 +37,7 @@ WHAT'S PRO
 • Jellyfin, Emby, Plex and Subsonic servers, and offline downloads from them. One purchase covers every server; there is no per-server price
 • Android Auto
 • Batch tag editing
-• Advanced audio: parametric and AutoEq equalizer, replay gain modes
+• Advanced audio: parametric and AutoEq equalizer
 
 TRY PRO FIRST
 The 14-day free trial needs no card. You choose when to start it, and the app tells you when it has started. When it ends, Pro features lock where you use them. Local playback, your settings and your downloaded songs are not affected.

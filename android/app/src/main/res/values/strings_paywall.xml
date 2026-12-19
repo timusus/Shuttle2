@@ -22,7 +22,7 @@
     <!-- Shuttle Music Pro screen: the disclosure line once the free trial is running or over -->
     <string name="paywall_disclosure_no_trial">Free for music on this phone. Pro is a one-time unlock.</string>
     <!-- Shuttle Music Pro screen: before and during the trial, what stops once it ends -->
-    <string name="paywall_trial_terms">After the trial, server songs, Android Auto, batch tag editing and turning on ReplayGain ask you to upgrade. Music on this phone and your saved settings keep working.</string>
+    <string name="paywall_trial_terms">After the trial, server songs, Android Auto and batch tag editing ask you to upgrade. Music on this phone and your saved settings keep working.</string>
     <!-- Shuttle Music Pro screen: status when the free trial has ended -->
     <string name="paywall_status_trial_ended">Your free trial has ended. Upgrade to keep using Shuttle Music Pro.</string>
     <!-- Shuttle Music Pro screen: status during the trial, e.g. '3 days left in your free trial' -->
@@ -42,7 +42,6 @@
     <string name="paywall_benefit_android_auto">Your whole library in Android Auto</string>
     <string name="paywall_benefit_streaming">Jellyfin, Emby, Plex and Navidrome in one app</string>
     <string name="paywall_benefit_batch_tag_edit">Edit the tags of many songs at once</string>
-    <string name="paywall_benefit_replay_gain">ReplayGain volume levelling by track or album</string>
     <!-- Shuttle Music Pro screen: heading of what stays free -->
     <string name="paywall_free_heading">Free without Pro</string>
     <string name="paywall_free_features">Local playback, Chromecast, the equalizer and editing one song\'s tags. Songs you have already downloaded keep playing.</string>

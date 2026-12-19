@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -230,7 +229,6 @@ private fun Benefits() {
         Benefit(stringResource(R.string.paywall_benefit_android_auto)) { BenefitIcon(Icons.Rounded.DirectionsCar) }
         Benefit(stringResource(R.string.paywall_benefit_streaming), below = { ServerMarks() }) { BenefitIcon(Icons.Rounded.Dns) }
         Benefit(stringResource(R.string.paywall_benefit_batch_tag_edit)) { BenefitIcon(Icons.Rounded.Edit) }
-        Benefit(stringResource(R.string.paywall_benefit_replay_gain)) { BenefitIcon(Icons.Rounded.GraphicEq) }
     }
 }
 

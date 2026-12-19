@@ -11,24 +11,23 @@ is offline and car, set against Plex Pass and Emby Premiere.
 
 | Free, forever | Pro (one bundle) |
 |---|---|
-| Local playback, library, playlists, basic EQ, sleep timer, single-song tag edits, Chromecast, widgets | Jellyfin, Emby, Plex and Subsonic servers, and their offline downloads (no per-server pricing) |
+| Local playback, library, playlists, basic EQ, ReplayGain (Track, Album, Off and pre-amp), sleep timer, single-song tag edits, Chromecast, widgets | Jellyfin, Emby, Plex and Subsonic servers, and their offline downloads (no per-server pricing) |
 | Songs already downloaded keep playing after the trial ends | Android Auto |
 | | Batch tag editing |
-| | Advanced audio: parametric/AutoEq EQ, replay-gain modes |
+| | Advanced audio: parametric/AutoEq EQ, where it exists |
 
 - **Android pricing:** $9.99 lifetime is the only offer (`s2_pro_lifetime`). No subscription, no monthly plan.
 - **iOS pricing:** $14.99 lifetime, 14-day trial, no scheduled price change. iOS self-hosters pay about 1.5 times
-  Android's price, under Narjo's $29.99. $19.99 is only a possible later test, if trial-to-paid holds around 30%. Purchases are per store:
+  Android's price, under Narjo's $29.99. Purchases are per store:
   no cross-platform unlock. Family Sharing is on for Lifetime only. Enrol in Apple's Small Business Program before
   launch.
-- **iOS Pro gates:** servers and CarPlay. ReplayGain (Track, Album, Off and pre-amp) is entirely free on iOS, which has
-  no advanced modes.
+- **Pro gates:** servers and CarPlay on iOS. ReplayGain (Track, Album, Off and pre-amp) is entirely free on both platforms.
 - **Trial:** the 14-day trial (no card, app-side, not a Play trial offer). The user starts it; it never starts on first
   Pro use. It is offered in three places: onboarding ("Start 14-day free trial", says local playback stays free; "Not now" dismisses it for good, and the
   paywall and gates still offer the trial), the
   first server added (start / buy lifetime / cancel; starting the trial or buying closes the paywall and the add resumes at the sign-in for the
   type the user chose; closing it unchanged forgets the add), and any Pro gate (servers, Android Auto, batch tag editing,
-  advanced EQ and replay-gain modes) reached with no Pro and no trial used. With the trial used, a gate offers purchase
+  advanced EQ) reached with no Pro and no trial used. With the trial used, a gate offers purchase
   only. Current non-payers get one fresh trial, announced in the changelog.
 - **Disclosure:** the first lines of the listing and the paywall say "free for local files; Pro is a one-time unlock,
   with a 14-day free trial". The listing has a "What's free / what's Pro" block. Play's misleading-claims policy expects paid
@@ -64,7 +63,9 @@ paid player sampled), and confirm the lifetime purchase works. No orders have co
   stream for free and offline is what Plex and Emby charge for. RevenueCat 2026: trials of 17-32 days convert 42.5%
   against 25.5% for under 4 days; Play earns less per install than iOS, and billing failures cause 31% of its churn.
   Download-to-paid is 0.9% on Android against 2.6% on iOS, trial-to-paid about 32.5% on both, and 89% of trials start
-  on install day.
+  on install day. Those 32-42% benchmarks come from card-on-file subscription trials; opt-in no-card trials run
+  about 18% ([Adapty](https://adapty.io/blog/trial-conversion-rates-for-in-app-subscriptions/)), so the 15% target
+  below is the right bar for ours.
 - **Play's fee is 10% on the first $1M, plus 5%,** the same for subscriptions and one-time purchases since 30 June 2026.
 - **Risk:** Plex may require Plex Pass for third-party remote streaming, which would weaken the Plex half of the pitch.
 
@@ -88,8 +89,8 @@ paid player sampled), and confirm the lifetime purchase works. No orders have co
 2. One-time product `s2_pro_lifetime` at $9.99, created through the one-time-products API (the old `inappproducts` API
    is deprecated). Regional prices are set for IN, BR, MX, TR and ID; keep the manual emerging-market prices (₹260
    lifetime) rather than auto-conversion. Lifetime is also A$14.99 / £8.99 / €9.99.
-3. No launch sale. Later, a price experiment at $9.99 / $12.99 / $14.99, judged on revenue per paywall view, since
-   ~500 orders a year is thin.
+3. No launch sale and no price experiment: about 500 orders a year can't detect a price effect (Play's default
+   minimum detectable effect is 30%).
 4. Leave the five legacy products' base plans and prices untouched.
 
 ## iOS (StoreKit 2, #609)

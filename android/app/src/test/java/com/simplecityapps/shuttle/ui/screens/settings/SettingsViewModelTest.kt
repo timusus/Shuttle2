@@ -122,46 +122,19 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `turning ReplayGain on asks the Pro gate and turning it off never does`() = runTest(mainDispatcherRule.testDispatcher) {
-        val viewModel = viewModel()
-        val replayGain = item<SettingItem.Choice<*>>(PlaybackSettings.ReplayGain.key)
-
-        viewModel.onChoiceSelect(replayGain, replayGain.options.indexOfFirst { it.value == ReplayGainMode.Album })
-        runCurrent()
-        store.preference(PlaybackSettings.ReplayGain).value shouldBe ReplayGainMode.Album
-        proFeaturesAsked shouldBe listOf(ProFeature.AdvancedAudio)
-
-        entitlement.value = Entitlement.Free(trialUsed = true)
-        viewModel.onChoiceSelect(replayGain, replayGain.options.indexOfFirst { it.value == ReplayGainMode.Off })
-        runCurrent()
-        store.preference(PlaybackSettings.ReplayGain).value shouldBe ReplayGainMode.Off
-        proFeaturesAsked shouldBe listOf(ProFeature.AdvancedAudio)
-    }
-
-    @Test
-    fun `a refused ReplayGain mode keeps the stored one after the trial`() = runTest(mainDispatcherRule.testDispatcher) {
-        store.preference(PlaybackSettings.ReplayGain).value = ReplayGainMode.Track
+    fun `a free user whose trial is used up can pick Track and Album ReplayGain`() = runTest(mainDispatcherRule.testDispatcher) {
         entitlement.value = Entitlement.Free(trialUsed = true)
         val viewModel = viewModel()
         val replayGain = item<SettingItem.Choice<*>>(PlaybackSettings.ReplayGain.key)
 
-        viewModel.onChoiceSelect(replayGain, replayGain.options.indexOfFirst { it.value == ReplayGainMode.Album })
+        viewModel.onChoiceSelect(replayGain, replayGain.options.indexOfFirst { it.value == ReplayGainMode.Track })
         runCurrent()
-
         store.preference(PlaybackSettings.ReplayGain).value shouldBe ReplayGainMode.Track
-        effects.changes shouldBe emptyList()
-    }
-
-    @Test
-    fun `a ReplayGain mode is stored while the store hasn't answered so a purchaser is never blocked`() = runTest(mainDispatcherRule.testDispatcher) {
-        entitlement.value = Entitlement.Unknown
-        val viewModel = viewModel()
-        val replayGain = item<SettingItem.Choice<*>>(PlaybackSettings.ReplayGain.key)
 
         viewModel.onChoiceSelect(replayGain, replayGain.options.indexOfFirst { it.value == ReplayGainMode.Album })
         runCurrent()
-
         store.preference(PlaybackSettings.ReplayGain).value shouldBe ReplayGainMode.Album
+        proFeaturesAsked shouldBe emptyList()
     }
 
     @Test

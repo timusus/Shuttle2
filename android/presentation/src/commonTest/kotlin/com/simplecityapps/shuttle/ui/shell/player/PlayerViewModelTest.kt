@@ -149,7 +149,7 @@ class PlayerViewModelTest {
             observeSetting = ObserveSetting(settingsStore),
             saveSetting = SaveSetting(settingsStore),
             replayGainModeSetting = replayGainModeSetting,
-            setReplayGainMode = SetReplayGainMode(SaveSetting(settingsStore), settingsEffects, replayGainModeSetting, mediaActions.tryUseProFeature),
+            setReplayGainMode = SetReplayGainMode(SaveSetting(settingsStore), settingsEffects, replayGainModeSetting),
             observeNowPlayingDecor = ObserveNowPlayingDecor(ObserveArtworkSeed(seedSource, ObserveSetting(settingsStore)), ObserveSetting(settingsStore), deliveredFormats),
             castAvailability = { false },
             savedNowPlaying = { savedNowPlaying },
@@ -776,26 +776,19 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `after the trial turning ReplayGain on keeps the stored mode and turning it off stays free`() = runTest {
-        SaveSetting(settingsStore)(PlaybackSettings.ReplayGain, ReplayGainMode.Track)
+    fun `a free user whose trial is used up can still set Track and Album ReplayGain`() = runTest {
         entitlement = Entitlement.Free(trialUsed = true)
         val viewModel = viewModel()
 
-        viewModel.setReplayGainMode(ReplayGainMode.Album)
+        viewModel.setReplayGainMode(ReplayGainMode.Track)
         ReadSetting(settingsStore)(PlaybackSettings.ReplayGain) shouldBe ReplayGainMode.Track
-        settingsEffects.changes shouldBe emptyList()
-
-        viewModel.setReplayGainMode(ReplayGainMode.Off)
-        ReadSetting(settingsStore)(PlaybackSettings.ReplayGain) shouldBe ReplayGainMode.Off
-    }
-
-    @Test
-    fun `turning ReplayGain on goes ahead while the store hasn't answered - so a purchaser is never blocked`() = runTest {
-        entitlement = Entitlement.Unknown
-        val viewModel = viewModel()
 
         viewModel.setReplayGainMode(ReplayGainMode.Album)
         ReadSetting(settingsStore)(PlaybackSettings.ReplayGain) shouldBe ReplayGainMode.Album
+        settingsEffects.changes shouldBe listOf(
+            PlaybackSettings.ReplayGain.key to ReplayGainMode.Track,
+            PlaybackSettings.ReplayGain.key to ReplayGainMode.Album,
+        )
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.SongImportStateProvider
 import com.simplecityapps.shuttle.entitlement.ObserveAddServerResumes
+import com.simplecityapps.shuttle.entitlement.ObserveServerStreamingNeedsPro
 import com.simplecityapps.shuttle.entitlement.TryAddServer
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SourceReachability
@@ -61,6 +62,8 @@ data class SourcesUiState(
     val loaded: Boolean = false,
     /** When any import last finished, if one ever has: iOS's scan row shows it. */
     val lastImport: Instant? = null,
+    /** Whether adding a server needs Pro, so its row carries the Pro badge. */
+    val serverNeedsPro: Boolean = false,
 )
 
 sealed interface SourcesEvent {
@@ -78,6 +81,7 @@ class SourcesViewModel @Inject constructor(
     private val folderStore: ScannerFolderStore,
     importState: SongImportStateProvider,
     private val tryAddServer: TryAddServer,
+    observeServerStreamingNeedsPro: ObserveServerStreamingNeedsPro,
     observeAddServerResumes: ObserveAddServerResumes,
     private val connectServer: ConnectServer,
     sourceState: SourceStateStore,
@@ -94,7 +98,7 @@ class SourcesViewModel @Inject constructor(
         combine(importState.songImportState, importState.providerImportStates, observeSongCounts(), combine(observeSourceReachability(), observeSourceUpdated(), observeListingShortfalls(), observeDeviceSkippedFiles(), ::Stored), ::Imports)
 
     val uiState: StateFlow<SourcesUiState> =
-        combine(mediaSources.enabledTypes, folderStore.folders, imports, sourceState.observeLastMediaImportDate()) { types, folders, imports, lastImport ->
+        combine(mediaSources.enabledTypes, folderStore.folders, imports, sourceState.observeLastMediaImportDate(), observeServerStreamingNeedsPro()) { types, folders, imports, lastImport, needsPro ->
             val latest = imports.latest
             SourcesUiState(
                 thisDevice = types.any { it.isLocal },
@@ -111,6 +115,7 @@ class SourcesViewModel @Inject constructor(
                 },
                 loaded = true,
                 lastImport = lastImport,
+                serverNeedsPro = needsPro,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SourcesUiState())
 

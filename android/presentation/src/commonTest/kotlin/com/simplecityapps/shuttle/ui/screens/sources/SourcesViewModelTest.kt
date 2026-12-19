@@ -10,6 +10,7 @@ import com.simplecityapps.mediaprovider.Progress
 import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.shuttle.entitlement.ObserveAddServerResumes
+import com.simplecityapps.shuttle.entitlement.ObserveServerStreamingNeedsPro
 import com.simplecityapps.shuttle.entitlement.TryAddServer
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
@@ -27,6 +28,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -52,6 +54,7 @@ class SourcesViewModelTest {
     private val songs = FakeSongRepository()
 
     /** The paywall gate's answer: whether another server may be added before Pro. */
+    private val needsPro = MutableStateFlow(false)
     private var serverAllowed = true
     private val addAttempts = mutableListOf<MediaProviderType?>()
     private val addResumes = MutableSharedFlow<MediaProviderType>()
@@ -66,6 +69,7 @@ class SourcesViewModelTest {
             addAttempts += type
             serverAllowed
         },
+        ObserveServerStreamingNeedsPro { needsPro },
         ObserveAddServerResumes { addResumes },
         ConnectServer(mediaSources),
         preferences,
@@ -99,6 +103,17 @@ class SourcesViewModelTest {
     @Test
     fun `the Android provider is flagged - since folder choices don't apply to it`() = runTest {
         viewModel(FakeMediaSources(MediaProviderType.MediaStore)).uiState.value.usesAndroidProvider shouldBe true
+    }
+
+    @Test
+    fun `adding a server is flagged as Pro until the user has Pro`() = runTest {
+        val viewModel = viewModel(FakeMediaSources())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.uiState.value.serverNeedsPro shouldBe false
+
+        needsPro.value = true
+        viewModel.uiState.value.serverNeedsPro shouldBe true
     }
 
     @Test

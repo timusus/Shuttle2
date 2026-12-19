@@ -553,7 +553,7 @@ Needs a release build (an internal or release-candidate install: a debug build c
 - [ ] Trial start on the phone: a fresh install with the trial unused, add a server (Settings → Sources → Jellyfin). The trial is offered, not started, at that point; tapping Start 14-day free trial starts it, the server connects and streams, and the Pro screen shows the days left.
 - [ ] Trial expiry, no purchase: server libraries stay browsable with a lock and playing a server song opens the paywall, while songs already downloaded keep playing, offline included; local playback, settings and playback speed are untouched, with no nag dialog.
 - [ ] Batch tag editing is gated: with the entitlement Free, selecting several songs and choosing Edit tags opens the paywall; a single song's tag editor stays free.
-- [ ] ReplayGain is gated: with the entitlement Free, choosing Track or Album in Settings opens the paywall and the stored mode stays selected and keeps applying; Off stays free. Android Auto gating is the DHU section above.
+- [ ] ReplayGain is free: with the entitlement Free and the trial used, choosing Track or Album in Settings or the player's sound options applies it with no paywall. Android Auto gating is the DHU section above.
 - [ ] With Pro owned, force-stop and cold-start the app with the device offline (Play unreachable): it stays Pro, the cached entitlement failing open.
 
 ## Deleting device songs through the system dialog, Android 11+

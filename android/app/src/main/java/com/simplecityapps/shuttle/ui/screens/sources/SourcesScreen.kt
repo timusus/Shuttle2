@@ -26,6 +26,7 @@ import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
 import com.simplecityapps.shuttle.designsystem.component.S2Icon
+import com.simplecityapps.shuttle.designsystem.component.S2ProBadge
 import com.simplecityapps.shuttle.designsystem.component.SettingProgress
 import com.simplecityapps.shuttle.designsystem.component.SettingsGroup
 import com.simplecityapps.shuttle.designsystem.component.TonalContainer
@@ -84,6 +85,7 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                     onClick = actions.onAddServer,
                     icon = Icons.Rounded.Add,
                     shapes = shapes,
+                    trailing = if (uiState.serverNeedsPro) ({ S2ProBadge() }) else null,
                     modifier = Modifier.testTag("sources-add-server"),
                 )
             },

@@ -83,6 +83,7 @@ fun LinkSetting(
     leading: (@Composable () -> Unit)? = null,
     summaryHead: String? = null,
     summaryIsError: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val leadingContent: (@Composable () -> Unit)? = leading ?: icon?.let { { SettingIcon(it, iconStyle, enabled) } }
     if (selected == null) {
@@ -93,6 +94,7 @@ fun LinkSetting(
             colors = settingColors(),
             enabled = enabled,
             leadingContent = leadingContent,
+            trailingContent = trailing,
             supportingContent = settingSummary(summary, progress, summaryHead, summaryIsError),
         ) { Text(title) }
     } else {

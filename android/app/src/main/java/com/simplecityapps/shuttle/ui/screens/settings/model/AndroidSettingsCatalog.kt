@@ -7,7 +7,6 @@ import com.simplecityapps.playback.dsp.replaygain.MAX_REPLAY_GAIN_PREAMP_DB
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainMode
 import com.simplecityapps.playback.settings.PlaybackSettings
 import com.simplecityapps.shuttle.BuildConfig
-import com.simplecityapps.shuttle.entitlement.ProFeature
 import com.simplecityapps.shuttle.model.MinTrackLength
 import com.simplecityapps.shuttle.model.PreferredCopy
 import com.simplecityapps.shuttle.settings.Accent
@@ -149,9 +148,8 @@ object AndroidSettingsCatalog : SettingsCatalog {
                         setting = PlaybackSettings.ReplayGain,
                         title = SettingsString.DSP_REPLAY_GAIN_TITLE,
                         options = listOf(
-                            // Turning ReplayGain on is Shuttle Music Pro; turning it off stays free
-                            ChoiceOption(ReplayGainMode.Track, SettingsString.DSP_REPLAY_GAIN_TRACK, ProFeature.AdvancedAudio),
-                            ChoiceOption(ReplayGainMode.Album, SettingsString.DSP_REPLAY_GAIN_ALBUM, ProFeature.AdvancedAudio),
+                            ChoiceOption(ReplayGainMode.Track, SettingsString.DSP_REPLAY_GAIN_TRACK),
+                            ChoiceOption(ReplayGainMode.Album, SettingsString.DSP_REPLAY_GAIN_ALBUM),
                             ChoiceOption(ReplayGainMode.Off, SettingsString.DSP_REPLAY_GAIN_OFF)
                         )
                     ),
