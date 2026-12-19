@@ -4,6 +4,7 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -59,12 +60,15 @@ import androidx.navigation3.runtime.NavKey
 import com.google.android.gms.cast.framework.CastButtonFactory
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.R as DesignR
+import com.simplecityapps.shuttle.designsystem.component.ArtworkShape
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
 import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
+import com.simplecityapps.shuttle.designsystem.component.artworkShape
+import com.simplecityapps.shuttle.designsystem.theme.S2Borders
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
@@ -131,7 +135,9 @@ internal fun NowPlayingArtwork(
     Box(boxModifier, contentAlignment = Alignment.Center) {
         player.current?.let { current ->
             val alpha by animateFloatAsState(if (faded) 0f else 1f, label = "artworkAlpha")
-            SongArtwork(current.song, Modifier.alpha(alpha).widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true), size = ArtworkSize.Hero, image = player.nowPlayingImage)
+            // Same shape as Artwork's clip, so the corners match; keeps a cover of the ground's own tone distinct from it.
+            val edge = Modifier.border(S2Borders.hairline, MaterialTheme.colorScheme.outlineVariant, artworkShape(ArtworkShape.Rounded, ArtworkSize.Hero))
+            SongArtwork(current.song, Modifier.alpha(alpha).widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true).then(edge), size = ArtworkSize.Hero, image = player.nowPlayingImage)
         }
     }
 }

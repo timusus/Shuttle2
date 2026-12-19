@@ -83,7 +83,7 @@ fun artworkColorScheme(
 }
 
 /**
- * [container]'s hue pulled to a quiet ground tone and chroma: tone 88 and at most chroma 20 in a light scheme, tone 22
+ * [container]'s hue pulled to a quiet ground tone and chroma: tone 88 and at most chroma 12 in a light scheme, tone 22
  * and at most 28 in a dark one. Vibrant containers sit at mid tone and full chroma, which makes the ground louder than
  * the cover; the accent roles carry the boldness instead.
  */
@@ -112,7 +112,7 @@ fun ColorScheme.legibleGroundTop(sheet: Color): Color {
 }
 
 private const val LightGroundTone = 88.0
-private const val LightGroundChroma = 20.0
+private const val LightGroundChroma = 12.0
 private const val DarkGroundTone = 22.0
 private const val DarkGroundChroma = 28.0
 private const val GroundEaseSteps = 20

@@ -195,8 +195,8 @@ class ColorSchemesTest {
                 val scheme = artworkColorScheme(seed, isDark)!!
                 val sheet = if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainer
                 val top = scheme.legibleGroundTop(sheet).toHct()
-                // A cap of 20 / 28, plus 1.5 for sRGB rounding of the HCT colour
-                withClue("seed ${seed.toHct().hue.toInt()} dark=$isDark") { top.chroma shouldBeLessThan (if (isDark) 29.5 else 21.5) }
+                // A cap of 12 / 28, plus 1.5 for sRGB rounding of the HCT colour
+                withClue("seed ${seed.toHct().hue.toInt()} dark=$isDark") { top.chroma shouldBeLessThan (if (isDark) 29.5 else 13.5) }
             }
         }
     }

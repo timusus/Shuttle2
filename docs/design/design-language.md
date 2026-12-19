@@ -66,7 +66,7 @@ screens never see it.
   else the first. Vibrant accents over TonalSpot neutrals: primary, secondary, tertiary and their
   containers come from a Vibrant scheme so the play disc and seek fill read as the cover's colour;
   surfaces, outlines and inverse roles come from TonalSpot, so the screen doesn't take one hue. The
-  player's ground top keeps the primary container's hue at tone 88 and chroma at most 20 in light,
+  player's ground top keeps the primary container's hue at tone 88 and chroma at most 12 in light,
   tone 22 and chroma at most 28 in dark (`quietGround`), eased only as far as text contrast needs. The
   ground stays quieter than the cover; boldness goes to the accent.
 - **Brand fallback.** No artwork, extraction failure, or a seed too grey to carry a hue (chroma
