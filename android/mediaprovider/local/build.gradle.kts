@@ -76,6 +76,8 @@ kotlin {
             implementation(project(":android:mediaprovider:emby"))
             implementation(project(":android:mediaprovider:plex"))
             implementation(project(":android:networking"))
+            // The saved queue that restores over the imported songs
+            implementation(project(":android:playback:core"))
         }
     }
 }
