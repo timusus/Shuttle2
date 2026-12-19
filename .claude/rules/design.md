@@ -32,6 +32,8 @@ literal `dp`/`Color(0x…)`/`Font.system(size:)`.
 - **Artwork colour is the signature.** Shuttle pioneered theming the app from album-art colours and was
   known for it; it is the brand's one owned idea. Spend boldness there first and keep it more refined
   than competitors' copies (judge side by side in critiques).
+- Artwork schemes are Vibrant accents over TonalSpot neutrals, with the player ground top capped in tone and chroma
+  (`quietGround`): the ground stays quieter than the cover, boldness goes to the accent.
 - Artwork-derived colour on media screens beats dynamic colour (dynamic colour for chrome only).
 - iOS is the current quality reference for intent; Android's usual gap is screens bypassing the design
   system, so most Android polish is moving screens onto tokens.

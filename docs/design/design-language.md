@@ -63,9 +63,12 @@ screens never see it.
   detail screens only. Seed = the MaterialKolor-scored swatches of a small bitmap (quantise, then
   rank by chroma and population), off the main thread, cached by artwork key: the first swatch at
   tone 20 or above, so a dark cover seeds from its colour rather than its near-black background,
-  else the first. Style `TonalSpot` for detail screens, `Content` style for the player so the seed
-  hue carries into the containers; `Content` builds containers at the seed's own tone, so the
-  player lifts a darker seed to tone 30 (#409). The catalogue compares both before approval.
+  else the first. Vibrant accents over TonalSpot neutrals: primary, secondary, tertiary and their
+  containers come from a Vibrant scheme so the play disc and seek fill read as the cover's colour;
+  surfaces, outlines and inverse roles come from TonalSpot, so the screen doesn't take one hue. The
+  player's ground top keeps the primary container's hue at tone 88 and chroma at most 20 in light,
+  tone 22 and chroma at most 28 in dark (`quietGround`), eased only as far as text contrast needs. The
+  ground stays quieter than the cover; boldness goes to the accent.
 - **Brand fallback.** No artwork, extraction failure, or a seed too grey to carry a hue (chroma
   below a threshold picked on the catalogue's low-chroma seed) → the root accent scheme. Never a
   grey scheme and never the stock M3 purple.

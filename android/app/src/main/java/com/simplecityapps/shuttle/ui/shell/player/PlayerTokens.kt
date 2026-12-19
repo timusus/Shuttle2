@@ -28,8 +28,8 @@ internal val PlayerSheetColor: Color
     }
 
 /**
- * Now Playing's ground over [PlayerSheetColor]. Under artwork it is the cover's primaryContainer (a dark tone in a dark
- * theme), fading into the sheet colour by [GroundFadeEnd] of the height. Its top colour is one that onSurface text, the
+ * Now Playing's ground over [PlayerSheetColor]. Under artwork it is the cover's primaryContainer held to a quiet tone and
+ * chroma cap, so the ground stays quieter than the cover and the accent carries the colour, fading into the sheet colour by [GroundFadeEnd] of the height. Its top colour is one that onSurface text, the
  * seek bar and the status bar's icons clear over every shade of the fade ([legibleGroundTop]), so no layout needs the
  * content to sit below it. Without artwork it draws nothing.
  */
@@ -61,7 +61,7 @@ internal val PlayerTextButtonColor: Color
 internal val PanelColor: Color
     @Composable get() = PlayerSheetColor
 
-/** The wash a panel's header starts from: the cover's secondaryContainer over [PanelColor], none without artwork. */
+/** The wash a panel's header starts from: the cover's secondaryContainer, capped like the ground, over [PanelColor], none without artwork. */
 internal val PanelWashTop: Color
     @Composable get() {
         val color = PanelColor
