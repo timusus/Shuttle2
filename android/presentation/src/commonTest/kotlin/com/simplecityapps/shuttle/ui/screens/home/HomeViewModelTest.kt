@@ -121,6 +121,7 @@ class HomeViewModelTest {
         return HomeViewModel(
             ObserveHomeSections(suggestions, playHistory, importState, load, homeTime, testDispatcher),
             IsWhatsNewPending(preferenceManager, appVersion),
+            appVersion,
             MarkChangelogViewed(preferenceManager, appVersion),
             ReadSetting(settingsStore),
             SaveSetting(settingsStore),
@@ -147,7 +148,7 @@ class HomeViewModelTest {
 
         val content = viewModel().uiState.value.shouldBeInstanceOf<HomeUiState.Content>()
         content.sections shouldBe listOf(HomeSection(HomeSectionId.JumpBackIn, HomeSectionTitle.JumpBackIn, null, listOf(HomeItem.AlbumItem(phaseGarden), HomeItem.AlbumItem(dustChoir))))
-        content.showWhatsNew shouldBe false
+        content.whatsNewVersion shouldBe null
     }
 
     @Test
@@ -479,12 +480,12 @@ class HomeViewModelTest {
         preferenceManager.lastViewedChangelogVersion = "2020.01.01"
         suggestions.songCount.value = 1
         val viewModel = viewModel()
-        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe true
+        (viewModel.uiState.value as HomeUiState.Content).whatsNewVersion shouldBe VERSION_NAME
 
         viewModel.onWhatsNewHandled()
         runCurrent()
 
-        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+        (viewModel.uiState.value as HomeUiState.Content).whatsNewVersion shouldBe null
         preferenceManager.lastViewedChangelogVersion shouldBe VERSION_NAME
     }
 
@@ -495,13 +496,13 @@ class HomeViewModelTest {
         suggestions.songCount.value = 1
         val viewModel = viewModel()
         (viewModel.uiState.value as HomeUiState.Content).showRedesign shouldBe true
-        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+        (viewModel.uiState.value as HomeUiState.Content).whatsNewVersion shouldBe null
 
         viewModel.onRedesignHandled()
         runCurrent()
 
         (viewModel.uiState.value as HomeUiState.Content).showRedesign shouldBe false
-        (viewModel.uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+        (viewModel.uiState.value as HomeUiState.Content).whatsNewVersion shouldBe null
         RedesignNoticeSettings(settingsStore).pending.value shouldBe false
     }
 
@@ -512,7 +513,7 @@ class HomeViewModelTest {
 
         val content = viewModel().uiState.value as HomeUiState.Content
         content.showRedesign shouldBe false
-        content.showWhatsNew shouldBe true
+        content.whatsNewVersion shouldBe VERSION_NAME
     }
 
     @Test
@@ -521,7 +522,7 @@ class HomeViewModelTest {
         preferenceManager.showChangelogOnLaunch = false
         suggestions.songCount.value = 1
 
-        (viewModel().uiState.value as HomeUiState.Content).showWhatsNew shouldBe false
+        (viewModel().uiState.value as HomeUiState.Content).whatsNewVersion shouldBe null
     }
 
     @Test

@@ -50,7 +50,7 @@ struct HomeViewTests {
     }
 
     private func content(_ sections: [HomeSection] = []) -> HomeUiState {
-        HomeUiStateContent(showWhatsNew: false, showRedesign: false, sections: sections, events: [], covers: [:], refreshing: false)
+        HomeUiStateContent(whatsNewVersion: nil, showRedesign: false, sections: sections, events: [], covers: [:], refreshing: false)
     }
 
     private func same(_ lhs: MediaAction?, _ rhs: MediaAction) -> Bool {

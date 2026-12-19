@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.simplecityapps.shuttle.BuildConfig
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.EmptyState
 import com.simplecityapps.shuttle.designsystem.component.LoadingState
@@ -253,8 +252,8 @@ private fun HomeShelves(
         if (content.showRedesign) {
             item(key = "redesign") { RedesignCard(callbacks, Modifier.animateItem()) }
         }
-        if (content.showWhatsNew) {
-            item(key = "whats-new") { WhatsNewCard(callbacks, Modifier.animateItem()) }
+        content.whatsNewVersion?.let { version ->
+            item(key = "whats-new") { WhatsNewCard(version, callbacks, Modifier.animateItem()) }
         }
         if (callbacks.showPodcastsPromo) {
             item(key = "podcasts-promo") { PodcastsPromoCard(callbacks, Modifier.animateItem()) }
@@ -392,6 +391,7 @@ const val HOME_COLD_START_HINT_TAG = "home.coldStartHint"
 
 @Composable
 private fun WhatsNewCard(
+    version: String,
     callbacks: HomeCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -399,7 +399,7 @@ private fun WhatsNewCard(
         Row(modifier = Modifier.padding(start = S2Spacing.medium, top = S2Spacing.smallMedium), verticalAlignment = Alignment.CenterVertically) {
             HomeCardIcon(Icons.Rounded.Info)
             S2Text(
-                text = stringResource(R.string.home_whats_new_title, BuildConfig.VERSION_NAME),
+                text = stringResource(R.string.home_whats_new_title, version),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = S2Spacing.smallMedium),
             )

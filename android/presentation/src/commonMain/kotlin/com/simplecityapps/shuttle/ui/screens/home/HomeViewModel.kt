@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.shuttle.model.Song
+import com.simplecityapps.shuttle.platform.AppVersion
 import com.simplecityapps.shuttle.query.SongQuery
 import com.simplecityapps.shuttle.settings.AnalyticsConsentSettings
 import com.simplecityapps.shuttle.settings.ReadSetting
@@ -36,8 +37,9 @@ sealed interface HomeUiState {
     data object Empty : HomeUiState
 
     data class Content(
-        val showWhatsNew: Boolean,
-        /** The one-time new design card for pre-rewrite upgraders; it replaces [showWhatsNew]. */
+        /** The app version named on the What's new card; null hides the card. */
+        val whatsNewVersion: String?,
+        /** The one-time new design card for pre-rewrite upgraders; it replaces the What's new card. */
         val showRedesign: Boolean = false,
         /** The suggestion sections, in order; empty ones are left out. */
         val sections: List<HomeSection>,
@@ -69,6 +71,7 @@ sealed interface HomeEvent {
 class HomeViewModel @Inject constructor(
     observeHomeSections: ObserveHomeSections,
     private val isWhatsNewPending: IsWhatsNewPending,
+    private val appVersion: AppVersion,
     private val markChangelogViewed: MarkChangelogViewed,
     private val readSetting: ReadSetting,
     private val saveSetting: SaveSetting,
@@ -143,7 +146,7 @@ class HomeViewModel @Inject constructor(
             HomeUiState.Empty
         } else {
             HomeUiState.Content(
-                showWhatsNew = whatsNew && !redesign,
+                whatsNewVersion = if (whatsNew && !redesign) appVersion.name() else null,
                 showRedesign = redesign,
                 sections = sections,
                 events = pendingEvents,

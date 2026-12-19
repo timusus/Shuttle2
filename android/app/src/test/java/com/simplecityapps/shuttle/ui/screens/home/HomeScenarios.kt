@@ -74,7 +74,7 @@ object HomeScenarios {
     )
 
     val content = HomeUiState.Content(
-        showWhatsNew = false,
+        whatsNewVersion = null,
         sections = listOf(
             jumpBackIn,
             section(HomeSectionId.HeavyRotation, HomeSectionTitle.HeavyRotation, HomeItem.AlbumItem(softFocus), HomeItem.AlbumItem(signalRoom)),
@@ -89,7 +89,7 @@ object HomeScenarios {
         ),
     )
 
-    val whatsNew = content.copy(showWhatsNew = true)
+    val whatsNew = content.copy(whatsNewVersion = "2026.01.01")
 
     val redesign = content.copy(showRedesign = true)
 
