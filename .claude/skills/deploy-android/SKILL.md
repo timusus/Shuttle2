@@ -59,11 +59,17 @@ detach wait full-verify
 **STOP if it fails** — it files (or comments on) a `bug` issue naming the step; do not tag. Exit 3 means an
 infrastructure problem (lock, worktree, `local.properties`), not a test failure: fix it and rerun.
 
-### 3. Pre-flight: Device checks (skip by default)
+### 3. Release smoke (blocks the upload)
 
-There are no instrumented tests; on-device coverage is the Maestro flows. Skip them unless the user
-explicitly asks, then run the device smoke set with `support/scripts/emu-verify.sh --suite` (see
-the `emulator-check` skill). If no emulator lane is free or the user skips, note it and continue.
+`release-android` runs `support/scripts/release-smoke.sh` itself, after the bundle builds and before the
+upload; there is nothing to run here. It builds the minified release APK, leases a remote-emu lane, and on a
+fresh install checks a headless Android Auto browse, a cold start and relaunch, and 10 s of playback,
+failing on any crash or ANR. It adds a second Gradle build and a few minutes of emulator time. A failure means the release
+build is broken (R8, startup, browse) or no lane came up: nothing is uploaded; read the logs it prints and fix forward.
+
+The only override is `SKIP_RELEASE_SMOKE=1`, and only when `support/scripts/remote-emu.sh status` confirms
+host load caused the failure (a rerun on a quiet host is better). Say so to the owner before using it:
+a Play upload cannot be recalled.
 
 ### 4. Calculate version code
 

@@ -4,7 +4,11 @@
 #
 #   support/scripts/release-android [--dry-run]
 #
-#   --dry-run   build the bundle only: no service account, no upload, and HEAD needn't be tagged
+#   --dry-run   build the bundle only: no service account, no upload, no smoke, and HEAD needn't be tagged
+#
+# Before the upload, support/scripts/release-smoke.sh runs the minified build on a remote-emu lane; a failure, or no
+# lane coming up, stops the release. Override: SKIP_RELEASE_SMOKE=1 support/scripts/release-android (only when
+# `remote-emu.sh status` confirms host load; say so to the owner).
 #
 # Secrets are read from the Keychain with `secret get shuttle2 <NAME>`; file-valued ones are written to a
 # temp dir that a trap removes. Run it detached: `detach start release-android -- support/scripts/release-android`.
@@ -127,6 +131,20 @@ if ((dry_run)); then
   echo "release-android: dry run built the bundle; nothing uploaded"
 else
   sentry_mapping_present || exit 1
+  # An upload cannot be recalled, so the minified build must survive a cold start, Android Auto browse and playback
+  # first. The smoke builds its own APK from this clean, tagged HEAD, signed with the debug key and with telemetry
+  # pointed at a dead port, so the real keystore and keys never reach an emulator and nothing is sent.
+  if [[ "${SKIP_RELEASE_SMOKE:-}" == "1" ]]; then
+    echo "release-android: WARNING: SKIP_RELEASE_SMOKE=1, uploading $version_name WITHOUT the release smoke (R8, cold start, Android Auto browse unchecked)" >&2
+  else
+    smoke_logs=$(mktemp -d "${TMPDIR:-/tmp}/release-smoke.XXXXXX")
+    echo "release-android: running the release smoke (logs in $smoke_logs)"
+    if ! support/scripts/release-smoke.sh "$smoke_logs"; then
+      echo "release-android: FAILED. The release smoke failed or no emulator lane came up, so nothing was uploaded (logs: $smoke_logs)." >&2
+      echo "release-android: if remote-emu.sh status shows host load, rerun with SKIP_RELEASE_SMOKE=1 to override, and tell the owner." >&2
+      exit 1
+    fi
+  fi
   secret get shuttle2 GOOGLE_SERVICE_ACCOUNT --file "$tmp/play-credentials.json"
   ${lease[@]+"${lease[@]}"} ./gradlew :android:app:publishReleaseBundle "${gradle_args[@]}" -PplayCredentials="$tmp/play-credentials.json"
   echo "release-android: uploaded $version_name ($version_code) to the Play internal track"
