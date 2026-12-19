@@ -45,6 +45,13 @@ fun QueueEntry.toMediaItem(): MediaItem = MediaItem.Builder()
     .setTag(this)
     .build()
 
+/** Whether [other] opens the same stream, whatever song data its tag and metadata carry. */
+fun MediaItem.sameStreamAs(other: MediaItem): Boolean {
+    val a = localConfiguration
+    val b = other.localConfiguration
+    return a != null && b != null && a.uri == b.uri && a.mimeType == b.mimeType && a.customCacheKey == b.customCacheKey
+}
+
 /** What a media session shows for this song. */
 internal fun Song.toMediaMetadata(): MediaMetadata = MediaMetadata.Builder()
     .setTitle(name)

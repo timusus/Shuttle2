@@ -147,13 +147,21 @@ internal class PlaylistEditor(
      */
     private fun replaceChanged(songs: List<Song>) {
         val shuffled = player.shuffledIndices()
-        player.queueEntries().zip(songs).forEachIndexed { index, (entry, song) ->
-            if (song != entry.song) {
-                val item = QueueEntry(entry.uid, song).toMediaItem()
-                songUriResolver.queued(listOf(item))
-                writer.replaceMediaItem(index, item)
-            }
+        val changed = player.queueEntries().zip(songs).withIndex().mapNotNull { (index, pair) ->
+            val (entry, song) = pair
+            if (song == entry.song) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song).toMediaItem())
         }
+        songUriResolver.queued(changed.map { it.third })
+        // The player updates a range in place only if every source in it accepts its new item, so a run goes in one
+        // call (one timeline change) only when no item's stream changed; those go one at a time.
+        val (inPlace, restreamed) = changed.partition { (_, old, new) -> new.sameStreamAs(old) }
+        if (inPlace.isNotEmpty()) {
+            val from = inPlace.first().first
+            val to = inPlace.last().first + 1
+            val items = (from until to).map { index -> inPlace.firstOrNull { it.first == index }?.third ?: player.getMediaItemAt(index) }
+            writer.replaceMediaItems(from, to, items)
+        }
+        restreamed.forEach { (index, _, item) -> writer.replaceMediaItem(index, item) }
         // An item whose file changed is replaced by removing and re-adding it, which moves it to the end of the
         // shuffled order, so the order is put back.
         if (player.shuffledIndices() != shuffled) {

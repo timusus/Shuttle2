@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.upstream.Loader
 import androidx.media3.exoplayer.util.ReleasableExecutor
 import androidx.media3.extractor.text.SubtitleParser
 import com.google.common.base.Supplier
+import com.simplecityapps.playback.queue.sameStreamAs
 import java.io.IOException
 import timber.log.Timber
 
@@ -100,7 +101,7 @@ class StreamSniffingMediaSource(
     override fun getMediaItem(): MediaItem = mediaItem
 
     /** An item for the same stream: before the probe answers, whatever child it picks takes it; after, the child must. */
-    override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = mediaItem.localConfiguration == createdItem.localConfiguration && childSource?.canUpdateMediaItem(mediaItem) != false
+    override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = mediaItem.sameStreamAs(createdItem) && childSource?.canUpdateMediaItem(mediaItem) != false
 
     override fun updateMediaItem(mediaItem: MediaItem) {
         this.mediaItem = mediaItem

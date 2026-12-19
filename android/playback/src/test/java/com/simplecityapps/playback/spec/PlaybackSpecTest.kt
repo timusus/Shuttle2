@@ -8,6 +8,7 @@ import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.chromecast.FakeSongRepository
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.ShuffleMode
+import com.simplecityapps.playback.queue.shuffledIndices
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.BYTES_PER_MS
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.LONG_SONG_MS
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.TONE_1S
@@ -555,6 +556,51 @@ class PlaybackSpecTest {
 
         queue.queueStateFlow.value.items shouldBe items.take(10) + items.subList(100, 200) + items.drop(250)
         harness.playlistChanges - changes shouldBe 2
+    }
+
+    @Test
+    fun `RS-28 updating the data of songs spread through the queue is one timeline change, leaving playback and the shuffle order`() {
+        val songs = (1L..60L).map { song(it) }
+        startPlaying(songs)
+        harness.run { queue.setShuffleMode(ShuffleMode.On, reshuffle = true) }
+        val before = queue.queueStateFlow.value
+        val shuffledBefore = harness.appPlayer.shuffledIndices()
+        val positionBefore = playback.getProgress()
+        val timelineChanges = mutableListOf<Int>()
+        var transitions = 0
+        harness.appPlayer.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: androidx.media3.common.Timeline,
+                    reason: Int
+                ) {
+                    timelineChanges += reason
+                }
+
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int
+                ) {
+                    transitions++
+                }
+            }
+        )
+
+        val changed = listOf(before.currentItem!!.song.id, 3L, 20L, 21L, 40L, 58L)
+        val updated = changed.associateWith { id -> songs[(id - 1).toInt()].copy(copies = listOf(songs[(id - 1).toInt()])) }
+        harness.run { queue.updateSongs(updated.values.toList()) }
+        harness.idle()
+
+        timelineChanges.size shouldBe 1
+        transitions shouldBe 0
+        val after = queue.queueStateFlow.value
+        after.items.map { it.song.id } shouldBe before.items.map { it.song.id }
+        after.items.filter { it.song.id in changed }.all { it.song.copies.isNotEmpty() } shouldBe true
+        after.items.map { it.uid } shouldBe before.items.map { it.uid }
+        harness.appPlayer.shuffledIndices() shouldBe shuffledBefore
+        after.currentItem?.uid shouldBe before.currentItem?.uid
+        playback.playbackStateFlow.value shouldBe PlaybackState.Playing
+        (playback.getProgress() ?: 0) shouldBeGreaterThanOrEqual (positionBefore ?: 0)
     }
 
     @Test
