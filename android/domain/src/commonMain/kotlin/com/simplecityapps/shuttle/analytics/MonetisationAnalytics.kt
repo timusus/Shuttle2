@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.first
 
 /** Properties are enum values, product ids or provider types, never free text, so no error text or address is sent. */
