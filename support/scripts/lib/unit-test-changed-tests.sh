@@ -180,7 +180,7 @@ run_changed_tests_mode() {
     return $?
   fi
 
-  WORK_DIR="$(mktemp -d -t unit-test-changed-tests)"
+  WORK_DIR="$(mktemp -d unit-test-changed-tests.XXXXXX)"
 
   classify_changed_tests_files "${changed_files}"
 

@@ -61,7 +61,9 @@ val SmartPlaylistId.nameKey: StringKey
         SmartPlaylistId.HeavyRotation -> MediaActionString.PLAYLIST_TITLE_HEAVY_ROTATION
     }
 
-val Album.route: AlbumRoute get() = AlbumRoute(albumKey = groupKey?.key, albumArtistKey = groupKey?.albumArtistGroupKey?.key, albumIdentity = groupKey?.identity)
+val AlbumGroupKey.route: AlbumRoute get() = AlbumRoute(albumKey = key, albumArtistKey = albumArtistGroupKey?.key, albumIdentity = identity)
+
+val Album.route: AlbumRoute get() = groupKey?.route ?: AlbumRoute(albumKey = null, albumArtistKey = null)
 
 val AlbumRoute.groupKey: AlbumGroupKey get() = AlbumGroupKey(albumKey, AlbumArtistGroupKey(albumArtistKey), albumIdentity)
 

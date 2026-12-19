@@ -25,7 +25,6 @@ class ClassicalDisplayTest {
 
         lone.isClassical shouldBe false
         lone.showsMovementLabel shouldBe false
-        lone.classicalText(artist = "Erik", album = "Recital") shouldBe null
     }
 
     @Test
@@ -106,30 +105,29 @@ class ClassicalDisplayTest {
     fun `a lone classical song with a composer and no work leads its subtitle with the composer`() {
         val lone = song(id = 1).copy(name = "Capricho Arabe", composer = "Francisco Tárrega", genres = listOf("Classical"), albumArtist = "Anabel Montesinos")
 
-        lone.loneComposerSubtitle(artist = "Anabel Montesinos", album = "Guitar Recital") shouldBe "Francisco Tárrega • Anabel Montesinos • Guitar Recital"
-        lone.loneComposerSubtitle(artist = null, album = null) shouldBe "Francisco Tárrega • Anabel Montesinos"
+        lone.loneComposerSubtitle(artist = "Anabel Montesinos") shouldBe "Francisco Tárrega • Anabel Montesinos"
+        lone.loneComposerSubtitle(artist = null) shouldBe "Francisco Tárrega • Anabel Montesinos"
     }
 
     @Test
     fun `a song with a work keeps its work line and no lone composer subtitle`() {
         val inWork = song(id = 1).copy(composer = "Beethoven", work = "Symphony No. 5", movementName = "Allegro", movementNumber = 1, genres = listOf("Classical"))
 
-        inWork.loneComposerSubtitle(artist = "Kleiber", album = "Symphonies") shouldBe null
-        inWork.classicalText(artist = "Kleiber", album = "Symphonies")?.subtitle shouldBe "Beethoven: Symphony No. 5"
+        inWork.loneComposerSubtitle(artist = "Kleiber") shouldBe null
     }
 
     @Test
     fun `a non-classical song keeps its artist and album subtitle`() {
-        song(id = 1).copy(composer = "Lennon", genres = listOf("Rock")).loneComposerSubtitle(artist = "Beatles", album = "Help!") shouldBe null
-        song(id = 1).loneComposerSubtitle(artist = "Beatles", album = "Help!") shouldBe null
-        song(id = 1).copy(genres = listOf("Classical")).loneComposerSubtitle(artist = "Erik", album = "Recital") shouldBe null
+        song(id = 1).copy(composer = "Lennon", genres = listOf("Rock")).loneComposerSubtitle(artist = "Beatles") shouldBe null
+        song(id = 1).loneComposerSubtitle(artist = "Beatles") shouldBe null
+        song(id = 1).copy(genres = listOf("Classical")).loneComposerSubtitle(artist = "Erik") shouldBe null
     }
 
     @Test
     fun `a composer who is also the artist is not repeated`() {
         val own = song(id = 1).copy(composer = "Erik Satie", genres = listOf("Classical"), albumArtist = "Erik Satie")
 
-        own.loneComposerSubtitle(artist = "Erik Satie", album = "Gymnopédies") shouldBe null
+        own.loneComposerSubtitle(artist = "Erik Satie") shouldBe null
     }
 
     @Test

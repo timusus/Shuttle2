@@ -38,7 +38,6 @@ class ClassicalSignalTest {
         listOf(queen, next).isClassicalBlock() shouldBe false
         workRunOf(listOf(queen, next), 0) shouldBe null
         queen.isClassical shouldBe false
-        queen.classicalText(artist = "Queen", album = "Greatest Hits") shouldBe null
         lockScreenText(listOf(queen, next), 0) shouldBe null
     }
 

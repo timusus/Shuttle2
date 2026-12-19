@@ -5,16 +5,18 @@ import android.view.View
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -27,20 +29,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,11 +70,15 @@ import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
+import com.simplecityapps.shuttle.designsystem.theme.S2TextFadeLength
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
+import com.simplecityapps.shuttle.ui.common.utils.rememberCopyToClipboard
+import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.ComposerRoute
+import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
 
@@ -128,51 +144,80 @@ internal fun NowPlayingArtwork(
  */
 @Composable
 internal fun NowPlayingTitle(
-    player: PlayerUiState,
+    playerState: PlayerUiState,
     actions: PlayerActions,
     onOpenRoute: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val current = player.current
+    val playerSong = playerState.current
     // At large text the title wraps and the quality line gives way, so what's playing stays readable.
     val largeText = isLargeText()
-    val titleStyle = MaterialTheme.typography.headlineMediumEmphasized
-    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.roundToPx() }
-    Row(modifier.fillMaxWidth().padding(start = S2Spacing.medium + S2Spacing.xsmall, end = S2Spacing.small, bottom = S2Spacing.small), verticalAlignment = Alignment.Top) {
+    val songTitleStyle = MaterialTheme.typography.headlineMediumEmphasized
+    val songTitleLineHeight = with(LocalDensity.current) {
+        songTitleStyle.lineHeight.roundToPx()
+    }
+    val copyToClipboard = rememberCopyToClipboard()
+
+    Row(
+        modifier.fillMaxWidth()
+            .padding(
+                start = S2Spacing.medium + S2Spacing.xsmall,
+                end = S2Spacing.small,
+                bottom = S2Spacing.small,
+            ),
+        verticalAlignment = Alignment.Top,
+    ) {
         Column(Modifier.weight(1f)) {
-            val work = player.work
-            if (work != null && current != null) {
-                ClassicalTitle(work, onComposerClick = { current.song.composer?.let { onOpenRoute(ComposerRoute(it)) } })
-            } else {
-                Text(text = current?.title.orEmpty(), style = titleStyle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
-                val subtitleStyle = MaterialTheme.typography.titleLarge
-                val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
-                val composerSubtitle = current?.let { it.song.loneComposerSubtitle(it.artist, it.album) }
-                // Splits where the bar drops its labels, so the two large-text changes arrive together.
-                if (composerSubtitle == null && LocalDensity.current.fontScale > BarLabelMaxFontScale) {
-                    // Each on its own line, so a long artist never hides the album.
-                    listOfNotNull(current?.artist, current?.album).forEach { line ->
-                        S2Text(text = line, style = subtitleStyle, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val work = playerState.work
+            if (work != null && playerSong != null) {
+                ClassicalTitle(
+                    work,
+                    onComposerClick = {
+                        playerSong.song.composer?.let {
+                            onOpenRoute(ComposerRoute(it))
+                        }
                     }
-                } else {
-                    Text(
-                        text = composerSubtitle ?: listOfNotNull(current?.artist, current?.album).joinToString(" • "),
-                        style = subtitleStyle,
-                        color = subtitleColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                )
+            } else {
+                SongTitle(
+                    playerSong = playerSong,
+                    style = songTitleStyle,
+                    copyToClipboard = copyToClipboard
+                )
+                ArtistTitle(
+                    playerSong = playerSong,
+                    onOpenRoute = onOpenRoute,
+                    copyToClipboard = copyToClipboard
+                )
+                AlbumTitle(
+                    playerSong = playerSong,
+                    onOpenRoute = onOpenRoute,
+                    copyToClipboard = copyToClipboard
+                )
             }
-            val castingTo = player.castingTo()
-            val loadFailure = player.loadFailure
+            val castingTo = playerState.castingTo()
+            val loadFailure = playerState.loadFailure
             if (loadFailure != null) {
-                LoadFailureMessage(loadFailure, onOpenSources = { onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources)) })
+                LoadFailureMessage(
+                    loadFailure,
+                    onOpenSources = {
+                        onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources))
+                    }
+                )
             } else if (castingTo != null) {
-                S2PlayingOn(castingTo, style = MaterialTheme.typography.bodyMedium)
+                S2PlayingOn(
+                    castingTo,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             } else if (!largeText) {
-                current?.song?.qualityLine(player.delivered)?.let { quality ->
-                    Text(text = quality, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                playerSong?.song?.qualityLine(playerState.delivered)?.let { quality ->
+                    Text(
+                        text = quality,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -180,16 +225,80 @@ internal fun NowPlayingTitle(
             icon = Icons.Rounded.FavoriteBorder,
             checkedIcon = Icons.Rounded.Favorite,
             contentDescription = stringResource(R.string.menu_title_favorite),
-            checked = player.favourite,
+            checked = playerState.favourite,
             onCheckedChange = { actions.toggleFavourite() },
-            enabled = current != null,
+            enabled = playerSong != null,
             // Centred on the title's line, not on the whole block: the button takes only that line's height from the row.
             modifier = Modifier.layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                layout(placeable.width, titleLineHeight) { placeable.place(0, (titleLineHeight - placeable.height) / 2) }
+                layout(placeable.width, songTitleLineHeight) { placeable.place(0, (songTitleLineHeight - placeable.height) / 2) }
             },
         )
     }
+}
+
+@Composable
+private fun SongTitle(
+    playerSong: PlayerSong?,
+    style: TextStyle,
+    copyToClipboard: (String) -> Unit,
+) {
+    val songTitle = playerSong?.title.orEmpty()
+
+    ScrollableText(
+        text = songTitle,
+        style = style,
+        modifier = Modifier.combinedClickable(
+            onLongClick = { copyToClipboard(songTitle) },
+            onClick = {},
+        ),
+    )
+}
+
+@Composable
+private fun ArtistTitle(
+    playerSong: PlayerSong?,
+    onOpenRoute: (NavKey) -> Unit,
+    copyToClipboard: (String) -> Unit,
+) {
+    val albumArtistKey = playerSong?.song?.albumArtistKeys?.firstOrNull()?.key
+        ?: playerSong?.song?.albumArtistGroupKey?.key
+    val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
+    val artistTitle = playerSong?.let {
+        it.song.loneComposerSubtitle(it.artist)
+    } ?: playerSong?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown)
+
+    ScrollableText(
+        text = artistTitle,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = { onOpenRoute(albumArtistRoute as NavKey) },
+            onLongClick = { copyToClipboard(artistTitle) },
+        ),
+    )
+}
+
+@Composable
+private fun AlbumTitle(
+    playerSong: PlayerSong?,
+    onOpenRoute: (NavKey) -> Unit,
+    copyToClipboard: (String) -> Unit,
+) {
+    val albumRoute = playerSong?.song?.albumGroupKey?.route
+    val albumTitle = playerSong?.album ?: stringResource(com.simplecityapps.core.R.string.unknown)
+
+    ScrollableText(
+        text = albumTitle,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = { onOpenRoute(albumRoute as NavKey) },
+            onLongClick = { copyToClipboard(albumTitle) },
+        ),
+    )
 }
 
 /**
@@ -325,6 +434,64 @@ private fun SeekBar(
         showRemaining = player.showRemainingTime,
         onToggleRemaining = { actions.setShowRemainingTime(!player.showRemainingTime) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium),
+    )
+}
+
+@Composable
+private fun ScrollableText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(text) {
+        scrollState.scrollTo(0)
+    }
+
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+
+    S2Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fadeLengthPx = S2TextFadeLength.normal.toPx()
+
+                val canScrollForward = scrollState.value < scrollState.maxValue
+                val canScrollBackward = scrollState.value > 0
+
+                val hasFadeRight = if (isLtr) canScrollForward else canScrollBackward
+                val hasFadeLeft = if (isLtr) canScrollBackward else canScrollForward
+
+                if (hasFadeRight) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startX = size.width - fadeLengthPx,
+                            endX = size.width,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+
+                if (hasFadeLeft) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, Color.Black),
+                            startX = 0f,
+                            endX = fadeLengthPx,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+            .horizontalScroll(scrollState),
     )
 }
 
