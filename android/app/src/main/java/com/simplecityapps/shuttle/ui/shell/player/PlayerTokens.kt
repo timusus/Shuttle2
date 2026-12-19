@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.simplecityapps.shuttle.designsystem.theme.artworkRole
 import com.simplecityapps.shuttle.designsystem.theme.legibleGroundTop
+import com.simplecityapps.shuttle.designsystem.theme.quietGround
 
 /**
  * The sheet's colour: the player scheme's container, one tonal step up in dark mode, where the
@@ -64,7 +65,8 @@ internal val PanelColor: Color
 internal val PanelWashTop: Color
     @Composable get() {
         val color = PanelColor
-        return artworkRole(color, MaterialTheme.colorScheme.secondaryContainer.copy(alpha = PanelWashAlpha).compositeOver(color))
+        val scheme = MaterialTheme.colorScheme
+        return artworkRole(color, scheme.quietGround(scheme.secondaryContainer).copy(alpha = PanelWashAlpha).compositeOver(color))
     }
 
 private const val PanelWashAlpha = 0.6f

@@ -110,7 +110,8 @@ fun S2SeekBar(
             track = { sliderState ->
                 val colors = SliderDefaults.colors()
                 val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
-                val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+                // onSurface, not the saturated secondaryContainer, so the track stays neutral over any artwork ground.
+                val inactiveColor = if (enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = SeekInactiveAlpha) else colors.disabledInactiveTrackColor
                 val bufferedColor = MaterialTheme.colorScheme.primary.copy(alpha = SeekBufferedAlpha)
                 // One clipped pill painted in stretches, so the track stays whole at any progress (the stock track
                 // splits into rounded pieces with a stop dot).
@@ -202,6 +203,7 @@ private val SeekThumbOverhang = 16.dp
 
 /** The loaded stretch is the primary colour at this opacity, starting this far past the thumb's gap. */
 private const val SeekBufferedAlpha = 0.24f
+private const val SeekInactiveAlpha = 0.12f
 
 /** The buffering indicator's stroke, in proportion to its small icon size. */
 private val SeekBufferingStroke = 2.dp

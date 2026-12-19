@@ -189,6 +189,19 @@ class ColorSchemesTest {
     }
 
     @Test
+    fun `the player ground's top stays within its chroma cap`() {
+        for (seed in listOf(Color(0xFF00B8D4), Color(0xFFE6B800), Color(0xFFFF2D95))) {
+            for (isDark in listOf(false, true)) {
+                val scheme = artworkColorScheme(seed, isDark)!!
+                val sheet = if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainer
+                val top = scheme.legibleGroundTop(sheet).toHct()
+                // A cap of 20 / 28, plus 1.5 for sRGB rounding of the HCT colour
+                withClue("seed ${seed.toHct().hue.toInt()} dark=$isDark") { top.chroma shouldBeLessThan (if (isDark) 29.5 else 21.5) }
+            }
+        }
+    }
+
+    @Test
     fun `system contrast maps onto levels`() {
         S2Contrast.fromSystemContrast(-1f) shouldBe S2Contrast.Default
         S2Contrast.fromSystemContrast(0f) shouldBe S2Contrast.Default

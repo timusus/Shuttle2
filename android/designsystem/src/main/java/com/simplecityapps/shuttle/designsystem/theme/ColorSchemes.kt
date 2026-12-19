@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.luminance
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.contrastRatio
 import com.materialkolor.ktx.toColor
 import com.materialkolor.ktx.toHct
@@ -82,15 +83,26 @@ fun artworkColorScheme(
 }
 
 /**
- * The top of a gradient from the scheme's [ColorScheme.primaryContainer] down to [sheet]: the container's hue and
- * chroma, at [DarkGroundTone] in a dark scheme (Vibrant keeps the container at a mid tone in both themes, which reads
- * neon on a dark sheet), eased toward [sheet] just far enough that onSurface and onSurfaceVariant (4.5:1) and primary
+ * [container]'s hue pulled to a quiet ground tone and chroma: tone 88 and at most chroma 20 in a light scheme, tone 22
+ * and at most 28 in a dark one. Vibrant containers sit at mid tone and full chroma, which makes the ground louder than
+ * the cover; the accent roles carry the boldness instead.
+ */
+fun ColorScheme.quietGround(container: Color): Color {
+    val hct = container.toHct()
+    val dark = surface.luminance() < 0.5f
+    val tone = if (dark) DarkGroundTone else LightGroundTone
+    val chroma = minOf(hct.chroma, if (dark) DarkGroundChroma else LightGroundChroma)
+    return Hct.from(hct.hue, chroma, tone).toColor()
+}
+
+/**
+ * The top of a gradient from the scheme's [ColorScheme.primaryContainer] down to [sheet]: the container as
+ * [quietGround], eased toward [sheet] just far enough that onSurface and onSurfaceVariant (4.5:1) and primary
  * (3:1) hold over it. Text, the seek bar and the controls then stay legible wherever the fade has reached, and the
- * status bar's icons, drawn in onSurface's direction, match the colour behind them. A light scheme's mid-tone
- * container does not clear onSurfaceVariant alone.
+ * status bar's icons, drawn in onSurface's direction, match the colour behind them.
  */
 fun ColorScheme.legibleGroundTop(sheet: Color): Color {
-    val container = if (surface.luminance() < 0.5f) primaryContainer.toHct().withTone(DarkGroundTone).toColor() else primaryContainer
+    val container = quietGround(primaryContainer)
     fun legible(ground: Color) = onSurface.contrastRatio(ground) >= 4.5 &&
         onSurfaceVariant.contrastRatio(ground) >= 4.5 &&
         primary.contrastRatio(ground) >= 3.0
@@ -99,6 +111,8 @@ fun ColorScheme.legibleGroundTop(sheet: Color): Color {
     } ?: sheet
 }
 
-/** M3's dark-scheme container tone. */
-private const val DarkGroundTone = 30.0
+private const val LightGroundTone = 88.0
+private const val LightGroundChroma = 20.0
+private const val DarkGroundTone = 22.0
+private const val DarkGroundChroma = 28.0
 private const val GroundEaseSteps = 20
