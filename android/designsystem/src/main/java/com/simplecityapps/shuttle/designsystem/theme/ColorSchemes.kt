@@ -46,12 +46,40 @@ fun accentColorScheme(
     contrast: S2Contrast = S2Contrast.Default,
 ): ColorScheme = seedColorScheme(accent.seed, isDark, accent.style, contrast)
 
-/** The scheme for an artwork [seed], or null when it's too grey; Vibrant keeps the seed's hue at full chroma so a cover reads as its own colour. */
+/**
+ * The scheme for an artwork [seed], or null when it's too grey. Accent roles are Vibrant, which keeps the seed's hue at
+ * full chroma so the play disc and seek fill read as the cover's colour; neutral roles are TonalSpot's, because Vibrant's
+ * surfaces carry chroma 14-38 in a light theme and tint the whole screen louder than the cover.
+ */
 fun artworkColorScheme(
     seed: Color,
     isDark: Boolean,
     contrast: S2Contrast = S2Contrast.Default,
-): ColorScheme? = if (isUsableSeed(seed)) seedColorScheme(seed, isDark, PaletteStyle.Vibrant, contrast) else null
+): ColorScheme? {
+    if (!isUsableSeed(seed)) return null
+    val vibrant = seedColorScheme(seed, isDark, PaletteStyle.Vibrant, contrast)
+    val quiet = seedColorScheme(seed, isDark, PaletteStyle.TonalSpot, contrast)
+    return vibrant.copy(
+        background = quiet.background,
+        onBackground = quiet.onBackground,
+        surface = quiet.surface,
+        onSurface = quiet.onSurface,
+        surfaceVariant = quiet.surfaceVariant,
+        onSurfaceVariant = quiet.onSurfaceVariant,
+        inverseSurface = quiet.inverseSurface,
+        inverseOnSurface = quiet.inverseOnSurface,
+        outline = quiet.outline,
+        outlineVariant = quiet.outlineVariant,
+        scrim = quiet.scrim,
+        surfaceBright = quiet.surfaceBright,
+        surfaceDim = quiet.surfaceDim,
+        surfaceContainer = quiet.surfaceContainer,
+        surfaceContainerHigh = quiet.surfaceContainerHigh,
+        surfaceContainerHighest = quiet.surfaceContainerHighest,
+        surfaceContainerLow = quiet.surfaceContainerLow,
+        surfaceContainerLowest = quiet.surfaceContainerLowest,
+    )
+}
 
 /**
  * The top of a gradient from the scheme's [ColorScheme.primaryContainer] down to [sheet]: the container's hue and

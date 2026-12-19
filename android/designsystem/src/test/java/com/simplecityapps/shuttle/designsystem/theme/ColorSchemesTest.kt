@@ -170,6 +170,25 @@ class ColorSchemesTest {
     }
 
     @Test
+    fun `an artwork scheme keeps a vivid accent over quiet neutrals`() {
+        val cyan = Color(0xFF00B8D4)
+        val yellow = Color(0xFFE6B800)
+        val magenta = Color(0xFFFF2D95)
+        for (seed in listOf(cyan, yellow, magenta)) {
+            for (isDark in listOf(false, true)) {
+                val scheme = artworkColorScheme(seed, isDark)!!
+                withClue("seed ${seed.toHct().hue.toInt()} dark=$isDark") {
+                    scheme.primary shouldBe seedColorScheme(seed, isDark, PaletteStyle.Vibrant).primary
+                    scheme.primaryContainer shouldBe seedColorScheme(seed, isDark, PaletteStyle.Vibrant).primaryContainer
+                    scheme.surfaceContainer.toHct().chroma shouldBeLessThan 8.0
+                    scheme.surfaceContainerHigh.toHct().chroma shouldBeLessThan 8.0
+                    scheme.surface.toHct().chroma shouldBeLessThan 8.0
+                }
+            }
+        }
+    }
+
+    @Test
     fun `system contrast maps onto levels`() {
         S2Contrast.fromSystemContrast(-1f) shouldBe S2Contrast.Default
         S2Contrast.fromSystemContrast(0f) shouldBe S2Contrast.Default
