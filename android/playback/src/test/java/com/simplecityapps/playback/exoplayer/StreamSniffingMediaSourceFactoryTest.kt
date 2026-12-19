@@ -86,6 +86,24 @@ class StreamSniffingMediaSourceFactoryTest {
     }
 
     @Test
+    fun `an item for the same stream with other song data is taken in place, before and after the probe`() {
+        val uri = "${server.baseUrl}/Audio/1/hls"
+        val retagged = item(uri).buildUpon().setTag("other song data").build()
+        val otherStream = item("${server.baseUrl}/Audio/2/hls")
+
+        val unprobed = factory.createMediaSource(item(uri)) as StreamSniffingMediaSource
+        unprobed.canUpdateMediaItem(retagged) shouldBe true
+        unprobed.canUpdateMediaItem(otherStream) shouldBe false
+
+        val probed = factory.createMediaSource(item(uri)) as StreamSniffingMediaSource
+        resolve(probed)
+        probed.canUpdateMediaItem(retagged) shouldBe true
+        probed.canUpdateMediaItem(otherStream) shouldBe false
+        probed.updateMediaItem(retagged)
+        probed.mediaItem shouldBe retagged
+    }
+
+    @Test
     fun `direct stream plays through a progressive source`() {
         val source = factory.createMediaSource(item("${server.baseUrl}/Audio/1/direct")) as StreamSniffingMediaSource
 

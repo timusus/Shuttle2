@@ -158,7 +158,8 @@ internal class PlaylistEditor(
         if (inPlace.isNotEmpty()) {
             val from = inPlace.first().first
             val to = inPlace.last().first + 1
-            val items = (from until to).map { index -> inPlace.firstOrNull { it.first == index }?.third ?: player.getMediaItemAt(index) }
+            val replacements = inPlace.associate { (index, _, new) -> index to new }
+            val items = (from until to).map { index -> replacements[index] ?: player.getMediaItemAt(index) }
             writer.replaceMediaItems(from, to, items)
         }
         restreamed.forEach { (index, _, item) -> writer.replaceMediaItem(index, item) }
