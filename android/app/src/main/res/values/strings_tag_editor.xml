@@ -53,6 +53,8 @@
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song can\'t be edited and will be left as it is</item>
         <item quantity="other"><xliff:g example="2" id="count">%1$d</xliff:g> songs can\'t be edited and will be left as they are</item>
     </plurals>
+    <!-- Shown above the tag editor's fields while Save is disabled because nothing has been changed yet. -->
+    <string name="edit_tags_save_hint">Change a field to turn on Save.</string>
     <!-- Content description of the button beside a tag editor field that puts back the field's original value. -->
     <string name="edit_tags_reset_field">Reset <xliff:g example="Album" id="field">%1$s</xliff:g></string>
     <!-- Title of the dialog shown when leaving the tag editor with unsaved changes -->

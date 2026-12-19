@@ -48,6 +48,16 @@ class TagEditorScreenTest {
     }
 
     @Test
+    fun `a disabled Save says why until a field changes`() {
+        robot.setState(singleSongEditing())
+
+        robot.assertSaveEnabled(false)
+        robot.assertTextDisplayed("Change a field to turn on Save.")
+        robot.typeInto(TagField.Album, "New Album")
+        robot.assertTextNotDisplayed("Change a field to turn on Save.")
+    }
+
+    @Test
     fun `typing into a field turns Save on and Save saves`() {
         robot.setState(singleSongEditing())
 

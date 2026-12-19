@@ -235,6 +235,14 @@ private fun TagEditorForm(
                 modifier = Modifier.padding(horizontal = S2Spacing.medium),
             )
         }
+        if (!state.hasChanges && enabled) {
+            S2Text(
+                text = stringResource(R.string.edit_tags_save_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = S2Spacing.medium),
+            )
+        }
         if (state.skipped.isNotEmpty()) SkippedSongs(state)
         TagSection.entries.forEach { section ->
             val rows = section.rows.map { row -> row.mapNotNull(fields::get) }.filter { it.isNotEmpty() }
@@ -270,18 +278,19 @@ private fun TagSectionCard(
 
 @Composable
 private fun SkippedSongs(state: TagEditorUiState.Editing) {
-    S2Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().testTag("tag-editor-skipped")) {
+    // Informational: the other songs still save, so this is not an error
+    S2Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("tag-editor-skipped")) {
         Column(Modifier.padding(S2Spacing.medium), verticalArrangement = Arrangement.spacedBy(S2Spacing.xsmall)) {
             S2Text(
                 text = pluralStringResource(R.plurals.edit_tags_skipped, state.skipped.size, state.skipped.size),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             state.skipped.forEach { song ->
                 S2Text(
                     text = listOfNotNull(song.name, song.friendlyArtistName).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
