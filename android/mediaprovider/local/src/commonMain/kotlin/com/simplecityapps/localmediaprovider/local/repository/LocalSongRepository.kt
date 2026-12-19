@@ -122,7 +122,11 @@ class LocalSongRepository(
      * a library of several sources lists, and then it has to see whole songs to pick each group's stand-in.
      */
     override suspend fun loadSearchEntries(): List<SongSearchEntry> = withContext(ioDispatcher) {
-        if (copies.enabled.first() && songDataDao.providerCount() > 1) return@withContext loadSongs(SongQuery.All()).map { song -> song.toSearchEntry() }
+        if (copies.enabled.first() && songDataDao.providerCount() > 1) {
+            // The merged library is already in memory; re-reading and re-merging every song row would double the heap.
+            val min = minTrackLength.first()
+            return@withContext copies.current.first().songs.filter { song -> !song.blacklisted && min.keeps(song) }.map { song -> song.toSearchEntry() }
+        }
         val identities = albumIndex.albumIndex().identities
         songDataDao.searchRows(minTrackLength.first().seconds * 1000).mapNotNull { row ->
             val identity = identities[row.id] ?: return@mapNotNull null

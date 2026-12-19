@@ -117,7 +117,8 @@ class MediaSessionSpecTest {
 
         harness.await(browser.search("Song2", null))
         val results = harness.await(browser.getSearchResult("Song2", 0, 100, null)).value!!
-        results.map { it.mediaMetadata.title.toString() } shouldBe listOf("Song2")
+        // Ranked with typo tolerance, so the exact match leads the near ones.
+        results.first().mediaMetadata.title.toString() shouldBe "Song2"
 
         // An id that names nothing has no children.
         children(harness, browser, "media:/nothing/").shouldBeEmpty()

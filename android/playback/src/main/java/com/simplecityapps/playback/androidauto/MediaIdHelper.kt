@@ -11,6 +11,9 @@ import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistRepository
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistQuery
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.search.SearchDocument
+import com.simplecityapps.mediaprovider.search.SearchField
+import com.simplecityapps.mediaprovider.search.SearchIndex
 import com.simplecityapps.playback.R
 import com.simplecityapps.playback.queue.toMediaMetadata
 import com.simplecityapps.shuttle.di.IoDispatcher
@@ -121,9 +124,29 @@ constructor(
         }
     }
 
-    /** The songs matching [query], as playable items whose media ids are the songs' own ids. */
+    /**
+     * The best [SEARCH_RESULT_LIMIT] songs matching [query], best first, as playable items whose media ids are the songs'
+     * own ids. Ranks over name columns, so only the chosen songs are read whole.
+     */
     suspend fun search(query: String): List<MediaItem> = withContext(ioDispatcher) {
-        songRepository.loadSongs(SongQuery.Search(query = query)).map { it.toMediaItem(parentMediaId = "") }
+        val index = SearchIndex.build(
+            songRepository.loadSearchEntries().map { entry ->
+                SearchDocument(
+                    item = entry.id,
+                    fields = buildList {
+                        add(SearchField.Name to entry.name)
+                        entry.artists.forEach { add(SearchField.Artist to it) }
+                        add(SearchField.Artist to entry.albumArtist)
+                        add(SearchField.Album to entry.album)
+                        entry.genres.forEach { add(SearchField.Genre to it) }
+                    }
+                )
+            }
+        )
+        val ids = index.search(query).asSequence().map { hit -> hit.item }.take(SEARCH_RESULT_LIMIT).toList()
+        if (ids.isEmpty()) return@withContext emptyList()
+        val songs = songRepository.loadSongs(SongQuery.SongIds(ids)).associateBy { it.id }
+        ids.mapNotNull { id -> songs[id]?.toMediaItem(parentMediaId = "") }
     }
 
     private suspend fun albumsBy(key: AlbumArtistGroupKey): List<Album> = albumRepository.loadAlbums(AlbumQuery.ArtistGroupKey(key))
@@ -294,6 +317,9 @@ constructor(
     companion object {
         const val ROOT_ID = "media:/root/"
         const val SHUFFLE_ALL_ID = "media:/shuffle_all"
+
+        /** The most results a search lists; a car shows a screenful, and each is a song read whole. */
+        const val SEARCH_RESULT_LIMIT = 100
         private const val FAVOURITES_SEGMENT = "favourites"
 
         /** The segment before an album's identity, URI-encoded, in its media id. */

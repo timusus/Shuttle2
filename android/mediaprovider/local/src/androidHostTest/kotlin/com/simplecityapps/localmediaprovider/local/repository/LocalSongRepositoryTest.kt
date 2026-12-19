@@ -28,6 +28,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
@@ -386,6 +387,28 @@ class LocalSongRepositoryTest {
 
         albums.getAlbums(AlbumQuery.All()).first().map { album -> album.albumArtist } shouldBe listOf("Band")
         artists.getAlbumArtists(AlbumArtistQuery.All()).first().map { artist -> artist.name } shouldBe listOf("Band")
+    }
+
+    @Test
+    fun `search entries of a library merging two sources come from the merged library, not a whole-song read`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val copies = LibraryCopies(backgroundScope, dispatcher, database.songDataDao().getAll(), enabled = flowOf(true))
+        val repository = LocalSongRepository(backgroundScope, dispatcher, database.songDataDao(), database.libraryAlbumIndex(), copies = copies)
+        database.songDataDao().insert(
+            listOf(
+                songData("Song").copy(path = "/music/Song.flac"),
+                songData("Song").copy(path = "emby://item/1").apply { mediaProvider = MediaProviderType.Emby },
+                songData("Other")
+            )
+        )
+        val merged = repository.observeSongs(SongQuery.All()).first()
+        songQueries.clear()
+
+        val entries = repository.loadSearchEntries()
+
+        entries.map { it.name } shouldContainExactlyInAnyOrder listOf("Song", "Other")
+        entries.map { it.id } shouldContainExactlyInAnyOrder merged.map(Song::id)
+        songQueries.filterNot { sql -> sql.contains("COUNT(") || sql == SONG_IDENTITY_QUERY } shouldBe emptyList()
     }
 
     private fun songData(

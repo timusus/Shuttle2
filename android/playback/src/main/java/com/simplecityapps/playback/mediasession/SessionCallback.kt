@@ -261,10 +261,18 @@ class SessionCallback(
         if (!isTrustedCaller(browser)) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return scope.listenableFuture(mainImmediateDispatcher) {
             if (!carAccess.mayUseLibrary(browser)) return@listenableFuture LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED)
-            val results = mediaIdHelper.search(query)
+            val results = searchResults(query)
             session.notifySearchResultChanged(browser, query, results.size, params)
             LibraryResult.ofVoid(params)
         }
+    }
+
+    /** The last query's results: the car asks for them right after [onSearch], and again for each page. Only touched on the main thread. */
+    private var lastSearch: Pair<String, List<MediaItem>>? = null
+
+    private suspend fun searchResults(query: String): List<MediaItem> {
+        lastSearch?.takeIf { (cached, _) -> cached == query }?.let { (_, results) -> return results }
+        return mediaIdHelper.search(query).also { results -> lastSearch = query to results }
     }
 
     override fun onGetSearchResult(
@@ -277,7 +285,7 @@ class SessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         if (!isTrustedCaller(browser)) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         return scope.listenableFuture(mainImmediateDispatcher) {
-            val results = if (carAccess.mayUseLibrary(browser)) mediaIdHelper.search(query) else emptyList()
+            val results = if (carAccess.mayUseLibrary(browser)) searchResults(query) else emptyList()
             LibraryResult.ofItemList(results.page(page, pageSize), params)
         }
     }

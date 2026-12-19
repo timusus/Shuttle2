@@ -8,10 +8,14 @@ import com.simplecityapps.mediaprovider.MediaInfo
 import com.simplecityapps.mediaprovider.MediaInfoProvider
 import com.simplecityapps.mediaprovider.SongPathRemap
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.SongSearchEntry
+import com.simplecityapps.mediaprovider.repository.songs.toSearchEntry
 import com.simplecityapps.playback.fakes.testSong
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +23,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
 /** A library of [songs], changed only by [insert] and [update], which reports the songs it updated as the real repository does. */
@@ -37,6 +42,20 @@ class FakeSongRepository(private var songs: List<Song>, private val arrivesLate:
     override fun countSongs(): Flow<Int> = flow { emit(songs.count { !it.blacklisted }) }
 
     override fun countSongsByProvider(): Flow<Map<MediaProviderType, Int>> = flow { emit(songs.filter { !it.blacklisted }.groupingBy { it.mediaProvider }.eachCount()) }
+
+    /** Every query [loadSongs] was asked, and how often [loadSearchEntries] ran. */
+    val loadedQueries = CopyOnWriteArrayList<SongQuery>()
+    val searchEntryLoads = AtomicInteger()
+
+    override suspend fun loadSongs(query: SongQuery): List<Song> {
+        loadedQueries += query
+        return observeSongs(query).first()
+    }
+
+    override suspend fun loadSearchEntries(): List<SongSearchEntry> {
+        searchEntryLoads.incrementAndGet()
+        return songs.filter { !it.blacklisted }.map { it.toSearchEntry() }
+    }
 
     override suspend fun loadLyrics(songId: Long): String? = null
 
