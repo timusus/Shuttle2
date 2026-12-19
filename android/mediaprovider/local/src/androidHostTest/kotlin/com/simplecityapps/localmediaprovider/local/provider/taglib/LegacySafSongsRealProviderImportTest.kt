@@ -128,15 +128,15 @@ class LegacySafSongsRealProviderImportTest {
     }
 
     @Test
-    fun `granted, the legacy songs MediaStore lists move to their file paths and a song with no file goes with its playlist entry`() = runTest(dispatcher) {
+    fun `granted, the legacy songs MediaStore lists move to their file paths and a song with no file stays with its playlist entry`() = runTest(dispatcher) {
         createLibrary("Album/Primary.mp3", "Other/Second.mp3", "Gone.mp3")
         mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
         documentsHold("Album/Primary.mp3", "Other/Second.mp3")
 
         import()
 
-        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3")
-        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L)
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3", 3L to document("Gone.mp3"))
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L, ROAD_TRIP to 3L)
     }
 
     @Test
@@ -186,7 +186,7 @@ class LegacySafSongsRealProviderImportTest {
     }
 
     @Test
-    fun `a legacy song in a folder the filter excludes is removed, the others move to their files`() = runTest(dispatcher) {
+    fun `a legacy song in a folder the filter excludes is held, the others move to their files`() = runTest(dispatcher) {
         createLibrary("Album/Primary.mp3", "Other/Second.mp3")
         mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
         documentsHold("Album/Primary.mp3", "Other/Second.mp3")
@@ -194,20 +194,25 @@ class LegacySafSongsRealProviderImportTest {
 
         import()
 
-        songPaths() shouldBe mapOf(2L to "$primary/Music/Other/Second.mp3")
-        playlistEntries() shouldBe listOf(ROAD_TRIP to 2L)
+        songPaths() shouldBe mapOf(1L to document("Album/Primary.mp3"), 2L to "$primary/Music/Other/Second.mp3")
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L)
     }
 
     @Test
-    fun `a legacy song no file matches is removed with its playlist entries`() = runTest(dispatcher) {
-        createLibrary("Album/Primary.mp3", "Other/Second.mp3", "Gone.mp3")
+    fun `legacy songs no file matches are kept with their playlist entries through every import`() = runTest(dispatcher) {
+        createLibrary("Album/Primary.mp3", "Other/Second.mp3", "Gone.mp3", "Lost.mp3")
         mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
         documentsHold("Album/Primary.mp3", "Other/Second.mp3")
+        val importer = importer()
+        val expected = mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3", 3L to document("Gone.mp3"), 4L to document("Lost.mp3"))
 
-        import()
+        importer.import()
+        songPaths() shouldBe expected
+        playlistEntries().map { (_, songId) -> songId } shouldBe listOf(1L, 2L, 3L, 4L)
 
-        songPaths().keys shouldBe setOf(1L, 2L)
-        playlistEntries().map { (_, songId) -> songId } shouldBe listOf(1L, 2L)
+        importer.import()
+        songPaths() shouldBe expected
+        playlistEntries().map { (_, songId) -> songId } shouldBe listOf(1L, 2L, 3L, 4L)
     }
 
     @Test

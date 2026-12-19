@@ -81,6 +81,51 @@ class DeleteGuardTest {
     }
 
     @Test
+    fun `one unmatched legacy document song is held`() {
+        val decision = decide(existingCount = 40, foundCount = 39, deletes = songs(1L..1L, root = "content://legacy/"), unreadableRoots = emptySet(), heldLastPass = emptySet())
+
+        decision.apply.shouldBeEmpty()
+        decision.heldLegacy shouldBe 1
+    }
+
+    @Test
+    fun `many unmatched legacy document songs are all held - and never count towards a mass removal`() {
+        val legacy = songs(1L..30L, root = "content://legacy/")
+        val gone = songs(31L..32L)
+
+        val decision = decide(existingCount = 40, foundCount = 8, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet())
+
+        decision.apply shouldBe gone
+        decision.heldLegacy shouldBe 30
+        decision.heldMassRemoval.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a legacy song a file now matches isn't a delete - so nothing is held`() {
+        val decision = decide(existingCount = 40, foundCount = 40, deletes = emptyList(), unreadableRoots = emptySet(), heldLastPass = emptySet())
+
+        decision.heldLegacy shouldBe 0
+    }
+
+    @Test
+    fun `a legacy song is held on every pass`() {
+        val guard = DeleteGuard(preferences)
+        val legacy = songs(1L..2L, root = "content://legacy/")
+
+        repeat(3) {
+            val decision = guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 38, deletes = legacy, unreadableRoots = emptySet())
+            decision.apply.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `a removal the user asked for applies to legacy songs too`() {
+        val legacy = songs(1L..2L, root = "content://legacy/")
+
+        decide(existingCount = 40, foundCount = 38, deletes = legacy, unreadableRoots = emptySet(), heldLastPass = emptySet(), userRemoval = true).apply shouldBe legacy
+    }
+
+    @Test
     fun `the guard holds a mass removal for one pass per source`() {
         val guard = DeleteGuard(preferences)
         val deletes = songs(1L..30L)

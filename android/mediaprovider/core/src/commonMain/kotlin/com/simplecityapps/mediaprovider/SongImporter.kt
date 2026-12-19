@@ -267,6 +267,9 @@ internal class SongImporter(
         if (decision.heldUnreadable > 0) {
             logger.info { "Keeping ${decision.heldUnreadable} ${mediaProvider.type} songs under roots it couldn't read: ${mediaProvider.unreadableRoots}" }
         }
+        if (decision.heldLegacy > 0) {
+            logger.info { "Keeping ${decision.heldLegacy} ${mediaProvider.type} legacy document songs no file matched" }
+        }
         if (decision.heldMassRemoval.isNotEmpty()) {
             logger.warn {
                 "${mediaProvider.type} found $foundCount songs, which would remove ${decision.heldMassRemoval.size + decision.apply.size} of " +

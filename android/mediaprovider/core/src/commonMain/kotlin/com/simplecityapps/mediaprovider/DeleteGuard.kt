@@ -8,6 +8,8 @@ import com.simplecityapps.shuttle.persistence.SourceStateStore
  * Which of an import's deletes [MediaImporter] applies. Deleting a song takes its play history and playlist places
  * with it, and a source that fails part way can look like one that holds fewer songs, so some deletes are held back:
  * - those under a root the provider couldn't read this time ([MediaProvider.unreadableRoots]), for as long as it can't;
+ * - every song still at a legacy `content://` document path, whatever the count, until a file matches it or the user
+ *   removes it (a [userRemoval] isn't held);
  * - a mass removal, of more than [MAX_DELETED_FRACTION] of the source's songs (and more than [MIN_GUARDED_DELETES]) or
  *   of every one when it found none. It's held for one pass: the next full pass that finds the same songs gone removes
  *   them, so a library the user really did shrink catches up an import later, while a source that failed once doesn't.
@@ -55,6 +57,7 @@ class DeleteGuard(
      * @property heldUnreadable how many deletes were held back for being under an unreadable root
      * @property heldMassRemoval the deletes held back as a mass removal, which the next pass applies if they're still gone
      * @property heldIncomplete how many deletes were held back for the listing being incomplete
+     * @property heldLegacy how many deletes were held back for being a legacy document-path song no file matched
      * @property listingComplete whether the listing held everything the source said it holds, or came as short of it as the
      *   last full pass did
      */
@@ -63,7 +66,8 @@ class DeleteGuard(
         val heldUnreadable: Int,
         val heldMassRemoval: List<Song>,
         val heldIncomplete: Int = 0,
-        val listingComplete: Boolean = true
+        val listingComplete: Boolean = true,
+        val heldLegacy: Int = 0
     ) {
         /**
          * Whether the source's next sync should be a full pass: one is waiting to confirm a mass removal, or this listing
@@ -78,6 +82,9 @@ class DeleteGuard(
 
         /** A pass deleting this many songs or fewer is never a mass removal, unless it found none at all. */
         const val MIN_GUARDED_DELETES = 20
+
+        // Songs 1.0.10 stored under SAF document URIs: an import that can't match one has more likely failed than lost the file
+        private const val LEGACY_DOCUMENT_PREFIX = "content://"
 
         /**
          * Of [deletes], those a full pass that found [foundCount] songs, of a source holding [existingCount], applies:
@@ -94,17 +101,18 @@ class DeleteGuard(
             userRemoval: Boolean = false,
             listingComplete: Boolean = true
         ): Decision {
-            val (unreadable, readable) = deletes.partition { song -> unreadableRoots.any { root -> song.path.startsWith(root) } }
+            val (legacy, others) = deletes.partition { song -> !userRemoval && song.path.startsWith(LEGACY_DOCUMENT_PREFIX) }
+            val (unreadable, readable) = others.partition { song -> unreadableRoots.any { root -> song.path.startsWith(root) } }
             if (!listingComplete) {
-                return Decision(apply = emptyList(), heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldIncomplete = readable.size, listingComplete = false)
+                return Decision(apply = emptyList(), heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldIncomplete = readable.size, listingComplete = false, heldLegacy = legacy.size)
             }
             val massRemoval =
                 !userRemoval &&
                     readable.isNotEmpty() &&
                     (foundCount == 0 || (readable.size > MIN_GUARDED_DELETES && readable.size > existingCount * MAX_DELETED_FRACTION))
-            if (!massRemoval) return Decision(apply = readable, heldUnreadable = unreadable.size, heldMassRemoval = emptyList())
+            if (!massRemoval) return Decision(apply = readable, heldUnreadable = unreadable.size, heldMassRemoval = emptyList(), heldLegacy = legacy.size)
             val (confirmed, unconfirmed) = readable.partition { song -> song.id in heldLastPass }
-            return Decision(apply = confirmed, heldUnreadable = unreadable.size, heldMassRemoval = unconfirmed)
+            return Decision(apply = confirmed, heldUnreadable = unreadable.size, heldMassRemoval = unconfirmed, heldLegacy = legacy.size)
         }
     }
 }
