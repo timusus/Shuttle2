@@ -5,6 +5,7 @@ import androidx.media3.test.utils.TestExoPlayerBuilder
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.exoplayer.ResolvedMedia
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.settings.PlaybackSettings
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.song
 import com.simplecityapps.shuttle.model.Song
@@ -42,7 +43,8 @@ class NewQueueTest {
             PlaybackSettings(SettingsStore(InMemoryKeyValueStore())),
             SongUriResolver(MediaResolver { song, _ -> ResolvedMedia(uri = song.path, mimeType = song.mimeType, isRemote = false) }, Dispatchers.IO),
             buildContext = builds,
-            mainImmediateDispatcher = Dispatchers.Main.immediate
+            mainImmediateDispatcher = Dispatchers.Main.immediate,
+            fatalErrors = RecordingFatalErrors()
         )
 
     @After

@@ -30,6 +30,7 @@ import com.simplecityapps.playback.exoplayer.ExoPlayerFactory
 import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.exoplayer.ResolvedMedia
 import com.simplecityapps.playback.exoplayer.emptyDownloadCache
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.fakes.testSong
 import com.simplecityapps.playback.persistence.PlaybackPreferenceManager
 import com.simplecityapps.playback.persistence.QueueStore
@@ -255,7 +256,7 @@ class PlaybackHarness(
         audioEffectSessionManager.attach(active, player)
         factory.crossfade.followCast(active)
         audioFocus = AudioFocusCounts(Shadow.extract(audioManager))
-        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, active)
+        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, RecordingFatalErrors(), active)
         queueOperations = queueFacade
         queueStore = QueueStore(active, player, queueFacade, playbackPreferenceManager, songRepository, scope, Dispatchers.IO, Dispatchers.Main.immediate, Dispatchers.Main)
         QueueSongRefresher(songRepository, queueFacade, scope)
@@ -269,6 +270,7 @@ class PlaybackHarness(
                 callMonitor = CallMonitor(audioManager),
                 appCoroutineScope = scope,
                 mainImmediateDispatcher = Dispatchers.Main.immediate,
+                fatalErrors = RecordingFatalErrors(),
                 castQueue = cast,
                 foregroundHold = foregroundHold,
                 sourceState = SourceStateStore(InMemoryKeyValueStore()),

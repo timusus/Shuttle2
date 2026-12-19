@@ -16,6 +16,7 @@ import com.simplecityapps.playback.engine.S2ShuffleOrder
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.exoplayer.ResolvedMedia
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.fakes.testSong
 import com.simplecityapps.playback.queue.QueueFacade
 import com.simplecityapps.playback.queue.ShuffleOrder
@@ -69,7 +70,8 @@ class ItemLoaderTest {
             PlaybackSettings(SettingsStore(InMemoryKeyValueStore())),
             SongUriResolver(MediaResolver { song, _ -> ResolvedMedia(uri = song.path, mimeType = song.mimeType, isRemote = false) }, Dispatchers.IO),
             buildContext = Dispatchers.Unconfined,
-            mainImmediateDispatcher = Dispatchers.Main.immediate
+            mainImmediateDispatcher = Dispatchers.Main.immediate,
+            fatalErrors = RecordingFatalErrors()
         )
 
     private val loader =

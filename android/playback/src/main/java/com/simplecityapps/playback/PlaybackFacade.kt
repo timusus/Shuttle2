@@ -16,6 +16,7 @@ import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.ShuffleMode
 import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.shuttle.di.FatalErrors
 import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
@@ -62,6 +63,7 @@ class PlaybackFacade(
     callMonitor: CallMonitor,
     appCoroutineScope: CoroutineScope,
     private val mainImmediateDispatcher: CoroutineDispatcher,
+    fatalErrors: FatalErrors,
     /** Keeps a Cast receiver's queue in line, and says when it has played the queue out; null when there's no Cast. */
     castQueue: CastQueue?,
     /** The name of the device the current Cast session plays on (see [CastHandover]). */
@@ -76,7 +78,7 @@ class PlaybackFacade(
     replaceSong: (uid: Long, song: Song) -> Unit = { _, _ -> }
 ) : PlaybackOperations,
     PlaybackStateSource {
-    private val playerThread = PlayerThread(player)
+    private val playerThread = PlayerThread(player, fatalErrors)
 
     private val handover: CastHandover = CastHandover(player, castDeviceName) { remote -> if (!remote) queueStore.saveHandedBack() }
 
@@ -84,7 +86,7 @@ class PlaybackFacade(
 
     private val speedStore = PlaybackSpeedStore(player, playbackSpeed)
 
-    private val callHold = CallHold(player, callMonitor, isRemote = { handover.isRemote }, foregroundHold)
+    private val callHold = CallHold(player, callMonitor, isRemote = { handover.isRemote }, foregroundHold, fatalErrors)
 
     private val progressTicker = ProgressTicker(player, appCoroutineScope)
 

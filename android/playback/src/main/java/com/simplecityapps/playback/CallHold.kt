@@ -3,6 +3,7 @@ package com.simplecityapps.playback
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import com.simplecityapps.playback.engine.PlayerThread
+import com.simplecityapps.shuttle.di.FatalErrors
 import java.util.concurrent.Executor
 import timber.log.Timber
 
@@ -22,9 +23,10 @@ class CallHold(
      * present, until it has started: the held play may run from the background, where Android 17 mutes a play with no
      * foreground service.
      */
-    private val foregroundHold: ForegroundHold
+    private val foregroundHold: ForegroundHold,
+    fatalErrors: FatalErrors
 ) : Player.Listener {
-    private val playerThread = PlayerThread(player)
+    private val playerThread = PlayerThread(player, fatalErrors)
 
     private val playerExecutor = Executor { command -> playerThread.run(command::run) }
 

@@ -8,6 +8,7 @@ import com.simplecityapps.playback.engine.PlayerThread
 import com.simplecityapps.playback.engine.S2ShuffleOrder
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.settings.PlaybackSettings
+import com.simplecityapps.shuttle.di.FatalErrors
 import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import kotlin.coroutines.CoroutineContext
@@ -37,10 +38,11 @@ class QueueFacade(
     /** Where new queue entries are built: off the main thread, as a long queue takes a while. */
     buildContext: CoroutineContext,
     private val mainImmediateDispatcher: CoroutineDispatcher,
+    fatalErrors: FatalErrors,
     /** The player the app plays through: [player] itself, or a Cast player around it. */
     activePlayer: Player = player
 ) : QueueOperations {
-    private val playerThread = PlayerThread(player)
+    private val playerThread = PlayerThread(player, fatalErrors)
 
     private val publisher = QueueStatePublisher(player, songUriResolver).also(player::addListener)
 

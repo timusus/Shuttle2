@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.media3.common.Player
 import com.simplecityapps.playback.fakes.FakeListenedPlayer
 import com.simplecityapps.playback.fakes.FakePlaylistTimeline
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +25,7 @@ class CallHoldTest {
 
     private val foregroundHold = ForegroundHold { serviceStarts++ }
 
-    private val callHold = CallHold(FakeListenedPlayer(), CallMonitor(audioManager), isRemote = { remote }, foregroundHold)
+    private val callHold = CallHold(FakeListenedPlayer(), CallMonitor(audioManager), isRemote = { remote }, foregroundHold, RecordingFatalErrors())
 
     private var plays = 0
 

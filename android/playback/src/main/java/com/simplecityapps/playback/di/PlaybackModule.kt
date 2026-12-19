@@ -29,6 +29,7 @@ import com.simplecityapps.playback.sleeptimer.SleepTimer
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.di.DefaultDispatcher
+import com.simplecityapps.shuttle.di.FatalErrors
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.di.MainDispatcher
 import com.simplecityapps.shuttle.di.MainImmediateDispatcher
@@ -53,8 +54,9 @@ class PlaybackModule {
         playbackSettings: PlaybackSettings,
         songUriResolver: SongUriResolver,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
-        @MainImmediateDispatcher mainImmediateDispatcher: CoroutineDispatcher
-    ): QueueFacade = QueueFacade(player, playbackSettings, songUriResolver, defaultDispatcher, mainImmediateDispatcher, activePlayer)
+        @MainImmediateDispatcher mainImmediateDispatcher: CoroutineDispatcher,
+        fatalErrors: FatalErrors
+    ): QueueFacade = QueueFacade(player, playbackSettings, songUriResolver, defaultDispatcher, mainImmediateDispatcher, fatalErrors, activePlayer)
 
     @Provides
     fun provideQueueOperations(queueFacade: QueueFacade): QueueOperations = queueFacade

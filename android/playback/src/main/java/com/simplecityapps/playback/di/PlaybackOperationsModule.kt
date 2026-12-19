@@ -19,6 +19,7 @@ import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.settings.PlaybackSettings
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.ApplicationContext
+import com.simplecityapps.shuttle.di.FatalErrors
 import com.simplecityapps.shuttle.di.MainImmediateDispatcher
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import dev.zacsweers.metro.AppScope
@@ -54,7 +55,8 @@ class PlaybackOperationsModule {
         songUriResolver: SongUriResolver,
         foregroundHold: ForegroundHold,
         sourceState: SourceStateStore,
-        queueFacade: QueueFacade
+        queueFacade: QueueFacade,
+        fatalErrors: FatalErrors
     ): PlaybackFacade = PlaybackFacade(
         queueOperations,
         player,
@@ -64,6 +66,7 @@ class PlaybackOperationsModule {
         CallMonitor(context.getSystemService()),
         coroutineScope,
         mainImmediateDispatcher,
+        fatalErrors,
         castQueue,
         castDeviceName = { CastSessionManager.deviceName(context) },
         isReplaceableTranscode = songUriResolver::isReplaceableTranscode,

@@ -14,6 +14,7 @@ import androidx.media3.test.utils.TestExoPlayerBuilder
 import com.simplecityapps.mediaprovider.TimeSeekableStream
 import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.exoplayer.ResolvedMedia
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.fakes.testSong
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.QueueFacade
@@ -79,7 +80,7 @@ class SongUriResolverTest {
 
     private val player = TestExoPlayerBuilder(RuntimeEnvironment.getApplication()).build()
 
-    private val queue = QueueFacade(player, PlaybackSettings(SettingsStore(InMemoryKeyValueStore())), resolver, buildContext = EmptyCoroutineContext, mainImmediateDispatcher = Dispatchers.Main.immediate)
+    private val queue = QueueFacade(player, PlaybackSettings(SettingsStore(InMemoryKeyValueStore())), resolver, buildContext = EmptyCoroutineContext, mainImmediateDispatcher = Dispatchers.Main.immediate, fatalErrors = RecordingFatalErrors())
 
     private val upstream = RecordingDataSource()
 

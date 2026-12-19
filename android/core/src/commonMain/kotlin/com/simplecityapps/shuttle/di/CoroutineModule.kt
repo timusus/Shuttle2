@@ -20,8 +20,10 @@ import kotlinx.coroutines.SupervisorJob
 class CoroutineModule {
     @SingleIn(AppScope::class)
     @Provides
-    fun coroutineExceptionHandler(): CoroutineExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+    fun coroutineExceptionHandler(fatalErrors: FatalErrors): CoroutineExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         logger.error(throwable) { "Uncaught exception in the app coroutine scope" }
+        // An Error (such as an OutOfMemoryError) can leave state jammed for good, e.g. Media3's listener queue; a restart recovers.
+        if (throwable !is Exception) fatalErrors.raise(throwable)
     }
 
     @SingleIn(AppScope::class)
