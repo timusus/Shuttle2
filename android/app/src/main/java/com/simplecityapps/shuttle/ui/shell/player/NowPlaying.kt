@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.mediarouter.app.MediaRouteButton
 import androidx.navigation3.runtime.NavKey
@@ -137,7 +138,7 @@ internal fun NowPlayingArtwork(
 }
 
 /**
- * The title, the artist and album, and the quality line beside the favourite toggle, sitting a small step above the
+ * The title, the artist and album, and the quality line beside the favourite toggle, sitting directly on the
  * seek bar. While casting, the Cast device playback plays on takes the quality line's place.
  */
 @Composable
@@ -160,11 +161,11 @@ internal fun NowPlayingTitle(
     val copyToClipboard = rememberCopyToClipboard()
 
     Row(
-        modifier.fillMaxWidth()
+        // Above the seek bar in z-order, so its links keep the taps where the seek bar's touch inset overlaps them.
+        modifier.zIndex(1f).fillMaxWidth()
             .padding(
                 start = S2Spacing.medium + S2Spacing.xsmall,
                 end = S2Spacing.small,
-                bottom = S2Spacing.small,
             ),
         verticalAlignment = Alignment.Top,
     ) {
@@ -394,7 +395,7 @@ internal fun Transport(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         player.work?.let { WorkRibbonBar(it, player, progress, actions, Modifier.padding(bottom = S2Spacing.medium)) }
-        SeekBar(player, progress, actions)
+        Box(Modifier.pullUp(SeekTitleOverlap)) { SeekBar(player, progress, actions) }
         Box(Modifier.padding(horizontal = S2Spacing.small), contentAlignment = Alignment.Center) {
             val seekable = player.current?.song?.type?.isSeekable == true
             // The play disc keeps primary; the skips and toggles take the artwork's controls colour.
@@ -436,6 +437,15 @@ internal fun Transport(
             }
         }
     }
+}
+
+/** The slider's empty 48dp touch inset above its track is pulled this far under the title, so the title reads as sitting on the seek bar. */
+private val SeekTitleOverlap = S2Spacing.small
+
+private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = by.roundToPx()
+    layout(placeable.width, placeable.height - shift) { placeable.place(0, -shift) }
 }
 
 /** Reads the ticking position in its own scope, so only the seek bar recomposes with it. */
