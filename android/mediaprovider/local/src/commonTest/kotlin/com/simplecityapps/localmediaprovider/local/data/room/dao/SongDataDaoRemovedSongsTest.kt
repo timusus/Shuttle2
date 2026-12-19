@@ -121,6 +121,18 @@ class SongDataDaoRemovedSongsTest : InMemoryDatabaseTest() {
     }
 
     @Test
+    fun `a song returning after 30 days with no import in between starts fresh`() = runTest {
+        val song = insert("/a.mp3", playCount = 3)
+        val playlist = playlist(song to 0L)
+
+        remove(song, day0)
+        dao.insertUpdateAndDelete(listOf(song(path = "/a.mp3")), emptyList(), emptyList(), now = day0 + 31.days)
+
+        dao.get().single().playCount shouldBe 0
+        playlists.getSongIds(playlist) shouldBe emptyList()
+    }
+
+    @Test
     fun `a removed song that never returns leaves no visible row and ages out after 30 days`() = runTest {
         val song = insert("/a.mp3", playCount = 3)
         val playlist = playlist(song to 0L)

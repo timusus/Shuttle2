@@ -209,8 +209,9 @@ abstract class SongDataDao {
         mergeServerFavourites(remoteUpdates)
         mergeServerPlayStats(remoteUpdates)
         val deleteCount = delete(deletes)
-        restoreRemovedSongs(inserts.zip(insertIds).filter { (_, id) -> id != -1L }.map { (song, id) -> song.mediaProvider.remote to id })
+        // Purged first, so a song back after a gap of more than 30 days without an import starts fresh.
         purgeRemovedBefore(now - REMOVED_SONG_RETENTION)
+        restoreRemovedSongs(inserts.zip(insertIds).filter { (_, id) -> id != -1L }.map { (song, id) -> song.mediaProvider.remote to id })
         return Triple(insertIds.count { id -> id != -1L }, updateCount, deleteCount)
     }
 
