@@ -21,6 +21,7 @@
     ],
     "fixes": [
       "Voice search, and Android Auto albums, favourites and shuffle all, no longer come up empty at random.",
+      "Searching in Android Auto no longer crashes with a large library, and lists the best matches first.",
       "Asking a voice assistant or car to play something when Shuttle Music isn't running now plays it, instead of leaving the last queue paused.",
       "Library sync now shows a progress notification and keeps running when you leave the app.",
       "\"Connect a server\" on the empty Library and Home opens the sign-in form instead of closing.",
@@ -59,6 +60,7 @@
       "The mini player now matches the navigation bar's colours instead of the playing song's artwork, so it no longer clashes with artwork-coloured pages.",
       "Album artwork animates into the album page when you open an album from the library, Home, or an artist, genre or composer page.",
       "Icon-only buttons show a tooltip with their label on long press.",
+      "Playlist songs can be reordered with a screen reader: each song has Move up, Move down and Move to top actions.",
       "Artist pages and rows show online artist photos for libraries without MusicBrainz tags.",
       "Artwork now downloads on mobile data by default. Turn on the artwork Wi-Fi only setting to keep it to Wi-Fi.",
       "Tapping a Genre picks tile on Home opens the genre, and its shuffle button plays it.",
