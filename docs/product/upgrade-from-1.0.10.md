@@ -16,7 +16,7 @@ installs over it. Status: **kept** (unchanged), **migrated** (converted, tested)
 | Play history (`play_events`) | migrated (#1023, fixed) | Seeded from `lastCompleted` (48 → 49) with the legacy path; `remapPaths` now rewrites `play_events` and resume points in the same transaction (`SongPathRemapHistoryTest`). |
 | Resume points | migrated (#1023, fixed) | Same remap. |
 | Saved queue | migrated | Restored by song id, which survives the import; a malformed entry is skipped rather than failing the restore (`SavedQueueTest`). |
-| Remote (Jellyfin/Emby/Plex) reimport over legacy rows | untested (#1025, open) | |
+| Remote (Jellyfin/Emby/Plex) reimport over legacy rows | tested (`LegacyRemoteLibraryImportTest`: favourites, playlist entries, unlisted rows, saved queue; a duplicate row for one server item can't exist, `index_songs_path` is unique) | |
 | Real `TaglibMediaProvider` remap, music permission declined | tested (`LegacySafSongsRealProviderImportTest`; #1025 stays open for the remaining gaps) | |
 
 ## Settings
