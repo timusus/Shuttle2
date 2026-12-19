@@ -72,7 +72,9 @@
       "Tidier first run and settings: \"Connect a server\" on the welcome screen looks clearly tappable, server logos keep their colours, the sign-in switches line up as normal rows, Recently added tiles line up their artist names, menu buttons line up across lists, and Privacy has a short description.",
       "The wave on the mini player's progress bar is subtler, and it turns off when Remove animations is on. Import and download progress use a plain bar."
     ],
-    "notes": []
+    "notes": [
+      "Shuttle Music now needs Android 7.0 or later. On Android 6, Google Play keeps the version you have, but it won't receive updates."
+    ]
   },
   {
     "versionName": "2026.10.13",
