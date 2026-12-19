@@ -97,23 +97,25 @@ constructor(
 ) {
     suspend fun resolve(search: VoiceSearch): VoiceSearchResult {
         if (search.isBlank) return VoiceSearchResult.Anything
-        val (songs, playlists) = withContext(ioDispatcher) {
-            songRepository.loadSongs(SongQuery.All()) to
+        // Scoring a big library is CPU work, so it stays off the caller's (main) thread along with the load.
+        return withContext(ioDispatcher) {
+            val library = Library(
+                songRepository.loadSongs(SongQuery.All()),
                 playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
+            )
+            val focused = when (search.focus) {
+                VoiceSearch.Focus.Unstructured -> emptyList()
+                VoiceSearch.Focus.Artist -> library.artists(search.artist ?: search.query)
+                VoiceSearch.Focus.Album -> library.albums(search.album ?: search.query, artistHint = search.artist)
+                VoiceSearch.Focus.Song -> library.songs(search.title ?: search.query, artistHint = search.artist)
+                VoiceSearch.Focus.Genre -> library.genres(search.genre ?: search.query)
+                VoiceSearch.Focus.Playlist -> library.playlists(search.playlist ?: search.query)
+            }
+            // A focus with nothing of its kind to play (no playlists, or only empty ones, say) is searched as if unstructured.
+            focused.bestPlayable()
+                ?: library.everything(search.query ?: listOfNotNull(search.title, search.album, search.artist, search.genre, search.playlist).joinToString(" ")).bestPlayable()
+                ?: VoiceSearchResult.Empty
         }
-        val library = Library(songs, playlists)
-        val focused = when (search.focus) {
-            VoiceSearch.Focus.Unstructured -> emptyList()
-            VoiceSearch.Focus.Artist -> library.artists(search.artist ?: search.query)
-            VoiceSearch.Focus.Album -> library.albums(search.album ?: search.query, artistHint = search.artist)
-            VoiceSearch.Focus.Song -> library.songs(search.title ?: search.query, artistHint = search.artist)
-            VoiceSearch.Focus.Genre -> library.genres(search.genre ?: search.query)
-            VoiceSearch.Focus.Playlist -> library.playlists(search.playlist ?: search.query)
-        }
-        // A focus with nothing of its kind to play (no playlists, or only empty ones, say) is searched as if unstructured.
-        return focused.bestPlayable()
-            ?: library.everything(search.query ?: listOfNotNull(search.title, search.album, search.artist, search.genre, search.playlist).joinToString(" ")).bestPlayable()
-            ?: VoiceSearchResult.Empty
     }
 
     /** The songs of the best match that has any: an empty playlist plays nothing, so the next best plays instead. */
@@ -124,10 +126,14 @@ constructor(
     private class Candidate(val score: Double, val songs: suspend () -> VoiceSearchResult.Songs)
 
     private inner class Library(val songs: List<Song>, val playlists: List<Playlist>) {
+        // A library repeats artists, albums and genres across thousands of songs; each name is normalised once.
+        private val keys = HashMap<String, String>()
+        private fun String.key(): String = keys.getOrPut(this) { searchKey() }
+
         fun artists(query: String?, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
             return songs
-                .flatMap { song -> song.artistNames().map { name -> name.searchKey() to song } }
+                .flatMap { song -> song.artistNames().map { name -> name.key() to song } }
                 .groupBy({ (name, _) -> name }, { (_, song) -> song })
                 .filterKeys { name -> name.isNotEmpty() }
                 .map { (name, songs) -> Candidate(matchScore(key, name) + bonus) { VoiceSearchResult.Songs(songs.distinct(), 0) } }
@@ -141,7 +147,7 @@ constructor(
                 .values
                 .map { albumSongs ->
                     val song = albumSongs.first()
-                    Candidate(nameScore(key, song.album!!, albumSongs.flatMap { it.artistNames() }.distinct(), artistHint) + bonus) {
+                    Candidate(nameScore(key, song.album!!, albumSongs.flatMap { it.artistNames() }.distinct(), artistHint) { it.key() } + bonus) {
                         VoiceSearchResult.Songs(albumSongs, 0)
                     }
                 }
@@ -154,7 +160,7 @@ constructor(
             return songs
                 .filter { song -> !song.name.isNullOrBlank() }
                 .map { song ->
-                    Candidate(nameScore(key, song.name!!, song.artistNames(), artistHint) + bonus) {
+                    Candidate(nameScore(key, song.name!!, song.artistNames(), artistHint) { it.key() } + bonus) {
                         val album = if (song.album.isNullOrBlank()) null else albums[song.albumGroupKey]
                         if (album == null) VoiceSearchResult.Songs(listOf(song), 0) else VoiceSearchResult.Songs(album, album.indexOf(song).coerceAtLeast(0))
                     }
@@ -164,7 +170,7 @@ constructor(
         fun genres(query: String?, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
             return songs
-                .flatMap { song -> song.genres.map { genre -> genre.searchKey() to song } }
+                .flatMap { song -> song.genres.map { genre -> genre.key() to song } }
                 .groupBy({ (genre, _) -> genre }, { (_, song) -> song })
                 .filterKeys { genre -> genre.isNotEmpty() }
                 .map { (genre, songs) -> Candidate(matchScore(key, genre) + bonus) { VoiceSearchResult.Songs(songs.distinct(), 0, shuffled = true) } }
@@ -207,12 +213,13 @@ private fun nameScore(
     key: String,
     name: String,
     artists: List<String>,
-    artistHint: String?
+    artistHint: String?,
+    keyOf: (String) -> String
 ): Double {
-    val nameKey = name.searchKey()
-    val artistKeys = artists.map { it.searchKey() }.filter { it.isNotEmpty() }
+    val nameKey = keyOf(name)
+    val artistKeys = artists.map(keyOf).filter { it.isNotEmpty() }
     if (!artistHint.isNullOrBlank()) {
-        val hint = artistHint.searchKey()
+        val hint = keyOf(artistHint)
         return 0.75 * matchScore(key, nameKey) + 0.25 * (artistKeys.maxOfOrNull { matchScore(hint, it) } ?: 0.0)
     }
     val withoutBy = key.split(' ').filter { it != "by" }.joinToString(" ")

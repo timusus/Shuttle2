@@ -13,6 +13,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -132,6 +133,27 @@ class VoiceSearchResolverTest {
     fun `a search before the library has loaded finds the match once it loads`() = runTest {
         val loading = VoiceSearchResolver(FakeSongRepository(library, arrivesLate = true), FakePlaylistRepository(), Dispatchers.IO)
         loading.resolve(VoiceSearch("radiohead", Focus.Artist, artist = "Radiohead")) shouldBe VoiceSearchResult.Songs(okComputer + pabloHoney, 0)
+    }
+
+    @Test
+    fun `scoring runs on the injected dispatcher, not the caller's thread`() = runTest {
+        val scoredOn = mutableSetOf<String>()
+        val watched = object : AbstractList<String>() {
+            override val size = 1
+
+            override fun get(index: Int): String {
+                scoredOn += Thread.currentThread().name
+                return "Rock"
+            }
+        }
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "voice-search-scoring") }
+        try {
+            val resolver = VoiceSearchResolver(FakeSongRepository(listOf(comeTogether.copy(genres = watched))), FakePlaylistRepository(), executor.asCoroutineDispatcher())
+            resolver.resolve(VoiceSearch("rock", Focus.Genre, genre = "Rock")).shouldBeInstanceOf<VoiceSearchResult.Songs>()
+        } finally {
+            executor.shutdown()
+        }
+        scoredOn shouldBe setOf("voice-search-scoring")
     }
 
     @Test
