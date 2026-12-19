@@ -145,6 +145,7 @@ internal fun AlbumSectionHeader(
     songCount: Int,
     expanded: Boolean,
     unknown: String,
+    showArtist: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     onMore: () -> Unit,
@@ -153,7 +154,7 @@ internal fun AlbumSectionHeader(
     val foldState = stringResource(if (expanded) R.string.artist_detail_album_expanded else R.string.artist_detail_album_collapsed)
     AlbumRow(
         title = album.name ?: unknown,
-        artist = listOfNotNull(album.year?.toString(), pluralString(R.plurals.songsPlural, songCount)).joinToString(" · "),
+        artist = (albumHeaderLead(album, showArtist) + pluralString(R.plurals.songsPlural, songCount)).joinToString(" · "),
         onClick = onToggle,
         modifier = modifier.padding(horizontal = S2Spacing.small).semantics { stateDescription = foldState },
         edgeInset = S2Spacing.small,

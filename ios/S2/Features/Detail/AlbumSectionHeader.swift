@@ -6,6 +6,8 @@ struct AlbumSectionHeader: View {
     let album: Album
     let songCount: Int
     let isExpanded: Bool
+    /// Off on artist detail, where the artist is implied.
+    var showArtist = true
     var onToggle: () -> Void = {}
     var onPlay: () -> Void = {}
     var onShuffle: () -> Void = {}
@@ -17,7 +19,10 @@ struct AlbumSectionHeader: View {
     @ScaledMetric(relativeTo: .body) private var thumbSize = ArtworkSize.row
 
     private var title: String { album.name ?? "Unknown Album" }
-    private var subtitle: String { eyebrow(album.year.map { String($0.intValue) }, pluralized(songCount, .song)) }
+    private var subtitle: String {
+        (SongCollectionKt.albumHeaderLead(album: album, showArtist: showArtist) + [pluralized(songCount, .song)])
+            .joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: 0) {

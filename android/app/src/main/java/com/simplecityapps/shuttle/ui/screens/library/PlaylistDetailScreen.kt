@@ -124,6 +124,7 @@ fun PlaylistDetailScreen(
             songCount = section.songs.size,
             expanded = section.album.groupKey in uiState.expandedAlbums,
             unknown = unknown,
+            showArtist = true,
             onToggle = { onToggleAlbum(section.album) },
             onOpen = { onOpenAlbum(section.album) },
             onMore = { onAlbumMore(section.album) },

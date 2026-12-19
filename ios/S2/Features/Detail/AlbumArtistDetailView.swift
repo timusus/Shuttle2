@@ -247,6 +247,7 @@ struct AlbumArtistDetailContent: View {
                 album: album,
                 songCount: songs.count,
                 isExpanded: expanded,
+                showArtist: false,
                 onToggle: { onToggleAlbum(album) },
                 onPlay: { onPlay(songs, 0, album.playContext) },
                 onShuffle: { onShuffle(songs, album.playContext) },

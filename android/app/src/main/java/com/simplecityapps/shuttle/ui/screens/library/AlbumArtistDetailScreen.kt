@@ -77,6 +77,7 @@ fun AlbumArtistDetailScreen(
             songCount = section.songs.size,
             expanded = section.album.groupKey in uiState.expandedAlbums,
             unknown = unknown,
+            showArtist = false,
             onToggle = { onToggleAlbum(section.album) },
             onOpen = { onOpenAlbum(section.album) },
             onMore = { onAlbumMore(section.album) },

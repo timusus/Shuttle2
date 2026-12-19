@@ -84,3 +84,12 @@ fun List<SongSection>.expandedAmong(expanded: Set<AlbumGroupKey>): Set<AlbumGrou
 fun List<SongSection>.allAlbumsExpanded(expanded: Set<AlbumGroupKey>): Boolean = mapNotNull { it.album }.let { albums ->
     albums.isNotEmpty() && albums.all { album -> album.groupKey?.let { it in expanded } ?: false }
 }
+
+/**
+ * The parts of an album section header's subtitle ahead of its song count: the album artist (or artist) outside
+ * artist detail, where it isn't implied, then the year. Both platforms render these, so the order lives here.
+ */
+fun albumHeaderLead(album: Album, showArtist: Boolean): List<String> = listOfNotNull(
+    if (showArtist) (album.albumArtist ?: album.friendlyArtistName)?.takeIf { it.isNotBlank() } else null,
+    album.year?.toString(),
+)
