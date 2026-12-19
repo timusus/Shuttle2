@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Search filter chips that run off the screen now fade at the edge, and the selected chip scrolls fully into view.", "commits": [] }

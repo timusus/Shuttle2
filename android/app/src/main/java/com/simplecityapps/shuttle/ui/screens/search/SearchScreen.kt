@@ -1,8 +1,6 @@
 package com.simplecityapps.shuttle.ui.screens.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
@@ -41,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.EmptyState
 import com.simplecityapps.shuttle.designsystem.component.LoadingState
+import com.simplecityapps.shuttle.designsystem.component.S2ChipRow
 import com.simplecityapps.shuttle.designsystem.component.S2FilterChip
 import com.simplecityapps.shuttle.designsystem.component.S2SearchField
 import com.simplecityapps.shuttle.designsystem.component.SearchNoResults
@@ -129,13 +127,7 @@ fun SearchScreen(
                     .fillMaxWidth()
                     .onFocusChanged { if (it.isFocused) scrollBehavior.state.heightOffset = 0f },
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = S2Spacing.medium),
-            ) {
+            S2ChipRow(modifier = Modifier.fillMaxWidth()) {
                 viewState.chips.forEach { chip ->
                     S2FilterChip(
                         label = chip.category?.label() ?: stringResource(R.string.search_category_all),
