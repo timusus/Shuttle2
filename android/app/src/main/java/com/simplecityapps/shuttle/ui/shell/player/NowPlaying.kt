@@ -359,8 +359,8 @@ private val ComposerLetterSpacing = 1.5.sp
 
 /**
  * The artwork over the title, at least [gap] from the edges and from each other. The artwork takes
- * the height the title leaves, up to its square; whatever is spare is shared evenly above the artwork,
- * between it and the title, and below the title, rather than left as an empty band at either end.
+ * the height the title leaves, up to its square, and any spare height is split above and below it:
+ * the title stays at the bottom, so it reads as one group with the seek bar and transport under it.
  */
 @Composable
 internal fun NowPlayingSong(
@@ -371,8 +371,8 @@ internal fun NowPlayingSong(
     modifier: Modifier = Modifier,
     artworkFaded: Boolean = false,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.SpaceEvenly) {
-        NowPlayingArtwork(player, actions, gap, Modifier.weight(1f, fill = false), faded = artworkFaded)
+    Column(modifier = modifier) {
+        NowPlayingArtwork(player, actions, gap, Modifier.weight(1f), faded = artworkFaded)
         NowPlayingTitle(player, actions, onOpenRoute)
     }
 }
