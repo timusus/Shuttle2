@@ -32,6 +32,3 @@ The template is Shuttle Podcasts (`~/projects/simplecity-apps/podcasts/main/mobi
 - **iOS MVP source**: Jellyfin/Emby/Plex (all-shared Kotlin once on Ktor). Local files on iOS
   (Documents + Files-app folders as security-scoped bookmarks, metadata read with FFmpeg) followed in phase 8.
 - Existing modules convert in place (no parallel copies); paths keep their `android/` prefix for now.
-
-[Parity checklist](ios-port/parity.md): every user-facing Android feature, weighted by iOS effort,
-with a computed completion percentage.

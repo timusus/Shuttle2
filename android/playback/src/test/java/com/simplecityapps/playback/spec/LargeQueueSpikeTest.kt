@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * Spike for #345 step 1 (docs/architecture/media3-playback-design.md section 3, risk 2: "Large queues"):
+ * Spike for #345 step 1:
  * with the whole queue as the player's playlist, is building and editing a 10k-item MediaItem list on ExoPlayer
  * cheap enough for the application (main) thread? Player only — MediaSession fan-out to controllers is measured
  * separately in step 2.

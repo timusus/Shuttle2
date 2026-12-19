@@ -134,7 +134,7 @@ notification is Media3's own, with shuffle and repeat as its extra buttons.
 - [x] Cold start from a headset button, API 31+: the same, with the app force-stopped, pressing a Bluetooth or wired headset's play button. A notification appears, the saved queue plays, and nothing crashes; a double press still skips (RS-48). — automated: `emu-verify.sh --check cold-start-media-button`
 - [x] A third-party controller app connected to S2: it can play, pause and skip, but clearing, adding to or reordering the queue from it does nothing, and it can't browse S2's library (RS-47). — automated: `emu-verify.sh --check external-controller`
 - [x] An app on the old session library plays a song by its media id (RS-46), plays a search, and an empty search resumes the queue (RS-61). — automated: `emu-verify.sh --check legacy-controller-media-id`, `--check legacy-controller-search`
-- [ ] A 10,000-song queue: the notification and lock screen stay responsive when the queue changes (docs/architecture/media3-playback-design.md, "10k queue spike").
+- [ ] A 10,000-song queue: the notification and lock screen stay responsive when the queue changes.
 
 ## Android 17 background-audio hardening (#571), needs an API 37 image and targetSdk 37
 

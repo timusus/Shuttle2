@@ -8,8 +8,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /**
- * When to ask for a Play review: a week after S2 Pro was first seen, then at most every 30 days
- * (redesign-inventory.md §8).
+ * When to ask for a Play review: a week after S2 Pro was first seen, then at most every 30 days.
  */
 class ReviewPrompt(
     private val preferenceManager: GeneralPreferenceManager,

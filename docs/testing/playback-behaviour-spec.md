@@ -2,7 +2,7 @@
 
 What playback must do, as seen by the user, one rule per behaviour. Each rule comes from the playback fixes in
 `git log --grep='^fix(playback'` and names the commits it came from. The rules outlive the code that fixed them:
-the Media3 refactor (#345, `docs/architecture/media3-playback-design.md`) must keep every one.
+the Media3 refactor (#345) must keep every one.
 
 Each JVM rule has one test named with its RS id, in `android/playback/src/test/java/com/simplecityapps/playback/spec/`:
 `PlaybackSpecTest` for queue and transport rules, `AudioOutputSpecTest` for the audio that comes out,

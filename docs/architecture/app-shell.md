@@ -20,9 +20,7 @@ appearance: screens publish a request (`RequestStatusBarOverImage`) and never to
 - Work lands on `main`, untagged. An urgent fix during the freeze is branched from the last release
   tag, tagged from that branch, and cherry-picked to `main` if it still applies.
 - The redesign (Material 3 Expressive, artwork theming) happens in the same pass, not after it.
-- Onboarding and library sources are redesigned in
-  [`redesign-inventory.md`](redesign-inventory.md), which also carries the parity checklist. This
-  doc treats them as ordinary destinations.
+- Onboarding and library sources are treated here as ordinary destinations.
 
 ## API baseline
 
@@ -333,7 +331,6 @@ Parcelable models:
 @Serializable data class PlaylistRoute(val id: Long) : NavKey   // GenreRoute(name: String) likewise
 @Serializable data class SmartPlaylistRoute(val id: SmartPlaylistId) : NavKey  // enum of the built-ins
 @Serializable data object SettingsRoute : NavKey   // + one per settings screen, EqualizerRoute
-// onboarding and library-source routes: see redesign-inventory.md
 ```
 
 `NavDisplay(backStack, entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(),
@@ -478,7 +475,7 @@ layouts, menus) in the same change and moves its Maestro flows to test tags (`te
    - A. Library: pager and top bar (section 3); songs, albums, artists, genres, playlists lists.
    - B. Detail: album, artist, genre, playlist, smart playlist.
    - C. Home and Search. D. Equalizer.
-   - E. Onboarding and library sources, per `redesign-inventory.md`.
+   - E. Onboarding and library sources.
    Verify per group: UDF test layers; its `nav/*.yaml`, multi-select and list flows; its
    `NotBuiltYet` entries gone.
 6. **Settings.** `androidx.preference` is Fragment-based, so settings are rebuilt: Compose setting
@@ -495,9 +492,8 @@ layouts, menus) in the same change and moves its Maestro flows to test tags (`te
    themes, `CircularLoadingView` and the helpers they use. The paywall has since moved to a Compose
    `PaywallHost` in `MainActivity` (#443).
 8. **Parity gate, then tag.** Every Maestro flow green on phone, foldable and tablet profiles; the
-   `redesign-inventory.md` checklist ticked; the `docs/testing/device-checks.md` batch done on the
-   owner's device (predictive back, 3-button and gesture nav, light and dark, Cast, Android Auto).
-   Only then is a release tagged. The checklist lives in [`docs/testing/parity.md`](../testing/parity.md).
+   `docs/testing/device-checks.md` batch done on the owner's device (predictive back, 3-button and
+   gesture nav, light and dark, Cast, Android Auto). Only then is a release tagged.
 
 ## 7. Decisions for the owner (decided 2026-09-25, epic #382; each can still be revisited)
 
@@ -508,8 +504,7 @@ layouts, menus) in the same change and moves its Maestro flows to test tags (`te
 3. **Swipe the mini player away** (to Hidden, clearing or stopping the queue). **Decided: no**;
    keep Hidden programmatic, as today.
 4. **Fourth nav item. Superseded.** The settings bottom sheet is dropped, not kept — see
-   redesign-inventory.md owner decision 1, which supersedes the "keep it for parity" recommendation
-   here. Settings becomes a top-bar action, not a nav item or rail entry.
+   Settings becomes a top-bar action, not a nav item or rail entry.
 5. **List-detail beside the player pane.** Resolved by the section 2 rule: at 840–1199 dp there is
    no persistent pane, so list-detail has two panes; from 1200 dp list, detail and player fit.
 6. **Design system choices** (material3 alpha pin, Roborazzi): decided, see `design-language.md`

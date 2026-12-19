@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Spike for #345 step 2 (docs/architecture/media3-playback-design.md, "10k queue spike"): with the whole queue as the
+ * Spike for #345 step 2: with the whole queue as the
  * session's timeline, what does a 10k queue cost the media session? Main-thread time for a controller to connect, the
  * main-thread time the session adds to a queue change, and the bytes a remote controller is sent for the timeline
  * (androidx/media #57, #94).

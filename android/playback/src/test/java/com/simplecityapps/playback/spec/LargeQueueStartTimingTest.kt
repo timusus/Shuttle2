@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * How long a long queue takes from being set to playing, through PlaybackFacade and QueueFacade over the real
- * player (docs/architecture/media3-playback-design.md, "10k queue spike"), with lazy preparation (production's
+ * player, with lazy preparation (production's
  * default) and with every item prepared, for comparison.
  *
  * Robolectric timings are indicative of relative cost and scaling, not device-accurate wall-clock numbers.
