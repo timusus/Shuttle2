@@ -327,6 +327,31 @@ class MediaSessionSpecTest {
     }
 
     @Test
+    fun `RS-70 a search asked for as the app starts plays, though the app asking disconnects before the saved queue is restored`() {
+        // As an app on the old session library asks (#1179): it disconnects a second later, while a large library's
+        // saved queue is still being restored.
+        val songs = listOf(song(1), song(2), song(3))
+        val harness = sessionHarness(songs = songs, restored = false)
+        val queue = harness.playback.queueOperations
+        val browser = harness.connect()
+
+        browser.setMediaItem(searchItem("Song2"))
+        browser.prepare()
+        browser.play()
+        harness.playback.idle()
+        harness.disconnect(browser)
+        harness.playback.run { queue.setQueue(listOf(songs[0], songs[2]), position = 1) }
+        queue.hasRestoredQueue = true
+
+        harness.playback.runUntil { harness.playback.playbackOperations.playbackStateFlow.value == PlaybackState.Playing }
+        queue.getQueue().map { it.song } shouldBe listOf(songs[1])
+
+        // Once Media3 has played what was asked, the service is no longer held started.
+        harness.playback.runUntil { !harness.serviceStarted }
+        harness.playback.playbackOperations.playbackStateFlow.value shouldBe PlaybackState.Playing
+    }
+
+    @Test
     fun `RS-60 a voice search focused on an artist, album, song, genre or playlist plays the closest match`() {
         val blue = listOf(albumSong(1, track = 1), albumSong(2, track = 2), albumSong(3, track = 3)).map { it.copy(genres = listOf("Folk")) }
         val other = song(4).copy(name = "Harvest Moon", albumArtist = "Neil Young", album = "Harvest Moon", genres = listOf("Rock"))

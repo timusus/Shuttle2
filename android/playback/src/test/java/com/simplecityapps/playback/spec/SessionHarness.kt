@@ -3,6 +3,7 @@ package com.simplecityapps.playback.spec
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.google.common.util.concurrent.ListenableFuture
+import com.simplecityapps.playback.RequestHold
 import com.simplecityapps.playback.androidauto.MediaIdHelper
 import com.simplecityapps.playback.chromecast.FakeSongRepository
 import com.simplecityapps.playback.fakes.FakeAlbumArtistRepository
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * The media session over the real playback stack of a [PlaybackHarness], as the playback service builds it, with a
@@ -61,6 +63,27 @@ class SessionHarness(
     var trialStarts = 0
         private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** The playback service's own scope, which the session's callback and player run in; it ends as the service does. */
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Whether the playback service is started, so that controllers unbinding ([disconnect]) don't destroy it. */
+    var serviceStarted = false
+        private set
+
+    private var latestStartId = 0
+
+    private val requestHold: RequestHold =
+        RequestHold(
+            serviceScope,
+            startSelf = {
+                serviceStarted = true
+                val startId = ++latestStartId
+                // As the system calls onStartCommand: on the main thread, after the start returns.
+                serviceScope.launch(Dispatchers.Main) { requestHold.onStarted(startId) }
+            },
+            stopSelf = { startId -> if (startId == latestStartId) serviceStarted = false }
+        )
 
     private val browsers = mutableListOf<MediaBrowser>()
 
@@ -105,8 +128,8 @@ class SessionHarness(
             eligible
         })
         val carAccess = if (car) CarAccess(gate, carPackages = setOf(context.packageName)) else CarAccess(gate)
-        callback = SessionCallback(context, playRequests, mediaIdHelper, playback.queueOperations, playback.playbackPreferenceManager::nowPlaying, scope, Dispatchers.Main.immediate, carAccess, ToggleFavourite(songRepository), ObserveFavouriteSongIds(songRepository)(), { trusted })
-        val player = SessionPlayer(playback.appPlayer, playback.playbackOperations, playback.queueOperations, scope, classicalDisplay)
+        callback = SessionCallback(context, playRequests, mediaIdHelper, playback.queueOperations, playback.playbackPreferenceManager::nowPlaying, serviceScope, Dispatchers.Main.immediate, carAccess, ToggleFavourite(songRepository), ObserveFavouriteSongIds(songRepository)(), requestHold, { trusted })
+        val player = SessionPlayer(playback.appPlayer, playback.playbackOperations, playback.queueOperations, serviceScope, classicalDisplay)
         session = MediaLibrarySession.Builder(context, player, callback).setId("session-${sessions++}").build()
         callback.launchMediaButtonUpdates(session)
         callback.launchRootRefreshes(session)
@@ -114,6 +137,21 @@ class SessionHarness(
 
     /** A browser connected to the session, as Android Auto's or a Bluetooth head unit's is, telling [listener] what the session sends it. */
     fun connect(listener: MediaBrowser.Listener = object : MediaBrowser.Listener {}): MediaBrowser = await(MediaBrowser.Builder(playback.context, session.token).setListener(listener).buildAsync()).also { browsers += it }
+
+    /**
+     * Disconnects [browser], as an app does once it has asked for something. Bound by no one then, the service is
+     * destroyed unless it's started, as PlaybackService.onDestroy goes: playback pauses and what the session was doing
+     * ends.
+     */
+    fun disconnect(browser: MediaBrowser) {
+        browser.release()
+        browsers -= browser
+        playback.idle()
+        if (browsers.isEmpty() && !serviceStarted) {
+            playback.run { playback.playbackOperations.pause() }
+            serviceScope.cancel()
+        }
+    }
 
     /** Turns the main looper, where the session and the playback stack live, until [future] is done. */
     fun <T> await(future: ListenableFuture<T>): T {
@@ -124,6 +162,7 @@ class SessionHarness(
     fun release() {
         browsers.forEach(MediaBrowser::release)
         session.release()
+        serviceScope.cancel()
         scope.cancel()
         playback.release()
     }

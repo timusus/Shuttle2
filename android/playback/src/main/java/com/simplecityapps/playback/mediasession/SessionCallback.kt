@@ -21,6 +21,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.simplecityapps.playback.R
+import com.simplecityapps.playback.RequestHold
 import com.simplecityapps.playback.androidauto.MediaIdHelper
 import com.simplecityapps.playback.androidauto.PlayQueue
 import com.simplecityapps.playback.persistence.NowPlayingSnapshot
@@ -71,6 +72,8 @@ class SessionCallback(
     private val carAccess: CarAccess,
     private val toggleFavourite: ToggleFavourite,
     private val favouriteSongIds: Flow<Set<Long>>,
+    /** Keeps the service started while a request to play is handled, past its controller disconnecting. */
+    private val requestHold: RequestHold,
     private val isTrustedCaller: (ControllerInfo) -> Boolean
 ) : MediaLibrarySession.Callback {
     override fun onConnect(session: MediaSession, controller: ControllerInfo): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -295,17 +298,19 @@ class SessionCallback(
         startPositionMs: Long
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.listenableFuture(mainImmediateDispatcher) {
         requireLibrary(mediaSession, controller)
-        val search = mediaItems.singleOrNull()?.takeIf { item -> item.isSearch }?.requestMetadata
-        val playQueue = if (search != null) {
-            playRequests.queueForSearch(search.searchQuery, search.extras) ?: return@listenableFuture currentItems(mediaSession.player)
-        } else {
-            resolve(mediaItems, startIndex)
+        requestHold.during {
+            val search = mediaItems.singleOrNull()?.takeIf { item -> item.isSearch }?.requestMetadata
+            val playQueue = if (search != null) {
+                playRequests.queueForSearch(search.searchQuery, search.extras) ?: return@during currentItems(mediaSession.player)
+            } else {
+                resolve(mediaItems, startIndex)
+            }
+            if (playQueue == null || playQueue.songs.isEmpty()) {
+                throw UnsupportedOperationException("Nothing to play for ${mediaItems.map { it.mediaId }}")
+            }
+            playRequests.setQueue(playQueue.songs, playQueue.position.coerceAtLeast(0), source = "onSetMediaItems", shuffled = playQueue.shuffled)
+            currentItems(mediaSession.player)
         }
-        if (playQueue == null || playQueue.songs.isEmpty()) {
-            throw UnsupportedOperationException("Nothing to play for ${mediaItems.map { it.mediaId }}")
-        }
-        playRequests.setQueue(playQueue.songs, playQueue.position.coerceAtLeast(0), source = "onSetMediaItems", shuffled = playQueue.shuffled)
-        currentItems(mediaSession.player)
     }
 
     /** Resolves each item to its songs, as [onSetMediaItems] does, tagged as queue entries for [SessionPlayer] to add. */
@@ -336,7 +341,7 @@ class SessionCallback(
                 return@listenableFuture MediaItemsWithStartPosition(listOf(snapshot.toSong().toQueueEntry().toMediaItem()), 0, snapshot.positionMs.toLong())
             }
         }
-        queueOperations.queueStateFlow.awaitRestored()
+        requestHold.during { queueOperations.queueStateFlow.awaitRestored() }
         if (mediaSession.player.mediaItemCount == 0) throw UnsupportedOperationException("No saved queue to resume")
         currentItems(mediaSession.player)
     }

@@ -281,6 +281,12 @@ adding a search or a file to the queue adds the songs it names. (#345, #424) —
 app on the old session library (`MediaControllerCompat` play-from-id and play-from-search) is device-only, as
 Robolectric's platform `MediaController` never reaches the session: *Media session through Media3*.
 
+**RS-70: a request to play made as the app starts survives its controller disconnecting.** Given the saved queue
+still being restored, when a controller asks to play a search and disconnects before the restore finishes (as an app
+on the old session library does a second later), then the service is held started and what the search finds plays,
+not the saved queue. (#1179) — JVM (`spec/MediaSessionSpecTest`); the real unbind on a large library is device-only:
+*Media session through Media3*.
+
 **RS-47: an app that isn't trusted can play but can't browse or change the queue.** Given a controller that isn't the
 system, S2 or a caller the app knows (Android Auto and its desktop head unit, Android Automotive, Wear OS or Google
 Assistant, by package name), when it connects, then its browse root is empty and it can't add,

@@ -127,6 +127,21 @@ class PlaybackService : MediaLibraryService() {
 
     private lateinit var foregroundStarts: ForegroundStarts
 
+    private val requestHold by lazy {
+        RequestHold(
+            coroutineScope,
+            startSelf = {
+                // A controller is bound while it asks, which lets a background app start its service.
+                try {
+                    startService(Intent(this, PlaybackService::class.java).setAction(ACTION_HOLD))
+                } catch (e: IllegalStateException) {
+                    Timber.w(e, "Couldn't hold the service started for a request")
+                }
+            },
+            stopSelf = ::stopSelf
+        )
+    }
+
     override fun onCreate() {
         appGraph<Injector>().inject(this)
         super.onCreate()
@@ -149,7 +164,7 @@ class PlaybackService : MediaLibraryService() {
         )
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_AFTER_STOP_OR_ERROR)
 
-        callback = SessionCallback(this, playRequests, mediaIdHelper, queueOperations, playbackPreferenceManager::nowPlaying, coroutineScope, mainImmediateDispatcher, CarAccess(serverAccessGate), toggleFavourite, observeFavouriteSongIds(), TrustedCallers::isTrusted)
+        callback = SessionCallback(this, playRequests, mediaIdHelper, queueOperations, playbackPreferenceManager::nowPlaying, coroutineScope, mainImmediateDispatcher, CarAccess(serverAccessGate), toggleFavourite, observeFavouriteSongIds(), requestHold, TrustedCallers::isTrusted)
         val sessionPlayer = SessionPlayer(player, playbackOperations, queueOperations, coroutineScope, appearanceSettings.classicalDisplay.stateIn(coroutineScope, SharingStarted.Eagerly))
         session = MediaLibrarySession.Builder(this, sessionPlayer, callback)
             .setBitmapLoader(ArtworkBitmapLoader(this, artworkImageLoader, artworkCache, artworkSettings) { player.currentMediaItem?.queueEntryOrNull?.song })
@@ -180,6 +195,7 @@ class PlaybackService : MediaLibraryService() {
         startId: Int
     ): Int {
         val result = super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_HOLD) requestHold.onStarted(startId)
         if (intent != null) handleStart(intent, foregroundStarts, foregroundHold, playbackOperations, queueOperations, playRequests::playSearch, playRequests::shuffleAll)
         return result
     }
@@ -234,6 +250,9 @@ class PlaybackService : MediaLibraryService() {
 
         /** Plays a voice search: the intent's [SearchManager.QUERY] and its extras, as `VoiceSearch.from` reads them. */
         const val ACTION_PLAY_FROM_SEARCH: String = "com.simplecityapps.playback.search"
+
+        /** Keeps the service started while a controller's request is handled ([RequestHold]); not one of [actions]. */
+        private const val ACTION_HOLD: String = "com.simplecityapps.playback.hold"
 
         private val actions = setOf(ACTION_START, ACTION_TOGGLE_PLAYBACK, ACTION_SKIP_PREV, ACTION_SKIP_NEXT, ACTION_TOGGLE_SHUFFLE, ACTION_TOGGLE_REPEAT, ACTION_SHUFFLE_ALL, ACTION_PLAY_FROM_SEARCH)
 
