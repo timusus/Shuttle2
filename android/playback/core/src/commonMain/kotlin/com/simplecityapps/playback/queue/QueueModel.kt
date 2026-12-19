@@ -23,7 +23,8 @@ class QueueModel(
 ) {
     private class Entry(
         val uid: Long,
-        val song: Song
+        val song: Song,
+        val addedOutsideContext: Boolean = false
     )
 
     /** The queue in queue order. */
@@ -140,7 +141,7 @@ class QueueModel(
         if (songs.isEmpty()) return false
         if (entries.isEmpty()) return setQueue(songs, null, 0, retainShuffle = retainShuffle)
         shuffleOrder = shuffleOrder.inserted(entries.size, songs.size)
-        entries = entries + songs.map(::newEntry)
+        entries = entries + songs.map { newEntry(it, addedOutsideContext = true) }
         publish()
         return false
     }
@@ -155,14 +156,14 @@ class QueueModel(
         if (entries.isEmpty() || current == null) return setQueue(songs, null, 0, retainShuffle = retainShuffle)
         val insertAt = current + 1
         shuffleOrder = shuffleOrder.insertedNext(current, songs.size)
-        entries = entries.subList(0, insertAt) + songs.map(::newEntry) + entries.subList(insertAt, entries.size)
+        entries = entries.subList(0, insertAt) + songs.map { newEntry(it, addedOutsideContext = true) } + entries.subList(insertAt, entries.size)
         publish()
         return false
     }
 
     /** Gives each item whose song id is in [songsById] that song's data, keeping its uid and place. */
     fun updateSongs(songsById: Map<Long, Song>) {
-        entries = entries.map { entry -> songsById[entry.song.id]?.takeIf { it != entry.song }?.let { Entry(entry.uid, it) } ?: entry }
+        entries = entries.map { entry -> songsById[entry.song.id]?.takeIf { it != entry.song }?.let { Entry(entry.uid, it, entry.addedOutsideContext) } ?: entry }
         publish()
     }
 
@@ -171,7 +172,7 @@ class QueueModel(
         uid: Long,
         song: Song
     ) {
-        entries = entries.map { entry -> if (entry.uid == uid) Entry(uid, song) else entry }
+        entries = entries.map { entry -> if (entry.uid == uid) Entry(uid, song, entry.addedOutsideContext) else entry }
         publish()
     }
 
@@ -275,7 +276,10 @@ class QueueModel(
         _repeatModeFlow.value = repeatMode
     }
 
-    private fun newEntry(song: Song) = Entry(song.toQueueItem(isCurrent = false).uid, song)
+    private fun newEntry(
+        song: Song,
+        addedOutsideContext: Boolean = false
+    ) = Entry(song.toQueueItem(isCurrent = false).uid, song, addedOutsideContext)
 
     /** Publishes the queue, if it differs from the last published, as `QueueStatePublisher` does (see [republished]). */
     private fun publish() {
@@ -286,7 +290,7 @@ class QueueModel(
             shuffleMode = shuffleMode,
             isRestored = isRestored,
             playContext = playContext
-        ) { index, isCurrent -> QueueItem(entries[index].uid, entries[index].song, isCurrent) } ?: return
+        ) { index, isCurrent -> QueueItem(entries[index].uid, entries[index].song, isCurrent, entries[index].addedOutsideContext) } ?: return
         lists = published.lists
         _queueState.value = published.state
     }

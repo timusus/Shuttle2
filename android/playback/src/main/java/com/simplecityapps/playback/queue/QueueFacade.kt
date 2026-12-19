@@ -188,7 +188,7 @@ class QueueFacade(
     override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.addNext(songs, items) } }
 
     /** New entries for [songs], to build off the main thread. */
-    private fun newItems(songs: List<Song>) = { songs.map { song -> song.toQueueEntry().toMediaItem() } }
+    private fun newItems(songs: List<Song>) = { songs.map { song -> song.toQueueEntry(addedOutsideContext = true).toMediaItem() } }
 
     override fun updateSongs(songs: List<Song>) {
         val songsById = songs.associateBy { it.id }

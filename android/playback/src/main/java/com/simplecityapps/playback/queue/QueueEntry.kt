@@ -17,16 +17,18 @@ import com.simplecityapps.shuttle.model.Song
 data class QueueEntry(
     val uid: Long,
     val song: Song,
-    val replayGain: ReplayGain = song.replayGain
+    val replayGain: ReplayGain = song.replayGain,
+    /** Queued by Play next or Add to queue: carried in the item's tag, so it survives Cast and the player's own moves. */
+    val addedOutsideContext: Boolean = false
 ) {
     /** The play id its stream URL and its playback reports carry (see [com.simplecityapps.playback.Play]). */
     val playId: String get() = uid.toString()
 }
 
 /** A new entry for this song, with a fresh uid. */
-fun Song.toQueueEntry(): QueueEntry = QueueEntry(toQueueItem(isCurrent = false).uid, this)
+fun Song.toQueueEntry(addedOutsideContext: Boolean = false): QueueEntry = QueueEntry(toQueueItem(isCurrent = false).uid, this, addedOutsideContext = addedOutsideContext)
 
-fun QueueEntry.toQueueItem(isCurrent: Boolean): QueueItem = QueueItem(uid, song, isCurrent)
+fun QueueEntry.toQueueItem(isCurrent: Boolean): QueueItem = QueueItem(uid, song, isCurrent, addedOutsideContext)
 
 /**
  * The [MediaItem] the player queues for this entry. Its URI is [uri]: a remote song's is resolved to a stream URL only

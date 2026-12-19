@@ -149,7 +149,7 @@ internal class PlaylistEditor(
         val shuffled = player.shuffledIndices()
         val changed = player.queueEntries().zip(songs).withIndex().mapNotNull { (index, pair) ->
             val (entry, song) = pair
-            if (song == entry.song) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song).toMediaItem())
+            if (song == entry.song) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song, addedOutsideContext = entry.addedOutsideContext).toMediaItem())
         }
         songUriResolver.queued(changed.map { it.third })
         // The player updates a range in place only if every source in it accepts its new item, so a run goes in one

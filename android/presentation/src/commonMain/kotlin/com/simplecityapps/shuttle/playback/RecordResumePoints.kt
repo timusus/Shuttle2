@@ -5,6 +5,7 @@ import com.simplecityapps.mediaprovider.repository.playhistory.ResumePoint
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.queue.QueueOperations
+import com.simplecityapps.playback.queue.QueueState
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.ShuffleMode
 import com.simplecityapps.shuttle.di.AppCoroutineScope
@@ -45,7 +46,9 @@ class RecordResumePoints(
 
     private class Current(
         val uid: Long,
-        val song: Song
+        val song: Song,
+        /** A song queued outside the context never names the context's point. */
+        val addedOutsideContext: Boolean
     ) {
         var positionMs: Int? = null
         var finished = false
@@ -88,22 +91,22 @@ class RecordResumePoints(
                 if (item?.uid != current?.uid) {
                     val outgoing = current
                     outgoing?.let { save(it) }
-                    current = item?.let { Current(it.uid, it.song) }
+                    current = item?.let { Current(it.uid, it.song, it.addedOutsideContext) }
                     // The next song takes the point at once: a pause before its first tick would leave the point at the outgoing song's end.
                     if (outgoing?.playedThrough == true && queueOperations.playContext == outgoing.context) {
-                        current?.let {
+                        current?.takeUnless { it.addedOutsideContext }?.let {
                             it.context = outgoing.context
                             it.positionMs = 0
-                            it.track = state.currentPosition
-                            it.trackCount = state.items.size
+                            it.track = state.contextPosition()
+                            it.trackCount = state.items.count { item -> !item.addedOutsideContext }
                             it.shuffled = state.shuffleMode == ShuffleMode.On
                             save(it, promptly = true)
                         }
                     }
                 }
                 current?.apply {
-                    track = state.currentPosition
-                    trackCount = state.items.size
+                    track = state.contextPosition()
+                    trackCount = state.items.count { item -> !item.addedOutsideContext }
                     shuffled = state.shuffleMode == ShuffleMode.On
                 }
             }
@@ -116,7 +119,7 @@ class RecordResumePoints(
                 point.positionMs = position
                 val playing = playbackStateSource.playbackStateFlow.value == PlaybackState.Playing
                 if (playing && previous != null && position < previous) point.finished = false
-                val tick = playing && previous != null && position - previous in 1..RecordPlays.MAX_TICK_MS
+                val tick = playing && previous != null && position - previous in 1..RecordPlays.MAX_TICK_MS && !point.addedOutsideContext
                 // A restored queue gets its context back after its current item, and a song only settles by playing on.
                 val settles = tick && point.context == null
                 if (tick) point.context = queueOperations.playContext
@@ -137,7 +140,9 @@ class RecordResumePoints(
             playbackStateSource.trackEndedFlow.collect { end ->
                 val point = current?.takeIf { it.uid == end.uid } ?: return@collect
                 val state = queueOperations.queueStateFlow.value
-                if (state.currentPosition == state.items.lastIndex && queueOperations.getRepeatMode() == RepeatMode.Off) {
+                val lastContextSong = state.currentPosition?.let { position -> state.items.drop(position + 1).all { it.addedOutsideContext } } == true
+                if (point.addedOutsideContext) return@collect
+                if (lastContextSong && queueOperations.getRepeatMode() == RepeatMode.Off) {
                     point.finished = true
                     save(point, promptly = true)
                 } else {
@@ -146,6 +151,9 @@ class RecordResumePoints(
             }
         }
     }
+
+    /** The current item's index among the context's songs, skipping added ones. */
+    private fun QueueState.contextPosition(): Int? = currentPosition?.let { position -> items.take(position).count { !it.addedOutsideContext } }
 
     private fun save(
         point: Current,

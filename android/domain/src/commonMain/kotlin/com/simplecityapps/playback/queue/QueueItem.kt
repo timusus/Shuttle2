@@ -6,7 +6,9 @@ import kotlin.uuid.Uuid
 class QueueItem(
     val uid: Long,
     val song: Song,
-    val isCurrent: Boolean
+    val isCurrent: Boolean,
+    /** Queued by Play next or Add to queue, so it isn't part of the queue's play context. */
+    val addedOutsideContext: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -28,4 +30,4 @@ fun QueueItem.clone(
     uid: Long = this.uid,
     song: Song = this.song,
     isCurrent: Boolean = this.isCurrent
-): QueueItem = QueueItem(uid, song, isCurrent)
+): QueueItem = QueueItem(uid, song, isCurrent, addedOutsideContext)

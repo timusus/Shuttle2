@@ -251,12 +251,66 @@ class RecordResumePointsTest {
         playHistory.savedResumePoints shouldBe emptyList()
     }
 
+    @Test
+    fun `a song added outside the context never takes the point`() {
+        recordResumePoints.start()
+        setCurrent(1)
+        playTo(30_000)
+
+        // Play next adds a foreign song after song 1.
+        setCurrent(2, queue = withAdded, added = setOf(2))
+        playTo(5_000, step = 1_000)
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(foreign, 5_000))
+        dispatcher.scheduler.advanceUntilIdle()
+        playHistory.resumePoints[album] shouldBe point(track = 1, positionMs = 30_000)
+    }
+
+    @Test
+    fun `the point moves on to the next context song after an added one`() {
+        recordResumePoints.start()
+        setCurrent(1)
+        playTo(30_000)
+
+        setCurrent(2, queue = withAdded, added = setOf(2))
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(foreign.id * 100 + 2, foreign))
+        setCurrent(3, queue = withAdded, added = setOf(2))
+        playTo(1_000, step = 1_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // Track counts context songs only: song 2 is index 2 among the unmarked items.
+        playHistory.resumePoints[album] shouldBe point(track = 2, positionMs = 1_000).copy(trackCount = 4)
+    }
+
+    @Test
+    fun `track and count ignore added songs`() {
+        recordResumePoints.start()
+        setCurrent(3, queue = withAdded, added = setOf(2))
+        playTo(1_000, step = 1_000)
+
+        playHistory.resumePoints[album] shouldBe point(track = 2, positionMs = 1_000).copy(trackCount = 4)
+    }
+
+    @Test
+    fun `the last context song playing through finishes the context though added songs follow`() {
+        recordResumePoints.start()
+        setCurrent(3, queue = withAddedAtEnd, added = setOf(4))
+        playTo(10_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+        playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    private val foreign = createSong(id = 99, duration = 200_000, path = "/music/99.flac")
+    private val withAdded = songs.take(2) + foreign + songs.drop(2)
+    private val withAddedAtEnd = songs + foreign
+
     private fun setCurrent(
         index: Int,
         shuffleMode: ShuffleMode = ShuffleMode.Off,
-        queue: List<Song> = songs
+        queue: List<Song> = songs,
+        added: Set<Int> = emptySet()
     ) {
-        val items = queue.mapIndexed { i, song -> QueueItem(uid = song.id * 100 + i, song = song, isCurrent = i == index) }
+        val items = queue.mapIndexed { i, song -> QueueItem(uid = song.id * 100 + i, song = song, isCurrent = i == index, addedOutsideContext = i in added) }
         queueOperations.queueStateFlow.value = QueueState(items = items, currentItem = items[index], currentPosition = index, shuffleMode = shuffleMode)
     }
 

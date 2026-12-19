@@ -37,6 +37,15 @@ class QueueModelTest {
     }
 
     @Test
+    fun `songs added or played next are marked as outside the context - the queue's own are not`() {
+        queue.setQueue(listOf(a, b), shuffleSongs = null, position = 0)
+        queue.add(listOf(c))
+        queue.addNext(listOf(d))
+
+        queue.queueStateFlow.value.items.map { it.addedOutsideContext } shouldBe listOf(false, true, false, true)
+    }
+
+    @Test
     fun `with shuffle on - the position is in the saved shuffled order - a song held twice included`() {
         queue.setShuffleMode(ShuffleMode.On, reshuffle = false)
         queue.setRepeatMode(RepeatMode.All)
