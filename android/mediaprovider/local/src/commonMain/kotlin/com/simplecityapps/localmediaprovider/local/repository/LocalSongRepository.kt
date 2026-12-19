@@ -1,7 +1,7 @@
 package com.simplecityapps.localmediaprovider.local.repository
 
 import com.simplecityapps.localmediaprovider.local.data.room.dao.SongDataDao
-import com.simplecityapps.localmediaprovider.local.data.room.dao.toSong
+import com.simplecityapps.localmediaprovider.local.data.room.dao.toSongs
 import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongDataUpdate
 import com.simplecityapps.mediaprovider.SongPathRemap
@@ -106,7 +106,7 @@ class LocalSongRepository(
         val songs = if (query is SongQuery.ExternalIds) {
             songDataDao.loadByExternalIds(query.externalIds)
         } else {
-            index.songIdsFor(query)?.let { ids -> songDataDao.loadByIds(ids) } ?: songDataDao.get().map { songData -> songData.toSong() }
+            index.songIdsFor(query)?.let { ids -> songDataDao.loadByIds(ids) } ?: songDataDao.get().toSongs()
         }
         val exact = query is SongQuery.SongIds || query is SongQuery.ExternalIds || query.providerType != null
         val min = if (query is SongQuery.SongIds) MinTrackLength.Off else minTrackLength.first()
@@ -137,7 +137,7 @@ class LocalSongRepository(
     override suspend fun loadLyrics(songId: Long): String? = withContext(ioDispatcher) { songDataDao.lyrics(songId) }
 
     override suspend fun loadProviderSongs(mediaProviderType: MediaProviderType): List<Song> = withContext(ioDispatcher) {
-        songDataDao.getByProvider(mediaProviderType).map { songData -> songData.toSong() }.withAlbumIdentities(albumIndex.albumIndex().identities)
+        songDataDao.getByProvider(mediaProviderType).toSongs().withAlbumIdentities(albumIndex.albumIndex().identities)
     }
 
     /** The ids of the songs [query] can match, when the index knows them: null to read every song. */

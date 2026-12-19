@@ -5,7 +5,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import com.simplecityapps.localmediaprovider.local.data.room.dao.SongDataDao
-import com.simplecityapps.localmediaprovider.local.data.room.dao.toSong
+import com.simplecityapps.localmediaprovider.local.data.room.dao.toSongs
 import com.simplecityapps.localmediaprovider.local.provider.taglib.currentPlaylistFileId
 import com.simplecityapps.localmediaprovider.local.provider.taglib.externalStorageTreeFolder
 import com.simplecityapps.mediaprovider.M3uEntryMatcher
@@ -134,7 +134,7 @@ class SafPlaylistFileSync(
                 null
             } ?: return emptyMap()
 
-        val sanitisedSongPaths = M3uEntryMatcher.sanitisedPathsByFilename(songDataDao.get().map { it.toSong() })
+        val sanitisedSongPaths = M3uEntryMatcher.sanitisedPathsByFilename(songDataDao.get().toSongs())
         val songIdsInPlaylist = songs.map { it.id }.toSet()
 
         val preservedEntriesByAnchor = mutableMapOf<Long?, MutableList<Entry>>()

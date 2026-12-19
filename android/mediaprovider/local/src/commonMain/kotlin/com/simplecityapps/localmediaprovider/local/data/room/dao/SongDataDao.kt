@@ -123,7 +123,7 @@ abstract class SongDataDao {
     fun getLibrary(): Flow<List<Song>> = libraryGeneration()
         .distinctUntilChanged()
         .flatMapLatest { generation -> if (generation == null) getAllSongData() else flow { emit(loadAllSongData()) } }
-        .map { list -> list.map { songData -> songData.toSong() }.withAlbumIdentities() }
+        .map { list -> list.toSongs().withAlbumIdentities() }
 
     /** The whole library with each song's current play stats and favourite, which are laid over [getLibrary] rather than re-read with it. */
     fun getAll(): Flow<List<Song>> = combine(getLibrary(), songStats().distinctUntilChanged()) { songs, stats -> songs.withStats(stats) }
@@ -148,7 +148,7 @@ abstract class SongDataDao {
     fun getByIds(ids: List<Long>): Flow<List<Song>> {
         val chunks = ids.distinct().chunked(MAX_BOUND_VARIABLES)
         if (chunks.isEmpty()) return flowOf(emptyList())
-        return combine(chunks.map(::getSongDataByIds)) { lists -> lists.flatMap { list -> list.map { songData -> songData.toSong() } } }
+        return combine(chunks.map(::getSongDataByIds)) { lists -> lists.asList().flatten().toSongs() }
     }
 
     @Transaction
@@ -156,14 +156,14 @@ abstract class SongDataDao {
     abstract suspend fun songDataByIds(ids: List<Long>): List<SongData>
 
     /** [getByIds], read once. */
-    suspend fun loadByIds(ids: List<Long>): List<Song> = ids.distinct().chunked(MAX_BOUND_VARIABLES).flatMap { chunk -> songDataByIds(chunk).map { songData -> songData.toSong() } }
+    suspend fun loadByIds(ids: List<Long>): List<Song> = ids.distinct().chunked(MAX_BOUND_VARIABLES).flatMap { chunk -> songDataByIds(chunk) }.toSongs()
 
     @Transaction
     @Query("SELECT $SONG_COLUMNS FROM songs WHERE externalId IN (:externalIds)")
     abstract suspend fun songDataByExternalIds(externalIds: List<String>): List<SongData>
 
     /** The songs with these server ids, read once; chunked like [loadByIds]. They don't hold their album identities. */
-    suspend fun loadByExternalIds(externalIds: List<String>): List<Song> = externalIds.distinct().chunked(MAX_BOUND_VARIABLES).flatMap { chunk -> songDataByExternalIds(chunk).map { songData -> songData.toSong() } }
+    suspend fun loadByExternalIds(externalIds: List<String>): List<Song> = externalIds.distinct().chunked(MAX_BOUND_VARIABLES).flatMap { chunk -> songDataByExternalIds(chunk) }.toSongs()
 
     @Insert(onConflict = IGNORE)
     abstract suspend fun insert(songData: List<SongData>): List<Long>
@@ -514,20 +514,27 @@ abstract class SongDataDao {
 
 private const val MAX_BOUND_VARIABLES = 999
 
-fun SongData.toSong(): Song = Song(
+/** One read's rows as songs, sharing their repeated values. */
+internal fun List<SongData>.toSongs(): List<Song> {
+    val pool = ValuePool()
+    return map { songData -> songData.toSong(pool) }
+}
+
+/** Share one [pool] across every row of a read, so the songs hold one copy of each repeated value. */
+internal fun SongData.toSong(pool: ValuePool = ValuePool()): Song = Song(
     id = id,
     name = name,
-    albumArtist = albumArtist,
-    artists = artists,
-    album = album,
+    albumArtist = pool.string(albumArtist),
+    artists = pool.strings(artists),
+    album = pool.string(album),
     track = track,
     disc = disc,
     duration = duration,
-    date = year.toTagYearDate(),
-    genres = genres,
+    date = pool.yearDate(year) { it.toTagYearDate() },
+    genres = pool.strings(genres),
     path = path,
     size = size,
-    mimeType = mimeType,
+    mimeType = pool.string(mimeType)!!,
     lastModified = lastModified,
     lastPlayed = lastPlayed,
     lastCompleted = lastCompleted,
@@ -539,34 +546,34 @@ fun SongData.toSong(): Song = Song(
     replayGainTrack = replayGainTrack,
     replayGainAlbum = replayGainAlbum,
     lyrics = null,
-    grouping = grouping,
+    grouping = pool.string(grouping),
     bitRate = bitRate,
     bitDepth = bitDepth,
     sampleRate = sampleRate,
     channelCount = channelCount,
-    audioCodec = audioCodec,
+    audioCodec = pool.string(audioCodec),
     artworkVersion = artworkVersion,
     dateAdded = dateAdded,
     favouritedAt = favouritedAt,
-    albumArtists = albumArtists,
-    artistsTag = artistsTag,
-    artistDisplay = artistDisplay,
-    albumArtistDisplay = albumArtistDisplay,
+    albumArtists = pool.stringsOrNull(albumArtists),
+    artistsTag = pool.stringsOrNull(artistsTag),
+    artistDisplay = pool.string(artistDisplay),
+    albumArtistDisplay = pool.string(albumArtistDisplay),
     compilation = compilation,
     mbTrackId = mbTrackId,
-    mbAlbumId = mbAlbumId,
-    mbReleaseGroupId = mbReleaseGroupId,
-    mbArtistIds = mbArtistIds,
-    mbAlbumArtistIds = mbAlbumArtistIds,
-    serverAlbumId = serverAlbumId,
-    serverArtistIds = serverArtistIds,
-    serverAlbumArtistIds = serverAlbumArtistIds,
+    mbAlbumId = pool.string(mbAlbumId),
+    mbReleaseGroupId = pool.string(mbReleaseGroupId),
+    mbArtistIds = pool.stringsOrNull(mbArtistIds),
+    mbAlbumArtistIds = pool.stringsOrNull(mbAlbumArtistIds),
+    serverAlbumId = pool.string(serverAlbumId),
+    serverArtistIds = pool.stringsOrNull(serverArtistIds),
+    serverAlbumArtistIds = pool.stringsOrNull(serverAlbumArtistIds),
     artworkItemId = artworkItemId,
-    composer = composer,
+    composer = pool.string(composer),
     composerSort = composerSort,
-    conductor = conductor,
-    arranger = arranger,
-    work = work,
+    conductor = pool.string(conductor),
+    arranger = pool.string(arranger),
+    work = pool.string(work),
     movementName = movementName,
     movementNumber = movementNumber,
     movementTotal = movementTotal,

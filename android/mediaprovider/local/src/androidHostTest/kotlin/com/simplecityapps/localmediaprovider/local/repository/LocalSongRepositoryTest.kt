@@ -411,6 +411,22 @@ class LocalSongRepositoryTest {
         songQueries.filterNot { sql -> sql.contains("COUNT(") || sql == SONG_IDENTITY_QUERY } shouldBe emptyList()
     }
 
+    @Test
+    fun `search entries of a merged library leave out a blacklisted song and one under the minimum`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val copies = LibraryCopies(backgroundScope, dispatcher, database.songDataDao().getAll(), enabled = flowOf(true))
+        val repository = LocalSongRepository(backgroundScope, dispatcher, database.songDataDao(), database.libraryAlbumIndex(), MutableStateFlow(MinTrackLength.ThirtySeconds), copies)
+        database.songDataDao().insert(
+            listOf(
+                songData("Kept"),
+                songData("Excluded").apply { excluded = true },
+                songData("Short", duration = 5_000)
+            )
+        )
+
+        repository.loadSearchEntries().map { it.name } shouldBe listOf("Kept")
+    }
+
     private fun songData(
         name: String,
         artist: String = "Artist",

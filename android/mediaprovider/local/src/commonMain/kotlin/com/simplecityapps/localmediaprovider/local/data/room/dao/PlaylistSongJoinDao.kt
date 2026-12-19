@@ -30,7 +30,7 @@ abstract class PlaylistSongJoinDao {
     abstract fun getSongDataForPlaylist(playlistId: Long): Flow<List<PlaylistSongData>>
 
     /** The playlist's songs; they don't hold their album identities, which the repository adds from the library's index. */
-    fun getSongsForPlaylist(playlistId: Long): Flow<List<PlaylistSong>> = getSongDataForPlaylist(playlistId).map { list -> list.map { it.toPlaylistSong() } }
+    fun getSongsForPlaylist(playlistId: Long): Flow<List<PlaylistSong>> = getSongDataForPlaylist(playlistId).map { list -> list.toPlaylistSongs() }
 
     /**
      * One row per distinct album (case-insensitively, by [SongData.album]/[SongData.albumArtist]), the row with the
@@ -55,7 +55,7 @@ abstract class PlaylistSongJoinDao {
     )
     abstract fun getCoverSongData(playlistId: Long): Flow<List<PlaylistSongData>>
 
-    fun getCoverSongsForPlaylist(playlistId: Long): Flow<List<PlaylistSong>> = getCoverSongData(playlistId).map { list -> list.map { it.toPlaylistSong() } }
+    fun getCoverSongsForPlaylist(playlistId: Long): Flow<List<PlaylistSong>> = getCoverSongData(playlistId).map { list -> list.toPlaylistSongs() }
 
     /** Every song in the playlist, excluded ones too, unlike [getSongsForPlaylist]. */
     @Query("SELECT songId FROM playlist_song_join WHERE playlistId = :playlistId")
@@ -81,4 +81,7 @@ abstract class PlaylistSongJoinDao {
     abstract suspend fun updateSortOrder(playlistSongJoins: List<PlaylistSongJoin>)
 }
 
-private fun PlaylistSongData.toPlaylistSong(): PlaylistSong = PlaylistSong(playlistSongId, sortOrder, songData.toSong())
+private fun List<PlaylistSongData>.toPlaylistSongs(): List<PlaylistSong> {
+    val pool = ValuePool()
+    return map { PlaylistSong(it.playlistSongId, it.sortOrder, it.songData.toSong(pool)) }
+}
