@@ -134,6 +134,8 @@ class ServerProvider(
 
     override var unavailableLibraries: Map<String, String> = emptyMap()
 
+    override var legacyPaths: Set<String> = emptySet()
+
     /** How many songs it says it holds, or null for a count it can't read. */
     var count: Int? = null
 

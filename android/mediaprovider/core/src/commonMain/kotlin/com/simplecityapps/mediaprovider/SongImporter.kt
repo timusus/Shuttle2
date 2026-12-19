@@ -295,10 +295,12 @@ internal class SongImporter(
         }
         if (decision.heldLegacy > 0) {
             logger.info { "Keeping ${decision.heldLegacy} ${mediaProvider.type} legacy document songs no file matched" }
-            // A handled error, so Sentry counts the upgrades that strand songs; the count is the only detail, no titles or paths
+        }
+        val firstOutcome = mediaProvider.legacyPaths.isNotEmpty() && activation?.upgradeOutcome(mediaProvider.type, decision.heldLegacy) == true
+        if (firstOutcome && decision.heldLegacy > 0) {
+            // A handled error, once per install like the event, so Sentry counts upgrades that strand songs, not syncs; no titles or paths
             logger.error(HeldLegacySongsException(decision.heldLegacy)) { "Legacy document songs held after the upgrade" }
         }
-        if (mediaProvider.legacyPaths.isNotEmpty()) activation?.upgradeOutcome(mediaProvider.type, decision.heldLegacy)
         if (decision.heldMassRemoval.isNotEmpty()) {
             logger.warn {
                 "${mediaProvider.type} found $foundCount songs, which would remove ${decision.heldMassRemoval.size + decision.apply.size} of " +

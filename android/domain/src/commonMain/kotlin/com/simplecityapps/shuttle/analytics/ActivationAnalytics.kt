@@ -73,11 +73,12 @@ class ActivationAnalytics(
     /**
      * How the first import after the upgrade from 1.0.10 left the songs stored under a legacy document path: [heldLegacy]
      * is how many no file matched, which stay in the library unconfirmed. Once per install, only the count's bucket is sent.
+     * Returns whether this call sent it.
      */
     fun upgradeOutcome(
         provider: MediaProviderType,
         heldLegacy: Int
-    ) = captureOnce(
+    ): Boolean = sendOnce(
         "upgrade_outcome",
         mapOf("provider" to provider.analyticsValue, "outcome" to if (heldLegacy > 0) "held_legacy" else "remapped", "held_legacy_bucket" to songCountBucket(heldLegacy))
     )
@@ -112,15 +113,25 @@ class ActivationAnalytics(
         properties: Map<String, Any>,
         key: String = event
     ) {
-        if (!analytics.isCapturing) return
-        if (key in sent.load().milestones) return
+        sendOnce(event, properties, key)
+    }
+
+    /** True only for the call that sent the event; later calls, opt-out and already-reported installs return false. */
+    private fun sendOnce(
+        event: String,
+        properties: Map<String, Any>,
+        key: String = event
+    ): Boolean {
+        if (!analytics.isCapturing) return false
+        if (key in sent.load().milestones) return false
         if (milestones.isReported(key)) {
             claim { if (key in it.milestones) null else it.copy(milestones = it.milestones + key) }
-            return
+            return false
         }
-        if (!claim { if (key in it.milestones) null else it.copy(milestones = it.milestones + key) }) return
+        if (!claim { if (key in it.milestones) null else it.copy(milestones = it.milestones + key) }) return false
         analytics.capture(event, properties)
         milestones.markReported(key)
+        return true
     }
 
     private fun captureFailure(
