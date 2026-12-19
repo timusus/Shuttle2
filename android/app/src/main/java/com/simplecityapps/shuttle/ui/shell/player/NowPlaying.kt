@@ -121,7 +121,10 @@ internal fun CastButton(
     )
 }
 
-/** The artwork, square and as large as its slot allows, up to [MaxArtworkSize], with [gap] above and below it. Swiping it sideways skips. */
+/**
+ * The artwork, square and as large as its slot allows, up to [MaxArtworkSize], with [gap] above and below it. Swiping it sideways skips.
+ * It sits at the slot's bottom by default, on the title below; a slot with nothing beneath it passes [alignment] to centre.
+ */
 @Composable
 internal fun NowPlayingArtwork(
     player: PlayerUiState,
@@ -129,10 +132,11 @@ internal fun NowPlayingArtwork(
     gap: Dp,
     modifier: Modifier = Modifier,
     faded: Boolean = false,
+    alignment: Alignment = Alignment.BottomCenter,
 ) {
     var boxModifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium, vertical = gap).testTag(PlayerTestTags.NowPlayingArtwork)
     if (player.current != null) boxModifier = boxModifier.skipSwipe(onNext = actions::skipToNext, onPrevious = actions::skipToPrevious)
-    Box(boxModifier, contentAlignment = Alignment.Center) {
+    Box(boxModifier, contentAlignment = alignment) {
         player.current?.let { current ->
             val alpha by animateFloatAsState(if (faded) 0f else 1f, label = "artworkAlpha")
             // Same shape as Artwork's clip, so the corners match; keeps a cover of the ground's own tone distinct from it.
@@ -365,8 +369,8 @@ private val ComposerLetterSpacing = 1.5.sp
 
 /**
  * The artwork over the title, at least [gap] from the edges and from each other. The artwork takes
- * the height the title leaves, up to its square, and any spare height is split above and below it:
- * the title stays at the bottom, so it reads as one group with the seek bar and transport under it.
+ * the height the title leaves, up to its square, and any spare height goes above it: the cover sits
+ * on the title, which stays at the bottom as one group with the seek bar and transport under it.
  */
 @Composable
 internal fun NowPlayingSong(

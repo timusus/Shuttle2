@@ -144,7 +144,7 @@ private fun CompactHeightPlayer(
         // An open panel takes half the width, which leaves the artwork no room beside the controls.
         if (player.panel == null) {
             Box(Modifier.fillMaxHeight().aspectRatio(1f)) {
-                NowPlayingArtwork(player, actions, gap = S2Spacing.small, modifier = Modifier.fillMaxSize())
+                NowPlayingArtwork(player, actions, gap = S2Spacing.small, modifier = Modifier.fillMaxSize(), alignment = Alignment.Center)
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
