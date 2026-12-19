@@ -26,6 +26,7 @@ import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.toTagYearDate
 import com.simplecityapps.shuttle.model.withAlbumIdentities
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +54,13 @@ data class SongSearchRow(
     val artists: List<String>,
     val genres: List<String>,
     val favouritedAt: Instant?
+)
+
+/** One row of [SongDataDao.removedPlaylistEntriesFor]. */
+data class RestoredPlaylistEntry(
+    val playlistId: Long,
+    val songId: Long,
+    val sortOrder: Long
 )
 
 /** One row of [SongDataDao.countVisibleByProvider]. */
@@ -187,16 +195,196 @@ abstract class SongDataDao {
     open suspend fun insertUpdateAndDelete(
         inserts: List<SongData>,
         updates: List<SongData>,
-        deletes: List<SongData>
+        deletes: List<SongData>,
+        now: Instant = Clock.System.now()
     ): Triple<Int, Int, Int> {
-        val insertCount = insert(inserts)
+        // Tombstoned before the delete cascades the history away; an inserted song matching one gets it back below.
+        deletes.map { it.id }.chunked(MAX_BOUND_VARIABLES - 1).forEach { chunk ->
+            tombstoneSongs(chunk, now)
+            tombstonePlaylistEntries(chunk)
+        }
+        val insertIds = insert(inserts)
         val updateCount = update(updates.map { it.toSongDataUpdate() })
         val remoteUpdates = updates.filter { it.mediaProvider.remote }
         mergeServerFavourites(remoteUpdates)
         mergeServerPlayStats(remoteUpdates)
         val deleteCount = delete(deletes)
-        return Triple(insertCount.count { id -> id != -1L }, updateCount, deleteCount)
+        restoreRemovedSongs(inserts.zip(insertIds).filter { (_, id) -> id != -1L }.map { (song, id) -> song.mediaProvider.remote to id })
+        purgeRemovedBefore(now - REMOVED_SONG_RETENTION)
+        return Triple(insertIds.count { id -> id != -1L }, updateCount, deleteCount)
     }
+
+    private suspend fun restoreRemovedSongs(inserted: List<Pair<Boolean, Long>>) {
+        val (remote, local) = inserted.partition { (isRemote, _) -> isRemote }
+        local.map { it.second }.chunked(MAX_BOUND_VARIABLES).forEach { chunk -> restoreLocalStats(chunk) }
+        remote.map { it.second }.chunked(MAX_BOUND_VARIABLES).forEach { chunk ->
+            mergeRemovedRemoteStats(chunk)
+            applyRemovedPendingFavouriteToSongs(chunk)
+            requeueRemovedPendingFavourites(chunk)
+        }
+        inserted.map { it.second }.chunked(MAX_BOUND_VARIABLES).forEach { chunk ->
+            chunk.forEach { id -> restorePlaylistEntries(removedPlaylistEntriesFor(id)) }
+            dropRestoredTombstones(chunk)
+        }
+    }
+
+    /** Puts each entry back at its old place, or after the playlist's last song when another song has taken it. */
+    private suspend fun restorePlaylistEntries(entries: List<RestoredPlaylistEntry>) {
+        entries.forEach { entry ->
+            val sortOrder = if (playlistPositionTaken(entry.playlistId, entry.sortOrder)) lastPlaylistPosition(entry.playlistId) + 1 else entry.sortOrder
+            insertPlaylistEntry(entry.playlistId, entry.songId, sortOrder)
+        }
+    }
+
+    @Query(
+        """
+        INSERT OR REPLACE INTO removed_songs (mediaProvider, path, externalId, removedAt, playCount, lastPlayed, lastCompleted, playbackPosition,
+            blacklisted, favouritedAt, dateAdded, pendingFavourite, pendingChangedAt)
+        SELECT s.mediaProvider, s.path, s.externalId, :removedAt, s.playCount, s.lastPlayed, s.lastCompleted, s.playbackPosition,
+            s.blacklisted, s.favouritedAt, s.dateAdded, p.favourite, p.changedAt
+        FROM songs s LEFT JOIN pending_favourites p ON p.songId = s.id
+        WHERE s.id IN (:ids)
+        """
+    )
+    abstract suspend fun tombstoneSongs(
+        ids: List<Long>,
+        removedAt: Instant
+    )
+
+    /** Only local playlists: a provider's playlists are rebuilt by the playlist import. */
+    @Query(
+        """
+        INSERT INTO removed_playlist_entries (playlistId, mediaProvider, path, sortOrder)
+        SELECT j.playlistId, s.mediaProvider, s.path, j.sortOrder
+        FROM playlist_song_join j
+        JOIN songs s ON s.id = j.songId
+        JOIN playlists p ON p.id = j.playlistId
+        WHERE j.songId IN (:ids) AND p.externalId IS NULL
+        """
+    )
+    abstract suspend fun tombstonePlaylistEntries(ids: List<Long>)
+
+    @Query(
+        """
+        UPDATE songs SET
+            playCount = (SELECT r.playCount FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            lastPlayed = (SELECT r.lastPlayed FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            lastCompleted = (SELECT r.lastCompleted FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            playbackPosition = (SELECT r.playbackPosition FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            blacklisted = (SELECT r.blacklisted FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            favouritedAt = (SELECT r.favouritedAt FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path),
+            dateAdded = COALESCE((SELECT r.dateAdded FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path), dateAdded)
+        WHERE id IN (:ids) AND EXISTS (SELECT 1 FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)
+        """
+    )
+    abstract suspend fun restoreLocalStats(ids: List<Long>)
+
+    /** Max-merges like [applyServerPlayStats]: the server's own counts for the song stay if they're larger. */
+    @Query(
+        """
+        UPDATE songs SET
+            playCount = MAX(playCount, (SELECT r.playCount FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+            lastPlayed = COALESCE(MAX(lastPlayed, (SELECT r.lastPlayed FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+                lastPlayed, (SELECT r.lastPlayed FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+            lastCompleted = COALESCE(MAX(lastCompleted, (SELECT r.lastCompleted FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+                lastCompleted, (SELECT r.lastCompleted FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+            playbackPosition = MAX(playbackPosition, (SELECT r.playbackPosition FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)),
+            blacklisted = (SELECT r.blacklisted FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)
+        WHERE id IN (:ids) AND EXISTS (SELECT 1 FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path)
+        """
+    )
+    abstract suspend fun mergeRemovedRemoteStats(ids: List<Long>)
+
+    /** The server's favourite wins, except where the user's toggle hadn't reached it yet when the song went. */
+    @Query(
+        """
+        UPDATE songs SET favouritedAt = (
+            SELECT CASE WHEN r.pendingFavourite THEN r.pendingChangedAt ELSE NULL END
+            FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path
+        )
+        WHERE id IN (:ids) AND EXISTS (
+            SELECT 1 FROM removed_songs r WHERE r.mediaProvider = songs.mediaProvider AND r.path = songs.path AND r.pendingChangedAt IS NOT NULL
+        )
+        """
+    )
+    abstract suspend fun applyRemovedPendingFavouriteToSongs(ids: List<Long>)
+
+    @Query(
+        """
+        INSERT OR REPLACE INTO pending_favourites (songId, favourite, changedAt)
+        SELECT s.id, r.pendingFavourite, r.pendingChangedAt
+        FROM songs s JOIN removed_songs r ON r.mediaProvider = s.mediaProvider AND r.path = s.path
+        WHERE s.id IN (:ids) AND r.pendingChangedAt IS NOT NULL
+        """
+    )
+    abstract suspend fun requeueRemovedPendingFavourites(ids: List<Long>)
+
+    @Query(
+        """
+        SELECT e.playlistId, s.id AS songId, e.sortOrder
+        FROM removed_playlist_entries e JOIN songs s ON s.mediaProvider = e.mediaProvider AND s.path = e.path
+        WHERE s.id = :songId ORDER BY e.sortOrder
+        """
+    )
+    abstract suspend fun removedPlaylistEntriesFor(songId: Long): List<RestoredPlaylistEntry>
+
+    @Query("SELECT EXISTS (SELECT 1 FROM playlist_song_join WHERE playlistId = :playlistId AND sortOrder = :sortOrder)")
+    abstract suspend fun playlistPositionTaken(
+        playlistId: Long,
+        sortOrder: Long
+    ): Boolean
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM playlist_song_join WHERE playlistId = :playlistId")
+    abstract suspend fun lastPlaylistPosition(playlistId: Long): Long
+
+    @Query("INSERT INTO playlist_song_join (playlistId, songId, sortOrder) VALUES (:playlistId, :songId, :sortOrder)")
+    abstract suspend fun insertPlaylistEntry(
+        playlistId: Long,
+        songId: Long,
+        sortOrder: Long
+    )
+
+    @Query(
+        """
+        DELETE FROM removed_playlist_entries WHERE EXISTS (
+            SELECT 1 FROM songs s WHERE s.id IN (:ids) AND s.mediaProvider = removed_playlist_entries.mediaProvider AND s.path = removed_playlist_entries.path
+        )
+        """
+    )
+    abstract suspend fun dropRestoredPlaylistEntries(ids: List<Long>)
+
+    @Query(
+        """
+        DELETE FROM removed_songs WHERE EXISTS (
+            SELECT 1 FROM songs s WHERE s.id IN (:ids) AND s.mediaProvider = removed_songs.mediaProvider AND s.path = removed_songs.path
+        )
+        """
+    )
+    abstract suspend fun dropRestoredSongs(ids: List<Long>)
+
+    private suspend fun dropRestoredTombstones(ids: List<Long>) {
+        dropRestoredPlaylistEntries(ids)
+        dropRestoredSongs(ids)
+    }
+
+    /** Every removed song has a `removed_songs` row, so an entry without one has aged out with it. */
+    @Transaction
+    open suspend fun purgeRemovedBefore(cutoff: Instant) {
+        deleteRemovedSongsBefore(cutoff)
+        deleteOrphanedRemovedEntries()
+    }
+
+    @Query("DELETE FROM removed_songs WHERE removedAt < :cutoff")
+    abstract suspend fun deleteRemovedSongsBefore(cutoff: Instant)
+
+    @Query(
+        """
+        DELETE FROM removed_playlist_entries WHERE NOT EXISTS (
+            SELECT 1 FROM removed_songs r WHERE r.mediaProvider = removed_playlist_entries.mediaProvider AND r.path = removed_playlist_entries.path
+        )
+        """
+    )
+    abstract suspend fun deleteOrphanedRemovedEntries()
 
     /**
      * Takes each of [songs]' favourite from its server: a server favourite keeps the time it already has, or takes
@@ -513,6 +701,9 @@ abstract class SongDataDao {
 }
 
 private const val MAX_BOUND_VARIABLES = 999
+
+/** How long a removed song's history waits for the song to come back. */
+private val REMOVED_SONG_RETENTION = 30.days
 
 /** One read's rows as songs, sharing their repeated values. */
 internal fun List<SongData>.toSongs(): List<Song> {

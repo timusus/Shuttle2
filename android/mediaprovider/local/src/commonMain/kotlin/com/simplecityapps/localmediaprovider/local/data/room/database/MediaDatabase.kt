@@ -24,6 +24,8 @@ import com.simplecityapps.localmediaprovider.local.data.room.entity.PinnedCollec
 import com.simplecityapps.localmediaprovider.local.data.room.entity.PlayEventData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.PlaylistData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.PlaylistSongJoin
+import com.simplecityapps.localmediaprovider.local.data.room.entity.RemovedPlaylistEntryData
+import com.simplecityapps.localmediaprovider.local.data.room.entity.RemovedSongData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.ResumePointData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.SmartPlaylistData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.SongData
@@ -41,7 +43,9 @@ import com.simplecityapps.localmediaprovider.local.data.room.entity.SongData
         IdentityGenerationData::class,
         LibraryGenerationData::class,
         MediaStoreFileData::class,
-        MediaStoreScanStateData::class
+        MediaStoreScanStateData::class,
+        RemovedSongData::class,
+        RemovedPlaylistEntryData::class
     ],
     version = 63,
     exportSchema = true
