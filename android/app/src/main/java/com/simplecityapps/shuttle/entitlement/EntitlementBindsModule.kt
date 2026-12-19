@@ -68,5 +68,5 @@ object EntitlementBindsModule {
     }
 
     @Provides
-    fun provideStartTrial(entitlementRepository: EntitlementRepository): StartTrial = StartTrial(entitlementRepository::startTrialIfEligible)
+    fun provideStartTrial(entitlementRepository: EntitlementRepository): StartTrial = StartTrial { source -> entitlementRepository.startTrialIfEligible(source) }
 }

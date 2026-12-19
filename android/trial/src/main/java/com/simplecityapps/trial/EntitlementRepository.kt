@@ -4,6 +4,7 @@ import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.entitlement.CachedPro
 import com.simplecityapps.shuttle.entitlement.DebugEntitlementOverride
 import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.ProSource
 import com.simplecityapps.shuttle.entitlement.TrialStart
 import com.simplecityapps.shuttle.entitlement.resolvesAsDebug
@@ -134,7 +135,7 @@ class EntitlementRepository(
      * so a purchaser whose purchases haven't loaded yet (offline, or a fresh install) doesn't use up the trial; if Play
      * stays silent the trial isn't started and the result is [TrialStart.Unavailable], for the caller to offer a retry.
      */
-    suspend fun startTrialIfEligible(): TrialStart = trialMutex.withLock {
+    suspend fun startTrialIfEligible(source: PaywallSource): TrialStart = trialMutex.withLock {
         if (trialStartedAt.value != null) return TrialStart.NotEligible
         val owned = withTimeoutOrNull(ownedWait) { owned.filterNotNull().first() } ?: return TrialStart.Unavailable
         val now = clock.now()
@@ -142,7 +143,7 @@ class EntitlementRepository(
 
         store.serverTrialStartedAt = now
         trialStartedAt.value = now
-        analytics.trialStarted()
+        analytics.trialStarted(source)
         return TrialStart.Started
     }
 

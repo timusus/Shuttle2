@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.analytics
 
+import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -50,6 +51,9 @@ constructor(
         provider: MediaProviderType,
         reason: ImportFailureReason
     ) = captureFailure("import_failed:${provider.analyticsValue}:${reason.value}", "import_failed", mapOf("provider" to provider.analyticsValue, "reason" to reason.value))
+
+    /** The trial offer was first on screen on this install: the denominator for `trial_started` from the same [source]. */
+    fun trialOfferShown(source: PaywallSource) = captureOnce("trial_offer_shown", mapOf("source" to source.value))
 
     /** The first song to play on this install. */
     fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue))

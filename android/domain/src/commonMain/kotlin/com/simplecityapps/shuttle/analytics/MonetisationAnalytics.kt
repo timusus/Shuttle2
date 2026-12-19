@@ -48,7 +48,10 @@ constructor(
     /** A restore found an earlier purchase or trial of [productId]. */
     fun purchaseRestored(productId: String) = analytics.capture("purchase_restored", mapOf("product" to productId))
 
+    /** The overload without a source is iOS's, where the trial is a store purchase with no paywall source to report. */
     fun trialStarted() = analytics.capture("trial_started")
+
+    fun trialStarted(source: PaywallSource) = analytics.capture("trial_started", mapOf("source" to source.value))
 
     fun serverConnected(
         type: MediaProviderType,

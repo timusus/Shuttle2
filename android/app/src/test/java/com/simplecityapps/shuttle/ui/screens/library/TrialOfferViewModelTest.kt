@@ -1,6 +1,10 @@
 package com.simplecityapps.shuttle.ui.screens.library
 
+import com.simplecityapps.fakes.FakeInstallMilestones
+import com.simplecityapps.fakes.RecordingAnalytics
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.ProSource
 import com.simplecityapps.shuttle.entitlement.StartTrial
 import com.simplecityapps.shuttle.entitlement.TrialOfferDismissal
@@ -22,10 +26,14 @@ class TrialOfferViewModelTest {
 
     private var trialStarts = 0
     private var trialResult = TrialStart.Started
-    private val startTrial = StartTrial {
+    private val startedFrom = mutableListOf<PaywallSource>()
+    private val startTrial = StartTrial { source ->
         trialStarts++
+        startedFrom += source
         trialResult
     }
+    private val recorder = RecordingAnalytics()
+    private val activation = ActivationAnalytics(recorder, FakeInstallMilestones())
 
     private class FakeDismissal(override var dismissed: Boolean = false) : TrialOfferDismissal {
         override fun dismiss() {
@@ -35,7 +43,7 @@ class TrialOfferViewModelTest {
 
     private val dismissal = FakeDismissal()
 
-    private fun TestScope.collectedViewModel() = TrialOfferViewModel(entitlement, startTrial, dismissal).also { viewModel ->
+    private fun TestScope.collectedViewModel() = TrialOfferViewModel(entitlement, startTrial, dismissal, activation, mainDispatcherRule.testDispatcher).also { viewModel ->
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
     }
 
@@ -83,6 +91,25 @@ class TrialOfferViewModelTest {
         dismissal.dismissed = true
 
         collectedViewModel().uiState.value.offered shouldBe false
+    }
+
+    @Test
+    fun `the offer is reported shown once per install and the trial starts from the same source`() = runTest {
+        val first = TrialOfferViewModel(entitlement, startTrial, dismissal, activation, mainDispatcherRule.testDispatcher)
+        TrialOfferViewModel(entitlement, startTrial, dismissal, activation, mainDispatcherRule.testDispatcher)
+        first.onStartTrial()
+
+        recorder.events.map { it.name to it.properties } shouldBe listOf("trial_offer_shown" to mapOf("source" to "library_trial_chip"))
+        startedFrom shouldBe listOf(PaywallSource.LibraryTrialChip)
+    }
+
+    @Test
+    fun `a hidden offer is not reported shown`() = runTest {
+        dismissal.dismissed = true
+
+        collectedViewModel()
+
+        recorder.names shouldBe emptyList()
     }
 
     @Test

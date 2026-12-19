@@ -2,7 +2,10 @@ package com.simplecityapps.shuttle.ui.screens.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
+import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.StartTrial
 import com.simplecityapps.shuttle.entitlement.TrialOfferDismissal
 import com.simplecityapps.shuttle.entitlement.TrialStart
@@ -10,10 +13,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,7 +31,9 @@ import kotlinx.coroutines.launch
 class TrialOfferViewModel @Inject constructor(
     entitlement: @JvmSuppressWildcards StateFlow<Entitlement>,
     private val startTrial: StartTrial,
-    private val dismissal: TrialOfferDismissal
+    private val dismissal: TrialOfferDismissal,
+    private val activation: ActivationAnalytics,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
     private val dismissed = MutableStateFlow(dismissal.dismissed)
     private val startFailed = MutableStateFlow(false)
@@ -39,10 +46,18 @@ class TrialOfferViewModel @Inject constructor(
         TrialOfferUiState(offered = entitlement.value.trialAvailable() && !dismissed.value, startFailed = false)
     )
 
+    init {
+        // ActivationAnalytics keeps its once-per-install flag in preferences, so it stays off the main thread
+        viewModelScope.launch(ioDispatcher) {
+            combine(entitlement, dismissed) { entitlement, dismissed -> entitlement.trialAvailable() && !dismissed }.first { it }
+            activation.trialOfferShown(PaywallSource.LibraryTrialChip)
+        }
+    }
+
     fun onStartTrial() {
         viewModelScope.launch {
             startFailed.value = false
-            startFailed.value = startTrial() == TrialStart.Unavailable
+            startFailed.value = startTrial(PaywallSource.LibraryTrialChip) == TrialStart.Unavailable
         }
     }
 

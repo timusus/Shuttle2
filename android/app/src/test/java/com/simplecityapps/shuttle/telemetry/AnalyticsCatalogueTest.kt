@@ -59,7 +59,8 @@ private val catalogue: Map<String, Spec> = mapOf(
     "purchase_completed" to Spec(setOf("product", "price_amount", "price_currency"), Cardinality.Action),
     "purchase_failed" to Spec(setOf("product", "reason"), Cardinality.Action),
     "purchase_restored" to Spec(setOf("product"), Cardinality.Action),
-    "trial_started" to Spec(emptySet(), Cardinality.Install),
+    "trial_offer_shown" to Spec(setOf("source"), Cardinality.Install),
+    "trial_started" to Spec(setOf("source"), Cardinality.Install),
     "trial_converted" to Spec(setOf("product"), Cardinality.Install),
     "server_connected" to Spec(setOf("type", "method"), Cardinality.Action),
     "sign_in_failed" to Spec(setOf("type", "method", "reason"), Cardinality.Action),
@@ -93,7 +94,8 @@ class AnalyticsCatalogueTest {
         monetisation.purchaseCompleted("pro", 9.99, "AUD")
         monetisation.purchaseFailed("pro", PurchaseFailureReason.Cancelled)
         monetisation.purchaseRestored("pro")
-        monetisation.trialStarted()
+        monetisation.trialStarted(PaywallSource.LibraryTrialChip)
+        activation.trialOfferShown(PaywallSource.LibraryTrialChip)
         monetisation.trialConverted("pro")
         monetisation.serverConnected(MediaProviderType.Plex)
         monetisation.signInFailed(MediaProviderType.Plex, SignInMethod.Password, SignInFailureReason.Auth)

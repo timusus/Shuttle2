@@ -38,7 +38,7 @@ class PaywallViewModelTest {
 
     private var trialStarts = 0
     private var trialResult = TrialStart.Started
-    private val startTrial = StartTrial {
+    private val startTrial = StartTrial { _ ->
         trialStarts++
         trialResult
     }

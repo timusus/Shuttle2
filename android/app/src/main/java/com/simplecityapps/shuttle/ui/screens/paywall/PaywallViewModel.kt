@@ -194,7 +194,7 @@ class PaywallViewModel @AssistedInject constructor(
      */
     fun onStartTrial() {
         viewModelScope.launch {
-            when (startTrial()) {
+            when (startTrial(source)) {
                 TrialStart.Started -> {
                     converted = true
                     events.post(PaywallUiEvent.TrialStarted)

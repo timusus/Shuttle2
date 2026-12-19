@@ -11,7 +11,7 @@ enum class TrialStart {
     Unavailable
 }
 
-/** Starts the free trial on the user's say-so (the paywall's and the first-run offer's "Start free trial"). */
+/** Starts the free trial on the user's say-so (the paywall's and the first-run offer's "Start free trial"); [source] is where they tapped it. */
 fun interface StartTrial {
-    suspend operator fun invoke(): TrialStart
+    suspend operator fun invoke(source: PaywallSource): TrialStart
 }

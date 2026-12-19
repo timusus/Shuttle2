@@ -6,6 +6,7 @@ import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.entitlement.CachedPro
 import com.simplecityapps.shuttle.entitlement.DebugEntitlementOverride
 import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.ProFeature
 import com.simplecityapps.shuttle.entitlement.ProSource
 import com.simplecityapps.shuttle.entitlement.ServerAccess
@@ -141,7 +142,7 @@ class EntitlementRepositoryTest {
         val repository = repository()
         verify(exactly = 1) { analytics.entitlementResolved(Entitlement.Free(trialUsed = false)) }
 
-        repository.startTrialIfEligible()
+        repository.startTrialIfEligible(PaywallSource.Settings)
         runCurrent()
         verify(exactly = 1) { analytics.entitlementResolved(any()) }
 
@@ -168,12 +169,12 @@ class EntitlementRepositoryTest {
     fun `the trial lasts 14 days from when it starts, then expires`() = runTest {
         val repository = repository()
 
-        assertEquals(TrialStart.Started, repository.startTrialIfEligible())
+        assertEquals(TrialStart.Started, repository.startTrialIfEligible(PaywallSource.Settings))
         runCurrent()
 
         assertEquals(Entitlement.Trial(start + 14.days), repository.entitlement.value)
         assertEquals(start, store.serverTrialStartedAt)
-        verify(exactly = 1) { analytics.trialStarted() }
+        verify(exactly = 1) { analytics.trialStarted(PaywallSource.Settings) }
 
         advanceTimeBy(14.days - 1.hours)
         runCurrent()
@@ -187,7 +188,7 @@ class EntitlementRepositoryTest {
     @Test
     fun `buying Pro during the trial reports a conversion, and buying after it ended does not`() = runTest {
         val repository = repository()
-        repository.startTrialIfEligible()
+        repository.startTrialIfEligible(PaywallSource.Settings)
         runCurrent()
 
         owned.value = setOf(ProductIds.PRO_LIFETIME)
@@ -207,7 +208,7 @@ class EntitlementRepositoryTest {
     @Test
     fun `a refund and a second purchase during the trial report one conversion per install`() = runTest {
         val repository = repository()
-        repository.startTrialIfEligible()
+        repository.startTrialIfEligible(PaywallSource.Settings)
         runCurrent()
 
         owned.value = setOf(ProductIds.PRO_LIFETIME)
@@ -223,13 +224,13 @@ class EntitlementRepositoryTest {
     @Test
     fun `the trial is given only once`() = runTest {
         val repository = repository()
-        assertEquals(TrialStart.Started, repository.startTrialIfEligible())
+        assertEquals(TrialStart.Started, repository.startTrialIfEligible(PaywallSource.Settings))
         advanceTimeBy(20.days)
         runCurrent()
 
-        assertEquals(TrialStart.NotEligible, repository.startTrialIfEligible())
+        assertEquals(TrialStart.NotEligible, repository.startTrialIfEligible(PaywallSource.Settings))
         assertEquals(Entitlement.Free(trialUsed = true), repository.entitlement.value)
-        verify(exactly = 1) { analytics.trialStarted() }
+        verify(exactly = 1) { analytics.trialStarted(PaywallSource.Settings) }
     }
 
     @Test
@@ -241,7 +242,7 @@ class EntitlementRepositoryTest {
     @Test
     fun `first uses of several Pro features at once start the trial once and disclose one of them`() = runTest {
         val repository = repository()
-        val gate = ServerAccessGate(repository.entitlement, { repository.startTrialIfEligible() == TrialStart.Started }, disclosureStore = store)
+        val gate = ServerAccessGate(repository.entitlement, { repository.startTrialIfEligible(PaywallSource.Settings) == TrialStart.Started }, disclosureStore = store)
         val go = CompletableDeferred<Unit>()
         val uses = ProFeature.entries.map { feature ->
             async(Dispatchers.Default) {
@@ -252,7 +253,7 @@ class EntitlementRepositoryTest {
         go.complete(Unit)
 
         assertEquals(ProFeature.entries.map { ServerAccess.Allowed }, uses.awaitAll())
-        verify(exactly = 1) { analytics.trialStarted() }
+        verify(exactly = 1) { analytics.trialStarted(PaywallSource.Settings) }
         assertEquals(start, store.serverTrialStartedAt)
         assertTrue(store.pendingDisclosure in ProFeature.entries)
         assertEquals(store.pendingDisclosure, gate.pending.value)
@@ -263,7 +264,7 @@ class EntitlementRepositoryTest {
         owned.value = setOf(ProductIds.LEGACY_LIFETIME)
         val repository = repository()
 
-        assertEquals(TrialStart.NotEligible, repository.startTrialIfEligible())
+        assertEquals(TrialStart.NotEligible, repository.startTrialIfEligible(PaywallSource.Settings))
         assertNull(store.serverTrialStartedAt)
     }
 
@@ -273,7 +274,7 @@ class EntitlementRepositoryTest {
         val repository = repository()
 
         var started: TrialStart? = null
-        backgroundScope.launch { started = repository.startTrialIfEligible() }
+        backgroundScope.launch { started = repository.startTrialIfEligible(PaywallSource.Settings) }
         runCurrent()
         assertNull(started)
 
@@ -290,13 +291,13 @@ class EntitlementRepositoryTest {
         val repository = repository()
         assertEquals(Entitlement.Unknown, repository.entitlement.value)
 
-        backgroundScope.launch { repository.startTrialIfEligible() }
+        backgroundScope.launch { repository.startTrialIfEligible(PaywallSource.Settings) }
         advanceTimeBy(1.hours)
         runCurrent()
 
         assertNull(store.serverTrialStartedAt)
         assertEquals(Entitlement.Unknown, repository.entitlement.value)
-        verify(exactly = 0) { analytics.trialStarted() }
+        verify(exactly = 0) { analytics.trialStarted(PaywallSource.Settings) }
 
         owned.value = setOf(ProductIds.LEGACY_LIFETIME)
         runCurrent()
@@ -311,7 +312,7 @@ class EntitlementRepositoryTest {
         val repository = repository()
 
         var result: TrialStart? = null
-        backgroundScope.launch { result = repository.startTrialIfEligible() }
+        backgroundScope.launch { result = repository.startTrialIfEligible(PaywallSource.Settings) }
         advanceTimeBy(9.seconds)
         runCurrent()
         assertNull(result)
@@ -324,7 +325,7 @@ class EntitlementRepositoryTest {
         owned.value = emptySet()
         runCurrent()
 
-        assertEquals(TrialStart.Started, repository.startTrialIfEligible())
+        assertEquals(TrialStart.Started, repository.startTrialIfEligible(PaywallSource.Settings))
         runCurrent()
         assertEquals(Entitlement.Trial(start + 11.seconds + 14.days), repository.entitlement.value)
     }
@@ -335,7 +336,7 @@ class EntitlementRepositoryTest {
         val repository = repository()
 
         var result: TrialStart? = null
-        backgroundScope.launch { result = repository.startTrialIfEligible() }
+        backgroundScope.launch { result = repository.startTrialIfEligible(PaywallSource.Settings) }
         advanceTimeBy(5.seconds)
         runCurrent()
         assertNull(result)
