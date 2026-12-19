@@ -182,6 +182,9 @@ class PlaybackHarness(
 
     private val player: ExoPlayer
 
+    /** What the facades raise as fatal. */
+    val fatalErrors = RecordingFatalErrors()
+
     val queueOperations: QueueOperations
 
     /** Both [PlaybackOperations] and [PlaybackStateSource], as the app binds it. */
@@ -256,7 +259,7 @@ class PlaybackHarness(
         audioEffectSessionManager.attach(active, player)
         factory.crossfade.followCast(active)
         audioFocus = AudioFocusCounts(Shadow.extract(audioManager))
-        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, RecordingFatalErrors(), active)
+        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, fatalErrors, active)
         queueOperations = queueFacade
         queueStore = QueueStore(active, player, queueFacade, playbackPreferenceManager, songRepository, scope, Dispatchers.IO, Dispatchers.Main.immediate, Dispatchers.Main)
         QueueSongRefresher(songRepository, queueFacade, scope)
@@ -270,7 +273,7 @@ class PlaybackHarness(
                 callMonitor = CallMonitor(audioManager),
                 appCoroutineScope = scope,
                 mainImmediateDispatcher = Dispatchers.Main.immediate,
-                fatalErrors = RecordingFatalErrors(),
+                fatalErrors = fatalErrors,
                 castQueue = cast,
                 foregroundHold = foregroundHold,
                 sourceState = SourceStateStore(InMemoryKeyValueStore()),

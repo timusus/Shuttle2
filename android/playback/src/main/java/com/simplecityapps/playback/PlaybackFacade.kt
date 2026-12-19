@@ -383,12 +383,12 @@ class PlaybackFacade(
     override suspend fun pauseAtEndOfItem() = withContext(mainImmediateDispatcher) {
         if (pauseAtEndRequests++ == 0) {
             pauseAtEndBefore = localPlayer.pauseAtEndOfMediaItems
-            localPlayer.pauseAtEndOfMediaItems = true
+            playerThread.guarded { localPlayer.pauseAtEndOfMediaItems = true }
         }
         try {
             _endOfItemPauses.first()
         } finally {
-            if (--pauseAtEndRequests == 0) localPlayer.pauseAtEndOfMediaItems = pauseAtEndBefore
+            if (--pauseAtEndRequests == 0) playerThread.guarded { localPlayer.pauseAtEndOfMediaItems = pauseAtEndBefore }
         }
     }
 

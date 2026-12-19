@@ -44,6 +44,15 @@ class PlayerThreadTest {
     }
 
     @Test
+    fun `guarded returns the block's value and raises nothing`() {
+        val thread = PlayerThread(FakeListenedPlayer(), fatalErrors)
+
+        thread.guarded { 42 } shouldBe 42
+
+        fatalErrors.raised shouldBe emptyList()
+    }
+
+    @Test
     fun `a throw from a posted block is raised as fatal`() {
         val player =
             object : StubPlayer() {

@@ -76,8 +76,10 @@ class QueueFacade(
         position: Int,
         context: PlayContext
     ): Boolean = builder.buildThenApply({ PreparedQueue.build(songs, shuffleSongs, position) }) { queue ->
-        playContext = context
-        editor.setQueue(queue)
+        playerThread.guarded {
+            playContext = context
+            editor.setQueue(queue)
+        }
     }
 
     /** Builds a queue for [setQueueIfContentVersion], off the main thread: a long queue takes a while to build. */
@@ -104,8 +106,10 @@ class QueueFacade(
     ): Long? {
         check(playerThread.isCurrent) { "setQueueIfContentVersion is main thread only" }
         if (queueStateFlow.value.contentVersion != contentVersion) return null
-        playContext = context
-        editor.setQueue(queue, shuffleMode)
+        playerThread.guarded {
+            playContext = context
+            editor.setQueue(queue, shuffleMode)
+        }
         return queueStateFlow.value.contentVersion
     }
 
@@ -179,9 +183,9 @@ class QueueFacade(
         getQueue().getOrNull(position)?.let(::setCurrentItem) ?: Timber.e("Couldn't skip to position $position, no associated queue item found")
     }
 
-    override suspend fun addToQueue(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> editor.add(songs, items) }
+    override suspend fun addToQueue(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.add(songs, items) } }
 
-    override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> editor.addNext(songs, items) }
+    override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.addNext(songs, items) } }
 
     /** New entries for [songs], to build off the main thread. */
     private fun newItems(songs: List<Song>) = { songs.map { song -> song.toQueueEntry().toMediaItem() } }
@@ -196,7 +200,7 @@ class QueueFacade(
     internal fun replaceSong(
         uid: Long,
         song: Song
-    ) = editor.replaceSong(uid, song)
+    ) = playerThread.guarded { editor.replaceSong(uid, song) }
 
     override fun move(
         from: Int,
@@ -227,7 +231,7 @@ class QueueFacade(
     override suspend fun setShuffleMode(
         shuffleMode: ShuffleMode,
         reshuffle: Boolean
-    ) = withContext(mainImmediateDispatcher) { editor.setShuffleMode(shuffleMode, reshuffle) }
+    ) = withContext(mainImmediateDispatcher) { playerThread.guarded { editor.setShuffleMode(shuffleMode, reshuffle) } }
 
     override suspend fun toggleShuffleMode() = when (getShuffleMode()) {
         ShuffleMode.Off -> setShuffleMode(ShuffleMode.On, reshuffle = true)

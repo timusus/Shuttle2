@@ -4,6 +4,7 @@ import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tracing.trace
+import com.simplecityapps.shuttle.di.FatalErrors
 import timber.log.Timber
 
 /**
@@ -19,6 +20,7 @@ import timber.log.Timber
  */
 class AppPlayer(
     localPlayer: ExoPlayer,
+    private val fatalErrors: FatalErrors,
     /** Builds the Cast player around the local player and starts Cast; null where Cast isn't available, or in tests. */
     private val castPlayer: (() -> Player?)?
 ) : ForwardingSimpleBasePlayer(localPlayer) {
@@ -29,10 +31,20 @@ class AppPlayer(
         if (castAttached) return
         castAttached = true
         trace("S2 attach Cast") {
-            try {
-                castPlayer?.invoke()?.let(::setPlayer)
+            val cast = try {
+                castPlayer?.invoke()
             } catch (e: Exception) {
                 Timber.w(e, "Failed to set up Cast; playing locally only")
+                null
+            }
+            // The swap flushes player state to listeners; a throw there can jam Media3's listener queue, so it's fatal.
+            if (cast != null) {
+                try {
+                    setPlayer(cast)
+                } catch (t: Throwable) {
+                    fatalErrors.raise(t)
+                    throw t
+                }
             }
         }
     }

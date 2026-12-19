@@ -8,6 +8,7 @@ import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.TestExoPlayerBuilder
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.shuttle.persistence.DeviceLocalStore
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import io.kotest.matchers.shouldBe
@@ -35,7 +36,7 @@ class CastStarterTest {
 
     private val castStarter =
         CastStarter(
-            AppPlayer(localPlayer) {
+            AppPlayer(localPlayer, RecordingFatalErrors()) {
                 FakeCastPlayer(localPlayer).also {
                     it.remote = remoteWhenAttached
                     castPlayer = it

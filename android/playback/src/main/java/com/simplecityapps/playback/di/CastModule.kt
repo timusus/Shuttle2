@@ -18,6 +18,7 @@ import com.simplecityapps.playback.chromecast.CastStreams
 import com.simplecityapps.playback.chromecast.HttpServer
 import com.simplecityapps.playback.exoplayer.ExoPlayerFactory
 import com.simplecityapps.shuttle.di.ApplicationContext
+import com.simplecityapps.shuttle.di.FatalErrors
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.di.SecureRandom
 import dev.zacsweers.metro.AppScope
@@ -99,8 +100,9 @@ class CastModule {
         converter: Lazy<CastMediaItemConverter>,
         castQueue: CastQueue,
         castSessionManager: Lazy<CastSessionManager>,
-        audioEffectSessionManager: AudioEffectSessionManager
-    ): AppPlayer = AppPlayer(exoPlayer) {
+        audioEffectSessionManager: AudioEffectSessionManager,
+        fatalErrors: FatalErrors
+    ): AppPlayer = AppPlayer(exoPlayer, fatalErrors) {
         if (castSessionManager.value.start()) {
             CastPlayer.Builder(context)
                 .setLocalPlayer(exoPlayer)

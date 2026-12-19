@@ -11,6 +11,7 @@ import com.simplecityapps.playback.chromecast.FakeCastPlayer
 import com.simplecityapps.playback.chromecast.FakeMediaInfoProvider
 import com.simplecityapps.playback.chromecast.FakeReceiver
 import com.simplecityapps.playback.chromecast.FakeSongRepository
+import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.toMediaItem
@@ -56,7 +57,7 @@ class CastSpecTest {
                 CastQueue(local, converter, streams, receiverWasRunning = { receiver.wasRunning }) { receiver.finished }.also { castQueue = it }
             },
             activePlayer = { local ->
-                AppPlayer(local) {
+                AppPlayer(local, RecordingFatalErrors()) {
                     castPlayersBuilt++
                     FakeCastPlayer(local, receiver, castQueue, connectedAtAttach).also { castPlayer = it }.also(castQueue::attach)
                 }.also { appPlayer = it }

@@ -25,15 +25,17 @@ class PlayerThread(
 
     /** Runs [block] on the player's thread: now if already on it, else posted to it. */
     fun run(block: () -> Unit) {
+        if (isCurrent) guarded(block) else handler.post { guarded(block) }
+    }
+
+    /** Runs [block], a synchronous player call made already on the player's thread, raising any throw as fatal. Never wrap a suspending block. */
+    fun <T> guarded(block: () -> T): T {
         // A throw out of a player call can leave Media3's listener queue jammed for the life of the process, so it's fatal.
-        val guarded = {
-            try {
-                block()
-            } catch (t: Throwable) {
-                fatalErrors.raise(t)
-                throw t
-            }
+        try {
+            return block()
+        } catch (t: Throwable) {
+            fatalErrors.raise(t)
+            throw t
         }
-        if (isCurrent) guarded() else handler.post(guarded)
     }
 }
