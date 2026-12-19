@@ -1,1 +1,0 @@
-{ "type": "improvements", "text": "In the tag editor, songs that can't be edited are shown in a plain notice instead of a red error, and a greyed-out Save now tells you to change a field first.", "commits": [] }

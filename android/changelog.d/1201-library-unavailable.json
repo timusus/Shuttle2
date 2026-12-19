@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "A server music library that disappears for a while no longer removes its songs: the source shows the library as unavailable, and its songs go only if it stays away for two weeks. A large removal from any source now waits a day before it goes ahead.", "commits": ["ef6f0e9dd"] }
