@@ -46,4 +46,48 @@ confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
 LAND_MODE=batch LAND_ONLY='test:com.x.queue.QueueTest.a' plan_confirm
 expect "plan_confirm: other modes do nothing" "0" "$confirm"
 
+eval "$(awk '/^failures\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
+root=/nonexistent
+log=$(mktemp)
+cat >"$log" <<'EOF'
+> Task :a:compileKotlin FAILED
+
+* What went wrong:
+Execution failed for task ':a:compileKotlin'.
+> Compilation error. See log for more details
+  at com.foo.Bar.baz(Bar.kt:12)
+  Caused by: java.lang.IllegalStateException: boom
+  at com.foo.Qux.run(Qux.java:7)
+
+* Try:
+> Run with --stacktrace option
+
+* What went wrong:
+A problem occurred configuring project ':b'.
+> Caused by: java.io.IOException: 42 broken
+  at com.foo.Baz.go(Baz.kt:3)
+
+* Try:
+> Run with --info option
+EOF
+expect "failures: one line per went-wrong block, no stack frames" \
+  "$(printf 'gradle A problem occurred configuring project '"':b'"'.\ngradle Execution failed for task '"':a:compileKotlin'"'.')" \
+  "$(failures "$log")"
+
+cat >"$log" <<'EOF'
+* What went wrong:
+Execution failed for task ':a:compileKotlin'.
+> Compilation error
+  Caused by: java.lang.IllegalStateException: boom
+
+* Try:
+> Run with --stacktrace option
+
+  com.x.FooTest > works FAILED
+EOF
+expect "failures: went-wrong block and a test failure give one line each" \
+  "$(printf 'gradle Execution failed for task '"':a:compileKotlin'"'.\ntest:com.x.FooTest.works')" \
+  "$(failures "$log")"
+rm -f "$log"
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

@@ -69,8 +69,10 @@ failures() {
         function addt(prefix, n) { gsub(/ /, "%20", n); print prefix n }
         /^---- raw Gradle log$/ { wwr = 0; inb = 0; ift = 0; next }
         wwr {
-            if ($0 ~ /^[ \t]*$/ || $0 ~ /^\* /) wwr = 0
-            else { s = unroot($0); gsub(/[0-9]+/, "N", s); sub(/^[ \t]+/, "", s); add("gradle " s); next }
+            # Only the first message line is the failure; the rest is detail and stack frames.
+            if ($0 ~ /^\* /) wwr = 0
+            else if ($0 !~ /^[ \t]*$/) { wwr = 0; s = unroot($0); gsub(/[0-9]+/, "N", s); sub(/^[ \t]+/, "", s); add("gradle " s); next }
+            else next
         }
         # report-test-failures.sh: `package.Class.method: message` lines, then `+N more`.
         inb {
