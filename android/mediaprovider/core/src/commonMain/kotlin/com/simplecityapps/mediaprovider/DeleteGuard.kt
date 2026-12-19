@@ -56,15 +56,18 @@ class DeleteGuard(
         val now = clock.now()
         val heldSince = sourceState.heldDeletesSince(type.name)
         // A server that drops a library for an hour lists the same songs gone twice; only a day apart does it look deliberate
-        val confirmable = heldSince != null && now - heldSince >= MIN_CONFIRMATION_DELAY
-        val heldLastPass = if (confirmable) sourceState.heldDeletes(type.name) else emptySet()
+        val confirmable = fullPass && heldSince != null && now - heldSince >= MIN_CONFIRMATION_DELAY
+        val heldBefore = sourceState.heldDeletes(type.name)
+        val heldLastPass = if (confirmable) heldBefore else emptySet()
         val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass, userRemoval, listingComplete, legacyPaths, unavailableLibraries)
         if (fullPass && !partFailed) sourceState.setListingShortfall(type.name, missing)
         if (listingComplete) {
             val held = decision.heldMassRemoval.map { song -> song.id }.toSet()
             sourceState.setHeldDeletes(type.name, held)
-            // Held again before the day is out, it keeps its first hold's time; past it, what's left is a new hold
-            sourceState.setHeldDeletesSince(type.name, if (held.isEmpty()) null else heldSince.takeUnless { confirmable } ?: now)
+            // Held again before the day is out, it keeps its first hold's time, but only if nothing new is held with it;
+            // past the day, or with songs that weren't held before, what's left is a new hold
+            val sameHold = !confirmable && held.all { id -> id in heldBefore }
+            sourceState.setHeldDeletesSince(type.name, if (held.isEmpty()) null else heldSince.takeIf { sameHold } ?: now)
         }
         return decision
     }

@@ -122,6 +122,26 @@ class PlexMediaProviderTest {
     }
 
     @Test
+    fun `a music section that drops out of the listing is unavailable - by name - until it's listed again`() {
+        signedIn()
+        server.respond(SECTIONS, "sections_two_music.json")
+        server.respond(ITEMS, "songs.json")
+        server.respond("/library/sections/4/all", "songs_second_library.json")
+        sync()
+        provider.unavailableLibraries shouldBe emptyMap()
+
+        server.respond(SECTIONS, "sections_renamed_music.json")
+        sync()
+
+        provider.unavailableLibraries shouldBe mapOf("4" to "Audio")
+
+        server.respond(SECTIONS, "sections_two_music.json")
+        sync()
+
+        provider.unavailableLibraries shouldBe emptyMap()
+    }
+
+    @Test
     fun `a failing second library still lists the first and reports the failure`() {
         signedIn()
         server.respond(SECTIONS, "sections_two_music.json")

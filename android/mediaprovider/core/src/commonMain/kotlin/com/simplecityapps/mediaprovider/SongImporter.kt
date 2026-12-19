@@ -182,7 +182,7 @@ internal class SongImporter(
                 // A held mass removal, or a listing that left songs out, waits on the next full sync, so that's
                 // the next sync rather than a week on. The songs it held weren't read, so the tags version stays
                 // as it was.
-                sourceState.setLastFullSyncStart(mediaProvider.type.name, null)
+                sourceState.setLastFullSyncStart(mediaProvider.type.name, fullSyncDue(mediaProvider, guarded))
             } else {
                 sourceState.setLastFullSyncStart(mediaProvider.type.name, start)
                 // Every song read again, so this source's songs hold every tag this build reads
@@ -192,8 +192,21 @@ internal class SongImporter(
             // Likewise after an incremental sync, which also brings it forward for songs the source holds that
             // it never fetched (unchanged since before they were in reach): until a full sync stores them, the
             // count disagrees and every incremental sync would list the paths again. The tags version stays.
-            sourceState.setLastFullSyncStart(mediaProvider.type.name, null)
+            sourceState.setLastFullSyncStart(mediaProvider.type.name, fullSyncDue(mediaProvider, guarded))
         }
+    }
+
+    /**
+     * The last-full-sync time that makes the next full sync due now (null), or, for a held mass removal, when it could first
+     * be confirmed: a full pass earlier than that would only hold it again, paging every song for nothing.
+     */
+    private fun fullSyncDue(
+        mediaProvider: MediaProvider,
+        guarded: DeleteGuard.Decision
+    ): Instant? {
+        val heldSince = sourceState.heldDeletesSince(mediaProvider.type.name)
+        if (guarded.heldMassRemoval.isEmpty() || heldSince == null) return null
+        return heldSince + DeleteGuard.MIN_CONFIRMATION_DELAY - SyncPolicy.FULL_SYNC_INTERVAL
     }
 
     /**

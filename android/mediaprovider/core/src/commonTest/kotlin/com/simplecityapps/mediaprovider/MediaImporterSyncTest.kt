@@ -71,7 +71,7 @@ class MediaImporterSyncTest : MediaImporterTestBase() {
     fun `a sync where every source was synced recently never says it started`() = runTest {
         importer.mediaProviders -= provider
         importer.mediaProviders += server
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.minutes)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.minutes)
         var started = 0
@@ -166,7 +166,7 @@ class MediaImporterSyncTest : MediaImporterTestBase() {
     fun `a sync on return to the app asks a server only for what changed since its last sync - and leaves this device alone`() = runTest {
         importer.mediaProviders += server
         songRepository.stored = listOf(song())
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.hours)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.days)
 
@@ -280,7 +280,7 @@ class MediaImporterSyncTest : MediaImporterTestBase() {
     fun `the daily sync reads this device in full and fetches every source's playlists`() = runTest {
         importer.mediaProviders += server
         songRepository.stored = listOf(song())
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.days)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.days)
         provider.gate.trySend(Unit)

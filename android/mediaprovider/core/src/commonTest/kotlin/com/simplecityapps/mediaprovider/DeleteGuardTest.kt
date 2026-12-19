@@ -346,6 +346,44 @@ class DeleteGuardTest {
     }
 
     @Test
+    fun `an incremental pass a day after the first hold doesn't confirm it`() {
+        val guard = DeleteGuard(preferences, clock)
+        val deletes = songs(1L..30L)
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet())
+        clock.time += 2.days
+
+        val decision = guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet(), fullPass = false)
+
+        decision.apply.shouldBeEmpty()
+        decision.heldMassRemoval shouldBe deletes
+    }
+
+    @Test
+    fun `a different mass removal replacing the held one waits its own day`() {
+        val guard = DeleteGuard(preferences, clock)
+        val first = songs(1L..30L)
+        val second = songs(31L..60L)
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 50, foundCount = 20, deletes = first, unreadableRoots = emptySet())
+        clock.time += 23.hours
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 50, foundCount = 20, deletes = second, unreadableRoots = emptySet()).apply.shouldBeEmpty()
+        clock.time += 1.hours
+
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 50, foundCount = 20, deletes = second, unreadableRoots = emptySet()).apply.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a held mass removal that shrinks keeps its first hold's time`() {
+        val guard = DeleteGuard(preferences, clock)
+        val deletes = songs(1L..30L)
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet())
+        clock.time += 23.hours
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes.take(25), unreadableRoots = emptySet()).apply.shouldBeEmpty()
+        clock.time += 1.hours
+
+        guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes.take(25), unreadableRoots = emptySet()).apply shouldBe deletes.take(25)
+    }
+
+    @Test
     fun `a pass that holds nothing restarts the day a later mass removal waits`() {
         val guard = DeleteGuard(preferences, clock)
         val deletes = songs(1L..30L)

@@ -63,7 +63,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.mediaProviders -= provider
         importer.mediaProviders += server
         songRepository.stored = listOf(song())
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.hours)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.days)
         server.found = listOf(song().copy(id = 2, path = "/added"))
@@ -81,7 +81,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.mediaProviders -= provider
         importer.mediaProviders += server
         songRepository.stored = listOf(song(1, "/1"), song(2, "/2"), song(3, "/3"))
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.hours)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.days)
     }
@@ -209,7 +209,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.sync(SyncTrigger.Foreground)
 
         songRepository.deleted[server.type].orEmpty() shouldBe emptyList()
-        preferences.lastFullSyncStart(server.type.name) shouldBe null
+        preferences.lastFullSyncStart(server.type.name) shouldBe clock.time + 1.days - SyncPolicy.FULL_SYNC_INTERVAL
 
         clock.time += 1.days
         importer.sync(SyncTrigger.Periodic)
@@ -227,7 +227,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.mediaProviders -= provider
         importer.mediaProviders += server
         songRepository.stored = listOf(song(1, "/1"), song(2, "/2"), song(3, "/3")) + audiobooks
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 1.hours)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 1.days)
         server.count = 3
@@ -237,7 +237,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.sync(SyncTrigger.Foreground)
 
         songRepository.deleted[server.type].orEmpty() shouldBe emptyList()
-        preferences.lastFullSyncStart(server.type.name) shouldBe null
+        preferences.lastFullSyncStart(server.type.name) shouldBe clock.time + 1.days - SyncPolicy.FULL_SYNC_INTERVAL
 
         clock.time += 1.days
         importer.sync(SyncTrigger.Periodic)
@@ -364,7 +364,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         songRepository.stored = songs
         server.found = songs.take(5)
         server.held = server.found.map { it.path }
-        preferences.setSongTagsVersion(server.type.name, SONG_TAGS_VERSION)
+        preferences.setSongTagsVersion(server.type.name, requiredSongTagsVersion(server.type))
         preferences.setLastSyncStart(server.type.name, clock.time - 8.days)
         preferences.setLastFullSyncStart(server.type.name, clock.time - 8.days)
         val importer = serverImporter()
@@ -372,18 +372,21 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         importer.sync(SyncTrigger.Periodic)
         songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
         preferences.lastSyncStart(server.type.name) shouldBe clock.time
-        preferences.lastFullSyncStart(server.type.name) shouldBe null
+        // The first full sync is due a day after the hold, which is as soon as it could confirm
+        preferences.lastFullSyncStart(server.type.name) shouldBe clock.time + 1.days - SyncPolicy.FULL_SYNC_INTERVAL
+        val heldAt = clock.time
 
-        // An hour on is too soon to confirm it, so it stays held and the next sync is full again
+        // Until then the app syncs incrementally rather than paging every song at each foreground
         clock.time += 1.hours
         importer.sync(SyncTrigger.Foreground)
-        server.requests shouldBe listOf(null, null)
+        server.requests.size shouldBe 2
+        server.requests[1] shouldBe heldAt - SyncPolicy.OVERLAP
         songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
-        preferences.lastFullSyncStart(server.type.name) shouldBe null
 
         clock.time += 23.hours
         importer.sync(SyncTrigger.Foreground)
-        server.requests shouldBe listOf(null, null, null)
+        server.requests.size shouldBe 3
+        server.requests[2] shouldBe null
         songRepository.deleted[server.type].orEmpty().map { song -> song.id } shouldBe (6L..30L).toList()
         preferences.lastFullSyncStart(server.type.name) shouldBe clock.time
     }

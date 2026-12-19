@@ -25,6 +25,21 @@ class SourceStateStoreTest {
     }
 
     @Test
+    fun `server libraries keep their ids - names and when each went missing`() {
+        val libraries =
+            listOf(
+                KnownServerLibrary("lib-1", "Music", null),
+                KnownServerLibrary("lib-2", "Old\nMusic", Instant.fromEpochMilliseconds(5_000))
+            )
+
+        sourceState.setServerLibraries("Jellyfin", libraries)
+
+        sourceState.serverLibraries("Jellyfin") shouldBe
+            listOf(KnownServerLibrary("lib-1", "Music", null), KnownServerLibrary("lib-2", "Old Music", Instant.fromEpochMilliseconds(5_000)))
+        sourceState.serverLibraries("Plex") shouldBe emptyList()
+    }
+
+    @Test
     fun `a source's updated time is kept per source`() {
         sourceState.setSourceUpdated("Jellyfin", Instant.fromEpochMilliseconds(1_000))
 
