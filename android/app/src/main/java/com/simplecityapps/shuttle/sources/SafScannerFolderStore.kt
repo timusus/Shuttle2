@@ -49,13 +49,14 @@ class SafScannerFolderStore @Inject constructor(
 
     /** What [com.simplecityapps.localmediaprovider.local.provider.taglib.TaglibMediaProvider] scans. */
     fun scannerFolders(): ScannerFolders {
-        val lists = synchronized(lock) { load() }
+        val (lists, removed) = synchronized(lock) { load() to settings.removedFolders.value }
         val includePaths = lists.includes.mapNotNull { it.path }
         return ScannerFolders(
             // Includes that all lack a path must not read as an empty list, which means "everything"
             filter = FolderFilter(includes = includePaths, excludes = lists.excludes.mapNotNull { it.path }, includesTreesOnly = lists.includes.isNotEmpty() && includePaths.isEmpty()),
             includeTrees = lists.includes.mapNotNull { folder -> folder.uri?.let(Uri::parse) },
-            extraTrees = lists.extras.mapNotNull { folder -> folder.uri?.let(Uri::parse) }
+            extraTrees = lists.extras.mapNotNull { folder -> folder.uri?.let(Uri::parse) },
+            removedTrees = removed.map(Uri::parse)
         )
     }
 
@@ -72,6 +73,8 @@ class SafScannerFolderStore @Inject constructor(
                 synchronized(lock) {
                     val preference = if (kind == FolderKind.Extra) settings.extraFolders else settings.includedFolders
                     preference.value = preference.value.withTree(treeUri)
+                    val key = treeKey(treeUri)
+                    settings.removedFolders.value = settings.removedFolders.value.filterNot { treeKey(it) == key }
                 }
             }
 
@@ -95,7 +98,10 @@ class SafScannerFolderStore @Inject constructor(
                     preference.value = preference.value.filterNot { treeKey(it) == key }
                     // The same tree may still be listed as the other kind, which needs the grant kept
                     val stillListed = (settings.includedFolders.value + settings.extraFolders.value).any { treeKey(it) == key }
-                    if (!stillListed) releaseGrants(key)
+                    if (!stillListed) {
+                        releaseGrants(key)
+                        settings.removedFolders.value = settings.removedFolders.value.withTree(treeUri)
+                    }
                 }
 
                 FolderKind.Exclude -> settings.excludedFolders.value = settings.excludedFolders.value - folder.path.orEmpty()

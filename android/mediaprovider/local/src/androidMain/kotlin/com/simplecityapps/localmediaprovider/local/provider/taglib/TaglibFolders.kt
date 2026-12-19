@@ -6,18 +6,44 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.simplecityapps.shuttle.model.Song
 
 /**
  * The folders the S2 scanner covers, read at the start of each import: [filter] limits MediaStore's audio rows;
  * [includeTrees] are the SAF trees of the included folders, walked when MediaStore's listing of them can't be trusted
  * alone; and [extraTrees] are SAF trees always walked directly, for folders MediaStore skips (`.nomedia`) or formats it
- * doesn't index.
+ * doesn't index. [removedTrees] are the include and extra trees the user removed and hasn't added again, whose legacy
+ * songs go with them ([legacySongPaths]).
  */
 data class ScannerFolders(
     val filter: FolderFilter = FolderFilter(),
     val includeTrees: List<Uri> = emptyList(),
-    val extraTrees: List<Uri> = emptyList()
+    val extraTrees: List<Uri> = emptyList(),
+    val removedTrees: List<Uri> = emptyList()
 )
+
+/**
+ * The paths of [songs] the old scanner stored under a document URI of a tree that is none of the current include or extra
+ * trees, which an import keeps until the user removes or excludes their folder. A song under a current tree is read by
+ * this scanner, so its file being gone means it's gone; one whose folder can't be told from its id stays.
+ */
+internal fun legacySongPaths(
+    songs: List<Song>,
+    folders: ScannerFolders,
+    primaryStoragePath: String
+): Set<String> {
+    val currentTrees = (folders.includeTrees + folders.extraTrees).mapTo(HashSet(), ::treeKey)
+    val removedTrees = folders.removedTrees.mapTo(HashSet(), ::treeKey)
+    val takenOut = FolderFilter(excludes = folders.filter.excludes + folders.removedTrees.mapNotNull { tree -> treeFolder(tree, primaryStoragePath) })
+    return songs.mapNotNullTo(HashSet()) { song ->
+        if (legacyLocation(song.path) == null) return@mapNotNullTo null
+        val songTree = treeKey(Uri.parse(song.path))
+        if (songTree in currentTrees) return@mapNotNullTo null
+        val filePath = songFilePath(song.path, primaryStoragePath)
+        val removed = songTree in removedTrees || (filePath != null && !takenOut.accepts(filePath))
+        song.path.takeUnless { removed }
+    }
+}
 
 /** A tree by its authority and document id, which is the same however the grant that names it was encoded. */
 internal fun treeKey(tree: Uri): String = "${tree.authority}/${try {

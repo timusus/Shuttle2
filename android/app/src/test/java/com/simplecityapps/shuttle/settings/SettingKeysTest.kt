@@ -69,6 +69,7 @@ class SettingKeysTest {
             "SourcesSettings.ExtraFolders: scanner_extra_folders = []",
             "SourcesSettings.IncludedFolders: scanner_included_folders = []",
             "SourcesSettings.IncludedFoldersMigrated: scanner_included_folders_migrated = false",
+            "SourcesSettings.RemovedFolders: scanner_removed_folders = []",
             "LibrarySettings.RescanFrequency: pref_media_rescan_frequency = Daily",
             "LibrarySettings.RescanFrequencyMigrated: pref_media_rescan_frequency_migrated = false",
             "LibrarySettings.MinTrackLength: pref_min_track_length = Off",

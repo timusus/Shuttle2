@@ -10,7 +10,7 @@ installs over it. Status: **kept** (unchanged), **migrated** (converted, tested)
 |---|---|---|
 | Database, schema 40 → 62 | migrated | Every migration is additive; `LegacyReleaseUpgradeTest` opens a 1.0.10 database through the whole chain. |
 | Songs, ids, exclude flags | migrated | The first import keys songs by path and keeps their ids. 1.0.10 SAF songs (`content://` paths) are remapped to file paths by id first (`LegacySafSongsImportTest`). MediaStore, `jellyfin://item/`, `emby://item/` and `plex://` paths are unchanged. |
-| Playlists | migrated | Kept with their entries. A legacy SAF song the remap can't match is held on every import, with its playlist entries, until a file matches it or the user removes it. |
+| Playlists | migrated | Kept with their entries. A legacy SAF song (one under a document URI of a tree that is no current include or extra folder) the remap can't match is held on every import, adding or re-granting a folder included, with its playlist entries, until a file matches it or the user removes or excludes its folder. One whose folder can't be told from its id stays. A document song under a current folder goes when its file does. |
 | Favourites | migrated | The Favorites playlist becomes `favouritedAt` flags (45 → 46); pending remote favourites move to `pending_favourites` (52 → 53). |
 | Play counts, last played | kept | Columns on the song row, which keeps its id. |
 | Play history (`play_events`) | migrated (#1023, fixed) | Seeded from `lastCompleted` (48 → 49) with the legacy path; `remapPaths` now rewrites `play_events` and resume points in the same transaction (`SongPathRemapHistoryTest`). |

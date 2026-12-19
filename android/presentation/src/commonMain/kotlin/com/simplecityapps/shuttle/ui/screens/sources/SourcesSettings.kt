@@ -16,6 +16,7 @@ class SourcesSettings @Inject constructor(
     val extraFolders = store.preference(ExtraFolders)
     val includedFolders = store.preference(IncludedFolders)
     val includedFoldersMigrated = store.preference(IncludedFoldersMigrated)
+    val removedFolders = store.preference(RemovedFolders)
 
     companion object {
         /** Whether the music permission has been asked for, so a later refusal without a rationale reads as permanent. */
@@ -35,6 +36,9 @@ class SourcesSettings @Inject constructor(
          * grant taken or left behind later never becomes an include by itself, and an emptied list stays empty.
          */
         val IncludedFoldersMigrated = Setting.boolean("scanner_included_folders_migrated", false)
+
+        /** Included or extra trees the user removed and hasn't added again, so the scanner drops the old songs in them. */
+        val RemovedFolders = stringList("scanner_removed_folders")
 
         private fun stringList(key: String): Setting<List<String>> = Setting.string(
             key = key,

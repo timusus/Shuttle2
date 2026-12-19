@@ -1,6 +1,7 @@
 package com.simplecityapps.localmediaprovider.local.provider.taglib
 
 import android.content.Context
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
@@ -72,7 +73,10 @@ class LegacySafSongsRealProviderImportTest {
     @Suppress("DEPRECATION")
     private val primary = android.os.Environment.getExternalStorageDirectory().path
 
+    private val legacyTree = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:")
     private var includeTrees = listOf(tree)
+    private var extraTrees = emptyList<Uri>()
+    private var removedTrees = emptyList<Uri>()
     private var filter = FolderFilter(includes = listOf("$primary/Music"))
 
     private val scanner =
@@ -128,15 +132,15 @@ class LegacySafSongsRealProviderImportTest {
     }
 
     @Test
-    fun `granted, the legacy songs MediaStore lists move to their file paths and a song with no file stays with its playlist entry`() = runTest(dispatcher) {
+    fun `granted the songs MediaStore lists move to their file paths and a song under an include tree with no file goes with its playlist entry`() = runTest(dispatcher) {
         createLibrary("Album/Primary.mp3", "Other/Second.mp3", "Gone.mp3")
         mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
         documentsHold("Album/Primary.mp3", "Other/Second.mp3")
 
         import()
 
-        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3", 3L to document("Gone.mp3"))
-        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L, ROAD_TRIP to 3L)
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3")
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L)
     }
 
     @Test
@@ -186,25 +190,86 @@ class LegacySafSongsRealProviderImportTest {
     }
 
     @Test
-    fun `a legacy song in a folder the filter excludes is held, the others move to their files`() = runTest(dispatcher) {
-        createLibrary("Album/Primary.mp3", "Other/Second.mp3")
+    fun `a legacy song in a folder the user excludes is removed by the exclusion import and the others move to their files`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Other/Second.mp3"))
         mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
-        documentsHold("Album/Primary.mp3", "Other/Second.mp3")
         filter = FolderFilter(includes = listOf("$primary/Music"), excludes = listOf("$primary/Music/Album"))
 
-        import()
+        importer().import(foldersChanged = true)
 
-        songPaths() shouldBe mapOf(1L to document("Album/Primary.mp3"), 2L to "$primary/Music/Other/Second.mp3")
+        songPaths() shouldBe mapOf(2L to "$primary/Music/Other/Second.mp3")
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 2L)
+    }
+
+    @Test
+    fun `a plain import after an exclusion holds a legacy song in a folder that is not excluded`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
+        val importer = importer()
+        filter = FolderFilter(includes = listOf("$primary/Music"), excludes = listOf("$primary/Music/Album"))
+
+        importer.import(foldersChanged = true)
+        importer.import()
+
+        songPaths() shouldBe mapOf(2L to legacy("Music/Gone.mp3"))
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 2L)
+    }
+
+    @Test
+    fun `adding a folder keeps an unmatched legacy song in another folder`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Podcasts/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
+        val importer = importer()
+        importer.import()
+
+        val audiobooks = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Audiobooks")
+        includeTrees = listOf(tree, audiobooks)
+        filter = FolderFilter(includes = listOf("$primary/Music", "$primary/Audiobooks"))
+        importer.import(foldersChanged = true)
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to legacy("Podcasts/Gone.mp3"))
         playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L)
     }
 
     @Test
-    fun `legacy songs no file matches are kept with their playlist entries through every import`() = runTest(dispatcher) {
-        createLibrary("Album/Primary.mp3", "Other/Second.mp3", "Gone.mp3", "Lost.mp3")
-        mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
-        documentsHold("Album/Primary.mp3", "Other/Second.mp3")
+    fun `removing the folder an unmatched legacy song is in deletes it`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
         val importer = importer()
-        val expected = mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3", 3L to document("Gone.mp3"), 4L to document("Lost.mp3"))
+        importer.import()
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to legacy("Music/Gone.mp3"))
+
+        includeTrees = emptyList()
+        removedTrees = listOf(tree)
+        filter = FolderFilter()
+        importer.import(foldersChanged = true)
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3")
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L)
+    }
+
+    @Test
+    fun `an extra tree document song whose file is gone is deleted`() = runTest(dispatcher) {
+        val extra = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Extra")
+        val here = DocumentsContract.buildDocumentUriUsingTree(extra, "primary:Extra/Here.mp3").toString()
+        createLibraryAt(here, DocumentsContract.buildDocumentUriUsingTree(extra, "primary:Extra/Gone.mp3").toString())
+        TaglibHybridScanTest.Documents.files += "primary:Extra/Here.mp3"
+        includeTrees = emptyList()
+        extraTrees = listOf(extra)
+        filter = FolderFilter()
+
+        import()
+
+        songPaths() shouldBe mapOf(1L to here)
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L)
+    }
+
+    @Test
+    fun `legacy songs no file matches are kept with their playlist entries through every import`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Other/Second.mp3"), legacy("Music/Gone.mp3"), legacy("Music/Lost.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3", "Other/Second.mp3")
+        val importer = importer()
+        val expected = mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to "$primary/Music/Other/Second.mp3", 3L to legacy("Music/Gone.mp3"), 4L to legacy("Music/Lost.mp3"))
 
         importer.import()
         songPaths() shouldBe expected
@@ -229,11 +294,13 @@ class LegacySafSongsRealProviderImportTest {
         playlistEntries().size shouldBe 30
     }
 
-    private fun createLibrary(vararg names: String) {
+    private fun createLibrary(vararg names: String) = createLibraryAt(*names.map(::document).toTypedArray())
+
+    private fun createLibraryAt(vararg paths: String) {
         helper.createDatabase(TEST_DB, SCHEMA_1_0_10).apply {
-            names.forEachIndexed { index, name -> insertSong(id = index + 1L, path = document(name)) }
+            paths.forEachIndexed { index, path -> insertSong(id = index + 1L, path = path) }
             execSQL("INSERT INTO playlists (id, name, sortOrder, mediaProvider, externalId) VALUES ($ROAD_TRIP, 'Road trip', 'Position', 'Shuttle', NULL)")
-            names.indices.forEach { index ->
+            paths.indices.forEach { index ->
                 execSQL("INSERT INTO playlist_song_join (playlistId, songId, sortOrder) VALUES ($ROAD_TRIP, ${index + 1}, $index)")
             }
             close()
@@ -260,6 +327,9 @@ class LegacySafSongsRealProviderImportTest {
 
     private fun document(name: String) = DocumentsContract.buildDocumentUriUsingTree(tree, "primary:Music/$name").toString()
 
+    // A song 1.0.10 stored under a tree the user no longer has
+    private fun legacy(relativePath: String) = DocumentsContract.buildDocumentUriUsingTree(legacyTree, "primary:$relativePath").toString()
+
     private fun importer(): MediaImporter {
         val provider =
             TaglibMediaProvider(
@@ -271,7 +341,7 @@ class LegacySafSongsRealProviderImportTest {
                 grantedTrees = { includeTrees },
                 mountedRoots = { setOf("$primary/") },
                 mediaStoreFiles = MediaStoreAudioLister(mediaStore, store = null)
-            ) { ScannerFolders(filter = filter, includeTrees = includeTrees) }
+            ) { ScannerFolders(filter = filter, includeTrees = includeTrees, extraTrees = extraTrees, removedTrees = removedTrees) }
         return MediaImporter(
             strings = ResourceMediaImportStrings(context),
             songRepository = LocalSongRepository(scope, dispatcher, database.songDataDao(), database.libraryAlbumIndex()),

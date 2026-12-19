@@ -257,7 +257,7 @@ internal class SongImporter(
         fullPass: Boolean,
         partFailed: Boolean = false
     ): DeleteGuard.Decision {
-        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass, partFailed)
+        val decision = deleteGuard.deletesToApply(mediaProvider.type, existingCount, foundCount, deletes, mediaProvider.unreadableRoots, userRemoval, missing, fullPass, partFailed, mediaProvider.legacyPaths)
         if (missing > 0 && decision.listingComplete) {
             logger.info { "${mediaProvider.type} listed $missing fewer songs than it holds, as its last full import did; taking the listing as complete" }
         }

@@ -45,6 +45,12 @@ interface MediaProvider {
     val unreadableRoots: Set<String> get() = emptySet()
 
     /**
+     * The paths of stored songs the last [findSongs] found to be from an older scanner that this one can't read again,
+     * which the import keeps rather than deleting as missing ([DeleteGuard]). A remote source has none.
+     */
+    val legacyPaths: Set<String> get() = emptySet()
+
+    /**
      * The source's playlists, each holding those of [existingSongs] it lists. A remote server's [FlowEvent.Success] is its
      * listing, which the importer makes the playlists stored from it match ([ImportedPlaylistStore.reconcilePlaylists]): it
      * must name every playlist the server listed, those whose songs it couldn't read as [PlaylistListing.unread],

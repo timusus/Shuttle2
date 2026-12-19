@@ -146,4 +146,27 @@ class SafScannerFolderStoreTest {
 
         store.folders.value.includes.map { it.uri to it.hasAccess } shouldBe listOf(sameFolder to true)
     }
+
+    @Test
+    fun `a removed include or extra folder is passed to the scanner as removed until it is added again`() {
+        store.add(FolderKind.Include, music)
+        store.add(FolderKind.Extra, podcasts)
+
+        store.remove(FolderKind.Include, store.folders.value.includes.single())
+        store.remove(FolderKind.Extra, store.folders.value.extras.single())
+        store.scannerFolders().removedTrees.map { it.toString() } shouldBe listOf(music, podcasts)
+
+        store.add(FolderKind.Include, music)
+        store.scannerFolders().removedTrees.map { it.toString() } shouldBe listOf(podcasts)
+    }
+
+    @Test
+    fun `a folder still listed as the other kind is not removed`() {
+        store.add(FolderKind.Include, music)
+        store.add(FolderKind.Extra, music)
+
+        store.remove(FolderKind.Extra, store.folders.value.extras.single())
+
+        store.scannerFolders().removedTrees shouldBe emptyList()
+    }
 }

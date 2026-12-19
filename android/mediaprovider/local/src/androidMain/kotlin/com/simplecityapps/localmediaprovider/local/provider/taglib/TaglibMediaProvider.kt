@@ -73,6 +73,10 @@ class TaglibMediaProvider(
         private set
 
     @Volatile
+    override var legacyPaths: Set<String> = emptySet()
+        private set
+
+    @Volatile
     override var skippedFiles: Set<String> = emptySet()
         private set
 
@@ -146,6 +150,7 @@ class TaglibMediaProvider(
             mediaStoreListed = mediaStoreFiles != null || (includeTrees.isNotEmpty() && includeTrees.all { tree -> treeKey(tree) in walk.completeTrees }),
             unavailableTrees = walk.unavailableExtraTrees.map { treeUri -> treeUri.toString() }
         )
+        legacyPaths = legacySongPaths(existingSongs, folders, primaryStoragePath)
         val unwalkedTrees = includeTrees.filter { tree -> treeKey(tree) !in walk.completeTrees }
         val listedPaths = mediaStorePaths.orEmpty() + walkedFiles.map { file -> file.key.lowercase() }
         val unlisted =

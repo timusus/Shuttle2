@@ -81,19 +81,31 @@ class DeleteGuardTest {
     }
 
     @Test
-    fun `one unmatched legacy document song is held`() {
-        val decision = decide(existingCount = 40, foundCount = 39, deletes = songs(1L..1L, root = "content://legacy/"), unreadableRoots = emptySet(), heldLastPass = emptySet())
+    fun `one unmatched legacy song is held`() {
+        val legacy = songs(1L..1L, root = LEGACY_ROOT)
+
+        val decision = decide(existingCount = 40, foundCount = 39, deletes = legacy, unreadableRoots = emptySet(), heldLastPass = emptySet(), legacyPaths = paths(legacy))
 
         decision.apply.shouldBeEmpty()
         decision.heldLegacy shouldBe 1
     }
 
     @Test
-    fun `many unmatched legacy document songs are all held - and never count towards a mass removal`() {
-        val legacy = songs(1L..30L, root = "content://legacy/")
+    fun `an unmatched document song the provider doesn't call legacy is deleted`() {
+        val current = songs(1L..2L, root = LEGACY_ROOT)
+
+        val decision = decide(existingCount = 40, foundCount = 38, deletes = current, unreadableRoots = emptySet(), heldLastPass = emptySet(), legacyPaths = emptySet())
+
+        decision.apply shouldBe current
+        decision.heldLegacy shouldBe 0
+    }
+
+    @Test
+    fun `many unmatched legacy songs are all held - and never count towards a mass removal`() {
+        val legacy = songs(1L..30L, root = LEGACY_ROOT)
         val gone = songs(31L..32L)
 
-        val decision = decide(existingCount = 40, foundCount = 8, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet())
+        val decision = decide(existingCount = 40, foundCount = 8, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet(), legacyPaths = paths(legacy))
 
         decision.apply shouldBe gone
         decision.heldLegacy shouldBe 30
@@ -110,19 +122,62 @@ class DeleteGuardTest {
     @Test
     fun `a legacy song is held on every pass`() {
         val guard = DeleteGuard(preferences)
-        val legacy = songs(1L..2L, root = "content://legacy/")
+        val legacy = songs(1L..2L, root = LEGACY_ROOT)
 
         repeat(3) {
-            val decision = guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 38, deletes = legacy, unreadableRoots = emptySet())
+            val decision = guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 38, deletes = legacy, unreadableRoots = emptySet(), legacyPaths = paths(legacy))
             decision.apply.shouldBeEmpty()
+            decision.heldLegacy shouldBe 2
         }
     }
 
     @Test
-    fun `a removal the user asked for applies to legacy songs too`() {
-        val legacy = songs(1L..2L, root = "content://legacy/")
+    fun `a removal the user asked for still holds legacy songs`() {
+        val legacy = songs(1L..2L, root = LEGACY_ROOT)
+        val gone = songs(3L..4L)
 
-        decide(existingCount = 40, foundCount = 38, deletes = legacy, unreadableRoots = emptySet(), heldLastPass = emptySet(), userRemoval = true).apply shouldBe legacy
+        val decision = decide(existingCount = 40, foundCount = 36, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet(), userRemoval = true, legacyPaths = paths(legacy))
+
+        decision.apply shouldBe gone
+        decision.heldLegacy shouldBe 2
+    }
+
+    @Test
+    fun `legacy songs are left out of the library a mass removal is measured against`() {
+        val legacy = songs(1L..20L, root = LEGACY_ROOT)
+        // More than MIN_GUARDED_DELETES and more than half of the 40 songs that aren't legacy
+        val gone = songs(21L..41L)
+
+        val decision = decide(existingCount = 60, foundCount = 19, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet(), legacyPaths = paths(legacy))
+
+        decision.apply.shouldBeEmpty()
+        decision.heldMassRemoval shouldBe gone
+        decision.heldLegacy shouldBe 20
+    }
+
+    @Test
+    fun `an incomplete listing counts legacy songs as held legacy`() {
+        val legacy = songs(1L..2L, root = LEGACY_ROOT)
+        val gone = songs(3L..5L)
+
+        val decision = decide(existingCount = 40, foundCount = 35, deletes = legacy + gone, unreadableRoots = emptySet(), heldLastPass = emptySet(), listingComplete = false, legacyPaths = paths(legacy))
+
+        decision.apply.shouldBeEmpty()
+        decision.heldLegacy shouldBe 2
+        decision.heldIncomplete shouldBe 3
+    }
+
+    @Test
+    fun `an incremental sync holds the legacy songs among its removals and applies the rest`() {
+        val guard = DeleteGuard(preferences)
+        val legacy = songs(1L..2L, root = LEGACY_ROOT)
+        val gone = songs(3L..4L)
+
+        val decision =
+            guard.deletesToApply(MediaProviderType.Shuttle, existingCount = 40, foundCount = 36, deletes = legacy + gone, unreadableRoots = emptySet(), fullPass = false, legacyPaths = paths(legacy))
+
+        decision.apply shouldBe gone
+        decision.heldLegacy shouldBe 2
     }
 
     @Test
@@ -255,6 +310,8 @@ class DeleteGuardTest {
         guard.deletesToApply(MediaProviderType.Jellyfin, existingCount = 40, foundCount = 10, deletes = deletes, unreadableRoots = emptySet()).apply shouldBe deletes
     }
 
+    private fun paths(songs: List<Song>) = songs.mapTo(HashSet()) { song -> song.path }
+
     private fun songs(
         ids: LongRange,
         root: String = "/storage/emulated/0/"
@@ -288,5 +345,9 @@ class DeleteGuardTest {
             channelCount = null,
             artworkVersion = null
         )
+    }
+
+    private companion object {
+        const val LEGACY_ROOT = "content://com.android.externalstorage.documents/tree/primary%3A/document/primary%3A"
     }
 }
