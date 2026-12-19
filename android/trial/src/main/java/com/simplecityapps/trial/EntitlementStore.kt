@@ -26,6 +26,9 @@ interface EntitlementStore : TrialDisclosureStore {
     /** Whether `trial_converted` has been logged, so a refund and re-purchase can't send it twice. */
     var trialConvertedLogged: Boolean
 
+    /** Whether `trial_expired` has been logged, so it's logged once per install. */
+    var trialExpiredLogged: Boolean
+
     /** Whether the user chose "Not now" on the empty Library's trial offer, which then never returns. */
     var trialOfferDismissed: Boolean
 }
@@ -64,6 +67,10 @@ class KeyValueEntitlementStore(
         get() = store.getBoolean(KEY_TRIAL_CONVERTED_LOGGED, false)
         set(value) = store.edit { putBoolean(KEY_TRIAL_CONVERTED_LOGGED, value) }
 
+    override var trialExpiredLogged: Boolean
+        get() = store.getBoolean(KEY_TRIAL_EXPIRED_LOGGED, false)
+        set(value) = store.edit { putBoolean(KEY_TRIAL_EXPIRED_LOGGED, value) }
+
     override var trialOfferDismissed: Boolean
         get() = store.getBoolean(KEY_TRIAL_OFFER_DISMISSED, false)
         set(value) = store.edit { putBoolean(KEY_TRIAL_OFFER_DISMISSED, value) }
@@ -89,6 +96,7 @@ class KeyValueEntitlementStore(
         private const val KEY_LEGACY_SEED_SETTLED = "legacy_seed_settled"
         private const val KEY_ENTITLEMENT_RESOLVED_LOGGED = "entitlement_resolved_logged"
         private const val KEY_TRIAL_CONVERTED_LOGGED = "trial_converted_logged"
+        private const val KEY_TRIAL_EXPIRED_LOGGED = "trial_expired_logged"
         private const val KEY_TRIAL_OFFER_DISMISSED = "trial_offer_dismissed"
         private const val KEY_PENDING_TRIAL_DISCLOSURE = "pending_trial_disclosure"
     }

@@ -64,6 +64,7 @@ class TrialOfferViewModel @Inject constructor(
     fun onDismiss() {
         dismissal.dismiss()
         dismissed.value = true
+        viewModelScope.launch(ioDispatcher) { activation.trialOfferDeclined(PaywallSource.LibraryTrialChip) }
     }
 }
 

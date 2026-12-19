@@ -56,14 +56,20 @@ private data class Spec(
 
 /** Every event the app sends. Adding, renaming or widening one means editing this list on purpose. */
 private val catalogue: Map<String, Spec> = mapOf(
-    "paywall_shown" to Spec(setOf("source"), Cardinality.Action),
+    "paywall_shown" to Spec(setOf("source", "trial_status", "price"), Cardinality.Action),
     "paywall_dismissed" to Spec(setOf("source"), Cardinality.Action),
-    "purchase_started" to Spec(setOf("product"), Cardinality.Action),
-    "purchase_completed" to Spec(setOf("product", "price_amount", "price_currency", "storefront"), Cardinality.Action),
+    "purchase_started" to Spec(setOf("product", "source"), Cardinality.Action),
+    "purchase_completed" to Spec(setOf("product", "source", "price_amount", "price_currency", "storefront"), Cardinality.Action),
     "pro_gate_blocked" to Spec(setOf("feature"), Cardinality.Day),
+    "car_locked_row_shown" to Spec(emptySet(), Cardinality.Day),
     "purchase_failed" to Spec(setOf("product", "reason"), Cardinality.Action),
     "purchase_restored" to Spec(setOf("product"), Cardinality.Action),
+    "restore_failed" to Spec(emptySet(), Cardinality.Action),
+    "restore_found_nothing" to Spec(emptySet(), Cardinality.Action),
     "trial_offer_shown" to Spec(setOf("source"), Cardinality.Install),
+    "trial_offer_declined" to Spec(setOf("source"), Cardinality.Install),
+    "trial_expired" to Spec(emptySet(), Cardinality.Install),
+    "upgrade_outcome" to Spec(setOf("provider", "outcome", "held_legacy_bucket"), Cardinality.Install),
     "trial_started" to Spec(setOf("source"), Cardinality.Install),
     "trial_converted" to Spec(setOf("product"), Cardinality.Install),
     "server_connected" to Spec(setOf("type", "method"), Cardinality.Action),
@@ -92,15 +98,21 @@ class AnalyticsCatalogueTest {
         val activation = ActivationAnalytics(recorder, FakeInstallMilestones())
         val promo = PodcastsPromo(SettingsStore(InMemoryKeyValueStore()), RuntimeEnvironment.getApplication(), recorder) { "2026-10-01" }
 
-        monetisation.paywallShown(PaywallSource.Settings)
-        monetisation.paywallDismissed(PaywallSource.Settings)
+        monetisation.paywallShown(PaywallSource.Settings, Entitlement.Free(trialUsed = false), "$9.99")
         monetisation.purchaseStarted("pro")
         monetisation.purchaseCompleted("pro", 9.99, "AUD", "AU")
+        monetisation.paywallDismissed(PaywallSource.Settings)
         activation.proGateBlocked(ProFeature.AndroidAuto)
+        activation.carLockedRowShown()
         monetisation.purchaseFailed("pro", PurchaseFailureReason.Cancelled)
         monetisation.purchaseRestored("pro")
+        monetisation.restoreFailed()
+        monetisation.restoreFoundNothing()
         monetisation.trialStarted(PaywallSource.LibraryTrialChip)
         activation.trialOfferShown(PaywallSource.LibraryTrialChip)
+        activation.trialOfferDeclined(PaywallSource.LibraryTrialChip)
+        monetisation.trialExpired()
+        activation.upgradeOutcome(MediaProviderType.Shuttle, heldLegacy = 3)
         monetisation.trialConverted("pro")
         monetisation.serverConnected(MediaProviderType.Plex)
         monetisation.signInFailed(MediaProviderType.Plex, SignInMethod.Password, SignInFailureReason.Auth)
@@ -202,6 +214,57 @@ class AnalyticsCatalogueTest {
             mapOf("feature" to ProFeature.AndroidAuto.paywallSource.value),
             mapOf("feature" to ProFeature.Servers.paywallSource.value),
             mapOf("feature" to ProFeature.AndroidAuto.paywallSource.value)
+        )
+    }
+
+    @Test
+    fun `a purchase carries the source of the paywall it was made from, and none once that paywall is gone`() {
+        val monetisation = MonetisationAnalytics(recorder)
+
+        monetisation.paywallShown(PaywallSource.Settings, Entitlement.Trial(Instant.fromEpochSeconds(0)), null)
+        monetisation.purchaseStarted("pro")
+        monetisation.purchaseCompleted("pro")
+        monetisation.purchaseCompleted("pro")
+
+        recorder.events.map { it.name to it.properties } shouldContainExactly listOf(
+            "paywall_shown" to mapOf("source" to PaywallSource.Settings.value, "trial_status" to "trial"),
+            "purchase_started" to mapOf("product" to "pro", "source" to PaywallSource.Settings.value),
+            "purchase_completed" to mapOf("product" to "pro", "source" to PaywallSource.Settings.value),
+            "purchase_completed" to mapOf("product" to "pro")
+        )
+    }
+
+    @Test
+    fun `the car's locked row is reported once per day and a declined offer once per install`() {
+        val milestones = FakeInstallMilestones()
+        var day = "2026-12-01"
+
+        fun launch() = ActivationAnalytics(recorder, milestones) { day }
+
+        launch().apply {
+            carLockedRowShown()
+            carLockedRowShown()
+            trialOfferDeclined(PaywallSource.LibraryTrialChip)
+        }
+        launch().apply {
+            carLockedRowShown()
+            trialOfferDeclined(PaywallSource.LibraryTrialChip)
+        }
+        day = "2026-12-02"
+        launch().carLockedRowShown()
+
+        recorder.names shouldContainExactly listOf("car_locked_row_shown", "trial_offer_declined", "car_locked_row_shown")
+    }
+
+    @Test
+    fun `the upgrade outcome says whether legacy songs were held, by bucket, once per install`() {
+        val milestones = FakeInstallMilestones()
+
+        ActivationAnalytics(recorder, milestones).upgradeOutcome(MediaProviderType.Shuttle, heldLegacy = 250)
+        ActivationAnalytics(recorder, milestones).upgradeOutcome(MediaProviderType.Shuttle, heldLegacy = 0)
+
+        recorder.events.map { it.properties } shouldContainExactly listOf(
+            mapOf("provider" to "shuttle", "outcome" to "held_legacy", "held_legacy_bucket" to "100-999")
         )
     }
 

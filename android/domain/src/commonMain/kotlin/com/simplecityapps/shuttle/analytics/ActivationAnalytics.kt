@@ -64,6 +64,24 @@ class ActivationAnalytics(
     /** The trial offer was first on screen on this install: the denominator for `trial_started` from the same [source]. */
     fun trialOfferShown(source: PaywallSource) = captureOnce("trial_offer_shown", mapOf("source" to source.value))
 
+    /** The user chose "Not now" on the trial offer shown at [source]. */
+    fun trialOfferDeclined(source: PaywallSource) = captureOnce("trial_offer_declined", mapOf("source" to source.value))
+
+    /** Android Auto showed a locked car the upgrade row, at most once per local day. */
+    fun carLockedRowShown() = captureOnce("car_locked_row_shown", emptyMap(), key = "car_locked_row_shown:${today()}")
+
+    /**
+     * How the first import after the upgrade from 1.0.10 left the songs stored under a legacy document path: [heldLegacy]
+     * is how many no file matched, which stay in the library unconfirmed. Once per install, only the count's bucket is sent.
+     */
+    fun upgradeOutcome(
+        provider: MediaProviderType,
+        heldLegacy: Int
+    ) = captureOnce(
+        "upgrade_outcome",
+        mapOf("provider" to provider.analyticsValue, "outcome" to if (heldLegacy > 0) "held_legacy" else "remapped", "held_legacy_bucket" to songCountBucket(heldLegacy))
+    )
+
     /** A Pro feature refused without opening a paywall, at most once per [feature] per local day. */
     fun proGateBlocked(feature: ProFeature) = captureOnce(
         "pro_gate_blocked",

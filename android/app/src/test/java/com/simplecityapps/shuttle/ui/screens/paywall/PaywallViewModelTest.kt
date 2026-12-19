@@ -55,7 +55,7 @@ class PaywallViewModelTest {
     fun `opening the paywall logs where it was opened from`() {
         viewModel(PaywallSource.ServerPlayback)
 
-        verify { analytics.paywallShown(PaywallSource.ServerPlayback) }
+        verify { analytics.paywallShown(PaywallSource.ServerPlayback, entitlement.value, any()) }
     }
 
     /** Closes the paywall as navigating away does, which clears its view model. */

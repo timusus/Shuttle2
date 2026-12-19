@@ -150,7 +150,7 @@ class PaywallViewModel @AssistedInject constructor(
     private var converted = entitlement.value is Entitlement.Pro
 
     init {
-        analytics.paywallShown(source)
+        analytics.paywallShown(source, entitlement.value, (billing.offers.value as? PaywallOffers.Available)?.offer?.formattedPrice)
         if (billing.offers.value == PaywallOffers.Unavailable) billing.refreshOffers()
         viewModelScope.launch { thankPurchaser() }
         viewModelScope.launch { reportPendingPurchase() }

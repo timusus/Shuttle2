@@ -1,6 +1,7 @@
 package com.simplecityapps.mediaprovider
 
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.lastOrNull
 
+/** Carries only the number of legacy songs a full import held back. */
+internal class HeldLegacySongsException(count: Int) : Exception("$count legacy songs held")
+
 /** Per-phase timings of one provider's import; a phase that never ran stays at zero. */
 internal class ImportTimings {
     var findSongs: Duration = Duration.ZERO
@@ -31,7 +35,9 @@ internal class SongImporter(
     private val sourceState: SourceStateStore,
     private val clock: Clock,
     /** Holds back the deletes of a full import that look like a source failing rather than shrinking. */
-    private val deleteGuard: DeleteGuard
+    private val deleteGuard: DeleteGuard,
+    /** Reports how the upgrade from 1.0.10 left its legacy songs; null where nothing reports (tests, iOS). */
+    private val activation: ActivationAnalytics? = null
 ) {
     private val logger = Logger.tagged("MediaImporter")
 
@@ -289,7 +295,10 @@ internal class SongImporter(
         }
         if (decision.heldLegacy > 0) {
             logger.info { "Keeping ${decision.heldLegacy} ${mediaProvider.type} legacy document songs no file matched" }
+            // A handled error, so Sentry counts the upgrades that strand songs; the count is the only detail, no titles or paths
+            logger.error(HeldLegacySongsException(decision.heldLegacy)) { "Legacy document songs held after the upgrade" }
         }
+        if (mediaProvider.legacyPaths.isNotEmpty()) activation?.upgradeOutcome(mediaProvider.type, decision.heldLegacy)
         if (decision.heldMassRemoval.isNotEmpty()) {
             logger.warn {
                 "${mediaProvider.type} found $foundCount songs, which would remove ${decision.heldMassRemoval.size + decision.apply.size} of " +

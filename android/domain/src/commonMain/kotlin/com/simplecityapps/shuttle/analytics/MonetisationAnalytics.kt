@@ -16,12 +16,36 @@ class MonetisationAnalytics
 constructor(
     private val analytics: Analytics
 ) {
-    fun paywallShown(source: PaywallSource) = analytics.capture("paywall_shown", mapOf("source" to source.value))
+    /** The paywall that is open, so a purchase made from it says where it came from; iOS's calls keep their signatures. */
+    @Volatile
+    private var openPaywall: PaywallSource? = null
+
+    fun paywallShown(source: PaywallSource) {
+        openPaywall = source
+        analytics.capture("paywall_shown", mapOf("source" to source.value))
+    }
+
+    /** `trial_status` is the `pro_state` of [entitlement] when the paywall opened; [price] is the store's own formatted price, or null while it hasn't loaded. */
+    fun paywallShown(
+        source: PaywallSource,
+        entitlement: Entitlement,
+        price: String?
+    ) {
+        openPaywall = source
+        val properties = mutableMapOf<String, Any>("source" to source.value, "trial_status" to entitlement.proState)
+        if (price != null) properties["price"] = price
+        analytics.capture("paywall_shown", properties)
+    }
 
     /** The paywall closed without a purchase or a trial. */
-    fun paywallDismissed(source: PaywallSource) = analytics.capture("paywall_dismissed", mapOf("source" to source.value))
+    fun paywallDismissed(source: PaywallSource) {
+        openPaywall = null
+        analytics.capture("paywall_dismissed", mapOf("source" to source.value))
+    }
 
-    fun purchaseStarted(productId: String) = analytics.capture("purchase_started", mapOf("product" to productId))
+    fun purchaseStarted(productId: String) = analytics.capture("purchase_started", withSource(mapOf("product" to productId)))
+
+    private fun withSource(properties: Map<String, Any>): Map<String, Any> = openPaywall?.let { properties + ("source" to it.value) } ?: properties
 
     /**
      * [priceAmount] is in [currency] (Play's own, never converted), or null when the product's details weren't loaded.
@@ -33,7 +57,8 @@ constructor(
         currency: String? = null,
         storefront: String? = null
     ) {
-        val properties = mutableMapOf<String, Any>("product" to productId)
+        val properties = withSource(mapOf("product" to productId)).toMutableMap()
+        openPaywall = null
         if (storefront != null) properties["storefront"] = storefront
         if (priceAmount != null && currency != null) {
             properties["price_amount"] = priceAmount
@@ -52,6 +77,15 @@ constructor(
 
     /** A restore found an earlier purchase or trial of [productId]. */
     fun purchaseRestored(productId: String) = analytics.capture("purchase_restored", mapOf("product" to productId))
+
+    /** A restore couldn't reach the store, so it says nothing about what the user owns. */
+    fun restoreFailed() = analytics.capture("restore_failed")
+
+    /** A restore reached the store and found no purchase, pending or complete. */
+    fun restoreFoundNothing() = analytics.capture("restore_found_nothing")
+
+    /** The trial ran out without Pro; the caller sends it once per install. */
+    fun trialExpired() = analytics.capture("trial_expired")
 
     /** The overload without a source is iOS's, where the trial is a store purchase with no paywall source to report. */
     fun trialStarted() = analytics.capture("trial_started")

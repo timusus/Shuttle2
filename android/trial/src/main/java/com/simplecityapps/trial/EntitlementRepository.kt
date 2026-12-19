@@ -132,7 +132,13 @@ class EntitlementRepository(
         // Every later event carries the Pro state; registered once PostHog is up, or it would be dropped
         coroutineScope.launch {
             analytics.awaitCapturing()
-            entitlement.collect { analytics.proStateChanged(it) }
+            entitlement.collect {
+                analytics.proStateChanged(it)
+                if (it is Entitlement.Free && it.trialUsed && !store.trialExpiredLogged) {
+                    store.trialExpiredLogged = true
+                    analytics.trialExpired()
+                }
+            }
         }
     }
 

@@ -36,6 +36,7 @@ import com.simplecityapps.mediaprovider.repository.smartplaylists.SmartPlaylistR
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.suggestions.SuggestionsRepository
 import com.simplecityapps.mediaprovider.settings.LibrarySettings
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.AlbumIndexProvider
@@ -143,10 +144,11 @@ abstract class LibraryModule {
             playlistStore: ImportedPlaylistStore,
             sourceState: SourceStateStore,
             database: MediaDatabase,
-            playlistSync: ServerPlaylistSync
+            playlistSync: ServerPlaylistSync,
+            activation: ActivationAnalytics
         ): MediaImporter {
             val albumKeyMigration = AlbumKeyMigration(database.songDataDao(), database.playEventDao(), database.resumePointDao(), database.pinnedCollectionDao(), sourceState)
-            return MediaImporter(strings, songRepository, playlistStore, sourceState, albumKeyMigration::migrateIfDue, playlistSync)
+            return MediaImporter(strings, songRepository, playlistStore, sourceState, albumKeyMigration::migrateIfDue, playlistSync, activation = activation)
         }
 
         /** Sends playlist edits back to media servers; each provider module contributes its writer to the set. */

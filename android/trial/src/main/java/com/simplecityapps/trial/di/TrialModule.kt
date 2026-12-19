@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.entitlement.Entitlement
+import com.simplecityapps.shuttle.entitlement.ProFeature
 import com.simplecityapps.shuttle.entitlement.ServerAccessGate
 import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
@@ -80,6 +81,12 @@ class TrialModule {
         startTrial = null,
         offersTrialOnAddServer = true,
         // ActivationAnalytics reads preferences, which the gate's caller (a service or the main thread) mustn't
-        onSilentRefusal = { feature -> coroutineScope.launch(ioDispatcher) { activation.proGateBlocked(feature) } }
+        onSilentRefusal = { feature ->
+            coroutineScope.launch(ioDispatcher) {
+                activation.proGateBlocked(feature)
+                // CarAccess refuses a locked car silently and answers it with the upgrade row
+                if (feature == ProFeature.AndroidAuto) activation.carLockedRowShown()
+            }
+        }
     )
 }

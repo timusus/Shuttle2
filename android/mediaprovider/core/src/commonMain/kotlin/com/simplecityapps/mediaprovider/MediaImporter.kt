@@ -2,6 +2,7 @@ package com.simplecityapps.mediaprovider
 
 import androidx.annotation.VisibleForTesting
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
@@ -22,7 +23,8 @@ class MediaImporter(
     /** Pushes local playlist edits to the server before its playlists are read again. */
     private val playlistSync: ServerPlaylistSync? = null,
     /** What each source's sync start is taken from: a fake in tests. */
-    private val clock: Clock = Clock.System
+    private val clock: Clock = Clock.System,
+    activation: ActivationAnalytics? = null
 ) : SongImportStateProvider {
     private val logger = Logger.tagged("MediaImporter")
 
@@ -71,7 +73,7 @@ class MediaImporter(
                 strings,
                 sourceState,
                 clock,
-                SongImporter(strings, songRepository, sourceState, clock, DeleteGuard(sourceState, clock)),
+                SongImporter(strings, songRepository, sourceState, clock, DeleteGuard(sourceState, clock), activation),
                 PlaylistImporter(songRepository, playlistStore, sourceState, playlistSync),
                 playlistSync,
                 states

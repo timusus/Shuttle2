@@ -189,9 +189,13 @@ class PlayBilling(
     }
 
     override suspend fun restorePurchases(): RestoreResult {
-        val owned = queryOwnedProducts() ?: return RestoreResult.Failed
+        val owned = queryOwnedProducts()
+        if (owned == null) {
+            analytics.restoreFailed()
+            return RestoreResult.Failed
+        }
         owned.restoredProductId()?.let { analytics.purchaseRestored(it) }
-        return restoreResult(owned, _pendingProductIds.value)
+        return restoreResult(owned, _pendingProductIds.value).also { if (it == RestoreResult.NothingToRestore) analytics.restoreFoundNothing() }
     }
 
     /** Asks Play for every owned product and publishes them. Returns null if Play couldn't answer for every product type. */
@@ -248,11 +252,9 @@ class PlayBilling(
             val price = productDetails[productId]?.oneTimePurchaseOfferDetails
             analytics.purchaseCompleted(productId, price?.let { it.priceAmountMicros / MICROS_PER_UNIT }, price?.priceCurrencyCode, storefront)
         }
-        if (purchased.isNotEmpty()) {
-            _ownedProductIds.value = _ownedProductIds.value.orEmpty() + purchased
-        }
-        // A completed purchase is no longer pending; Play reports a cancelled pending one only to the next query
-        _pendingProductIds.value = _pendingProductIds.value - purchased + purchases.pendingProProductIds()
+        val next = OwnedState(_ownedProductIds.value, _pendingProductIds.value).afterUpdate(purchases)
+        _ownedProductIds.value = next.owned
+        _pendingProductIds.value = next.pending
         acknowledge(purchases)
     }
 

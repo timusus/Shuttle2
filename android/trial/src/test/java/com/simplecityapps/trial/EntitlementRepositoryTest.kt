@@ -47,6 +47,7 @@ class EntitlementRepositoryTest {
         override var legacySeedSettled: Boolean = false,
         override var entitlementResolvedLogged: Boolean = false,
         override var trialConvertedLogged: Boolean = false,
+        override var trialExpiredLogged: Boolean = false,
         override var pendingDisclosure: ProFeature? = null,
         override var trialOfferDismissed: Boolean = false
     ) : EntitlementStore
@@ -179,10 +180,21 @@ class EntitlementRepositoryTest {
         advanceTimeBy(14.days - 1.hours)
         runCurrent()
         assertTrue(repository.entitlement.value is Entitlement.Trial)
+        verify(exactly = 0) { analytics.trialExpired() }
 
         advanceTimeBy(1.hours)
         runCurrent()
         assertEquals(Entitlement.Free(trialUsed = true), repository.entitlement.value)
+        verify(exactly = 1) { analytics.trialExpired() }
+    }
+
+    @Test
+    fun `an expired trial is reported once per install, however often the state is seen again`() = runTest {
+        store.serverTrialStartedAt = start - 30.days
+        repository()
+        repository()
+
+        verify(exactly = 1) { analytics.trialExpired() }
     }
 
     @Test
