@@ -168,8 +168,9 @@ where the apps have the same thing. The `theme-type` board shows the roles, `the
 
 A value a component owns as geometry (the seek track's height, the player controls' sizes, an artwork size)
 stays a named constant in that component; a gap, icon, hit area or width a screen picks is a token.
-The full player's controls (`PlayerControlsSize.Large`) are a 72 dp play/pause disc, bare 32 dp skip
-icons in 48 dp targets and 48 dp shuffle/repeat toggles with 24 dp icons, so the row reads lighter than the title and artwork.
+The player's controls are a 72 dp play/pause disc, bare 32 dp skip icons in 48 dp targets and 48 dp
+shuffle/repeat toggles with 24 dp icons, so the row reads lighter than the title and artwork. The row spreads to the seek
+bar's width, up to 400 dp, with the extra going into the gaps.
 
 ### Emphasis and containment
 

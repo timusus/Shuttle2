@@ -48,23 +48,15 @@ import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.ui.shell.player.S2RepeatMode
 import kotlin.math.roundToInt
 
-/**
- * The transport's scale. [Regular] fits the 360 dp pane; [Large] is the phone's Now Playing, with bare
- * skip icons so the play disc is the only filled shape. [width] is the natural width: the buttons plus the group's gaps.
- */
-enum class S2PlayerControlsSize(
-    internal val toggle: Dp,
-    internal val toggleIcon: Dp,
-    internal val skip: S2IconButtonSize,
-    internal val skipContainer: Dp?,
-    internal val playPause: Dp,
-    internal val width: Dp,
-) {
-    Regular(toggle = 48.dp, toggleIcon = 24.dp, skip = S2IconButtonSize.Medium, skipContainer = null, playPause = 80.dp, width = 336.dp),
+private val ToggleSize = 48.dp
+private val ToggleIconSize = 24.dp
 
-    // The Large icon button's 32 dp icon in a bare 48 dp target, rather than its 96 dp container, so the row fits a 360 dp phone.
-    Large(toggle = 48.dp, toggleIcon = 24.dp, skip = S2IconButtonSize.Large, skipContainer = 48.dp, playPause = 72.dp, width = 312.dp),
-}
+// The Large icon button's 32 dp icon in a bare 48 dp target, rather than its 96 dp container, so the row fits a 360 dp phone.
+private val SkipTargetSize = 48.dp
+private val PlayPauseSize = 72.dp
+
+/** The five buttons without their gaps; with `ButtonGroup`'s 12 dp gaps the row is 312 dp, the narrowest it lays out at. */
+private val ButtonsWidth = ToggleSize * 2 + SkipTargetSize * 2 + PlayPauseSize
 
 /** The full player's play/pause, the one transport button with a filled container. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -74,7 +66,7 @@ fun S2PlayPauseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     buffering: Boolean = false,
-    size: Dp = S2PlayerControlsSize.Regular.playPause,
+    size: Dp = PlayPauseSize,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val label = stringResource(if (playing) R.string.ds_pause else R.string.ds_play)
@@ -131,7 +123,6 @@ fun S2PlayerControls(
     onRepeatClick: () -> Unit,
     modifier: Modifier = Modifier,
     buffering: Boolean = false,
-    size: S2PlayerControlsSize = S2PlayerControlsSize.Regular,
     previousIcon: ImageVector = Icons.Rounded.SkipPrevious,
     previousContentDescription: String = stringResource(R.string.ds_previous),
     /** Holding the previous button repeats this instead of calling [onPrevious] (1.0.10's `SkipButton`). */
@@ -142,10 +133,9 @@ fun S2PlayerControls(
     onNextHold: (() -> Unit)? = null,
 ) {
     val sources = remember { List(5) { MutableInteractionSource() } }
-    val skipModifier = size.skipContainer?.let { Modifier.size(it) } ?: Modifier
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // Extra width up to MaxWidth goes into the gaps, so the toggles sit near the seek bar's ends.
-        val buttons = size.width - ButtonGap * 4
+        val buttons = ButtonsWidth
         // Whole dp, rounded down: a gap that rounds up in pixels overflows the group, and it drops Repeat.
         val gap = ((maxWidth.coerceAtMost(MaxWidth) - buttons) / 4).value.toInt().dp.coerceAtLeast(ButtonGap)
         ButtonGroup(
@@ -156,7 +146,7 @@ fun S2PlayerControls(
         ) {
             customItem(
                 buttonGroupContent = {
-                    ToggleIcon(Icons.Rounded.Shuffle, stringResource(R.string.ds_shuffle), shuffle, onShuffleChange, Modifier.animateWidth(sources[0]), sources[0], size)
+                    ToggleIcon(Icons.Rounded.Shuffle, stringResource(R.string.ds_shuffle), shuffle, onShuffleChange, Modifier.animateWidth(sources[0]), sources[0])
                 },
                 menuContent = {},
             )
@@ -166,9 +156,9 @@ fun S2PlayerControls(
                         previousIcon,
                         previousContentDescription,
                         onPrevious,
-                        Modifier.animateWidth(sources[1]).then(skipModifier),
+                        Modifier.animateWidth(sources[1]).size(SkipTargetSize),
                         onHold = onPreviousHold,
-                        size = size.skip,
+                        size = S2IconButtonSize.Large,
                         interactionSource = sources[1],
                     )
                 },
@@ -176,7 +166,7 @@ fun S2PlayerControls(
             )
             customItem(
                 buttonGroupContent = {
-                    S2PlayPauseButton(playing, onPlayPause, Modifier.animateWidth(sources[2]), buffering = buffering, size = size.playPause, interactionSource = sources[2])
+                    S2PlayPauseButton(playing, onPlayPause, Modifier.animateWidth(sources[2]), buffering = buffering, size = PlayPauseSize, interactionSource = sources[2])
                 },
                 menuContent = {},
             )
@@ -186,9 +176,9 @@ fun S2PlayerControls(
                         nextIcon,
                         nextContentDescription,
                         onNext,
-                        Modifier.animateWidth(sources[3]).then(skipModifier),
+                        Modifier.animateWidth(sources[3]).size(SkipTargetSize),
                         onHold = onNextHold,
-                        size = size.skip,
+                        size = S2IconButtonSize.Large,
                         interactionSource = sources[3],
                     )
                 },
@@ -209,7 +199,6 @@ fun S2PlayerControls(
                         onCheckedChange = { onRepeatClick() },
                         modifier = Modifier.animateWidth(sources[4]),
                         interactionSource = sources[4],
-                        size = size,
                     )
                 },
                 menuContent = {},
@@ -218,7 +207,7 @@ fun S2PlayerControls(
     }
 }
 
-/** `ButtonGroup`'s own gap, which [S2PlayerControlsSize.width] assumes. */
+/** `ButtonGroup`'s own gap, the least the row uses. */
 private val ButtonGap = 12.dp
 
 /** The widest the transport spreads; beyond it the row stays centred rather than stretching under a wide seek bar. */
@@ -233,13 +222,12 @@ private fun ToggleIcon(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier,
     interactionSource: MutableInteractionSource,
-    size: S2PlayerControlsSize,
 ) {
     IconToggleButton(
         checked = checked,
         onCheckedChange = onCheckedChange,
         shapes = IconButtonDefaults.toggleableShapes(),
-        modifier = modifier.size(size.toggle),
+        modifier = modifier.size(ToggleSize),
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -247,7 +235,7 @@ private fun ToggleIcon(
         ),
         interactionSource = interactionSource,
     ) {
-        Icon(icon, contentDescription, Modifier.size(size.toggleIcon))
+        Icon(icon, contentDescription, Modifier.size(ToggleIconSize))
     }
 }
 

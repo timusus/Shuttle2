@@ -62,7 +62,6 @@ import com.simplecityapps.shuttle.designsystem.R as DesignR
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
-import com.simplecityapps.shuttle.designsystem.component.S2PlayerControlsSize
 import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
@@ -418,7 +417,6 @@ internal fun Transport(
                     repeatMode = player.repeatMode,
                     onRepeatClick = actions::cycleRepeatMode,
                     buffering = player.buffering,
-                    size = S2PlayerControlsSize.Large,
                     previousIcon = if (seekable) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious,
                     previousContentDescription = if (seekable) stringResource(R.string.player_seek_backward) else stringResource(DesignR.string.ds_previous),
                     onPreviousHold = if (seekable) {
