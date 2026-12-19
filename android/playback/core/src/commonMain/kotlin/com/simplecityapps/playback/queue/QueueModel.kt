@@ -137,12 +137,13 @@ class QueueModel(
     /** Adds [songs] to the end of both orders. Added to an empty queue, they're set as a new queue, and this returns true. */
     fun add(
         songs: List<Song>,
-        retainShuffle: Boolean = false
+        retainShuffle: Boolean = false,
+        addedOutsideContext: Boolean = true
     ): Boolean {
         if (songs.isEmpty()) return false
         if (entries.isEmpty()) return setQueue(songs, null, 0, retainShuffle = retainShuffle)
         shuffleOrder = shuffleOrder.inserted(entries.size, songs.size)
-        entries = entries + songs.map { newEntry(it, addedOutsideContext = true) }
+        entries = entries + songs.map { newEntry(it, addedOutsideContext) }
         publish()
         return false
     }

@@ -48,7 +48,7 @@ class FakeQueueOperations : QueueOperations {
     override fun skipToNext(ignoreRepeat: Boolean): Boolean = false
     override fun skipToPrevious() {}
     override fun skipTo(position: Int) {}
-    override suspend fun addToQueue(songs: List<Song>): Boolean = false
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = false
     override suspend fun addToNext(songs: List<Song>): Boolean = false
     override fun updateSongs(songs: List<Song>) {}
 

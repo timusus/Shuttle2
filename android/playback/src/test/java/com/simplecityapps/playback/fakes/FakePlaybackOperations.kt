@@ -76,7 +76,7 @@ class FakePlaybackOperations :
     override fun skipToPrev(force: Boolean, completion: ((Result<Any?>) -> Unit)?) {}
     override fun skipTo(position: Int) {}
 
-    override suspend fun addToQueue(songs: List<Song>) {
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
         addedToQueue.addAll(songs)
     }
 

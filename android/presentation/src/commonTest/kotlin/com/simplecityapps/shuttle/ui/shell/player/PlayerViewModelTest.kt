@@ -682,6 +682,26 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `undo puts a removed row back with the origin it had`() = runTest {
+        val viewModel = viewModel()
+        val (one, two, three) = songs("One", "Two", "Three")
+        val items = listOf(
+            QueueItem(uid = 100, song = one, isCurrent = true),
+            QueueItem(uid = 101, song = two, isCurrent = false, addedOutsideContext = false),
+            QueueItem(uid = 102, song = three, isCurrent = false, addedOutsideContext = true),
+        )
+        queueOperations.queueStateFlow.value = QueueState.Empty.copy(items = items, currentItem = items[0], currentPosition = 0, isRestored = true)
+
+        viewModel.removeQueueItem(101)
+        viewModel.undoRemoveQueueItem()
+        viewModel.removeQueueItem(102)
+        viewModel.undoRemoveQueueItem()
+
+        playbackOperations.addedToQueue shouldBe listOf(two, three)
+        playbackOperations.addedToQueueOutsideContext shouldBe listOf(false, true)
+    }
+
+    @Test
     fun `undoing the removal of the last row leaves it at the end`() = runTest {
         val viewModel = viewModel()
         val (one, two) = songs("One", "Two")

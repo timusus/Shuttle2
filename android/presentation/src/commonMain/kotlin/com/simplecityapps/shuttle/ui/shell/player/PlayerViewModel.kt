@@ -269,7 +269,7 @@ class PlayerViewModel @AssistedInject constructor(
         val items = queue.value.items
         val index = items.indexOfFirst { it.uid == uid }
         if (index < 0) return
-        removedItem = RemovedQueueItem(items[index].song, index)
+        removedItem = RemovedQueueItem(items[index].song, index, items[index].addedOutsideContext)
         viewModelScope.launch {
             editQueue(QueueEdit.Remove(uid))
             events.post(PlayerUiEvent.QueueItemRemoved)
@@ -279,7 +279,7 @@ class PlayerViewModel @AssistedInject constructor(
     override fun undoRemoveQueueItem() {
         val removed = removedItem ?: return
         removedItem = null
-        edit(QueueEdit.Reinsert(removed.song, removed.index))
+        edit(QueueEdit.Reinsert(removed.song, removed.index, removed.addedOutsideContext))
     }
 
     override fun playNext(uid: Long) = edit(QueueEdit.PlayNext(uid))
@@ -317,6 +317,7 @@ class PlayerViewModel @AssistedInject constructor(
     private class RemovedQueueItem(
         val song: Song,
         val index: Int,
+        val addedOutsideContext: Boolean,
     )
 
     private data class Extras(

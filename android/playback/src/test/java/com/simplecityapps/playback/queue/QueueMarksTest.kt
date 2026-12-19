@@ -59,6 +59,14 @@ class QueueMarksTest {
     }
 
     @Test
+    fun `songs put back as part of the context are not marked`() {
+        runBlocking { queue.addToQueue(songs.take(2)) }
+        runBlocking { queue.addToQueue(songs.drop(2), addedOutsideContext = false) }
+
+        marks() shouldBe listOf(false, false, false, false)
+    }
+
+    @Test
     fun `setting a queue of the songs it holds makes them all its context`() {
         setQueue(songs.take(2))
         runBlocking { queue.addToQueue(songs.drop(2)) }

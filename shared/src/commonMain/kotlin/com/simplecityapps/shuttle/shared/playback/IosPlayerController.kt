@@ -234,8 +234,8 @@ class IosPlayerController(
         feeder.startLoad(item, 0)
     }
 
-    override suspend fun addToQueue(songs: List<Song>) {
-        if (queueOperations.addToQueue(songs)) playNewQueue()
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
+        if (queueOperations.addToQueue(songs, addedOutsideContext)) playNewQueue()
     }
 
     override suspend fun playNext(songs: List<Song>) {

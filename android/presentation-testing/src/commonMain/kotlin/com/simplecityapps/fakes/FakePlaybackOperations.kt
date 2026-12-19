@@ -79,8 +79,12 @@ class FakePlaybackOperations :
     /** Runs after each [addToQueue], for a test that keeps a fake queue in step. */
     var onAddToQueue: (List<Song>) -> Unit = {}
 
-    override suspend fun addToQueue(songs: List<Song>) {
+    /** The [addedOutsideContext] each [addToQueue] was called with. */
+    val addedToQueueOutsideContext = mutableListOf<Boolean>()
+
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
         addedToQueue.addAll(songs)
+        addedToQueueOutsideContext += addedOutsideContext
         onAddToQueue(songs)
     }
 

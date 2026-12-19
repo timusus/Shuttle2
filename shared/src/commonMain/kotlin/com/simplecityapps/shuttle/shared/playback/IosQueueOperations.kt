@@ -77,8 +77,8 @@ internal class IosQueueOperations(
         getQueue().getOrNull(position)?.let(::setCurrentItem)
     }
 
-    override suspend fun addToQueue(songs: List<Song>): Boolean = main.call {
-        queue.add(songs, retainShuffleOnNewQueue()).also { sync() }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = main.call {
+        queue.add(songs, retainShuffleOnNewQueue(), addedOutsideContext).also { sync() }
     }
 
     override suspend fun addToNext(songs: List<Song>): Boolean = main.call {

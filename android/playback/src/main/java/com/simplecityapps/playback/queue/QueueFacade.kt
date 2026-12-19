@@ -183,12 +183,15 @@ class QueueFacade(
         getQueue().getOrNull(position)?.let(::setCurrentItem) ?: Timber.e("Couldn't skip to position $position, no associated queue item found")
     }
 
-    override suspend fun addToQueue(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.add(songs, items) } }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = builder.buildThenApply(newItems(songs, addedOutsideContext)) { items -> playerThread.guarded { editor.add(songs, items) } }
 
     override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.addNext(songs, items) } }
 
     /** New entries for [songs], to build off the main thread. */
-    private fun newItems(songs: List<Song>) = { songs.map { song -> song.toQueueEntry(addedOutsideContext = true).toMediaItem() } }
+    private fun newItems(
+        songs: List<Song>,
+        addedOutsideContext: Boolean = true
+    ) = { songs.map { song -> song.toQueueEntry(addedOutsideContext).toMediaItem() } }
 
     override fun updateSongs(songs: List<Song>) {
         val songsById = songs.associateBy { it.id }

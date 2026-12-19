@@ -24,10 +24,11 @@ sealed interface QueueEdit {
 
     data class Remove(val uid: Long) : QueueEdit
 
-    /** Puts [song] back as a new row at [index], where a removed row was. */
+    /** Puts [song] back as a new row at [index], where a removed row was, with the [addedOutsideContext] it had. */
     data class Reinsert(
         val song: Song,
         val index: Int,
+        val addedOutsideContext: Boolean,
     ) : QueueEdit
 }
 
@@ -54,7 +55,7 @@ class EditQueue @Inject constructor(
 
             // Back in as a new row at the end, then moved to where the old row was.
             is QueueEdit.Reinsert -> {
-                playbackOperations.addToQueue(listOf(edit.song))
+                playbackOperations.addToQueue(listOf(edit.song), edit.addedOutsideContext)
                 val last = queueOperations.getSize() - 1
                 if (edit.index < last) playbackOperations.moveQueueItem(last, edit.index)
             }

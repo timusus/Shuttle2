@@ -38,8 +38,8 @@ interface QueueOperations {
     fun skipToPrevious()
     fun skipTo(position: Int)
 
-    /** Adds [songs] to the end of the queue. Added to an empty queue, they're set as a new queue, and this returns true. */
-    suspend fun addToQueue(songs: List<Song>): Boolean
+    /** Adds [songs] to the end of the queue, marked as outside its play context unless [addedOutsideContext] is false. Added to an empty queue, they're set as a new queue, and this returns true. */
+    suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): Boolean
 
     /** Adds [songs] after the current item. Added to an empty queue, they're set as a new queue, and this returns true. */
     suspend fun addToNext(songs: List<Song>): Boolean

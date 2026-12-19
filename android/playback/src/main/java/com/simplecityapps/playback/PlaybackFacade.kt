@@ -441,8 +441,8 @@ class PlaybackFacade(
         play()
     }
 
-    override suspend fun addToQueue(songs: List<Song>) {
-        if (queueOperations.addToQueue(songs)) playNewQueue()
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
+        if (queueOperations.addToQueue(songs, addedOutsideContext)) playNewQueue()
     }
 
     override suspend fun playNext(songs: List<Song>) {
