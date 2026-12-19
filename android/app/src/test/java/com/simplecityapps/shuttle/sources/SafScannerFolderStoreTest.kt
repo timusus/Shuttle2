@@ -161,6 +161,16 @@ class SafScannerFolderStoreTest {
     }
 
     @Test
+    fun `a folder removed, added and removed again is passed as removed once`() {
+        store.add(FolderKind.Include, music)
+        store.remove(FolderKind.Include, store.folders.value.includes.single())
+        store.add(FolderKind.Include, music)
+        store.remove(FolderKind.Include, store.folders.value.includes.single())
+
+        store.scannerFolders().removedTrees.map { it.toString() } shouldBe listOf(music)
+    }
+
+    @Test
     fun `a folder still listed as the other kind is not removed`() {
         store.add(FolderKind.Include, music)
         store.add(FolderKind.Extra, music)

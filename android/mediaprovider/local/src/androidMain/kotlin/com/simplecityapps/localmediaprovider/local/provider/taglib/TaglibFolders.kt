@@ -35,12 +35,21 @@ internal fun legacySongPaths(
     val currentTrees = (folders.includeTrees + folders.extraTrees).mapTo(HashSet(), ::treeKey)
     val removedTrees = folders.removedTrees.mapTo(HashSet(), ::treeKey)
     val takenOut = FolderFilter(excludes = folders.filter.excludes + folders.removedTrees.mapNotNull { tree -> treeFolder(tree, primaryStoragePath) })
+    val currentFolders = (folders.includeTrees + folders.extraTrees).mapNotNull { tree -> treeFolder(tree, primaryStoragePath) }
+    val userExcludes = FolderFilter(excludes = folders.filter.excludes)
     return songs.mapNotNullTo(HashSet()) { song ->
         if (legacyLocation(song.path) == null) return@mapNotNullTo null
         val songTree = treeKey(Uri.parse(song.path))
         if (songTree in currentTrees) return@mapNotNullTo null
         val filePath = songFilePath(song.path, primaryStoragePath)
-        val removed = songTree in removedTrees || (filePath != null && !takenOut.accepts(filePath))
+        // A folder still included covers the song even when the tree its URI names was removed
+        val covered = filePath != null && currentFolders.any { folder -> filePath.startsWith("$folder/") }
+        val removed =
+            if (covered) {
+                !userExcludes.accepts(filePath!!)
+            } else {
+                songTree in removedTrees || (filePath != null && !takenOut.accepts(filePath))
+            }
         song.path.takeUnless { removed }
     }
 }

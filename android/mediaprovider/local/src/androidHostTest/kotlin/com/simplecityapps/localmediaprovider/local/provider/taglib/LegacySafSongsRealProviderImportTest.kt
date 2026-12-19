@@ -74,6 +74,7 @@ class LegacySafSongsRealProviderImportTest {
     private val primary = android.os.Environment.getExternalStorageDirectory().path
 
     private val legacyTree = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:")
+    private var mounted: Set<String>? = null
     private var includeTrees = listOf(tree)
     private var extraTrees = emptyList<Uri>()
     private var removedTrees = emptyList<Uri>()
@@ -249,6 +250,55 @@ class LegacySafSongsRealProviderImportTest {
     }
 
     @Test
+    fun `removing an include tree keeps a legacy song under a nested tree that is still included`() = runTest(dispatcher) {
+        createLibrary("Rock/Primary.mp3", "Rock/Gone.mp3", "Jazz/Gone.mp3")
+        mediaStore.listsFiles("Rock/Primary.mp3")
+
+        includeTrees = listOf(DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Music/Rock"))
+        removedTrees = listOf(tree)
+        filter = FolderFilter(includes = listOf("$primary/Music/Rock"))
+        importer().import(foldersChanged = true)
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Rock/Primary.mp3", 2L to document("Rock/Gone.mp3"))
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L, ROAD_TRIP to 2L)
+    }
+
+    @Test
+    fun `a legacy song whose grant was revoked is held while its folder is still listed`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
+        includeTrees = emptyList()
+
+        import()
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to legacy("Music/Gone.mp3"))
+    }
+
+    @Test
+    fun `re-granting the tree a legacy song names makes it an ordinary song that goes with its file`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
+        includeTrees = listOf(legacyTree)
+        filter = FolderFilter(includes = listOf(primary))
+
+        import()
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3")
+        playlistEntries() shouldBe listOf(ROAD_TRIP to 1L)
+    }
+
+    @Test
+    fun `a legacy song is kept when its volume is not mounted`() = runTest(dispatcher) {
+        createLibraryAt(legacy("Music/Album/Primary.mp3"), legacy("Music/Gone.mp3"))
+        mediaStore.listsFiles("Album/Primary.mp3")
+        mounted = emptySet()
+
+        import()
+
+        songPaths() shouldBe mapOf(1L to "$primary/Music/Album/Primary.mp3", 2L to legacy("Music/Gone.mp3"))
+    }
+
+    @Test
     fun `an extra tree document song whose file is gone is deleted`() = runTest(dispatcher) {
         val extra = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Extra")
         val here = DocumentsContract.buildDocumentUriUsingTree(extra, "primary:Extra/Here.mp3").toString()
@@ -339,7 +389,7 @@ class LegacySafSongsRealProviderImportTest {
                 tagReadGuard,
                 dispatcher,
                 grantedTrees = { includeTrees },
-                mountedRoots = { setOf("$primary/") },
+                mountedRoots = { mounted ?: setOf("$primary/") },
                 mediaStoreFiles = MediaStoreAudioLister(mediaStore, store = null)
             ) { ScannerFolders(filter = filter, includeTrees = includeTrees, extraTrees = extraTrees, removedTrees = removedTrees) }
         return MediaImporter(
