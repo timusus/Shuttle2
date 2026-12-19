@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -69,6 +70,9 @@ class LibraryDetailRobot(private val rule: ComposeContentTestRule) {
         private set
     var lastToggled: PlaylistSong? = null
         private set
+
+    /** Playlist reorders as the ViewModel sees them: `moved(from, to)` per step, `finished` when committed. */
+    val playlistMoves = mutableListOf<String>()
     var selectionCleared = false
         private set
     var removedSelected = false
@@ -148,8 +152,8 @@ class LibraryDetailRobot(private val rule: ComposeContentTestRule) {
                 onSelectionAction = { lastSelectionAction = it },
                 onSortSelected = { lastPlaylistSort = it },
                 onExport = { exported = true },
-                onMove = { _, _ -> },
-                onMoveFinished = {},
+                onMove = { from, to -> playlistMoves += "moved($from, $to)" },
+                onMoveFinished = { playlistMoves += "finished" },
                 onToggleAlbum = { lastAlbumToggled = it },
                 onOpenAlbum = { lastAlbumClicked = it },
                 onAlbumMore = ::more,
@@ -258,6 +262,19 @@ class LibraryDetailRobot(private val rule: ComposeContentTestRule) {
 
     fun assertReorderHandlesShown() {
         rule.onAllNodesWithContentDescription("Reorder")[0].assertIsDisplayed()
+    }
+
+    private fun playlistRowNode(title: String) = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasAnyDescendant(hasText(title)))
+
+    fun playlistRowActions(title: String): List<String> = playlistRowNode(title).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+
+    fun performPlaylistRowAction(
+        title: String,
+        label: String,
+    ) {
+        val action = playlistRowNode(title).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
+        rule.runOnUiThread { action.action() }
+        rule.waitForIdle()
     }
 
     fun assertNoReorderHandles() {

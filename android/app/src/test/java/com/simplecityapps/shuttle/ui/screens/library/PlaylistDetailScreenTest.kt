@@ -52,6 +52,43 @@ class PlaylistDetailScreenTest {
     }
 
     @Test
+    fun `a playlist row can be moved up, down or to the top without dragging`() {
+        robot.setPlaylist(readyPlaylistDetail())
+
+        robot.performPlaylistRowAction("Soft Machines at Dawn", "Move up")
+        robot.performPlaylistRowAction("Soft Machines at Dawn", "Move down")
+        robot.performPlaylistRowAction("Petal Arithmetic", "Move to top")
+
+        robot.playlistMoves shouldBe listOf(
+            "moved(11, 10)",
+            "finished",
+            "moved(11, 12)",
+            "finished",
+            "moved(12, 10)",
+            "finished",
+        )
+    }
+
+    @Test
+    fun `a playlist row offers only the moves it can make, after its song actions`() {
+        robot.setPlaylist(readyPlaylistDetail())
+
+        robot.playlistRowActions("Chlorophyll Loop") shouldBe listOf("More options", "Move down")
+        robot.playlistRowActions("Soft Machines at Dawn") shouldBe listOf("More options", "Move up", "Move down", "Move to top")
+        robot.playlistRowActions("Petal Arithmetic") shouldBe listOf("More options", "Move up", "Move to top")
+    }
+
+    @Test
+    fun `a playlist row's More options opens the song's actions`() {
+        val state = readyPlaylistDetail()
+        robot.setPlaylist(state)
+
+        robot.performPlaylistRowAction("Soft Machines at Dawn", "More options")
+
+        robot.lastMore shouldBe state.songs[1]
+    }
+
+    @Test
     fun `sorted another way there are no handles and a hint says how to reorder`() {
         robot.setPlaylist(readyPlaylistDetail(sort = SongListSort.SongTitle))
 

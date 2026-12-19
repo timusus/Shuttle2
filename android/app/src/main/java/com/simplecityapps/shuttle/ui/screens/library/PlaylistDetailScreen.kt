@@ -30,9 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.simplecityapps.shuttle.R
+import com.simplecityapps.shuttle.designsystem.R as DesignSystemR
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.QueueRow
@@ -57,6 +61,7 @@ import com.simplecityapps.shuttle.ui.common.downloads.DownloadStatusHeader
 import com.simplecityapps.shuttle.ui.common.downloads.offlineState
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsHost
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsTarget
+import com.simplecityapps.shuttle.ui.common.moveActions
 import com.simplecityapps.shuttle.ui.shell.LocalShellSnackbarHostState
 import com.simplecityapps.shuttle.ui.shell.player.QueuePosition
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -216,6 +221,12 @@ fun PlaylistDetailScreen(
                                 playing = entry.song.id == uiState.currentSong?.id,
                                 dragging = dragging,
                                 dragHandleModifier = Modifier.draggableHandle(onDragStopped = onMoveFinished),
+                                index = index,
+                                lastIndex = uiState.songs.lastIndex,
+                                onMoveTo = { target ->
+                                    onMove(entry.id, uiState.songs[target].id)
+                                    onMoveFinished()
+                                },
                                 onPlay = { onPlay(songs, index) },
                                 onToggleSelected = onToggleSelected,
                                 onSongMore = onSongMore,
@@ -248,13 +259,33 @@ private fun PlaylistEntryRow(
     playing: Boolean,
     dragging: Boolean,
     dragHandleModifier: Modifier,
+    index: Int,
+    lastIndex: Int,
+    onMoveTo: (targetIndex: Int) -> Unit,
     onPlay: () -> Unit,
     onToggleSelected: (PlaylistSong) -> Unit,
     onSongMore: (PlaylistSong) -> Unit,
 ) {
     val song = entry.song
     if (reorderable) {
+        val moreOptions = stringResource(DesignSystemR.string.ds_more_options)
+        val moves = moveActions(
+            index,
+            lastIndex,
+            moveUp = stringResource(R.string.queue_move_up),
+            moveDown = stringResource(R.string.queue_move_down),
+            moveToTop = stringResource(R.string.queue_move_to_top),
+            moveTo = onMoveTo,
+        )
         QueueRow(
+            modifier = Modifier.semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(moreOptions) {
+                        onSongMore(entry)
+                        true
+                    },
+                ) + moves
+            },
             title = song.name.orEmpty(),
             subtitle = song.rowSubtitle,
             onClick = onPlay,

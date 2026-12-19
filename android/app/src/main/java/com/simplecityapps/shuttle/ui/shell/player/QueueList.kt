@@ -69,6 +69,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.format.formatDuration
+import com.simplecityapps.shuttle.ui.common.moveActions
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
 import com.simplecityapps.shuttle.ui.screens.home.kind
 import com.simplecityapps.shuttle.ui.screens.home.title
@@ -262,7 +263,7 @@ internal fun LazyListScope.queueItems(
                             actions.removeQueueItem(row.uid)
                             true
                         },
-                    ) + moveActions(items, row.uid, actions, moveUp, moveDown, moveToTop)
+                    ) + queueMoveActions(items, row.uid, actions, moveUp, moveDown, moveToTop)
                 }.then(
                     if (dragging) {
                         Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offsetOf(row.uid) }
@@ -281,8 +282,7 @@ internal fun LazyListScope.queueItems(
     }
 }
 
-/** Move up, down and to the top for the row [uid], as alternatives to dragging it; each is offered only where the row can go that way. */
-private fun moveActions(
+private fun queueMoveActions(
     items: List<PlayerSong>,
     uid: Long,
     actions: PlayerActions,
@@ -291,32 +291,14 @@ private fun moveActions(
     moveToTop: String,
 ): List<CustomAccessibilityAction> {
     val index = items.indexOfFirst { it.uid == uid }
-    if (index < 0) return emptyList()
-    return buildList {
-        if (index > 0) {
-            add(
-                CustomAccessibilityAction(moveUp) {
-                    actions.moveQueueItem(uid, items.getOrNull(index - 2)?.uid)
-                    true
-                },
-            )
+    return moveActions(index, items.lastIndex, moveUp, moveDown, moveToTop) { target ->
+        // The queue moves a row "after" another: the item before the target slot, or none for the top.
+        val afterUid = when {
+            target == 0 -> null
+            target < index -> items[target - 1].uid
+            else -> items[target].uid
         }
-        if (index < items.lastIndex) {
-            add(
-                CustomAccessibilityAction(moveDown) {
-                    actions.moveQueueItem(uid, items[index + 1].uid)
-                    true
-                },
-            )
-        }
-        if (index > 0) {
-            add(
-                CustomAccessibilityAction(moveToTop) {
-                    actions.moveQueueItem(uid, null)
-                    true
-                },
-            )
-        }
+        actions.moveQueueItem(uid, afterUid)
     }
 }
 
