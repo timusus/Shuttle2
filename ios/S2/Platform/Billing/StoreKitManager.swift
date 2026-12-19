@@ -129,7 +129,7 @@ final class StoreKitManager {
     private func record(_ outcome: PurchaseOutcome, _ productId: String) {
         switch outcome {
         case .purchased where productId == AppStoreProducts.shared.TRIAL: analytics.trialStarted()
-        case .purchased: analytics.purchaseCompleted(productId: productId, priceAmount: nil, currency: nil)
+        case .purchased: analytics.purchaseCompleted(productId: productId, priceAmount: nil, currency: nil, storefront: nil)
         case .cancelled: analytics.purchaseFailed(productId: productId, reason: .cancelled)
         case .pending: analytics.purchaseFailed(productId: productId, reason: .pending)
         case .failed: analytics.purchaseFailed(productId: productId, reason: .failed)
