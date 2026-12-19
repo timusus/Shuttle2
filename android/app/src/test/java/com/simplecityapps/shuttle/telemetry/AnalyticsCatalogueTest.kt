@@ -26,6 +26,8 @@ import com.simplecityapps.shuttle.analytics.SignInMethod
 import com.simplecityapps.shuttle.appinitializers.ActivationInitializer
 import com.simplecityapps.shuttle.entitlement.Entitlement
 import com.simplecityapps.shuttle.entitlement.PaywallSource
+import com.simplecityapps.shuttle.entitlement.ProFeature
+import com.simplecityapps.shuttle.entitlement.ProSource
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.SettingsStore
@@ -34,6 +36,7 @@ import com.simplecityapps.shuttle.ui.promo.PromoSurface
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -56,7 +59,8 @@ private val catalogue: Map<String, Spec> = mapOf(
     "paywall_shown" to Spec(setOf("source"), Cardinality.Action),
     "paywall_dismissed" to Spec(setOf("source"), Cardinality.Action),
     "purchase_started" to Spec(setOf("product"), Cardinality.Action),
-    "purchase_completed" to Spec(setOf("product", "price_amount", "price_currency"), Cardinality.Action),
+    "purchase_completed" to Spec(setOf("product", "price_amount", "price_currency", "storefront"), Cardinality.Action),
+    "pro_gate_blocked" to Spec(setOf("feature"), Cardinality.Day),
     "purchase_failed" to Spec(setOf("product", "reason"), Cardinality.Action),
     "purchase_restored" to Spec(setOf("product"), Cardinality.Action),
     "trial_offer_shown" to Spec(setOf("source"), Cardinality.Install),
@@ -91,7 +95,8 @@ class AnalyticsCatalogueTest {
         monetisation.paywallShown(PaywallSource.Settings)
         monetisation.paywallDismissed(PaywallSource.Settings)
         monetisation.purchaseStarted("pro")
-        monetisation.purchaseCompleted("pro", 9.99, "AUD")
+        monetisation.purchaseCompleted("pro", 9.99, "AUD", "AU")
+        activation.proGateBlocked(ProFeature.AndroidAuto)
         monetisation.purchaseFailed("pro", PurchaseFailureReason.Cancelled)
         monetisation.purchaseRestored("pro")
         monetisation.trialStarted(PaywallSource.LibraryTrialChip)
@@ -176,6 +181,42 @@ class AnalyticsCatalogueTest {
             "playback_started" to mapOf("source_type" to "plex"),
             "playback_started" to mapOf("source_type" to "mediastore")
         )
+    }
+
+    @Test
+    fun `a blocked Pro gate is reported once per feature per day`() {
+        val milestones = FakeInstallMilestones()
+        var day = "2026-12-01"
+
+        fun launch() = ActivationAnalytics(recorder, milestones) { day }
+
+        launch().apply {
+            proGateBlocked(ProFeature.AndroidAuto)
+            proGateBlocked(ProFeature.AndroidAuto)
+            proGateBlocked(ProFeature.Servers)
+        }
+        day = "2026-12-02"
+        launch().proGateBlocked(ProFeature.AndroidAuto)
+
+        recorder.events.map { it.properties } shouldContainExactly listOf(
+            mapOf("feature" to ProFeature.AndroidAuto.paywallSource.value),
+            mapOf("feature" to ProFeature.Servers.paywallSource.value),
+            mapOf("feature" to ProFeature.AndroidAuto.paywallSource.value)
+        )
+    }
+
+    @Test
+    fun `the pro_state super property follows the entitlement with the values iOS uses`() {
+        val monetisation = MonetisationAnalytics(recorder)
+        val states = listOf(
+            Entitlement.Unknown,
+            Entitlement.Free(trialUsed = false),
+            Entitlement.Free(trialUsed = true),
+            Entitlement.Trial(Instant.fromEpochSeconds(0)),
+            Entitlement.Pro(ProSource.Lifetime)
+        ).map { monetisation.proStateChanged(it).let { recorder.registered.getValue("pro_state") } }
+
+        states shouldContainExactly listOf("unknown", "free", "trial_ended", "trial", "pro")
     }
 
     @Test

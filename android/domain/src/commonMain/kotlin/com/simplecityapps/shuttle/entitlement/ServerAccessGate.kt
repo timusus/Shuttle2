@@ -49,6 +49,8 @@ enum class ServerAccess {
  * @param offersTrialOnAddServer refuses adding a server to a user with neither Pro nor a used trial, so the paywall offers
  *   the trial first (Android; iOS lets a server be added until the trial is used).
  * @param purchaseSettleWait how long a closed add-server paywall waits for a purchase's entitlement to arrive.
+ * @param onSilentRefusal told of each refusal that opens no paywall (a car, a queue restored at launch), which no
+ *   `paywall_shown` would otherwise count; may be called from any thread.
  * @param disclosureStore keeps [pending] across process death, so a trial a car started is still disclosed after the
  *   app was killed; only used by a gate that starts the trial itself.
  */
@@ -58,7 +60,8 @@ class ServerAccessGate(
     private val storeAnswerWait: Duration = Duration.ZERO,
     private val disclosureStore: TrialDisclosureStore = InMemoryTrialDisclosureStore(),
     private val offersTrialOnAddServer: Boolean = false,
-    private val purchaseSettleWait: Duration = 5.seconds
+    private val purchaseSettleWait: Duration = 5.seconds,
+    private val onSilentRefusal: (ProFeature) -> Unit = {}
 ) : TrialDisclosures {
     private val _paywallRequests = MutableSharedFlow<PaywallSource>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -174,7 +177,9 @@ class ServerAccessGate(
         askForPaywall: Boolean
     ): ServerAccess {
         val access = unlocks(feature, storeAnswer())
-        if (access == ServerAccess.Refused && askForPaywall) _paywallRequests.tryEmit(source)
+        if (access == ServerAccess.Refused) {
+            if (askForPaywall) _paywallRequests.tryEmit(source) else onSilentRefusal(feature)
+        }
         return access
     }
 

@@ -23,13 +23,18 @@ constructor(
 
     fun purchaseStarted(productId: String) = analytics.capture("purchase_started", mapOf("product" to productId))
 
-    /** [priceAmount] is in [currency] (Play's own, never converted), or null when the product's details weren't loaded. */
+    /**
+     * [priceAmount] is in [currency] (Play's own, never converted), or null when the product's details weren't loaded.
+     * [storefront] is the country of the Play account's storefront, or null before Play has said.
+     */
     fun purchaseCompleted(
         productId: String,
         priceAmount: Double? = null,
-        currency: String? = null
+        currency: String? = null,
+        storefront: String? = null
     ) {
         val properties = mutableMapOf<String, Any>("product" to productId)
+        if (storefront != null) properties["storefront"] = storefront
         if (priceAmount != null && currency != null) {
             properties["price_amount"] = priceAmount
             properties["price_currency"] = currency
@@ -82,6 +87,9 @@ constructor(
         return true
     }
 
+    /** The `pro_state` property sent with every later event, with the values iOS sends: unknown, free, trial, trial_ended or pro. */
+    fun proStateChanged(entitlement: Entitlement) = analytics.register("pro_state", entitlement.proState)
+
     /** Suspends until events reach a backend: analytics is set up and the user has opted in. */
     suspend fun awaitCapturing() {
         analytics.capturing.first { it }
@@ -100,6 +108,14 @@ fun mediaSourcesValue(types: Collection<MediaProviderType>): String = types
     .sorted()
     .joinToString(",")
     .ifEmpty { "none" }
+
+private val Entitlement.proState: String
+    get() = when (this) {
+        Entitlement.Unknown -> "unknown"
+        is Entitlement.Free -> if (trialUsed) "trial_ended" else "free"
+        is Entitlement.Trial -> "trial"
+        is Entitlement.Pro -> "pro"
+    }
 
 private val Entitlement.analyticsSource: String
     get() = when (this) {

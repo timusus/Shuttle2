@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.analytics
 
 import com.simplecityapps.shuttle.entitlement.PaywallSource
+import com.simplecityapps.shuttle.entitlement.ProFeature
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -62,6 +63,13 @@ class ActivationAnalytics(
 
     /** The trial offer was first on screen on this install: the denominator for `trial_started` from the same [source]. */
     fun trialOfferShown(source: PaywallSource) = captureOnce("trial_offer_shown", mapOf("source" to source.value))
+
+    /** A Pro feature refused without opening a paywall, at most once per [feature] per local day. */
+    fun proGateBlocked(feature: ProFeature) = captureOnce(
+        "pro_gate_blocked",
+        mapOf("feature" to feature.paywallSource.value),
+        key = "pro_gate_blocked:${feature.name}:${today()}"
+    )
 
     /** The first song to play on each local calendar day, so the event doubles as the retention signal. */
     fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue), key = "playback_started:${today()}")

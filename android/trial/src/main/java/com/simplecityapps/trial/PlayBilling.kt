@@ -7,6 +7,7 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.GetBillingConfigParams
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -64,6 +65,9 @@ class PlayBilling(
                     retryDelay = INITIAL_RETRY_DELAY
                     queryPurchases()
                     coroutineScope.launch { queryProductDetails() }
+                    billingClient.getBillingConfigAsync(GetBillingConfigParams.newBuilder().build()) { result, config ->
+                        if (result.responseCode == BillingClient.BillingResponseCode.OK) storefront = config?.countryCode
+                    }
                 } else {
                     Timber.e("onBillingSetupFinished (code: ${billingResult.responseCode}, message: ${billingResult.debugMessage})")
                     _offers.value = PaywallOffers.Unavailable
@@ -72,6 +76,10 @@ class PlayBilling(
         }
 
     private val outcomes = PurchaseOutcomeReporter(analytics)
+
+    /** Play's country code for the account, so revenue can be split by market without GeoIP. */
+    @Volatile
+    private var storefront: String? = null
 
     /** The product whose purchase sheet is open, so a cancel or failure can say what was being bought. */
     @Volatile
@@ -238,7 +246,7 @@ class PlayBilling(
         val purchased = purchases.purchasedProductIds()
         purchased.forEach { productId ->
             val price = productDetails[productId]?.oneTimePurchaseOfferDetails
-            analytics.purchaseCompleted(productId, price?.let { it.priceAmountMicros / MICROS_PER_UNIT }, price?.priceCurrencyCode)
+            analytics.purchaseCompleted(productId, price?.let { it.priceAmountMicros / MICROS_PER_UNIT }, price?.priceCurrencyCode, storefront)
         }
         if (purchased.isNotEmpty()) {
             _ownedProductIds.value = _ownedProductIds.value.orEmpty() + purchased

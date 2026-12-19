@@ -442,4 +442,18 @@ class ServerAccessGateTest {
         assertEquals(listOf(PaywallSource.BatchTagEdit), requests)
         assertEquals(null, consentGate.pending.value)
     }
+
+    @Test
+    fun `a refusal that opens no paywall is reported as a silent refusal - and one that opens it is not`() {
+        val silent = mutableListOf<ProFeature>()
+        val reporting = ServerAccessGate(MutableStateFlow(Entitlement.Free(trialUsed = true)), startTrial = null, onSilentRefusal = { silent += it })
+
+        val requests = requests(reporting) {
+            reporting.use(ProFeature.AndroidAuto, askForPaywall = false)
+            reporting.use(ProFeature.BatchTagEdit, askForPaywall = true)
+        }
+
+        assertEquals(listOf(ProFeature.AndroidAuto), silent)
+        assertEquals(listOf(PaywallSource.BatchTagEdit), requests)
+    }
 }

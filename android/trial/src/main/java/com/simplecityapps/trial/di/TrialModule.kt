@@ -1,9 +1,11 @@
 package com.simplecityapps.trial.di
 
 import android.content.Context
+import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.ApplicationContext
+import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.entitlement.Entitlement
 import com.simplecityapps.shuttle.entitlement.ServerAccessGate
 import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
@@ -20,8 +22,10 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -67,6 +71,15 @@ class TrialModule {
     @Provides
     @SingleIn(AppScope::class)
     fun provideServerAccessGate(
-        entitlementRepository: EntitlementRepository
-    ): ServerAccessGate = ServerAccessGate(entitlementRepository.entitlement, startTrial = null, offersTrialOnAddServer = true)
+        entitlementRepository: EntitlementRepository,
+        activation: ActivationAnalytics,
+        @AppCoroutineScope coroutineScope: CoroutineScope,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher
+    ): ServerAccessGate = ServerAccessGate(
+        entitlementRepository.entitlement,
+        startTrial = null,
+        offersTrialOnAddServer = true,
+        // ActivationAnalytics reads preferences, which the gate's caller (a service or the main thread) mustn't
+        onSilentRefusal = { feature -> coroutineScope.launch(ioDispatcher) { activation.proGateBlocked(feature) } }
+    )
 }
