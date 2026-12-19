@@ -92,8 +92,11 @@ and flattens as its edge meets the status bar) with unit tests.
 `FullPlayer` is a fixed column, not a scroll surface: handle, artwork, title (with the favourite),
 the M3 Expressive seek bar (`S2SeekBar`, a thick track that grows while scrubbing), transport, and
 `NowPlayingBar`. The bar holds Playback & sound (the speed shows when it is not 1×), Sleep timer
-(the time left while a timer runs), a labelled Queue button, Cast where it can start, and the
-overflow with the song actions and Clear queue. Scrolling or flinging the player never opens a
+(the time left while a timer runs), Queue, Cast where it can start, and the overflow with the song
+actions and Clear queue. The bar is icons only, each named for TalkBack: labels made it the busiest
+row on the screen and had to drop out at large text anyway. `NowPlayingSong` groups title, seek bar and transport
+and gives all spare height to the artwork. A partial-height sheet (as in Shuttle Podcasts) was
+weighed and rejected: the artwork is the only flexible element, so a shorter sheet only shrinks it. Scrolling or flinging the player never opens a
 panel; a drag down on it collapses the sheet to Mini.
 
 ### Panels

@@ -142,8 +142,8 @@ The seek bar is continuous, so it has no per-tick detents.
   (screen titles) use the display cut (optical size 36), weight 500 and 600, tracked 1 to 2 percent tighter; titles
   are weight 500; body keeps 400 and labels 500 with open tracking, no size below M3's. Each of the 15
   **emphasized** styles is its base style a step or two heavier (700, or 500 for body).
-- **One emphasized element per region**: the now-playing title (`headlineMediumEmphasized` at every size, over a `titleLarge` artist line,
-  so a tall phone fills with type rather than gaps), detail screen titles, the flexible top bar title. Body
+- **One emphasized element per region**: the now-playing title (`headlineSmallEmphasized` at every size, over `titleMedium` artist and album
+  lines; the artwork, not the type, takes a tall phone's spare height), detail screen titles, the flexible top bar title. Body
   text, rows and metadata are never emphasized.
 - **Row hierarchy**: title `rowTitle` (`bodyLarge`) on `onSurface`; secondary line `rowSubtitle` (`bodyMedium`) on
   `onSurfaceVariant`; trailing meta (duration, count) `rowMeta` (`labelMedium`) on `onSurfaceVariant`. Group
@@ -160,7 +160,7 @@ where the apps have the same thing. The `theme-type` board shows the roles, `the
 
 | Token | Values |
 |---|---|
-| Type roles, `MaterialTheme.typography.<role>` (`S2TypeRoles.kt`) | `heroTitle` headlineSmall, `heroSubtitle` bodyMedium; `playerTitle` headlineMediumEmphasized, `playerSubtitle` titleLarge; `screenTitle` titleLarge; `leadSectionTitle` headlineSmall, `sectionTitle` titleLarge, `groupHeader` titleSmall; `rowTitle` bodyLarge, `rowSubtitle` bodyMedium, `rowMeta` labelMedium; `tileTitle` titleSmall, `tileSubtitle` bodyMedium; `supporting` bodyMedium; `time` labelMedium |
+| Type roles, `MaterialTheme.typography.<role>` (`S2TypeRoles.kt`) | `heroTitle` headlineSmall, `heroSubtitle` bodyMedium; `playerTitle` headlineSmallEmphasized, `playerSubtitle` titleMedium; `screenTitle` titleLarge; `leadSectionTitle` headlineSmall, `sectionTitle` titleLarge, `groupHeader` titleSmall; `rowTitle` bodyLarge, `rowSubtitle` bodyMedium, `rowMeta` labelMedium; `tileTitle` titleSmall, `tileSubtitle` bodyMedium; `supporting` bodyMedium; `time` labelMedium |
 | `S2Spacing` | `tiny` 2, `xsmall` 4, `small` 8, `smallMedium` 12, `medium` 16, `large` 24, `xlarge` 32 dp |
 | `S2IconSize` (`S2Dimensions.kt`) | `small` 16 (inline with text), `medium` 24 (the M3 icon), `hero` 40 dp (state glyph); an icon inside an M3 component keeps that component's size |
 | `S2TouchTarget` | `minimum` 48 dp |
@@ -168,6 +168,8 @@ where the apps have the same thing. The `theme-type` board shows the roles, `the
 
 A value a component owns as geometry (the seek track's height, the player controls' sizes, an artwork size)
 stays a named constant in that component; a gap, icon, hit area or width a screen picks is a token.
+The full player's controls (`PlayerControlsSize.Large`) are a 72 dp play/pause disc, bare 32 dp skip
+icons in 48 dp targets and 48 dp shuffle/repeat toggles with 24 dp icons, so the row reads lighter than the title and artwork.
 
 ### Emphasis and containment
 
