@@ -7,17 +7,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -30,22 +30,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -56,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -74,9 +66,10 @@ import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
-import com.simplecityapps.shuttle.designsystem.theme.S2TextFadeLength
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
+import com.simplecityapps.shuttle.designsystem.theme.playerSubtitle
+import com.simplecityapps.shuttle.designsystem.theme.playerTitle
 import com.simplecityapps.shuttle.model.NowPlayingWork
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
@@ -155,12 +148,15 @@ internal fun NowPlayingTitle(
     modifier: Modifier = Modifier,
 ) {
     val playerSong = playerState.current
-    // At large text the title wraps and the quality line gives way, so what's playing stays readable.
+    // At large text the quality line gives way, so what's playing stays readable.
     val largeText = isLargeText()
-    val songTitleStyle = MaterialTheme.typography.headlineMediumEmphasized
+    val songTitleStyle = MaterialTheme.typography.playerTitle
     val songTitleLineHeight = with(LocalDensity.current) {
         songTitleStyle.lineHeight.roundToPx()
     }
+    // Wraps where the bar's labels used to drop, so a long title stays readable at large text.
+    val songTitleMaxLines = if (LocalDensity.current.fontScale > BarLabelMaxFontScale) 2 else 1
+    val afterSong = Modifier.padding(top = S2Spacing.xsmall)
     val copyToClipboard = rememberCopyToClipboard()
 
     Row(
@@ -187,15 +183,31 @@ internal fun NowPlayingTitle(
                 SongTitle(
                     playerSong = playerSong,
                     style = songTitleStyle,
+                    maxLines = songTitleMaxLines,
                     copyToClipboard = copyToClipboard
                 )
                 if (playerSong != null) {
+                    Spacer(Modifier.height(S2Spacing.tiny))
                     val artist = playerSong.song.loneComposerSubtitle(playerSong.artist) ?: playerSong.artist
                     if (!artist.isNullOrBlank()) {
-                        SongLink(artist, playerSong.song, MediaActionType.GoToArtist, stringResource(R.string.media_action_go_to_artist), copyToClipboard)
+                        SongLink(
+                            text = artist,
+                            song = playerSong.song,
+                            destination = MediaActionType.GoToArtist,
+                            clickLabel = stringResource(R.string.media_action_go_to_artist),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            copyToClipboard = copyToClipboard,
+                        )
                     }
                     playerSong.album?.takeIf { it.isNotBlank() }?.let { album ->
-                        SongLink(album, playerSong.song, MediaActionType.GoToAlbum, stringResource(R.string.menu_title_view_album), copyToClipboard)
+                        SongLink(
+                            text = album,
+                            song = playerSong.song,
+                            destination = MediaActionType.GoToAlbum,
+                            clickLabel = stringResource(R.string.menu_title_view_album),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            copyToClipboard = copyToClipboard,
+                        )
                     }
                 }
             }
@@ -206,12 +218,14 @@ internal fun NowPlayingTitle(
                     loadFailure,
                     onOpenSources = {
                         onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources))
-                    }
+                    },
+                    modifier = afterSong,
                 )
             } else if (castingTo != null) {
                 S2PlayingOn(
                     castingTo,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = afterSong,
                 )
             } else if (!largeText) {
                 playerSong?.song?.qualityLine(playerState.delivered)?.let { quality ->
@@ -220,7 +234,8 @@ internal fun NowPlayingTitle(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = afterSong,
                     )
                 }
             }
@@ -246,14 +261,18 @@ internal fun NowPlayingTitle(
 private fun SongTitle(
     playerSong: PlayerSong?,
     style: TextStyle,
+    maxLines: Int,
     copyToClipboard: (String) -> Unit,
 ) {
     val songTitle = playerSong?.title.orEmpty()
     val copyLabel = stringResource(R.string.player_copy)
 
-    ScrollableText(
+    S2Text(
         text = songTitle,
         style = style,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .pointerInput(songTitle) { detectTapGestures(onLongPress = { copyToClipboard(songTitle) }) }
             .semantics {
@@ -277,13 +296,17 @@ private fun SongLink(
     song: Song,
     destination: MediaActionType,
     clickLabel: String,
+    color: Color,
     copyToClipboard: (String) -> Unit,
 ) {
     val mediaActions = LocalPlayerMediaActions.current
-    ScrollableText(
+    // Wrap-content width: Compose widens the 24dp line to a 48dp target wherever no sibling is hit first.
+    S2Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.playerSubtitle,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.combinedClickable(
             role = Role.Button,
             onClickLabel = clickLabel,
@@ -318,10 +341,16 @@ private fun ClassicalTitle(
                 .padding(bottom = S2Spacing.xsmall),
         )
     }
-    S2Text(text = work.work, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    work.detail?.let { S2Text(text = it, style = MaterialTheme.typography.titleMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    S2Text(text = work.work, style = MaterialTheme.typography.playerTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    work.detail?.let { S2Text(text = it, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     Crossfade(targetState = work.movement, label = "movement") { movement ->
-        S2Text(text = movement, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        S2Text(
+            text = movement,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
     work.performers?.let { S2Text(text = it, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
@@ -427,64 +456,6 @@ private fun SeekBar(
         showRemaining = player.showRemainingTime,
         onToggleRemaining = { actions.setShowRemainingTime(!player.showRemainingTime) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium),
-    )
-}
-
-@Composable
-private fun ScrollableText(
-    text: String,
-    style: TextStyle,
-    modifier: Modifier = Modifier,
-    color: Color = Color.Unspecified,
-) {
-    val scrollState = rememberScrollState()
-    LaunchedEffect(text) {
-        scrollState.scrollTo(0)
-    }
-
-    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
-
-    S2Text(
-        text = text,
-        style = style,
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val fadeLengthPx = S2TextFadeLength.normal.toPx()
-
-                val canScrollForward = scrollState.value < scrollState.maxValue
-                val canScrollBackward = scrollState.value > 0
-
-                val hasFadeRight = if (isLtr) canScrollForward else canScrollBackward
-                val hasFadeLeft = if (isLtr) canScrollBackward else canScrollForward
-
-                if (hasFadeRight) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Black, Color.Transparent),
-                            startX = size.width - fadeLengthPx,
-                            endX = size.width,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-
-                if (hasFadeLeft) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, Color.Black),
-                            startX = 0f,
-                            endX = fadeLengthPx,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            }
-            .horizontalScroll(scrollState),
     )
 }
 

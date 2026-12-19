@@ -84,7 +84,3 @@ object S2GridTile {
     /** The compact grid's narrowest tile, so a phone fits three columns for faster browsing of a big library. */
     val compactMinimumWidth = 105.dp
 }
-
-object S2TextFadeLength {
-    val normal = 24.dp
-}

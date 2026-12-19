@@ -17,12 +17,12 @@ val Typography.heroTitle: TextStyle get() = headlineSmall
 /** The line under a hero title: artist, year, counts. On `onSurfaceVariant`. */
 val Typography.heroSubtitle: TextStyle get() = bodyMedium
 
-/** The now-playing song title, the one emphasized line on the player at every size. */
+/** The now-playing song title, the one emphasized line on the player; sized so the artwork, not the type, leads. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-val Typography.playerTitle: TextStyle get() = headlineMediumEmphasized
+val Typography.playerTitle: TextStyle get() = headlineSmallEmphasized
 
-/** The now-playing artist line under [playerTitle]. */
-val Typography.playerSubtitle: TextStyle get() = titleLarge
+/** The now-playing artist and album lines under [playerTitle]. */
+val Typography.playerSubtitle: TextStyle get() = titleMedium
 
 /** A screen-level title that isn't a hero: an empty or error state's. */
 val Typography.screenTitle: TextStyle get() = titleLarge

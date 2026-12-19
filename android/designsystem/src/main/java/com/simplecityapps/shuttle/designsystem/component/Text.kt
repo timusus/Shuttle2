@@ -19,7 +19,6 @@ fun S2Text(
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
-    softWrap: Boolean = true,
 ) {
-    Text(text, modifier = modifier, color = color, style = style, textAlign = textAlign, maxLines = maxLines, overflow = overflow, softWrap = softWrap)
+    Text(text, modifier = modifier, color = color, style = style, textAlign = textAlign, maxLines = maxLines, overflow = overflow)
 }
