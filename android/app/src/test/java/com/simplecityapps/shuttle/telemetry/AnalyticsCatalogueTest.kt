@@ -44,7 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /** How often an event may fire: once per install, once per session (process), or once per deliberate user action. */
-private enum class Cardinality { Install, Session, Action }
+private enum class Cardinality { Install, Day, Session, Action }
 
 private data class Spec(
     val properties: Set<String>,
@@ -69,8 +69,8 @@ private val catalogue: Map<String, Spec> = mapOf(
     "source_added" to Spec(setOf("type"), Cardinality.Action),
     "import_completed" to Spec(setOf("provider", "song_count_bucket"), Cardinality.Install),
     "import_failed" to Spec(setOf("provider", "reason"), Cardinality.Session),
-    "playback_started" to Spec(setOf("source_type"), Cardinality.Install),
-    "playback_error" to Spec(setOf("kind", "network"), Cardinality.Session),
+    "playback_started" to Spec(setOf("source_type"), Cardinality.Day),
+    "playback_error" to Spec(setOf("kind", "network", "source_type"), Cardinality.Session),
     "cast_session_started" to Spec(emptySet(), Cardinality.Install),
     "podcasts_promo_shown" to Spec(setOf("surface"), Cardinality.Install),
     "podcasts_promo_tapped" to Spec(setOf("surface"), Cardinality.Action),
@@ -105,7 +105,7 @@ class AnalyticsCatalogueTest {
         activation.importCompleted(MediaProviderType.Jellyfin, 500)
         activation.importFailed(MediaProviderType.Jellyfin, ImportFailureReason.Error)
         activation.playbackStarted(MediaProviderType.Jellyfin)
-        activation.playbackError(PlaybackErrorKind.Connection, network = true)
+        activation.playbackError(PlaybackErrorKind.Connection, network = true, source = MediaProviderType.Jellyfin)
         activation.castSessionStarted()
         promo.onShown()
         promo.onTapped(PromoSurface.Card)
@@ -155,6 +155,36 @@ class AnalyticsCatalogueTest {
         }
 
         recorder.names shouldContainExactly listOf("import_completed", "playback_started", "cast_session_started")
+    }
+
+    @Test
+    fun `playback started is sent once per day, across launches`() {
+        val milestones = FakeInstallMilestones()
+        var day = "2026-12-01"
+
+        fun launch() = ActivationAnalytics(recorder, milestones) { day }
+
+        launch().apply {
+            playbackStarted(MediaProviderType.Plex)
+            playbackStarted(MediaProviderType.Plex)
+        }
+        launch().playbackStarted(MediaProviderType.Plex)
+        day = "2026-12-02"
+        launch().playbackStarted(MediaProviderType.MediaStore)
+
+        recorder.events.map { it.name to it.properties } shouldContainExactly listOf(
+            "playback_started" to mapOf("source_type" to "plex"),
+            "playback_started" to mapOf("source_type" to "mediastore")
+        )
+    }
+
+    @Test
+    fun `a playback error carries the failing song's provider type`() = runTest(UnconfinedTestDispatcher()) {
+        val (playback, _, _) = launchApp(FakeInstallMilestones())
+
+        playback.loadFailure.value = SongLoadFailure(1, createSong(id = 1, mediaProvider = MediaProviderType.Jellyfin), serverUnreachable = false)
+
+        recorder.events.map { it.properties } shouldContainExactly listOf(mapOf("kind" to "song", "network" to false, "source_type" to "jellyfin"))
     }
 
     @Test
@@ -213,7 +243,7 @@ class AnalyticsCatalogueTest {
         // Whatever the scenario, an event may not outrun its catalogue cardinality
         recorder.names.groupingBy { it }.eachCount().forEach { (name, count) ->
             when (catalogue.getValue(name).cardinality) {
-                Cardinality.Install -> count shouldBeLessThanOrEqual 1
+                Cardinality.Install, Cardinality.Day -> count shouldBeLessThanOrEqual 1
                 Cardinality.Session -> count shouldBeLessThanOrEqual ActivationAnalytics.MAX_FAILURES_PER_KIND
                 Cardinality.Action -> Unit
             }

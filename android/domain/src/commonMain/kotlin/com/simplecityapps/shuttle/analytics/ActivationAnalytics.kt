@@ -6,6 +6,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * The install-to-playback funnel and its failures. Properties are enums or buckets, never urls, names or paths.
@@ -15,12 +18,17 @@ import kotlin.concurrent.atomics.AtomicReference
  * Not for the main thread: the milestone flags are read from preferences.
  */
 @SingleIn(AppScope::class)
-class ActivationAnalytics
-@Inject
-constructor(
+class ActivationAnalytics(
     private val analytics: Analytics,
-    private val milestones: InstallMilestones
+    private val milestones: InstallMilestones,
+    private val today: () -> String
 ) {
+    @Inject
+    constructor(
+        analytics: Analytics,
+        milestones: InstallMilestones
+    ) : this(analytics, milestones, { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() })
+
     /** What this process has already handled: milestones (sent now or found reported), and failures per kind. */
     private data class Sent(
         val milestones: Set<String> = emptySet(),
@@ -55,31 +63,38 @@ constructor(
     /** The trial offer was first on screen on this install: the denominator for `trial_started` from the same [source]. */
     fun trialOfferShown(source: PaywallSource) = captureOnce("trial_offer_shown", mapOf("source" to source.value))
 
-    /** The first song to play on this install. */
-    fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue))
+    /** The first song to play on each local calendar day, so the event doubles as the retention signal. */
+    fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue), key = "playback_started:${today()}")
 
-    /** [network] is whether the failure was a connection error rather than the song itself. */
+    /** [network] is whether the failure was a connection error rather than the song itself; [source] is the failing song's provider. */
     fun playbackError(
         kind: PlaybackErrorKind,
-        network: Boolean
-    ) = captureFailure("playback_error:${kind.value}", "playback_error", mapOf("kind" to kind.value, "network" to network))
+        network: Boolean,
+        source: MediaProviderType
+    ) = captureFailure(
+        "playback_error:${kind.value}",
+        "playback_error",
+        mapOf("kind" to kind.value, "network" to network, "source_type" to source.analyticsValue)
+    )
 
     /** The first Cast session on this install. */
     fun castSessionStarted() = captureOnce("cast_session_started", emptyMap())
 
+    /** [key] is what is remembered as sent: the event name for once per install, or the name plus a day for once per day. */
     private fun captureOnce(
         event: String,
-        properties: Map<String, Any>
+        properties: Map<String, Any>,
+        key: String = event
     ) {
         if (!analytics.isCapturing) return
-        if (event in sent.load().milestones) return
-        if (milestones.isReported(event)) {
-            claim { if (event in it.milestones) null else it.copy(milestones = it.milestones + event) }
+        if (key in sent.load().milestones) return
+        if (milestones.isReported(key)) {
+            claim { if (key in it.milestones) null else it.copy(milestones = it.milestones + key) }
             return
         }
-        if (!claim { if (event in it.milestones) null else it.copy(milestones = it.milestones + event) }) return
+        if (!claim { if (key in it.milestones) null else it.copy(milestones = it.milestones + key) }) return
         analytics.capture(event, properties)
-        milestones.markReported(event)
+        milestones.markReported(key)
     }
 
     private fun captureFailure(

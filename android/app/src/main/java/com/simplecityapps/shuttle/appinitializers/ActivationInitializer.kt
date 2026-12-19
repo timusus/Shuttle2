@@ -60,7 +60,7 @@ constructor(
 
         scope.launch {
             playbackState.loadFailure.filterNotNull().collect { failure ->
-                activation.playbackError(if (failure.serverUnreachable) PlaybackErrorKind.Connection else PlaybackErrorKind.Song, failure.serverUnreachable)
+                activation.playbackError(if (failure.serverUnreachable) PlaybackErrorKind.Connection else PlaybackErrorKind.Song, failure.serverUnreachable, failure.song.mediaProvider)
             }
         }
 
