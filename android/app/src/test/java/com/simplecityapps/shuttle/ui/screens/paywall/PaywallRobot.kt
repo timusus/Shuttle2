@@ -76,6 +76,11 @@ class PaywallRobot(private val rule: ComposeContentTestRule) {
         rule.onNodeWithText(text).assertIsDisplayed()
     }
 
+    /** Asserts [text] is on screen as first rendered, with no scrolling. */
+    fun assertDisplayedWithoutScrolling(text: String) {
+        rule.onNodeWithText(text).assertIsDisplayed()
+    }
+
     fun assertNotShown(text: String) {
         rule.onNodeWithText(text).assertDoesNotExist()
     }

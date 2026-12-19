@@ -20,7 +20,7 @@ class PaywallViewStateTest {
         state.disclosure shouldBe Copy.Res(R.string.paywall_disclosure)
         state.status shouldBe null
         state.explainsTrialEnd shouldBe true
-        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_once_price, listOf("$9.99")), emphasis = Emphasis.Outlined))
+        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_once_price, listOf("$9.99")), emphasis = Emphasis.Tonal))
         state.offer shouldBe Copy.Res(R.string.paywall_price_once, listOf("$9.99"))
         state.showPricesError shouldBe false
         state.showRestore shouldBe true
@@ -60,7 +60,7 @@ class PaywallViewStateTest {
         val state = paywallViewState(PaywallScenarios.loading)
 
         state.offer shouldBe Copy.Res(R.string.paywall_price_loading)
-        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_now), enabled = false, emphasis = Emphasis.Outlined))
+        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_now), enabled = false, emphasis = Emphasis.Tonal))
         state.showPricesError shouldBe false
     }
 

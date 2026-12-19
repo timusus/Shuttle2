@@ -107,19 +107,7 @@ fun PaywallScreen(
                     S2Text(stringResource(R.string.paywall_prices_unavailable), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
-            item(key = "benefits") { Benefits() }
-            item(key = "free") { FreeFeatures() }
-            if (viewState.showManageSubscription) {
-                item(key = "manage") {
-                    S2Button(
-                        text = stringResource(R.string.paywall_manage_subscription),
-                        onClick = { onEvent(PaywallEvent.ManageSubscription) },
-                        style = S2ButtonStyle.Tonal,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer) } }
+            // Restore sits above the lists so it is visible without scrolling
             if (viewState.showRestore || viewState.showRedeemCode) {
                 item(key = "account") {
                     Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
@@ -143,6 +131,19 @@ fun PaywallScreen(
                     }
                 }
             }
+            item(key = "benefits") { Benefits() }
+            item(key = "free") { FreeFeatures() }
+            if (viewState.showManageSubscription) {
+                item(key = "manage") {
+                    S2Button(
+                        text = stringResource(R.string.paywall_manage_subscription),
+                        onClick = { onEvent(PaywallEvent.ManageSubscription) },
+                        style = S2ButtonStyle.Tonal,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer) } }
             item(key = "footer") {
                 S2Button(
                     text = stringResource(R.string.paywall_privacy_policy),
@@ -184,7 +185,7 @@ private fun PurchaseBar(
                 onClick = { onEvent(button.tap.event()) },
                 style = when (button.emphasis) {
                     PaywallViewState.Emphasis.Filled -> S2ButtonStyle.Filled
-                    PaywallViewState.Emphasis.Outlined -> S2ButtonStyle.Outlined
+                    PaywallViewState.Emphasis.Tonal -> S2ButtonStyle.Tonal
                 },
                 size = S2ButtonSize.Medium,
                 enabled = button.enabled,

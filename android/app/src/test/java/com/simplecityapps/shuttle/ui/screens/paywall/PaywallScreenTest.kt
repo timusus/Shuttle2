@@ -105,6 +105,14 @@ class PaywallScreenTest {
     }
 
     @Test
+    fun `restore and redeem are in view before any scrolling`() {
+        robot.setContent(PaywallScenarios.free)
+
+        robot.assertDisplayedWithoutScrolling("Restore purchases")
+        robot.assertDisplayedWithoutScrolling("Redeem a code")
+    }
+
+    @Test
     fun `restore and back reach the caller`() {
         robot.setContent(PaywallScenarios.trialEnded)
 

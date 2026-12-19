@@ -40,7 +40,7 @@ data class PaywallViewState(
 
     enum class Tap { StartTrial, Purchase, Retry }
 
-    enum class Emphasis { Filled, Outlined }
+    enum class Emphasis { Filled, Tonal }
 }
 
 fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
@@ -82,7 +82,7 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
 
 /** The buy button names its price; while prices load it says what it does without one, and when they failed it becomes Retry. */
 private fun buyButton(uiState: PaywallUiState, withTrial: Boolean): PaywallViewState.Button {
-    val emphasis = if (withTrial) PaywallViewState.Emphasis.Outlined else PaywallViewState.Emphasis.Filled
+    val emphasis = if (withTrial) PaywallViewState.Emphasis.Tonal else PaywallViewState.Emphasis.Filled
     val price = uiState.offer?.formattedPrice
     return when {
         price != null -> PaywallViewState.Button(
