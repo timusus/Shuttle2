@@ -22,6 +22,7 @@
     "fixes": [
       "Voice search, and Android Auto albums, favourites and shuffle all, no longer come up empty at random.",
       "Searching in Android Auto no longer crashes with a large library, and lists the best matches first.",
+      "Songs carried over from the old app stay in your library and playlists when the import can't find their file.",
       "Asking a voice assistant or car to play something when Shuttle Music isn't running now plays it, instead of leaving the last queue paused.",
       "Library sync now shows a progress notification and keeps running when you leave the app.",
       "\"Connect a server\" on the empty Library and Home opens the sign-in form instead of closing.",
