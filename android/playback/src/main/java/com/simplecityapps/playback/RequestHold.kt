@@ -75,6 +75,14 @@ class RequestHold(
         holdStartId = null
     }
 
+    /** The task was removed; Media3 stops the service unless it is in the foreground with a session playing. */
+    fun onTaskRemoved(
+        inForeground: Boolean,
+        anySessionPlaying: Boolean
+    ) {
+        if (!inForeground || !anySessionPlaying) onStopped()
+    }
+
     private fun release() {
         if (--pending > 0) return
         holdStartId?.takeUnless { startedOtherwise }?.let(stopSelf)

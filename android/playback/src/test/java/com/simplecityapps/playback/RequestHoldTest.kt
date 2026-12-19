@@ -84,6 +84,35 @@ class RequestHoldTest {
     }
 
     @Test
+    fun `a request after Media3 stops a paused foreground service on task removal is held`() = runTest {
+        val service = FakeService()
+        val hold = holdOn(service)
+        startForPlayback(service, hold)
+
+        // Media3 stops the service when it is in the foreground but nothing is playing.
+        hold.onTaskRemoved(inForeground = true, anySessionPlaying = false)
+        service.started = false
+        hold.during { }
+        hold.onStart(service.latestStartId, byHold = true)
+
+        service.started shouldBe true
+        advanceTimeBy(RequestHold.SETTLE_MS + 1)
+        service.started shouldBe false
+    }
+
+    @Test
+    fun `task removal while playing in the foreground leaves requests unheld`() = runTest {
+        val service = FakeService()
+        val hold = holdOn(service)
+        startForPlayback(service, hold)
+
+        hold.onTaskRemoved(inForeground = true, anySessionPlaying = true)
+        hold.during { }
+
+        service.latestStartId shouldBe 1
+    }
+
+    @Test
     fun `a request that throws lets the hold go once it settles`() = runTest {
         val service = FakeService()
         val hold = holdOn(service)

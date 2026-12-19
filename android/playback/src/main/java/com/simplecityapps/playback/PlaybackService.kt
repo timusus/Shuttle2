@@ -202,9 +202,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Read before super, which pauses the players when it stops the service.
+        requestHold.onTaskRemoved(isPlaybackOngoing, sessions.any { it.player.isPlaying })
         super.onTaskRemoved(rootIntent)
-        // Media3 stops the service here unless playback is ongoing.
-        if (!isPlaybackOngoing) requestHold.onStopped()
     }
 
     override fun onUpdateNotificationAsync(
