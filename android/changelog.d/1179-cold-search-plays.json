@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Asking a voice assistant or car to play something when Shuttle Music isn't running now plays it, instead of leaving the last queue paused.", "commits": [] }

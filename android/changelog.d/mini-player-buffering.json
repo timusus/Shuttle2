@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "The mini player keeps its play and pause button while a song loads, and only shows loading on the progress line when it takes more than a moment.", "commits": [] }

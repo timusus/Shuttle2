@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "The sleep timer's \"Stop after this song\" button no longer wraps, and a stray line under the status bar is gone while the panel is open.", "commits": [] }

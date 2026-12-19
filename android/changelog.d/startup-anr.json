@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "The app starts faster and no longer freezes when Android Auto or a headset button starts it in the background.", "commits": ["8e9c81e07", "091e48f2f", "c0fe4a96a", "7073fecf4"] }
