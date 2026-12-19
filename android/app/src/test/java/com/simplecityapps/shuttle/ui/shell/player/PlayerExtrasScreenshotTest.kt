@@ -88,6 +88,12 @@ class PlayerExtrasScreenshotTest {
     }
 
     @Test
+    fun mutedArtworkScheme() {
+        nowPlaying(MutedCover)
+        shot("now-playing-artwork-muted")
+    }
+
+    @Test
     fun classicalNowPlaying() {
         nowPlaying(ArtworkCovers[0])
         robot.setQueue(classicalShellQueue())
@@ -181,6 +187,9 @@ class PlayerExtrasScreenshotTest {
 
         /** Night Bus Frequencies: a near-black cover, whose seed the player lifts to a usable tone (#409). */
         const val DarkCover = 1
+
+        /** Smoke Rings: a muted, earthy cover, where a loud ground would outshine the art. */
+        const val MutedCover = 7
 
         val shotsDir: File by lazy {
             generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
