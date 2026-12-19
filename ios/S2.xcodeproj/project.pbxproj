@@ -1062,23 +1062,23 @@
 			isa = PBXGroup;
 			children = (
 				AB3130910D39D3EBAB25744C /* Assets.xcassets */,
-				44FE4FA8735D6BA3176F5FB9 /* CarPlay.strings */,
 				FC548555BCD74CA0702CE7B3 /* ContentView.swift */,
 				E5B4C7411078C92EE8985A4B /* Info.plist */,
-				CB2C91FE8406D6ED46243D9D /* Localizable.strings */,
-				7C51FFDD0CF125C66929F1E1 /* Localizable.stringsdict */,
 				94CF6782E9CB3B9D69914E8C /* PrivacyInfo.xcprivacy */,
 				802E9F83EAD3F63E086B199B /* S2.entitlements */,
 				20E688A48CB9963C2F8837D2 /* S2App.swift */,
 				FCBFC3688D06BC30635B00FA /* Settings.bundle */,
-				ABEAF4D5A4ED98BF0D97DB69 /* Settings.strings */,
 				B802D8A89AD0B7B3EF631EF3 /* Artwork */,
+				44FE4FA8735D6BA3176F5FB9 /* CarPlay.strings */,
 				1EB42041EB717398B02B90EE /* Components */,
 				DD5DB5A20F79A8EF2EF01494 /* Debug */,
 				7ACDCA6E40286B75EDF1EF45 /* Features */,
 				F4C836F843D4287688E030BA /* KMP */,
+				CB2C91FE8406D6ED46243D9D /* Localizable.strings */,
+				7C51FFDD0CF125C66929F1E1 /* Localizable.stringsdict */,
 				A9A010A2A01CBDCBE609800E /* Navigation */,
 				9C2E136AEF3D714A2556FB6F /* Platform */,
+				ABEAF4D5A4ED98BF0D97DB69 /* Settings.strings */,
 				230BD3E2FF59C99A7A798571 /* Theme */,
 			);
 			path = S2;
@@ -1172,7 +1172,6 @@
 				};
 			};
 			buildConfigurationList = 7342E0F34B2A0725787FF4C4 /* Build configuration list for PBXProject "S2" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -1204,12 +1203,13 @@
 				82F6E270A6E27A25514ECA65 /* XCLocalSwiftPackageReference "Playback" */,
 			);
 			preferredProjectObjectVersion = 77;
+			productRefGroup = 10C75F7A569EA40C21C3DF50 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				E92023F4E4F12EE1966E286F /* S2 */,
-				700B514AFDA44B4E0F510CA5 /* S2Tests */,
 				1DBBD78A77456662B9824C63 /* S2Widgets */,
+				700B514AFDA44B4E0F510CA5 /* S2Tests */,
 			);
 		};
 /* End PBXProject section */

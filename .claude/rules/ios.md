@@ -53,6 +53,7 @@ ios/scripts/build-framework.sh                 # Debug, simulator; --device (alw
 
 # 2. Regenerate the Xcode project (after editing project.yml or adding/removing Swift files)
 cd ios && xcodegen generate
+# Commit ios/S2.xcodeproj only as XcodeGen writes it: rerun `xcodegen generate` after editing in Xcode, before committing (land regenerates it and refuses a dirty tree).
 
 # Strings: after adding a StringKey/PluralKey (or a plural in IOS_PLURALS) or changing its Android text/translation,
 # regenerate ios/S2/<locale>.lproj/Localizable.strings + .stringsdict (--check exits 1 if stale or if project.yml's
