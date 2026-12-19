@@ -46,6 +46,24 @@ class QueueModelTest {
     }
 
     @Test
+    fun `songs added to an empty queue are its context`() {
+        queue.add(listOf(a, b))
+
+        queue.queueStateFlow.value.items.map { it.addedOutsideContext } shouldBe listOf(false, false)
+    }
+
+    @Test
+    fun `setting a queue of the songs it holds makes them all its context - whether their data changed or not`() {
+        queue.setQueue(listOf(a, b), shuffleSongs = null, position = 0)
+        queue.add(listOf(c, d))
+
+        queue.setQueue(listOf(a, b, c, d.copy(name = "Renamed")), shuffleSongs = null, position = 0)
+
+        queue.queueStateFlow.value.items.map { it.addedOutsideContext } shouldBe listOf(false, false, false, false)
+        presented().last().name shouldBe "Renamed"
+    }
+
+    @Test
     fun `with shuffle on - the position is in the saved shuffled order - a song held twice included`() {
         queue.setShuffleMode(ShuffleMode.On, reshuffle = false)
         queue.setRepeatMode(RepeatMode.All)

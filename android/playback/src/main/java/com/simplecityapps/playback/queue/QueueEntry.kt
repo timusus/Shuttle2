@@ -47,6 +47,9 @@ fun QueueEntry.toMediaItem(): MediaItem = MediaItem.Builder()
     .setTag(this)
     .build()
 
+/** This item as part of the queue's play context; itself if it already is. */
+internal fun MediaItem.withoutMark(): MediaItem = queueEntry.takeIf { it.addedOutsideContext }?.copy(addedOutsideContext = false)?.toMediaItem() ?: this
+
 /** Whether [other] opens the same stream, whatever song data its tag and metadata carry. */
 fun MediaItem.sameStreamAs(other: MediaItem): Boolean {
     val a = localConfiguration

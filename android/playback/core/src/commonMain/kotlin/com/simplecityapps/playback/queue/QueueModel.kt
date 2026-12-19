@@ -104,7 +104,8 @@ class QueueModel(
         _shuffleModeFlow.value = NewQueueOrder.shuffleModeAfter(shuffleMode, this.shuffleMode, hasSavedShuffle = shuffleSongs != null, retainShuffle = retainShuffle)
 
         val sameSongs = entries.size == songs.size && songs.indices.all { i -> songs[i].id == entries[i].song.id }
-        entries = if (sameSongs) entries.zip(songs) { entry, song -> if (song == entry.song) entry else Entry(entry.uid, song) } else songs.map(::newEntry)
+        // A queue that is set is the play context, so no item stays marked as added outside it.
+        entries = if (sameSongs) entries.zip(songs) { entry, song -> if (song == entry.song && !entry.addedOutsideContext) entry else Entry(entry.uid, song) } else songs.map(::newEntry)
         shuffleOrder = order.shuffleOrder
         currentIndex = index
         publish()

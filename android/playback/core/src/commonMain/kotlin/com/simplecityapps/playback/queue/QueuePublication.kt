@@ -51,8 +51,10 @@ fun QueueState.republished(
     val uids = items.map { it.uid }
     val previousUids = previous.items.map { it.uid }
     val songsChanged = items.map { it.song } != previous.items.map { it.song }
+    // A mark alone doesn't make items unequal, yet a queue that was set must publish its cleared marks.
+    val marksChanged = items.map { it.addedOutsideContext } != previous.items.map { it.addedOutsideContext }
     val currentPosition = currentItem?.let { items.indexOf(it) }?.takeIf { it != -1 }
-    val unchanged = uids == previousUids && !songsChanged && currentItem?.uid == previous.currentItem?.uid &&
+    val unchanged = uids == previousUids && !songsChanged && !marksChanged && currentItem?.uid == previous.currentItem?.uid &&
         currentPosition == previous.currentPosition && shuffleMode == previous.shuffleMode && isRestored == previous.isRestored &&
         playContext == previous.playContext
     if (unchanged) return null
@@ -66,7 +68,7 @@ fun QueueState.republished(
         version = previous.version + 1,
         contentVersion = previous.contentVersion + if (contentChanged) 1 else 0,
         nonMoveContentVersion = previous.nonMoveContentVersion + if (contentChanged && !moveOnly) 1 else 0,
-        songDataVersion = previous.songDataVersion + if (!contentChanged && songsChanged) 1 else 0,
+        songDataVersion = previous.songDataVersion + if (!contentChanged && (songsChanged || marksChanged)) 1 else 0,
         isRestored = isRestored,
         shuffleMode = shuffleMode,
         playContext = playContext

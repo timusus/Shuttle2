@@ -63,13 +63,15 @@ internal class PlaylistEditor(
                 songs.indices.all { index -> songs[index].id == player.getMediaItemAt(index).queueEntry.song.id }
 
             if (sameSongs) {
-                replaceChanged(songs)
+                replaceChanged(songs, clearMarks = true)
                 if (index != player.currentMediaItemIndex) {
                     writer.seekTo(index, 0)
                 }
             } else {
-                songUriResolver.queued(queue.items)
-                writer.setMediaItems(queue.items, index, 0)
+                // Songs added to an empty queue arrive marked; a queue that is set is the context.
+                val items = queue.items.map { it.withoutMark() }
+                songUriResolver.queued(items)
+                writer.setMediaItems(items, index, 0)
             }
             player.setShuffleOrder(S2ShuffleOrder(queue.order.shuffleOrder))
         }
@@ -143,13 +145,17 @@ internal class PlaylistEditor(
 
     /**
      * Gives each playlist item the song at its index in [songs], where that differs, keeping its uid and its place in
-     * both orders.
+     * both orders. [clearMarks] also replaces the items marked as outside the play context, with unmarked ones.
      */
-    private fun replaceChanged(songs: List<Song>) {
+    private fun replaceChanged(
+        songs: List<Song>,
+        clearMarks: Boolean = false
+    ) {
         val shuffled = player.shuffledIndices()
         val changed = player.queueEntries().zip(songs).withIndex().mapNotNull { (index, pair) ->
             val (entry, song) = pair
-            if (song == entry.song) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song, addedOutsideContext = entry.addedOutsideContext).toMediaItem())
+            val unmark = clearMarks && entry.addedOutsideContext
+            if (song == entry.song && !unmark) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song, addedOutsideContext = entry.addedOutsideContext && !unmark).toMediaItem())
         }
         songUriResolver.queued(changed.map { it.third })
         // The player updates a range in place only if every source in it accepts its new item, so a run goes in one
