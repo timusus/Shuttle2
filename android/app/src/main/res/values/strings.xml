@@ -28,5 +28,7 @@
     <!-- Shown in the player in place of the seek bar when the current song fails to load -->
     <string name="player_cant_play_song">Couldn\'t play this song</string>
     <!-- Shown when some text is copied to the clipboard -->
-    <string name="copied_to_clipboard">Copied to the clipboard</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <!-- Accessibility action on the player's song title, artist and album: copies the text to the clipboard -->
+    <string name="player_copy">Copy</string>
 </resources>

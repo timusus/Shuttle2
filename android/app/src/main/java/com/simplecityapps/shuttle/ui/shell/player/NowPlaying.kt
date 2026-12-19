@@ -6,6 +6,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,13 +42,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,11 +78,12 @@ import com.simplecityapps.shuttle.designsystem.theme.S2TextFadeLength
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
 import com.simplecityapps.shuttle.model.NowPlayingWork
+import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.loneComposerSubtitle
+import com.simplecityapps.shuttle.ui.actions.MediaActionType
+import com.simplecityapps.shuttle.ui.actions.MediaSelection
 import com.simplecityapps.shuttle.ui.common.utils.rememberCopyToClipboard
-import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.ComposerRoute
-import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
 
@@ -184,16 +189,15 @@ internal fun NowPlayingTitle(
                     style = songTitleStyle,
                     copyToClipboard = copyToClipboard
                 )
-                ArtistTitle(
-                    playerSong = playerSong,
-                    onOpenRoute = onOpenRoute,
-                    copyToClipboard = copyToClipboard
-                )
-                AlbumTitle(
-                    playerSong = playerSong,
-                    onOpenRoute = onOpenRoute,
-                    copyToClipboard = copyToClipboard
-                )
+                if (playerSong != null) {
+                    val artist = playerSong.song.loneComposerSubtitle(playerSong.artist) ?: playerSong.artist
+                    if (!artist.isNullOrBlank()) {
+                        SongLink(artist, playerSong.song, MediaActionType.GoToArtist, stringResource(R.string.media_action_go_to_artist), copyToClipboard)
+                    }
+                    playerSong.album?.takeIf { it.isNotBlank() }?.let { album ->
+                        SongLink(album, playerSong.song, MediaActionType.GoToAlbum, stringResource(R.string.menu_title_view_album), copyToClipboard)
+                    }
+                }
             }
             val castingTo = playerState.castingTo()
             val loadFailure = playerState.loadFailure
@@ -237,6 +241,7 @@ internal fun NowPlayingTitle(
     }
 }
 
+/** The song title; long-pressing it, or TalkBack's Copy action, copies it. */
 @Composable
 private fun SongTitle(
     playerSong: PlayerSong?,
@@ -244,59 +249,47 @@ private fun SongTitle(
     copyToClipboard: (String) -> Unit,
 ) {
     val songTitle = playerSong?.title.orEmpty()
+    val copyLabel = stringResource(R.string.player_copy)
 
     ScrollableText(
         text = songTitle,
         style = style,
-        modifier = Modifier.combinedClickable(
-            onLongClick = { copyToClipboard(songTitle) },
-            onClick = {},
-        ),
+        modifier = Modifier
+            .pointerInput(songTitle) { detectTapGestures(onLongPress = { copyToClipboard(songTitle) }) }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(copyLabel) {
+                        copyToClipboard(songTitle)
+                        true
+                    },
+                )
+            },
     )
 }
 
+/**
+ * The artist or album line under the title: tapping runs the song's Go to [destination] action, long-pressing copies
+ * [text].
+ */
 @Composable
-private fun ArtistTitle(
-    playerSong: PlayerSong?,
-    onOpenRoute: (NavKey) -> Unit,
+private fun SongLink(
+    text: String,
+    song: Song,
+    destination: MediaActionType,
+    clickLabel: String,
     copyToClipboard: (String) -> Unit,
 ) {
-    val albumArtistKey = playerSong?.song?.albumArtistKeys?.firstOrNull()?.key
-        ?: playerSong?.song?.albumArtistGroupKey?.key
-    val albumArtistRoute = albumArtistKey?.let { AlbumArtistRoute(it) }
-    val artistTitle = playerSong?.let {
-        it.song.loneComposerSubtitle(it.artist)
-    } ?: playerSong?.artist ?: stringResource(com.simplecityapps.core.R.string.unknown)
-
+    val mediaActions = LocalPlayerMediaActions.current
     ScrollableText(
-        text = artistTitle,
+        text = text,
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.combinedClickable(
             role = Role.Button,
-            onClick = { onOpenRoute(albumArtistRoute as NavKey) },
-            onLongClick = { copyToClipboard(artistTitle) },
-        ),
-    )
-}
-
-@Composable
-private fun AlbumTitle(
-    playerSong: PlayerSong?,
-    onOpenRoute: (NavKey) -> Unit,
-    copyToClipboard: (String) -> Unit,
-) {
-    val albumRoute = playerSong?.song?.albumGroupKey?.route
-    val albumTitle = playerSong?.album ?: stringResource(com.simplecityapps.core.R.string.unknown)
-
-    ScrollableText(
-        text = albumTitle,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.combinedClickable(
-            role = Role.Button,
-            onClick = { onOpenRoute(albumRoute as NavKey) },
-            onLongClick = { copyToClipboard(albumTitle) },
+            onClickLabel = clickLabel,
+            onLongClickLabel = stringResource(R.string.player_copy),
+            onClick = { mediaActions.perform(destination, MediaSelection.Songs(song)) },
+            onLongClick = { copyToClipboard(text) },
         ),
     )
 }

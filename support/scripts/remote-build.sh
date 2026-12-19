@@ -40,7 +40,7 @@ case " $* " in
         ;;
 esac
 
-FAIL_MARKER="$(mktemp remote-build-marker.XXXXXX)"
+FAIL_MARKER="$(mktemp "${TMPDIR:-/tmp}/remote-build-marker.XXXXXX")"
 trap 'rm -f "$FAIL_MARKER"' EXIT
 
 remote-gradle ${flags[@]+"${flags[@]}"} --name "$(basename "$ROOT")" -- "${args[@]}"

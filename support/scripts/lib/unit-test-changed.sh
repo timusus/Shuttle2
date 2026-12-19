@@ -210,7 +210,7 @@ run_changed_mode() {
     return 0
   fi
 
-  WORK_DIR="$(mktemp -d unit-test-changed.XXXXXX)"
+  WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/unit-test-changed.XXXXXX")"
 
   local roborazzi
   roborazzi="$(changed_roborazzi_trigger "${changed_files}")"

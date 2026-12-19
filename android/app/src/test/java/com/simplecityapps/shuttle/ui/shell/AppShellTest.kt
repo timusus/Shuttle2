@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.simplecityapps.createPlayerSong
 import com.simplecityapps.createPlaylist
+import com.simplecityapps.createSong
 import com.simplecityapps.shuttle.fixtures.SampleLibrary
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
@@ -16,13 +18,13 @@ import com.simplecityapps.shuttle.ui.actions.SnackbarAction
 import com.simplecityapps.shuttle.ui.preview.toAlbum
 import com.simplecityapps.shuttle.ui.preview.toAlbumArtist
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
-import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
 import com.simplecityapps.shuttle.ui.shell.player.NowPlayingPanel
 import com.simplecityapps.shuttle.ui.shell.player.PlayerLevel
 import com.simplecityapps.shuttle.ui.shell.player.PlayerProgress
+import com.simplecityapps.shuttle.ui.shell.player.PlayerUiState
 import com.simplecityapps.shuttle.ui.shell.player.S2RepeatMode
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.comparables.shouldBeGreaterThan
@@ -484,19 +486,21 @@ class AppShellTest {
     }
 
     @Test
-    fun `now playing shows 'Unknown artist' when the artist is missing`() {
+    fun `now playing leaves out the artist line when the artist is missing`() {
         robot.setContent(queue = noArtistSongQueue())
         robot.tapMiniPlayer()
 
-        robot.assertTextDisplayed("Unknown", outsideQueue = true)
+        robot.assertTextDisplayed("album-name", outsideQueue = true)
+        robot.assertTextNotDisplayed("Unknown")
     }
 
     @Test
-    fun `now playing shows 'Unknown album' when the album is missing`() {
+    fun `now playing leaves out the album line when the album is missing`() {
         robot.setContent(queue = noAlbumSongQueue())
         robot.tapMiniPlayer()
 
-        robot.assertTextDisplayed("Unknown", outsideQueue = true)
+        robot.assertTextDisplayed("album-artist", outsideQueue = true)
+        robot.assertTextNotDisplayed("Unknown")
     }
 
     @Test
@@ -883,29 +887,38 @@ class AppShellTest {
     }
 
     @Test
-    fun `tapping the artist in NowPlaying opens the artist detail route`() {
-        val playerState = shellQueue("One")
-        robot.setContent(queue = playerState)
+    fun `tapping the artist in NowPlaying runs Go to artist and opens the artist`() {
+        val artist = SampleLibrary.artists.first { it.name == "Ines Quarrow" }.toAlbumArtist()
+        robot.actions.mediaActionResult = { MediaActionResult.Navigate(NavigationTarget.AlbumArtist(artist)) }
+        robot.setContent(queue = shellQueue("One"))
         robot.tapMiniPlayer()
 
-        val artist = playerState.current!!.artist!!
-        robot.tapTextOutsideQueue(artist)
+        robot.tapTextOutsideQueue("Juniper Static")
 
-        val artistKey = playerState.current!!.song.albumArtistKeys.firstOrNull()?.key
-            ?: playerState.current!!.song.albumArtistGroupKey.key
-        robot.selectedStack.last() shouldBe AlbumArtistRoute(artistKey)
+        robot.actions.mediaActions.single().shouldBeSongAction<MediaAction.GoToArtist>("One")
+        robot.assertLevel(PlayerLevel.Mini)
+        robot.assertTextDisplayed("Slow Bloom")
     }
 
     @Test
-    fun `tapping the album in NowPlaying opens the album detail route`() {
-        val playerState = shellQueue("One")
-        robot.setContent(queue = playerState)
+    fun `tapping the album in NowPlaying runs Go to album`() {
+        robot.setContent(queue = shellQueue("One"))
         robot.tapMiniPlayer()
 
-        val album = playerState.current!!.album!!
-        robot.tapTextOutsideQueue(album)
+        robot.tapTextOutsideQueue("Phase Garden")
 
-        robot.selectedStack.last() shouldBe playerState.current!!.song.albumGroupKey.route
+        robot.actions.mediaActions.single().shouldBeSongAction<MediaAction.GoToAlbum>("One")
+    }
+
+    @Test
+    fun `tapping an artist with no album artist key runs Go to artist without crashing`() {
+        val song = createPlayerSong(title = "One", artist = "Juniper Static", song = createSong(name = "One", albumArtist = null))
+        robot.setContent(queue = PlayerUiState(hasQueue = true, current = song, items = listOf(song)))
+        robot.tapMiniPlayer()
+
+        robot.tapTextOutsideQueue("Juniper Static")
+
+        robot.actions.mediaActions.single().shouldBeSongAction<MediaAction.GoToArtist>("One")
     }
 
     @Test
