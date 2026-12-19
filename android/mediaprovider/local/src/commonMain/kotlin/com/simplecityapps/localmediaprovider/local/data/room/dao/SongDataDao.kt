@@ -44,6 +44,17 @@ data class SongGenreRow(
     val mediaProvider: MediaProviderType
 )
 
+/** One row of [SongDataDao.searchRows]. */
+data class SongSearchRow(
+    val id: Long,
+    val name: String?,
+    val album: String?,
+    val albumArtist: String?,
+    val artists: List<String>,
+    val genres: List<String>,
+    val favouritedAt: Instant?
+)
+
 /** One row of [SongDataDao.countVisibleByProvider]. */
 data class ProviderSongCount(
     val mediaProvider: MediaProviderType,
@@ -76,6 +87,17 @@ abstract class SongDataDao {
     /** [countVisible] per media provider; a provider with no visible songs has no row. */
     @Query("SELECT mediaProvider, COUNT(*) AS count FROM songs WHERE blacklisted = 0 AND (duration <= 0 OR duration >= :minDurationMs) GROUP BY mediaProvider")
     abstract fun countVisibleByProvider(minDurationMs: Int): Flow<List<ProviderSongCount>>
+
+    /** How many media providers have songs stored. */
+    @Query("SELECT COUNT(DISTINCT mediaProvider) FROM songs")
+    abstract suspend fun providerCount(): Int
+
+    /** The visible songs ([countVisible]) with only what a name search scores. */
+    @Query(
+        "SELECT id, name, album, albumArtist, artists, genres, favouritedAt FROM songs " +
+            "WHERE blacklisted = 0 AND (duration <= 0 OR duration >= :minDurationMs)"
+    )
+    abstract suspend fun searchRows(minDurationMs: Int): List<SongSearchRow>
 
     /** What the genre totals and membership need of each visible song, without reading the song whole. */
     @Query("SELECT id, genres, duration, mediaProvider FROM songs WHERE blacklisted = 0 AND genres != '' AND (duration <= 0 OR duration >= :minDurationMs)")

@@ -25,6 +25,9 @@ interface SongRepository {
      */
     suspend fun loadSongs(query: SongQuery): List<Song> = observeSongs(query).first()
 
+    /** One [SongSearchEntry] for each song [loadSongs] of [SongQuery.All] lists, in no particular order, without reading the songs whole. */
+    suspend fun loadSearchEntries(): List<SongSearchEntry> = loadSongs(SongQuery.All()).map { it.toSearchEntry() }
+
     /**
      * The lyrics stored for the song with [songId], or null when it has none. The songs [observeSongs] and [loadSongs] return
      * leave their [Song.lyrics] out, so a library's lyrics aren't held in memory: read them here when they're shown.

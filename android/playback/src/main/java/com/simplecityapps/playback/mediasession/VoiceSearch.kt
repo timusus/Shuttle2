@@ -5,6 +5,7 @@ import android.provider.MediaStore
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistQuery
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.SongSearchEntry
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.Song
@@ -100,7 +101,7 @@ constructor(
         // Scoring a big library is CPU work, so it stays off the caller's (main) thread along with the load.
         return withContext(ioDispatcher) {
             val library = Library(
-                songRepository.loadSongs(SongQuery.All()),
+                songRepository.loadSearchEntries(),
                 playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null))
             )
             val focused = when (search.focus) {
@@ -125,30 +126,36 @@ constructor(
     /** A thing in the library a search might mean, how well it matches, and the songs to play for it. */
     private class Candidate(val score: Double, val songs: suspend () -> VoiceSearchResult.Songs)
 
-    private inner class Library(val songs: List<Song>, val playlists: List<Playlist>) {
+    /** Matches by [SongSearchEntry]; only the chosen match's songs are read whole, by id, in the library's order. */
+    private inner class Library(val entries: List<SongSearchEntry>, val playlists: List<Playlist>) {
         // A library repeats artists, albums and genres across thousands of songs; each name is normalised once.
         private val keys = HashMap<String, String>()
         private fun String.key(): String = keys.getOrPut(this) { searchKey() }
 
+        private suspend fun load(entries: Collection<SongSearchEntry>): List<Song> {
+            val ids = entries.mapTo(LinkedHashSet()) { it.id }.toList()
+            return if (ids.isEmpty()) emptyList() else songRepository.loadSongs(SongQuery.SongIds(ids, withCopies = true))
+        }
+
         fun artists(query: String?, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
-            return songs
-                .flatMap { song -> song.artistNames().map { name -> name.key() to song } }
-                .groupBy({ (name, _) -> name }, { (_, song) -> song })
+            return entries
+                .flatMap { entry -> entry.artistNames().map { name -> name.key() to entry } }
+                .groupBy({ (name, _) -> name }, { (_, entry) -> entry })
                 .filterKeys { name -> name.isNotEmpty() }
-                .map { (name, songs) -> Candidate(matchScore(key, name) + bonus) { VoiceSearchResult.Songs(songs.distinct(), 0) } }
+                .map { (name, matched) -> Candidate(matchScore(key, name) + bonus) { VoiceSearchResult.Songs(load(matched), 0) } }
         }
 
         fun albums(query: String?, artistHint: String? = null, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
-            return songs
-                .filter { song -> !song.album.isNullOrBlank() }
-                .groupBy { song -> song.albumGroupKey }
+            return entries
+                .filter { entry -> !entry.album.isNullOrBlank() }
+                .groupBy { entry -> entry.albumGroupKey }
                 .values
-                .map { albumSongs ->
-                    val song = albumSongs.first()
-                    Candidate(nameScore(key, song.album!!, albumSongs.flatMap { it.artistNames() }.distinct(), artistHint) { it.key() } + bonus) {
-                        VoiceSearchResult.Songs(albumSongs, 0)
+                .map { albumEntries ->
+                    val entry = albumEntries.first()
+                    Candidate(nameScore(key, entry.album!!, albumEntries.flatMap { it.artistNames() }.distinct(), artistHint) { it.key() } + bonus) {
+                        VoiceSearchResult.Songs(load(albumEntries), 0)
                     }
                 }
         }
@@ -156,24 +163,25 @@ constructor(
         /** Each song, to play with the rest of its album after it, or on its own if it isn't on one. */
         fun songs(query: String?, artistHint: String? = null, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
-            val albums by lazy { songs.filter { song -> !song.album.isNullOrBlank() }.groupBy { song -> song.albumGroupKey } }
-            return songs
-                .filter { song -> !song.name.isNullOrBlank() }
-                .map { song ->
-                    Candidate(nameScore(key, song.name!!, song.artistNames(), artistHint) { it.key() } + bonus) {
-                        val album = if (song.album.isNullOrBlank()) null else albums[song.albumGroupKey]
-                        if (album == null) VoiceSearchResult.Songs(listOf(song), 0) else VoiceSearchResult.Songs(album, album.indexOf(song).coerceAtLeast(0))
+            val albums by lazy { entries.filter { entry -> !entry.album.isNullOrBlank() }.groupBy { entry -> entry.albumGroupKey } }
+            return entries
+                .filter { entry -> !entry.name.isNullOrBlank() }
+                .map { entry ->
+                    Candidate(nameScore(key, entry.name!!, entry.artistNames(), artistHint) { it.key() } + bonus) {
+                        val album = if (entry.album.isNullOrBlank()) null else albums[entry.albumGroupKey]
+                        val songs = load(album ?: listOf(entry))
+                        VoiceSearchResult.Songs(songs, songs.indexOfFirst { it.id == entry.id }.coerceAtLeast(0))
                     }
                 }
         }
 
         fun genres(query: String?, bonus: Double = 0.0): List<Candidate> {
             val key = query?.searchKey().orEmpty()
-            return songs
-                .flatMap { song -> song.genres.map { genre -> genre.key() to song } }
-                .groupBy({ (genre, _) -> genre }, { (_, song) -> song })
+            return entries
+                .flatMap { entry -> entry.genres.map { genre -> genre.key() to entry } }
+                .groupBy({ (genre, _) -> genre }, { (_, entry) -> entry })
                 .filterKeys { genre -> genre.isNotEmpty() }
-                .map { (genre, songs) -> Candidate(matchScore(key, genre) + bonus) { VoiceSearchResult.Songs(songs.distinct(), 0, shuffled = true) } }
+                .map { (genre, matched) -> Candidate(matchScore(key, genre) + bonus) { VoiceSearchResult.Songs(load(matched), 0, shuffled = true) } }
         }
 
         fun playlists(query: String?, bonus: Double = 0.0): List<Candidate> {
@@ -187,7 +195,9 @@ constructor(
             // Favourites is a flag on each song, so it isn't among [playlists]; both spellings match, as a voice search can use either.
             val favouritesScore = max(matchScore(key, "favorites"), matchScore(key, "favourites"))
             val favourites = Candidate(favouritesScore + bonus) {
-                VoiceSearchResult.Songs(songs.filter { it.isFavourite }.sortedByDescending { it.favouritedAt }, 0)
+                val favourites = entries.filter { it.favouritedAt != null }.sortedByDescending { it.favouritedAt }
+                val loaded = load(favourites).associateBy { it.id }
+                VoiceSearchResult.Songs(favourites.mapNotNull { loaded[it.id] }, 0)
             }
             return stored + favourites
         }
@@ -202,7 +212,7 @@ constructor(
 }
 
 /** The names a song's artist goes by: its album artist and each of its artists. */
-private fun Song.artistNames(): List<String> = (listOfNotNull(albumArtist) + artists).filter { it.isNotBlank() }.distinct()
+private fun SongSearchEntry.artistNames(): List<String> = (listOfNotNull(albumArtist) + artists).filter { it.isNotBlank() }.distinct()
 
 /**
  * How well the search key [key] matches something called [name] by one of [artists]. The key may be the name alone

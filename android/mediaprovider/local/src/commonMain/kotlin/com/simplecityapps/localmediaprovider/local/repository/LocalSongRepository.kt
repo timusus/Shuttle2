@@ -6,7 +6,9 @@ import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongDataUpdate
 import com.simplecityapps.mediaprovider.SongPathRemap
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.SongSearchEntry
 import com.simplecityapps.mediaprovider.repository.songs.comparator
+import com.simplecityapps.mediaprovider.repository.songs.toSearchEntry
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.AlbumIndex
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -113,6 +115,19 @@ class LocalSongRepository(
             .let { found -> if (exact) found else copies.merge(found) }
             .let { found -> if (query is SongQuery.SongIds && query.withCopies) copies.withCopies(found) else found }
             .listed(query, min)
+    }
+
+    /**
+     * Read as columns unless copies merge: a group never holds two songs of one source, so merging only changes what
+     * a library of several sources lists, and then it has to see whole songs to pick each group's stand-in.
+     */
+    override suspend fun loadSearchEntries(): List<SongSearchEntry> = withContext(ioDispatcher) {
+        if (copies.enabled.first() && songDataDao.providerCount() > 1) return@withContext loadSongs(SongQuery.All()).map { song -> song.toSearchEntry() }
+        val identities = albumIndex.albumIndex().identities
+        songDataDao.searchRows(minTrackLength.first().seconds * 1000).mapNotNull { row ->
+            val identity = identities[row.id] ?: return@mapNotNull null
+            SongSearchEntry(row.id, row.name, row.album, row.albumArtist, row.artists, row.genres, identity.groupKey, row.favouritedAt)
+        }
     }
 
     override suspend fun loadLyrics(songId: Long): String? = withContext(ioDispatcher) { songDataDao.lyrics(songId) }
