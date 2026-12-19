@@ -199,6 +199,12 @@ slot_eq() {
 # Home, the direction's fallback: the auto playlist rows are plain icons with no covers or counts.
 slot_7() {
     home
+    # The what's-new, redesign and podcasts cards all share the "Dismiss" description; a store shot shows none.
+    local i
+    for i in 1 2 3; do
+        tap Dismiss --desc 2>/dev/null || break
+        sleep 1
+    done
     shot 7 --playing
 }
 
