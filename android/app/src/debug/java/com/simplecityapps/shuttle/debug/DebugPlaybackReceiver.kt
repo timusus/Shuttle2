@@ -251,8 +251,6 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             put("queueSize", queueOperations.getSize())
             put("title", currentSong?.name ?: JSONObject.NULL)
             put("inLibrary", currentSong?.isInLibrary ?: JSONObject.NULL)
-            put("queueTitles", JSONArray(queueOperations.getQueue().map { it.song.name }))
-            put("queueSongIds", JSONArray(queueOperations.getQueue().map { it.song.id }))
             put("shuffle", queueOperations.getShuffleMode().name)
             put("repeat", queueOperations.getRepeatMode().name)
             put("speed", playbackStateSource.getPlaybackSpeed())
@@ -261,6 +259,8 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             put("libraryImporting", mediaImporter.isImporting)
             put("librarySongCount", songRepository.countSongs().first())
             put("libraryPlaylistCount", playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null)).size)
+            val queue = queueOperations.getQueue()
+            StateDumpQueue.putQueue(this, queue.map { it.song.name }, queue.map { it.song.id }, queueOperations.getCurrentPosition())
         }
     }
 
