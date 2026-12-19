@@ -697,3 +697,9 @@ Same setup (albums held locally and on Emby), merging on.
 - [ ] Android and iOS: "Preferred copy: Best quality" picks the higher-bitrate copy when the Emby one is better.
 - [ ] Now Playing's "Play From" (iOS) and the song menu from the queue (Android) offer the copies for a queued merged song.
 - [ ] iOS: screenshots of Song Info with copies and the Play From menu for the docs (not taken by the worker; needs this library).
+
+## Calmer player
+
+On a real phone, with a library that has long artist and album names.
+- [ ] Android: tap the artist line, then the album line, in the player. Each opens its own page, with no mis-taps on the neighbouring line or the seek bar below.
+- [ ] Android: long-press the song title. It copies the title to the clipboard.
