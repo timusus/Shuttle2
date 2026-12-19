@@ -27,4 +27,6 @@
     <string name="player_cant_reach_source">Can\'t reach <xliff:g example="Plex" id="source">%1$s</xliff:g></string>
     <!-- Shown in the player in place of the seek bar when the current song fails to load -->
     <string name="player_cant_play_song">Couldn\'t play this song</string>
+    <!-- Shown when some text is copied to the clipboard -->
+    <string name="copied_to_clipboard">Copied to the clipboard</string>
 </resources>

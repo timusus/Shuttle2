@@ -1,5 +1,7 @@
 package com.simplecityapps.shuttle.ui.shell
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.SnackbarDuration
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -34,7 +37,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.down
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -62,7 +64,6 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.up
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -73,6 +74,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
+import com.simplecityapps.createPlayerSong
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.fakeObserveCopyContext
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
@@ -101,6 +103,7 @@ import com.simplecityapps.shuttle.ui.shell.player.PlayerUiEvent
 import com.simplecityapps.shuttle.ui.shell.player.PlayerUiState
 import com.simplecityapps.shuttle.ui.shell.player.QueuePosition
 import com.simplecityapps.shuttle.ui.shell.player.description
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -164,6 +167,19 @@ fun sampleShellQueue(
 }
 
 val EmptyShellQueue = PlayerUiState(hasQueue = false, current = null, items = emptyList())
+
+private val NoArtistPlayerSong = createPlayerSong(artist = null)
+fun noArtistSongQueue(): PlayerUiState = singleSongQueue(NoArtistPlayerSong)
+
+private val NoAlbumPlayerSong = createPlayerSong(album = null)
+fun noAlbumSongQueue(): PlayerUiState = singleSongQueue(NoAlbumPlayerSong)
+
+private fun singleSongQueue(song: PlayerSong): PlayerUiState = PlayerUiState(
+    hasQueue = true,
+    current = song,
+    items = listOf(song),
+    seed = sampleSeed(song.album.orEmpty())
+)
 
 /** A single-song queue whose path marks it an audiobook (Song.Type.Audiobook, #430's seek buttons). */
 fun audiobookShellQueue(title: String = "Chapter One"): PlayerUiState {
@@ -564,10 +580,22 @@ class AppShellRobot(
         rule.waitForIdle()
     }
 
-    /** Taps [text] where it isn't a queue row's. */
+    /** Taps [text] where it isn't a queue row's or list item's. */
     fun tapTextOutsideQueue(text: String) {
-        rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()).performClick()
+        textNodeOutsideQueue(text).performClick()
         rule.waitForIdle()
+    }
+
+    /** Long presses [text] where it isn't a queue row's or list item's. */
+    fun longPressTextOutsideQueue(text: String) {
+        textNodeOutsideQueue(text).performTouchInput { longClick() }
+        rule.waitForIdle()
+    }
+
+    /** Returns the node with [text] where it isn't a queue row's or list item's. */
+    fun textNodeOutsideQueue(text: String): SemanticsNodeInteraction {
+        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        return rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not())
     }
 
     /** Scrolls [text] into view inside its scrolling panel, which takes only part of the player's height, then taps it. */
@@ -970,6 +998,11 @@ class AppShellRobot(
         rule.onNodeWithTag(ShellSheetTestTag).assertExists()
     }
 
+    fun assertClipboardText(text: String) {
+        val clipboard = rule.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.primaryClip?.getItemAt(0)?.text.toString() shouldBe text
+    }
+
     /** Back in the sheet's own window, where a phone sends back while the sheet is up. */
     fun pressBackInSheet() {
         val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
@@ -993,7 +1026,12 @@ class AppShellRobot(
         text: String,
         outsideQueue: Boolean = false,
     ) {
-        val node = if (outsideQueue) rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not()) else rule.onNodeWithText(text)
+        val isRadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val node = if (outsideQueue) {
+            rule.onNode(hasText(text) and isRadioButton.not() and hasAnyAncestor(hasTestTag(PlayerTestTags.QueueRow)).not())
+        } else {
+            rule.onNodeWithText(text)
+        }
         node.assertIsDisplayed()
     }
 }

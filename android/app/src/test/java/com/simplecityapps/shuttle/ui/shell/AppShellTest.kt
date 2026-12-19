@@ -2,7 +2,7 @@ package com.simplecityapps.shuttle.ui.shell
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.createPlaylist
@@ -16,6 +16,7 @@ import com.simplecityapps.shuttle.ui.actions.SnackbarAction
 import com.simplecityapps.shuttle.ui.preview.toAlbum
 import com.simplecityapps.shuttle.ui.preview.toAlbumArtist
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
+import com.simplecityapps.shuttle.ui.screens.library.AlbumArtistRoute
 import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
@@ -476,9 +477,26 @@ class AppShellTest {
     fun `now playing shows the song and its position`() {
         robot.setContent()
         robot.tapMiniPlayer()
-        robot.assertTextDisplayed("Juniper Static • Phase Garden")
+        robot.assertTextDisplayed("Juniper Static", outsideQueue = true)
+        robot.assertTextDisplayed("Phase Garden", outsideQueue = true)
         robot.assertTextDisplayed("1:00")
         robot.assertTextDisplayed("-2:00", outsideQueue = true)
+    }
+
+    @Test
+    fun `now playing shows 'Unknown artist' when the artist is missing`() {
+        robot.setContent(queue = noArtistSongQueue())
+        robot.tapMiniPlayer()
+
+        robot.assertTextDisplayed("Unknown", outsideQueue = true)
+    }
+
+    @Test
+    fun `now playing shows 'Unknown album' when the album is missing`() {
+        robot.setContent(queue = noAlbumSongQueue())
+        robot.tapMiniPlayer()
+
+        robot.assertTextDisplayed("Unknown", outsideQueue = true)
     }
 
     @Test
@@ -862,6 +880,68 @@ class AppShellTest {
         robot.tapPanelButton(NowPlayingPanel.Queue)
 
         robot.assertNoQueueSource()
+    }
+
+    @Test
+    fun `tapping the artist in NowPlaying opens the artist detail route`() {
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
+        robot.tapMiniPlayer()
+
+        val artist = playerState.current!!.artist!!
+        robot.tapTextOutsideQueue(artist)
+
+        val artistKey = playerState.current!!.song.albumArtistKeys.firstOrNull()?.key
+            ?: playerState.current!!.song.albumArtistGroupKey.key
+        robot.selectedStack.last() shouldBe AlbumArtistRoute(artistKey)
+    }
+
+    @Test
+    fun `tapping the album in NowPlaying opens the album detail route`() {
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
+        robot.tapMiniPlayer()
+
+        val album = playerState.current!!.album!!
+        robot.tapTextOutsideQueue(album)
+
+        robot.selectedStack.last() shouldBe playerState.current!!.song.albumGroupKey.route
+    }
+
+    @Test
+    fun `long pressing the album in NowPlaying copies the album name to the clipboard`() {
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
+        robot.tapMiniPlayer()
+
+        val album = playerState.current!!.album!!
+        robot.longPressTextOutsideQueue(album)
+
+        robot.assertClipboardText(album)
+    }
+
+    @Test
+    fun `long pressing the artist in NowPlaying copies the artist name to the clipboard`() {
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
+        robot.tapMiniPlayer()
+
+        val artist = playerState.current!!.artist!!
+        robot.longPressTextOutsideQueue(artist)
+
+        robot.assertClipboardText(artist)
+    }
+
+    @Test
+    fun `long pressing the song title in NowPlaying copies the song title to the clipboard`() {
+        val playerState = shellQueue("One")
+        robot.setContent(queue = playerState)
+        robot.tapMiniPlayer()
+
+        val title = playerState.current!!.title
+        robot.longPressTextOutsideQueue(title)
+
+        robot.assertClipboardText(title)
     }
 
     @Test
