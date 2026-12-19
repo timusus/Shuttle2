@@ -154,8 +154,8 @@ internal fun NowPlayingTitle(
     val songTitleLineHeight = with(LocalDensity.current) {
         songTitleStyle.lineHeight.roundToPx()
     }
-    // Wraps where the bar's labels used to drop, so a long title stays readable at large text.
-    val songTitleMaxLines = if (LocalDensity.current.fontScale > BarLabelMaxFontScale) 2 else 1
+    // A long title stays readable at large text.
+    val songTitleMaxLines = if (LocalDensity.current.fontScale > LargeTextFontScale) 2 else 1
     val afterSong = Modifier.padding(top = S2Spacing.xsmall)
     val copyToClipboard = rememberCopyToClipboard()
 

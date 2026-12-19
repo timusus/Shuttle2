@@ -566,6 +566,13 @@ class AppShellRobot(
         rule.waitForIdle()
     }
 
+    /** The bar shows no text, and has a button named each of [descriptions]. */
+    fun assertBarIconsOnly(vararg descriptions: String) {
+        val inBar = hasAnyAncestor(hasTestTag(PlayerTestTags.Bar))
+        rule.onAllNodes(inBar and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).assertCountEquals(0)
+        descriptions.forEach { rule.onNode(inBar and hasContentDescription(it) and hasClickAction()).assertIsDisplayed() }
+    }
+
     fun assertTextNotDisplayed(text: String) {
         rule.onNodeWithText(text).assertIsNotDisplayed()
     }

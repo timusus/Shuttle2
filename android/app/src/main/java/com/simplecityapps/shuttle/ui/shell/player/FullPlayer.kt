@@ -2,7 +2,6 @@ package com.simplecityapps.shuttle.ui.shell.player
 
 import android.text.format.DateUtils
 import android.view.View
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -54,17 +51,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
@@ -81,7 +76,6 @@ import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PanelSheet
 import com.simplecityapps.shuttle.designsystem.component.S2SheetHandle
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
-import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
 import com.simplecityapps.shuttle.ui.screens.home.route
@@ -248,7 +242,8 @@ internal fun NowPlayingBar(
     val currentSelected by rememberUpdatedState(selected)
     val currentOnPanel by rememberUpdatedState(onPanel)
     val haptics = LocalHapticFeedback.current
-    CompositionLocalProvider(LocalContentColor provides PlayerControlsColor) {
+    // Icons only, at every text size: secondary to the transport above, and five labels don't fit at large text.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -270,11 +265,11 @@ internal fun NowPlayingBar(
             if (player.playbackSpeed != 1f) {
                 val speed = rememberSpeedFormat()(player.playbackSpeed)
                 val description = "$playbackSound, ${stringResource(R.string.player_speed_description, speed)}"
-                BarLabelled(stringResource(R.string.player_bar_sound), description, playbackSoundOpen, openPlaybackSound) { buttonModifier ->
+                BarSlot(description, playbackSoundOpen, openPlaybackSound) { buttonModifier ->
                     BarValueButton(speed, Icons.Rounded.GraphicEq, playbackSoundOpen, openPlaybackSound, buttonModifier)
                 }
             } else {
-                BarLabelled(stringResource(R.string.player_bar_sound), playbackSound, playbackSoundOpen, openPlaybackSound) { buttonModifier ->
+                BarSlot(playbackSound, playbackSoundOpen, openPlaybackSound) { buttonModifier ->
                     BarButton(Icons.Rounded.GraphicEq, playbackSoundOpen, openPlaybackSound, buttonModifier)
                 }
             }
@@ -283,9 +278,9 @@ internal fun NowPlayingBar(
             if (player.sleepTimerActive) {
                 val remaining by remember(actions) { actions.sleepTimerRemaining() }.collectAsStateWithLifecycle(initialValue = null)
                 val left = remaining?.let { if (it > 0) DateUtils.formatElapsedTime(it / 1000) else stringResource(R.string.player_sleep_timer_track_end) }.orEmpty()
-                // The label's node hides the button's text, so TalkBack hears the time left in the description, as with the speed
+                // The slot's node hides the button's text, so TalkBack hears the time left in the description, as with the speed
                 val description = listOf(stringResource(R.string.player_sleep_timer_on), left).filter { it.isNotEmpty() }.joinToString(", ")
-                BarLabelled(stringResource(R.string.player_bar_sleep), description, sleepTimerOpen, openSleepTimer) { buttonModifier ->
+                BarSlot(description, sleepTimerOpen, openSleepTimer) { buttonModifier ->
                     BarValueButton(
                         text = left,
                         icon = Icons.Rounded.Bedtime,
@@ -295,26 +290,26 @@ internal fun NowPlayingBar(
                     )
                 }
             } else {
-                BarLabelled(stringResource(R.string.player_bar_sleep), stringResource(R.string.player_sleep_timer), sleepTimerOpen, openSleepTimer) { buttonModifier ->
+                BarSlot(stringResource(R.string.player_sleep_timer), sleepTimerOpen, openSleepTimer) { buttonModifier ->
                     BarButton(Icons.Rounded.Bedtime, sleepTimerOpen, openSleepTimer, buttonModifier)
                 }
             }
             if (player.castAvailable) {
-                // The route button is a View: a tap on the label clicks it, and it's left out of TalkBack for the label's node.
+                // The route button is a View: the slot's click action clicks it, and it's left out of TalkBack for the slot's node.
                 var castButton by remember { mutableStateOf<View?>(null) }
-                BarLabelled(stringResource(R.string.player_cast), stringResource(R.string.player_cast), selected = null, onClick = { castButton?.performClick() }) {
-                    CastButton(onView = { castButton = it })
+                BarSlot(stringResource(R.string.player_cast), selected = null, onClick = { castButton?.performClick() }) { buttonModifier ->
+                    CastButton(buttonModifier, onView = { castButton = it })
                 }
             } else {
                 val context = LocalContext.current
                 val showOutputs = { SystemOutputSwitcherDialogController.showDialog(context) }
-                BarLabelled(stringResource(R.string.player_bar_output), stringResource(R.string.player_output), selected = null, onClick = { showOutputs() }) { buttonModifier ->
+                BarSlot(stringResource(R.string.player_output), selected = null, onClick = { showOutputs() }) { buttonModifier ->
                     BarButton(Icons.Rounded.SpeakerGroup, checked = false, onClick = { showOutputs() }, modifier = buttonModifier)
                 }
             }
             val openQueue = { onPanel(NowPlayingPanel.Queue) }
             val queueOpen = selected == NowPlayingPanel.Queue
-            BarLabelled(stringResource(R.string.player_queue), stringResource(R.string.player_queue), queueOpen, openQueue) { buttonModifier ->
+            BarSlot(stringResource(R.string.player_queue), queueOpen, openQueue) { buttonModifier ->
                 BarButton(Icons.AutoMirrored.Rounded.QueueMusic, queueOpen, openQueue, buttonModifier)
             }
             // Read inside the sheet, so a lyrics lookup that finishes while it is open enables the item.
@@ -327,7 +322,7 @@ internal fun NowPlayingBar(
             )
             val extraActions = listOf(lyrics, clearQueue)
             val showMore = { player.current?.let { mediaActions.showActions(it.actionsTarget(extraActions = extraActions)) } ?: Unit }
-            BarLabelled(stringResource(R.string.player_bar_more), stringResource(DesignR.string.ds_more_options), selected = null, onClick = { showMore() }) { buttonModifier ->
+            BarSlot(stringResource(DesignR.string.ds_more_options), selected = null, onClick = { showMore() }) { buttonModifier ->
                 BarButton(Icons.Rounded.MoreVert, checked = false, onClick = { showMore() }, modifier = buttonModifier)
             }
         }
@@ -364,42 +359,33 @@ private fun Modifier.swipeUpToOpen(
 }
 
 /**
- * A small label under a bar button, so its icon reads without guessing. The label and the button are one control:
- * tapping the label does what the button does, and TalkBack reads one node, [description], selected while [selected].
- * [content] takes the modifier that leaves the button's own semantics to this node.
+ * One of the bar's even slots. TalkBack reads one node, [description], selected while [selected];
+ * [content] takes the modifier that replaces the button's own semantics with this node's.
  */
 @Composable
-private fun RowScope.BarLabelled(
-    label: String,
+private fun RowScope.BarSlot(
     description: String,
     selected: Boolean?,
     onClick: () -> Unit,
-    enabled: Boolean = true,
     content: @Composable (Modifier) -> Unit,
 ) {
-    // Five labels no longer fit side by side once text grows: icons only, as in landscape.
-    val showLabel = LocalDensity.current.fontScale <= BarLabelMaxFontScale
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clickable(enabled = enabled, interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
-            .semantics {
+    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        content(
+            Modifier.clearAndSetSemantics {
                 contentDescription = description
+                role = Role.Button
                 if (selected != null) this.selected = selected
+                onClick {
+                    onClick()
+                    true
+                }
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Buttons differ in height (the Cast route button is a touch target, the others smaller); one slot height keeps the labels on a baseline.
-        Box(Modifier.height(S2TouchTarget.minimum), contentAlignment = Alignment.Center) {
-            content(Modifier.clearAndSetSemantics { })
-        }
-        if (showLabel) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        }
+        )
     }
 }
 
-internal const val BarLabelMaxFontScale = 1.3f
+/** Above this font scale the title wraps to two lines and the sleep-timer panel stacks its buttons. */
+internal const val LargeTextFontScale = 1.3f
 
 @Composable
 private fun BarButton(

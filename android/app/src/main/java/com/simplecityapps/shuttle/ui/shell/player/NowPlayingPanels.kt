@@ -223,7 +223,7 @@ private fun NewSleepTimer(
         )
     }
     // The longer label gets the wider share; at large text the two stack so neither wraps or clips.
-    if (LocalDensity.current.fontScale > BarLabelMaxFontScale) {
+    if (LocalDensity.current.fontScale > LargeTextFontScale) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
             stopAfterSong(Modifier.fillMaxWidth())
             start(Modifier.fillMaxWidth())

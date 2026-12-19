@@ -122,11 +122,11 @@ class AppShellTest {
     }
 
     @Test
-    fun `the bar labels its icon buttons`() {
+    fun `the bar shows icons only, each named for TalkBack`() {
         robot.setContent()
         robot.tapMiniPlayer()
 
-        listOf("Sound", "Sleep", "Queue", "More").forEach { robot.assertTextDisplayed(it) }
+        robot.assertBarIconsOnly("Playback & sound", "Sleep timer", "Queue", "More options")
     }
 
     @Test

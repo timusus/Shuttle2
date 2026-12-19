@@ -47,8 +47,8 @@ import com.simplecityapps.shuttle.ui.shell.player.S2RepeatMode
 import kotlin.math.roundToInt
 
 /**
- * The transport's scale. [Regular] fits the 360 dp pane; [Large] is the phone's Now Playing, with a
- * bigger play button and hit targets. [width] is the natural width: the buttons plus the group's gaps.
+ * The transport's scale. [Regular] fits the 360 dp pane; [Large] is the phone's Now Playing, with bare
+ * skip icons so the play disc is the only filled shape. [width] is the natural width: the buttons plus the group's gaps.
  */
 enum class S2PlayerControlsSize(
     internal val toggle: Dp,
@@ -60,8 +60,8 @@ enum class S2PlayerControlsSize(
 ) {
     Regular(toggle = 48.dp, toggleIcon = 24.dp, skip = S2IconButtonSize.Medium, skipContainer = null, playPause = 80.dp, width = 336.dp),
 
-    // The Large icon button's 32 dp icon in a 64 dp container, rather than its 96 dp one, so the row fits a 411 dp phone.
-    Large(toggle = 56.dp, toggleIcon = 28.dp, skip = S2IconButtonSize.Large, skipContainer = 64.dp, playPause = 96.dp, width = 384.dp),
+    // The Large icon button's 32 dp icon in a bare 48 dp target, rather than its 96 dp container, so the row fits a 360 dp phone.
+    Large(toggle = 48.dp, toggleIcon = 24.dp, skip = S2IconButtonSize.Large, skipContainer = 48.dp, playPause = 72.dp, width = 312.dp),
 }
 
 /** The full player's play/pause, the one transport button with a filled container. */
