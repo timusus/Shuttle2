@@ -211,6 +211,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         songRepository.deleted[server.type].orEmpty() shouldBe emptyList()
         preferences.lastFullSyncStart(server.type.name) shouldBe null
 
+        clock.time += 1.days
         importer.sync(SyncTrigger.Periodic)
 
         server.requests.last() shouldBe null
@@ -238,6 +239,7 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         songRepository.deleted[server.type].orEmpty() shouldBe emptyList()
         preferences.lastFullSyncStart(server.type.name) shouldBe null
 
+        clock.time += 1.days
         importer.sync(SyncTrigger.Periodic)
 
         server.requests.last() shouldBe null
@@ -311,7 +313,8 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         serverImporter().import()
         songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
 
-        // The next import runs in a new process, as the periodic one usually does: only the preferences carry over
+        // The next import, a day on, runs in a new process, as the periodic one usually does: only the preferences carry over
+        clock.time += 1.days
         serverImporter().import()
         songRepository.deleted[server.type].orEmpty().map { song -> song.id } shouldBe (6L..30L).toList()
     }
@@ -371,9 +374,16 @@ class MediaImporterRemovalTest : MediaImporterTestBase() {
         preferences.lastSyncStart(server.type.name) shouldBe clock.time
         preferences.lastFullSyncStart(server.type.name) shouldBe null
 
+        // An hour on is too soon to confirm it, so it stays held and the next sync is full again
         clock.time += 1.hours
         importer.sync(SyncTrigger.Foreground)
         server.requests shouldBe listOf(null, null)
+        songRepository.deleted[server.type].orEmpty().shouldBeEmpty()
+        preferences.lastFullSyncStart(server.type.name) shouldBe null
+
+        clock.time += 23.hours
+        importer.sync(SyncTrigger.Foreground)
+        server.requests shouldBe listOf(null, null, null)
         songRepository.deleted[server.type].orEmpty().map { song -> song.id } shouldBe (6L..30L).toList()
         preferences.lastFullSyncStart(server.type.name) shouldBe clock.time
     }

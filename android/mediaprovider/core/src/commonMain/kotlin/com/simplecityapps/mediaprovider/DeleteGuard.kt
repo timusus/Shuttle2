@@ -3,6 +3,8 @@ package com.simplecityapps.mediaprovider
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 /**
  * Which of an import's deletes [MediaImporter] applies. Deleting a song takes its play history and playlist places
@@ -11,8 +13,9 @@ import com.simplecityapps.shuttle.persistence.SourceStateStore
  * - every legacy song ([MediaProvider.legacyPaths], which the provider decides), whatever the count and even in a
  *   [userRemoval], until a file matches it or the user removes or excludes its folder. They count toward no mass removal;
  * - a mass removal, of more than [MAX_DELETED_FRACTION] of the source's songs (and more than [MIN_GUARDED_DELETES]) or
- *   of every one when it found none. It's held for one pass: the next full pass that finds the same songs gone removes
- *   them, so a library the user really did shrink catches up an import later, while a source that failed once doesn't.
+ *   of every one when it found none. It's held until a pass at least [MIN_CONFIRMATION_DELAY] after the first that held
+ *   it: that pass removes the songs it finds gone too, so a library the user really did shrink catches up a day later,
+ *   while a source that failed for a while doesn't. Passes before then hold it again without restarting the wait.
  *   A removal the user asked for (by changing which folders are read) isn't held;
  * - every one, when the listing came to less than the source said it holds ([FlowEvent.Success.missing]): what it left
  *   out can't be told from what's gone. The next full pass decides, and until then the mass removal held before stays
@@ -24,7 +27,8 @@ import com.simplecityapps.shuttle.persistence.SourceStateStore
  */
 class DeleteGuard(
     /** Where the songs each source's last complete listing held back as a mass removal are kept, across restarts. */
-    private val sourceState: SourceStateStore
+    private val sourceState: SourceStateStore,
+    private val clock: Clock
 ) {
     /**
      * [decide]s which of [type]'s [deletes] to apply, from a listing [missing] as many songs as it did. A complete listing
@@ -47,9 +51,19 @@ class DeleteGuard(
     ): Decision {
         // A part that failed leaves out songs of unknown number, so the shortfall is no baseline and is neither used nor kept
         val listingComplete = !partFailed && (missing == 0 || missing == sourceState.listingShortfall(type.name))
-        val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass = sourceState.heldDeletes(type.name), userRemoval, listingComplete, legacyPaths)
+        val now = clock.now()
+        val heldSince = sourceState.heldDeletesSince(type.name)
+        // A server that drops a library for an hour lists the same songs gone twice; only a day apart does it look deliberate
+        val confirmable = heldSince != null && now - heldSince >= MIN_CONFIRMATION_DELAY
+        val heldLastPass = if (confirmable) sourceState.heldDeletes(type.name) else emptySet()
+        val decision = decide(existingCount, foundCount, deletes, unreadableRoots, heldLastPass, userRemoval, listingComplete, legacyPaths)
         if (fullPass && !partFailed) sourceState.setListingShortfall(type.name, missing)
-        if (listingComplete) sourceState.setHeldDeletes(type.name, decision.heldMassRemoval.map { song -> song.id }.toSet())
+        if (listingComplete) {
+            val held = decision.heldMassRemoval.map { song -> song.id }.toSet()
+            sourceState.setHeldDeletes(type.name, held)
+            // Held again before the day is out, it keeps its first hold's time; past it, what's left is a new hold
+            sourceState.setHeldDeletesSince(type.name, if (held.isEmpty()) null else heldSince.takeUnless { confirmable } ?: now)
+        }
         return decision
     }
 
@@ -83,6 +97,9 @@ class DeleteGuard(
 
         /** A pass deleting this many songs or fewer is never a mass removal, unless it found none at all. */
         const val MIN_GUARDED_DELETES = 20
+
+        /** How long after a mass removal was first held a full pass must run to confirm it. */
+        val MIN_CONFIRMATION_DELAY = 1.days
 
         /**
          * Of [deletes], those a full pass that found [foundCount] songs, of a source holding [existingCount], applies:

@@ -71,7 +71,7 @@ class MediaImporter(
                 strings,
                 sourceState,
                 clock,
-                SongImporter(strings, songRepository, sourceState, clock, DeleteGuard(sourceState)),
+                SongImporter(strings, songRepository, sourceState, clock, DeleteGuard(sourceState, clock)),
                 PlaylistImporter(songRepository, playlistStore, sourceState, playlistSync),
                 playlistSync,
                 states

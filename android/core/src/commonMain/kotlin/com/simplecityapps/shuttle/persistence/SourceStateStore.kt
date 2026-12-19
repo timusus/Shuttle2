@@ -92,6 +92,14 @@ class SourceStateStore @Inject constructor(
 
     private fun heldDeletesKey(source: String) = "held_deletes_$source"
 
+    /** When the pass that first held [heldDeletes] ran; null while nothing is held. */
+    fun heldDeletesSince(source: String): Instant? = store.getInstant("held_deletes_since_$source")
+
+    fun setHeldDeletesSince(
+        source: String,
+        since: Instant?
+    ) = store.putInstant("held_deletes_since_$source", since)
+
     /**
      * Songs of [source] that failed to play for want of their file, format or server copy (not a connection), so another
      * copy ranks above them until one plays again or the next successful import of [source] clears them all.
