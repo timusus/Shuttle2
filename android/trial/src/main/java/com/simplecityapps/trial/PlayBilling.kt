@@ -19,7 +19,9 @@ import com.android.billingclient.api.queryPurchasesAsync
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.PurchaseFailureReason
 import com.simplecityapps.shuttle.di.AppCoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,12 +30,30 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /** [Billing] backed by the Play Billing library. */
-class PlayBilling(
-    context: Context,
+class PlayBilling internal constructor(
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
-    private val analytics: MonetisationAnalytics
+    private val analytics: MonetisationAnalytics,
+    createClient: (PurchasesUpdatedListener) -> BillingClient
 ) : Billing {
+    constructor(
+        context: Context,
+        @AppCoroutineScope coroutineScope: CoroutineScope,
+        analytics: MonetisationAnalytics
+    ) : this(coroutineScope, analytics, { listener ->
+        BillingClient.newBuilder(context)
+            .setListener(listener)
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
+            .build()
+    })
+
     private var retryDelay = INITIAL_RETRY_DELAY
+
+    /** The connection attempt in flight, if any. Only [connect] starts one, so Play never sees two at once. */
+    private var connecting: CompletableDeferred<Boolean>? = null
 
     private val _ownedProductIds = MutableStateFlow<Set<String>?>(null)
 
@@ -53,15 +73,14 @@ class PlayBilling(
     private val billingClientStateListener =
         object : BillingClientStateListener {
             override fun onBillingServiceDisconnected() {
-                coroutineScope.launch {
-                    delay(retryDelay)
-                    retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY)
-                    start()
-                }
+                finishConnecting(false)
+                retryLater()
             }
 
             override fun onBillingSetupFinished(billingResult: BillingResult) {
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val connected = billingResult.responseCode == BillingClient.BillingResponseCode.OK
+                finishConnecting(connected)
+                if (connected) {
                     retryDelay = INITIAL_RETRY_DELAY
                     queryPurchases()
                     coroutineScope.launch { queryProductDetails() }
@@ -71,9 +90,35 @@ class PlayBilling(
                 } else {
                     Timber.e("onBillingSetupFinished (code: ${billingResult.responseCode}, message: ${billingResult.debugMessage})")
                     _offers.value = PaywallOffers.Unavailable
+                    retryLater()
                 }
             }
         }
+
+    @Synchronized
+    private fun finishConnecting(connected: Boolean) {
+        connecting?.complete(connected)
+        connecting = null
+    }
+
+    private fun retryLater() {
+        coroutineScope.launch {
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY)
+            connect()
+        }
+    }
+
+    /** Connects unless already connected or connecting; the result says whether the client is ready. */
+    @Synchronized
+    private fun connect(): Deferred<Boolean> {
+        if (billingClient.isReady) return CompletableDeferred(true)
+        connecting?.let { return it }
+        return CompletableDeferred<Boolean>().also {
+            connecting = it
+            billingClient.startConnection(billingClientStateListener)
+        }
+    }
 
     private val outcomes = PurchaseOutcomeReporter(analytics)
 
@@ -111,18 +156,10 @@ class PlayBilling(
             }
         }
 
-    private val billingClient =
-        BillingClient.newBuilder(context)
-            .setListener(purchasesUpdatedListener)
-            .enablePendingPurchases(
-                PendingPurchasesParams.newBuilder()
-                    .enableOneTimeProducts()
-                    .build()
-            )
-            .build()
+    private val billingClient = createClient(purchasesUpdatedListener)
 
     override fun start() {
-        billingClient.startConnection(billingClientStateListener)
+        connect()
     }
 
     override fun refreshOffers() {
@@ -200,11 +237,8 @@ class PlayBilling(
 
     /** Asks Play for every owned product and publishes them. Returns null if Play couldn't answer for every product type. */
     private suspend fun queryOwnedProducts(): Set<String>? {
-        if (!billingClient.isReady) {
-            // If the billing client isn't ready, querying it potentially crashes the billing service.
-            // Setup calls this again once it's ready.
-            return null
-        }
+        // Querying a client that isn't ready can crash the billing service, so wait for a connection first.
+        if (!connect().await()) return null
         val productTypes = listOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS)
         val pass = OwnedProductsQuery(productTypes.toSet())
         var outcome: OwnedProductsQuery.Outcome = OwnedProductsQuery.Outcome.Pending
