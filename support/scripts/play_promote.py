@@ -9,6 +9,8 @@
 
 One edit: tracks.get internal, tracks.update for each target, one commit. Without --version-code the highest
 completed release on internal is used; a version code that internal does not hold is refused (no release notes).
+Internal's releaseNotes are carried to every target; when internal has none, the text derived from changelog.json
+(play_notes.py) is attached.
 Production gets inProgress at --fraction (default 0.05; 1 means completed), every other track completed. An
 older inProgress or halted production release is never dropped silently: --previous is required (also by
 --dry-run and --verify-only, which refuse without it). supersede drops it and keeps the completed release;
@@ -27,6 +29,7 @@ import copy
 import os
 import sys
 
+import play_notes
 from play_rollout import API, NOT_SENT_EXIT, PlayError, Refusal, call, commit_edit, same_state, show
 
 SUPPORTED = ("production", "beta", "alpha")
@@ -43,6 +46,13 @@ def source_release(internal, version_code):
     if not done:
         raise Refusal("no completed release on internal to promote")
     return max(done, key=lambda r: max(int(v) for v in r["versionCodes"]))
+
+
+def attach_notes(src, notes):
+    """src with the changelog-derived notes when internal carries none; every promoted release copies src's notes."""
+    if src.get("releaseNotes") or not notes:
+        return src
+    return {**src, "releaseNotes": play_notes.release_notes(notes)}
 
 
 def target_release(src, track, fraction):
@@ -131,7 +141,8 @@ def main():
 
     offline = a.dry_run and a.version_code is not None and not os.environ.get("PLAY_CREDENTIALS_FILE")
     if offline:
-        src = {"versionCodes": [str(a.version_code)], "status": "completed"}
+        src = attach_notes({"versionCodes": [str(a.version_code)], "status": "completed"},
+                           play_notes.notes_for_code(a.version_code))
         for t in tracks:
             show(f"planned {t}", [target_release(src, t, a.fraction)])
         print("no credentials: offline plan only, no edit inserted")
@@ -158,6 +169,7 @@ def main():
         try:
             internal = call(token, "GET", f"{base}/edits/{edit}/tracks/internal").get("releases", [])
             src = source_release(internal, a.version_code)
+            src = attach_notes(src, play_notes.notes_for_code(max(int(v) for v in src["versionCodes"])))
             intended = {}
             current = {}
             for t in tracks:

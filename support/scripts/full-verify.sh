@@ -94,7 +94,7 @@ if [ "${1:-}" = "--covers" ]; then
   [ "$w" = "$target" ] && { echo "covered: watermark is $(git rev-parse --short "$target")"; exit 0; }
   git merge-base --is-ancestor "$w" "$target" \
     || { echo "not covered: watermark $(git rev-parse --short "$w") is not an ancestor of $(git rev-parse --short "$target")"; exit 1; }
-  other=$(git diff --name-only "$w" "$target" | grep -vxF -f <(printf '%s\n' "${CHANGELOG_FILES[@]}") | grep -v '^android/changelog\.d/' || true)
+  other=$(git diff --name-only "$w" "$target" | grep -vxF -f <(printf '%s\n' "${CHANGELOG_FILES[@]}") | grep -v '^android/changelog\.d/' | grep -v '^android/app/src/main/play/release-notes/' || true)
   if [ -n "$other" ]; then
     echo "not covered: changed since watermark $(git rev-parse --short "$w"):"; echo "$other" | head -20
     exit 1

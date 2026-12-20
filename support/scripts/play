@@ -13,6 +13,10 @@
 #   play rollout-gate              is the next step due? dwell, Play vitals (Sentry: unavailable); exit 0 due, 1 not, 2 unknown
 #   play confirm-managed-publishing  record that Play Console shows "Managed publishing on"
 #   play version-exists --version-code N   exit 0 if Play holds that uploaded build, 1 if not, 2 on error
+#   play notes --version-code N [--dry-run]
+#                                  set the en-US "What's new" (derived from changelog.json) on every track serving N
+#   play status [--track T] [--json]  read-only: live and pending release per track with Play's review state
+#                                  (IN_REVIEW, APPROVED_NOT_PUBLISHED, NOT_APPROVED, NOT_SENT_FOR_REVIEW); flags review over 48h
 #
 # --dry-run opens a Play edit, prints the planned change and deletes the edit without committing.
 # Exit 3: committed, Play does not report it yet; 4: commit outcome unknown; 5: committed, not sent for review.
@@ -139,6 +143,22 @@ cmd_version_exists() {
   py play_version_exists.py --package "$PACKAGE" --version-code "$VERSION_CODE"
 }
 
+cmd_notes() {
+  [ -n "$VERSION_CODE" ] || { echo "usage: play notes --version-code N [--dry-run]" >&2; exit 2; }
+  local args=(set --package "$PACKAGE" --version-code "$VERSION_CODE")
+  if [ "$DRY_RUN" = 1 ]; then args+=(--dry-run); fi
+  load_play_credentials
+  py play_notes.py "${args[@]}"
+}
+
+cmd_status() {
+  local args=(--package "$PACKAGE")
+  if [ -n "$TRACKS" ]; then args+=(--track "$TRACKS"); fi
+  if [ "$JSON" = 1 ]; then args+=(--json); fi
+  load_play_credentials
+  py play_status.py "${args[@]}"
+}
+
 [ $# -gt 0 ] || usage 2
 SUBCOMMAND="$1"
 shift
@@ -146,6 +166,7 @@ shift
 DRY_RUN=0
 ASSUME_YES=0
 HOLD=0
+JSON=0
 VERSION_CODE=""
 TRACKS=""
 ROLLOUT=""
@@ -157,6 +178,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1 ;;
     --yes) ASSUME_YES=1 ;;
     --hold) HOLD=1 ;;
+    --json) JSON=1 ;;
     --version-code) VERSION_CODE="${2:?--version-code needs a value}"; shift ;;
     --tracks | --track) TRACKS="${2:?--tracks needs a value}"; shift ;;
     --rollout) ROLLOUT="${2:?--rollout needs a value}"; shift ;;
@@ -175,6 +197,8 @@ case "$SUBCOMMAND" in
   rollout-gate) cmd_rollout_gate ;;
   confirm-managed-publishing) cmd_confirm_managed_publishing ;;
   version-exists) cmd_version_exists ;;
+  notes) cmd_notes ;;
+  status) cmd_status ;;
   -h | --help | help) usage 0 ;;
   *) echo "unknown subcommand: $SUBCOMMAND" >&2; usage 2 ;;
 esac

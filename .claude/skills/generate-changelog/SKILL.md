@@ -147,10 +147,26 @@ echo "<TAG>" > android/changelog.d/SINCE
 removed makes the next release describe a delta against fragments that still claim the old
 baseline.
 
+### 5. Write the Play "What's new" text
+
+`android/app/src/main/play/release-notes/en-US/default.txt` is what the upload sends to Play for the internal
+release; `play promote` carries it to alpha, beta and production. Plain text, **500 characters or fewer**
+(Play rejects longer), no Markdown, links, emoji or version header.
+
 ```bash
-git add -A android/app/src/main/assets/changelog.json android/changelog.d
+python3 support/scripts/play_notes.py derive --version-name "$VERSION_NAME" > android/app/src/main/play/release-notes/en-US/default.txt
+wc -m android/app/src/main/play/release-notes/en-US/default.txt
+```
+
+`derive` takes the most user-visible lines (features, then improvements, then fixes), cuts long items to their
+first sentence and drops credits. Read the result and hand-edit it if a better line was left out; keep it under
+500 characters and don't pad. Rerun it whenever the changelog entry is refreshed.
+
+Commit it with the changelog:
+
+```bash
+git add -A android/app/src/main/assets/changelog.json android/changelog.d android/app/src/main/play/release-notes
 git commit -m "docs(app): update changelog for $VERSION_NAME"
 ```
 
-This repo has no Play Store listing or release-notes automation (no fastlane) — the in-app
-changelog is the only user-facing release note. Nothing further to write.
+A release already on Play without notes is fixed with `support/scripts/play notes --version-code N [--dry-run]`.

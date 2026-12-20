@@ -41,6 +41,21 @@ class SourceReleaseTest(unittest.TestCase):
         self.assertEqual(play_promote.source_release(internal, None)["versionCodes"], ["50"])
 
 
+class AttachNotesTest(unittest.TestCase):
+    def test_changelog_notes_fill_in_when_internal_has_none(self):
+        src = play_promote.attach_notes({"versionCodes": ["50"], "status": "completed"}, "- Faster search")
+        for track in ("alpha", "beta", "production"):
+            body = play_promote.target_release(src, track, 0.05)
+            self.assertEqual(body["releaseNotes"], [{"language": "en-US", "text": "- Faster search"}])
+
+    def test_internal_notes_win(self):
+        self.assertEqual(play_promote.attach_notes(SRC, "other")["releaseNotes"], NOTES)
+
+    def test_no_notes_leaves_the_body_without_them(self):
+        src = play_promote.attach_notes({"versionCodes": ["50"], "status": "completed"}, None)
+        self.assertNotIn("releaseNotes", play_promote.target_release(src, "alpha", 1))
+
+
 class PlanTrackTest(unittest.TestCase):
     def test_supersedes_in_progress_and_keeps_completed(self):
         out = play_promote.plan_track([OLD_STAGED, COMPLETED], "production", SRC, 0.05, "supersede")

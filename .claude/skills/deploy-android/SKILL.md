@@ -111,9 +111,12 @@ can point at a build that was withdrawn.
 **The changelog and fragment cleanup must be committed together before creating the tag**, so the
 tagged commit includes them:
 ```bash
-git add -A android/app/src/main/assets/changelog.json android/changelog.d
+git add -A android/app/src/main/assets/changelog.json android/changelog.d android/app/src/main/play/release-notes
 git commit -m "docs(app): update changelog for $VERSION_NAME"
 ```
+
+`/generate-changelog` also writes the Play "What's new" text (`android/app/src/main/play/release-notes/en-US/default.txt`,
+500 characters or fewer). Check it exists before tagging: the upload sends it with the internal release.
 
 ### 6. Tag, push and release
 
@@ -141,6 +144,8 @@ detach tail release-android 40
 - `support/scripts/play promote --tracks alpha,production --previous supersede [--hold] [--dry-run]` promotes internal in one Play edit (production at 5%).
 - `support/scripts/play rollout 0.2|0.5|complete|halt [--dry-run]` moves the live production release; steps 5% → 20% → 50% → 100%.
 - `support/scripts/play rollout-gate` says whether the next step is due: dwell 24h/48h/48h, Play crash < 1.09% and ANR < 0.47% for the new code, crash ≤ 0.3 points above the previous code (Sentry: unavailable for now).
+- `promote` carries the release notes to every track it touches. `support/scripts/play notes --version-code N [--dry-run]` sets them on every track already serving N.
+- After each promote, run `support/scripts/play status` (read-only; `--track T`, `--json`): it shows the live and pending release per track with Play's review state (the edits API reports an in-review release as completed) and flags one in review over 48h.
 - Always `--dry-run` first; `halt` is the same command without the gate.
 
 ## Error Recovery
