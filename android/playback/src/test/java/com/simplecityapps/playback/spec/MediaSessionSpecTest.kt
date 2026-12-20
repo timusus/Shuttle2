@@ -168,6 +168,21 @@ class MediaSessionSpecTest {
     }
 
     @Test
+    fun `RS-43a Shuffle all from the browse tree turns shuffle mode on`() {
+        val harness = sessionHarness(songs = album, albums = listOf(albumOf(album)))
+        val queue = harness.playback.queueOperations
+        val browser = harness.connect()
+
+        browser.setMediaItem(MediaItem.Builder().setMediaId(MediaIdHelper.SHUFFLE_ALL_ID).build())
+        browser.prepare()
+        browser.play()
+
+        harness.playback.runUntil { harness.playback.playbackOperations.playbackStateFlow.value == PlaybackState.Playing }
+        queue.getShuffleMode() shouldBe ShuffleMode.On
+        queue.getQueue().map { it.song }.toSet() shouldBe album.toSet()
+    }
+
+    @Test
     fun `RS-44 play with no queue loaded resumes the saved queue once it's restored`() {
         // As when a headset's play button starts the app: the saved queue is still being restored.
         val harness = sessionHarness(restored = false)

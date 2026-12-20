@@ -305,7 +305,7 @@ constructor(
             }
 
             is MediaIdWrapper.ShuffleAll -> {
-                PlayQueue(songRepository.loadSongs(SongQuery.All()).shuffled(), 0)
+                PlayQueue(songRepository.loadSongs(SongQuery.All()), 0, shuffled = true)
             }
 
             else -> {
