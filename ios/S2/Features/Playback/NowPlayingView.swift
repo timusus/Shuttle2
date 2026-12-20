@@ -199,8 +199,9 @@ struct NowPlayingContent: View {
         }
     }
 
-    /// The artist and album lines are tap targets; this keeps them comfortable to hit at the default type size.
-    private static let detailLineMinHeight: CGFloat = 32
+    /// The artist and album lines are tap targets: their hit area reaches this far past the text without pushing the
+    /// lines apart, which would read as two separate groups.
+    private static let detailLineHitSlop: CGFloat = 6
 
     /// Gaps between the three control groups: title + scrubber, transport, bottom capsule.
     private struct ControlSpacing {
@@ -329,8 +330,9 @@ struct NowPlayingContent: View {
         if state.songActions.contains(action) {
             Button { perform(action) } label: {
                 line
-                    .frame(minHeight: Self.detailLineMinHeight, alignment: .leading)
+                    .padding(.vertical, Self.detailLineHitSlop)
                     .contentShape(Rectangle())
+                    .padding(.vertical, -Self.detailLineHitSlop)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(text)
@@ -338,7 +340,6 @@ struct NowPlayingContent: View {
             .accessibilityIdentifier(id)
         } else {
             line
-                .frame(minHeight: Self.detailLineMinHeight, alignment: .leading)
                 .accessibilityIdentifier(id)
         }
     }
