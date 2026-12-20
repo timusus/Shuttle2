@@ -222,7 +222,7 @@ private class FakeQueueOperations : QueueOperations {
     override fun skipToNext(ignoreRepeat: Boolean): Boolean = unused()
     override fun skipToPrevious() = unused()
     override fun skipTo(position: Int) = unused()
-    override suspend fun addToQueue(songs: List<Song>): Boolean = unused()
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = unused()
     override suspend fun addToNext(songs: List<Song>): Boolean = unused()
     override fun updateSongs(songs: List<Song>) = unused()
     override fun move(from: Int, to: Int) = unused()
