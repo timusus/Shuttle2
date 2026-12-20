@@ -11,7 +11,6 @@ import com.simplecityapps.networking.createHttpClient
 import com.simplecityapps.provider.plex.http.ItemsService
 import com.simplecityapps.provider.plex.http.PLEX_PLATFORM
 import com.simplecityapps.provider.plex.http.UserService
-import com.simplecityapps.provider.plex.http.plexClientHeaders
 import com.simplecityapps.provider.plex.http.sendPlexClientHeaders
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
@@ -32,7 +31,7 @@ class PlexPinSignInTest {
 
     private val clientIdentity = ClientIdentity(id = "device-1", clientName = "Shuttle2.0", version = "2026.09.24", deviceName = "Pixel")
 
-    private val client = createHttpClient(server.engine) { sendPlexClientHeaders(plexClientHeaders(clientIdentity)) }
+    private val client = createHttpClient(server.engine) { sendPlexClientHeaders(clientIdentity) }
 
     private val credentialStore = ServerCredentialStore(SecurePreferenceManager(InMemoryKeyValueStore()), "plex")
 

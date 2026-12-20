@@ -6,7 +6,6 @@ import com.simplecityapps.mediaprovider.getOrCreateClientId
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
 import com.simplecityapps.networking.NetworkConnectivity
 import com.simplecityapps.networking.createHttpClient
-import com.simplecityapps.provider.plex.http.plexClientHeaders
 import com.simplecityapps.provider.plex.http.sendPlexClientHeaders
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
 import com.simplecityapps.shuttle.platform.AppVersion
@@ -68,7 +67,7 @@ abstract class IosNetworkingModule {
             clientIdentity: ClientIdentity,
             serverConnections: ServerConnectionStore
         ): HttpClient = createHttpClient(connectivity = connectivity, serverConnections = serverConnections) {
-            sendPlexClientHeaders(plexClientHeaders(clientIdentity))
+            sendPlexClientHeaders(clientIdentity)
         }
 
         @Provides

@@ -12,7 +12,6 @@ import com.simplecityapps.networking.createHttpClient
 import com.simplecityapps.provider.plex.PlexArtworkTokenInterceptor
 import com.simplecityapps.provider.plex.PlexMediaInfoProvider
 import com.simplecityapps.provider.plex.PlexStreamUrlProvider
-import com.simplecityapps.provider.plex.http.plexClientHeaders
 import com.simplecityapps.provider.plex.http.sendPlexClientHeaders
 import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -52,7 +51,7 @@ class PlexAndroidModule {
         preconfiguredClient = okHttpClient.newBuilder().readTimeout(90, TimeUnit.SECONDS).build(),
         connectivity = ConnectivityManagerConnectivity(context.getSystemService())
     ) {
-        sendPlexClientHeaders(plexClientHeaders(clientIdentity))
+        sendPlexClientHeaders(clientIdentity)
     }
 
     @Provides
