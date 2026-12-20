@@ -21,6 +21,7 @@
       "Shuttle Podcasts, a simple podcast player that skips ads, is mentioned once on Home and always available under Settings, About."
     ],
     "fixes": [
+      "Pro and Restore purchases now recover when Google Play billing isn't ready as the app starts",
       "Android Auto: the shuffle button now shows On after Shuffle all",
       "Android Auto now opens to your library when the song you left off on can't be reached, instead of a full-screen Source error",
       "Jump back in no longer shows a song you queued yourself as where you left off an album, artist or playlist.",
