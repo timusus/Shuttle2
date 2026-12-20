@@ -2,24 +2,8 @@
   {
     "versionName": "2026.12.20",
     "releaseDate": "20/12/2026",
-    "improvements": [
-      "ReplayGain is now free: pick Off, Track or Album and set the pre-amp without Shuttle Music Pro. Settings > Sources marks Add a server with a Pro badge until you unlock it.",
-      "If songs disappear from a source and come back within 30 days, their play counts, favourites and playlist places come back too.",
-      "Restore purchases and Redeem a code now sit at the top of the Pro screen, and the Buy once button is easier to read.",
-      "In the tag editor, songs that can't be edited are shown in a plain notice instead of a red error, and a greyed-out Save now tells you to change a field first.",
-      "Album sections in playlists and genres now show the album's artist."
-    ],
-    "fixes": [
-      "A server music library that disappears for a while no longer removes its songs: the source shows the library as unavailable, and its songs go only if it stays away for two weeks. A large removal from any source now waits a day before it goes ahead.",
-      "Songs from the older version of the app are no longer removed from your library, with their playlist entries, when you remove a folder that contains another folder you still include.",
-      "Search filter chips that run off the screen now fade at the edge, and the selected chip scrolls fully into view."
-    ],
-    "notes": []
-  },
-  {
-    "versionName": "2026.12.19",
-    "releaseDate": "19/12/2026",
     "features": [
+      "Tap the artist or album name in the player to open it (thanks to rivaldi8)",
       "Classical music now shows its composer, work and movements. Album pages group movements under each work, with the composer above the title and a play button on every work. Long-press a work to play or queue all of it, and shuffle keeps each work together. Turn it off with Classical display in Appearance settings.",
       "With Classical display on, Now Playing, the mini player and the lock screen show the composer, the work and the movement. A ribbon under the artwork shows where you are in the work, and tapping it lists every movement.",
       "Tap a composer to see their works and albums.",
@@ -37,6 +21,12 @@
       "Shuttle Podcasts, a simple podcast player that skips ads, is mentioned once on Home and always available under Settings, About."
     ],
     "fixes": [
+      "Android Auto: the shuffle button now shows On after Shuffle all",
+      "Android Auto now opens to your library when the song you left off on can't be reached, instead of a full-screen Source error",
+      "Jump back in no longer shows a song you queued yourself as where you left off an album, artist or playlist.",
+      "A server music library that disappears for a while no longer removes its songs: the source shows the library as unavailable, and its songs go only if it stays away for two weeks. A large removal from any source now waits a day before it goes ahead.",
+      "Songs from the older version of the app are no longer removed from your library, with their playlist entries, when you remove a folder that contains another folder you still include.",
+      "Search filter chips that run off the screen now fade at the edge, and the selected chip scrolls fully into view.",
       "Voice search, and Android Auto albums, favourites and shuffle all, no longer come up empty at random.",
       "Searching in Android Auto no longer crashes with a large library, and lists the best matches first.",
       "Songs carried over from the old app stay in your library and playlists when the import can't find their file.",
@@ -59,6 +49,12 @@
       "Album and artist artwork is found for names with curly apostrophes."
     ],
     "improvements": [
+      "ReplayGain is now free: pick Off, Track or Album and set the pre-amp without Shuttle Music Pro. Settings > Sources marks Add a server with a Pro badge until you unlock it.",
+      "If songs disappear from a source and come back within 30 days, their play counts, favourites and playlist places come back too.",
+      "Restore purchases and Redeem a code now sit at the top of the Pro screen, and the Buy once button is easier to read.",
+      "In the tag editor, songs that can't be edited are shown in a plain notice instead of a red error, and a greyed-out Save now tells you to change a field first.",
+      "Album sections in playlists and genres now show the album's artist.",
+      "A lighter, less cluttered player: calmer text, smaller controls, tidier spacing and softer colours that let the album art stand out",
       "If a song's file or server can't play it, Shuttle plays its copy from another source instead.",
       "Library sections are tabs again, and Library and Home use a smaller top bar so your music starts higher on the screen. The tab indicator slides with your swipe, Edit tabs is in the top bar, and the default tab order is Playlists, Artists, Albums, Songs, Genres.",
       "Your own playlists now show near the top of Library > Playlists, with the auto playlists in a compact row.",

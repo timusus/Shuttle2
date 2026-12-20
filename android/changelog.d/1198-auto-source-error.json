@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Android Auto now opens to your library when the song you left off on can't be reached, instead of a full-screen Source error", "commits": ["bce0023a5"] }
