@@ -90,6 +90,13 @@ class ItemLoader(
     val isLoading: Boolean
         get() = pendingLoad != null
 
+    /**
+     * Whether the load waiting is one that doesn't skip and isn't to play: a saved queue being restored. A failure now
+     * leaves the song where it was rather than moving on or stopping something playing.
+     */
+    val isRestoring: Boolean
+        get() = pendingLoad?.skipUnloadable == false && !player.playWhenReady
+
     /** Whether the current item has been ready to play since it became current. */
     val isCurrentReady: Boolean
         get() = readyUid == player.currentMediaItem?.queueEntryOrNull?.uid

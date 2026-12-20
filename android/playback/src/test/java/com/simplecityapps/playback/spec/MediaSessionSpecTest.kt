@@ -6,6 +6,7 @@ import android.provider.MediaStore
 import androidx.core.os.bundleOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaBrowser
@@ -185,20 +186,69 @@ class MediaSessionSpecTest {
     @Test
     fun `RS-44a a restored song that can't load shows a controller no player error, until it's played`() {
         val harness = sessionHarness(songs = album)
-        val queue = harness.playback.queueOperations
         val browser = harness.connect()
-        harness.playback.run { queue.setQueue(listOf(PlaybackHarness.unreadableSong(9)), position = 0) }
-        var result: Result<Boolean>? = null
+        val seen = ErrorLog().also { browser.addListener(it) }
 
-        harness.playback.playbackOperations.load(0, skipUnloadable = false) { result = it }
-        harness.playback.runUntil { result != null }
-        harness.playback.idle()
+        harness.restoreUnreadableSong()
 
-        result?.isFailure shouldBe true
         browser.playerError shouldBe null
+        seen.errors.shouldBeEmpty()
+        seen.changes.shouldBeEmpty()
 
         browser.play()
         harness.playback.runUntil { browser.playerError != null }
+        seen.errors.size shouldBe 1
+    }
+
+    @Test
+    fun `RS-44b a failed load the user starts after a restore shows a controller the error`() {
+        val harness = sessionHarness(songs = album)
+        val browser = harness.connect()
+        val seen = ErrorLog().also { browser.addListener(it) }
+        harness.restoreUnreadableSong()
+
+        harness.playback.playbackOperations.load(0, skipUnloadable = true, playWhenReady = true) {}
+        harness.playback.runUntil { browser.playerError != null }
+
+        seen.errors.size shouldBe 1
+    }
+
+    @Test
+    fun `RS-44c a listener that saw a player error is told when it clears`() {
+        val harness = sessionHarness(songs = album)
+        val browser = harness.connect()
+        val seen = ErrorLog().also { harness.session.player.addListener(it) }
+        harness.restoreUnreadableSong()
+        browser.play()
+        harness.playback.runUntil { browser.playerError != null }
+
+        harness.playback.run { harness.playback.queueOperations.setQueue(album, position = 0) }
+        harness.playback.playbackOperations.load(0) {}
+        harness.playback.runUntil { browser.playerError == null }
+
+        seen.changes.last() shouldBe null
+    }
+
+    private fun SessionHarness.restoreUnreadableSong() {
+        var result: Result<Boolean>? = null
+        playback.run { playback.queueOperations.setQueue(listOf(PlaybackHarness.unreadableSong(9)), position = 0) }
+        playback.playbackOperations.load(0, skipUnloadable = false) { result = it }
+        playback.runUntil { result != null }
+        playback.idle()
+        result?.isFailure shouldBe true
+    }
+
+    private class ErrorLog : Player.Listener {
+        val errors = mutableListOf<PlaybackException>()
+        val changes = mutableListOf<PlaybackException?>()
+
+        override fun onPlayerError(error: PlaybackException) {
+            errors += error
+        }
+
+        override fun onPlayerErrorChanged(error: PlaybackException?) {
+            changes += error
+        }
     }
 
     @Test

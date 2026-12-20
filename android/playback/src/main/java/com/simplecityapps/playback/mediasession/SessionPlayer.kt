@@ -48,7 +48,9 @@ class SessionPlayer(
     private val playbackOperations: PlaybackOperations,
     private val queueOperations: QueueOperations,
     private val scope: CoroutineScope,
-    private val classicalDisplay: StateFlow<Boolean> = MutableStateFlow(false)
+    private val classicalDisplay: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Whether a saved queue is being restored, which a failure of is hidden from controllers. */
+    private val isRestoring: () -> Boolean = { false }
 ) : ForwardingPlayer(player) {
     // The session reads the metadata on every state update, so the queue scan is done once per queue snapshot and song.
     private var cachedQueue: List<QueueItem>? = null
@@ -79,7 +81,7 @@ class SessionPlayer(
     }
 
     /**
-     * The error a load failed with while nothing was playing: a restored queue whose song can't load (a server out of
+     * The error a restore load failed with: a restored queue whose song can't load (a server out of
      * reach). Controllers aren't shown it, as a car renders a player error full screen over the browse tree; playing
      * the song again fails with an error they are shown. The app shows the failure itself (see ItemLoader).
      */
@@ -91,7 +93,7 @@ class SessionPlayer(
         // Registered before any controller's listener, so it sees the error before the load gives up and pauses.
         player.addListener(object : Player.Listener {
             override fun onPlayerErrorChanged(error: PlaybackException?) {
-                restoreError = error?.takeUnless { player.playWhenReady }
+                restoreError = error?.takeIf { isRestoring() }
             }
         })
         // The session only re-reads the metadata when the song changes; the setting can change under a playing one.
@@ -158,7 +160,7 @@ class SessionPlayer(
         }
 
         override fun onPlayerErrorChanged(error: PlaybackException?) {
-            if (error !== restoreError) delegate.onPlayerErrorChanged(error)
+            if (error == null || error !== restoreError) delegate.onPlayerErrorChanged(error)
         }
 
         override fun onPositionDiscontinuity(reason: Int) = delegate.onPositionDiscontinuity(reason)

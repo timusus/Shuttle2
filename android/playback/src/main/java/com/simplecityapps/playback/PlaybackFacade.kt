@@ -131,6 +131,10 @@ class PlaybackFacade(
     override val playbackFailureFlow: SharedFlow<Song> = loader.failureFlow
     override val loadFailure: StateFlow<SongLoadFailure?> = loader.loadFailure
 
+    /** Whether a saved queue is being restored (see [ItemLoader.isRestoring]). */
+    val isRestoring: Boolean
+        get() = loader.isRestoring
+
     /** Each pause at the end of an item: the local player's (see [pauseAtEndOfItem]), a Cast receiver's, or the queue's last. */
     private val _endOfItemPauses = MutableSharedFlow<Unit>(extraBufferCapacity = EVENT_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 

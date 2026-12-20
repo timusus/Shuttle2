@@ -77,6 +77,9 @@ class PlaybackService : MediaLibraryService() {
     lateinit var playbackOperations: PlaybackOperations
 
     @Inject
+    lateinit var playbackFacade: PlaybackFacade
+
+    @Inject
     lateinit var queueOperations: QueueOperations
 
     @Inject
@@ -165,7 +168,7 @@ class PlaybackService : MediaLibraryService() {
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_AFTER_STOP_OR_ERROR)
 
         callback = SessionCallback(this, playRequests, mediaIdHelper, queueOperations, playbackPreferenceManager::nowPlaying, coroutineScope, mainImmediateDispatcher, CarAccess(serverAccessGate), toggleFavourite, observeFavouriteSongIds(), requestHold, TrustedCallers::isTrusted)
-        val sessionPlayer = SessionPlayer(player, playbackOperations, queueOperations, coroutineScope, appearanceSettings.classicalDisplay.stateIn(coroutineScope, SharingStarted.Eagerly))
+        val sessionPlayer = SessionPlayer(player, playbackOperations, queueOperations, coroutineScope, appearanceSettings.classicalDisplay.stateIn(coroutineScope, SharingStarted.Eagerly), playbackFacade::isRestoring)
         session = MediaLibrarySession.Builder(this, sessionPlayer, callback)
             .setBitmapLoader(ArtworkBitmapLoader(this, artworkImageLoader, artworkCache, artworkSettings) { player.currentMediaItem?.queueEntryOrNull?.song })
             .setMediaButtonPreferences(callback.mediaButtonPreferences(queueOperations.getShuffleMode(), queueOperations.getRepeatMode(), favourite = null))

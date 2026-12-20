@@ -1,1 +1,1 @@
-{ "type": "fixes", "text": "Android Auto: the shuffle button now shows On after Shuffle all", "commits": [] }
+{ "type": "fixes", "text": "Android Auto: the shuffle button now shows On after Shuffle all", "commits": ["126ec5fab"] }
