@@ -14,9 +14,8 @@ class QueueItem(
         if (this === other) return true
         if (other !is QueueItem) return false
 
-        if (uid != other.uid) return false
-
-        return true
+        // The mark counts so a state flow re-emits when only it changes.
+        return uid == other.uid && addedOutsideContext == other.addedOutsideContext
     }
 
     override fun hashCode(): Int = uid.hashCode()

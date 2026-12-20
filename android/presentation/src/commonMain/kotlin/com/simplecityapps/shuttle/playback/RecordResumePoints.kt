@@ -48,7 +48,7 @@ class RecordResumePoints(
         val uid: Long,
         val song: Song,
         /** A song queued outside the context never names the context's point. */
-        val addedOutsideContext: Boolean
+        var addedOutsideContext: Boolean
     ) {
         var positionMs: Int? = null
         var finished = false
@@ -95,6 +95,8 @@ class RecordResumePoints(
                     handOff(outgoing, state)
                 }
                 current?.apply {
+                    // A same-songs setQueue clears the mark without changing the uid.
+                    addedOutsideContext = item?.addedOutsideContext ?: addedOutsideContext
                     track = state.contextPosition()
                     trackCount = state.items.count { item -> !item.addedOutsideContext }
                     shuffled = state.shuffleMode == ShuffleMode.On
@@ -162,7 +164,10 @@ class RecordResumePoints(
         val target = if (now.addedOutsideContext) {
             now.context = outgoing.context
             now.playedThrough = true
-            val next = (position + 1 until state.items.size).firstOrNull { !state.items[it].addedOutsideContext } ?: return
+            // On repeat all the queue wraps past the added songs to the context's first song.
+            val next = (position + 1 until state.items.size).firstOrNull { !state.items[it].addedOutsideContext }
+                ?: state.items.indices.firstOrNull { !state.items[it].addedOutsideContext }?.takeIf { queueOperations.getRepeatMode() == RepeatMode.All }
+                ?: return
             Current(state.items[next].uid, state.items[next].song, addedOutsideContext = false).also { it.track = state.contextPositionAt(next) }
         } else {
             now.also { it.track = state.contextPositionAt(position) }

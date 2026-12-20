@@ -352,6 +352,36 @@ class RecordResumePointsTest {
         playHistory.resumePoints[album]?.finished shouldBe true
     }
 
+    @Test
+    fun `a playing song that stops being added outside the context starts recording`() {
+        recordResumePoints.start()
+        setCurrent(2, queue = withAdded, added = setOf(2))
+        playTo(5_000, step = 1_000)
+        playHistory.savedResumePoints shouldBe emptyList()
+
+        // Same song and uid, now unmarked by a same-songs setQueue.
+        setCurrent(2, queue = withAdded)
+        playTo(7_000, from = 6_000, step = 1_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 2, positionMs = 6_000, queue = withAdded)
+    }
+
+    @Test
+    fun `on repeat all the last context song followed only by added songs hands the point to the first song`() {
+        recordResumePoints.start()
+        queueOperations.repeatModeFlow.value = RepeatMode.All
+        setCurrent(3, queue = withAddedAtEnd, added = setOf(4))
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+
+        setCurrent(4, queue = withAddedAtEnd, added = setOf(4))
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 0, positionMs = 0).copy(trackCount = 4)
+    }
+
     private val shuffled = listOf(songs[2], songs[0], songs[3], songs[1])
 
     private val foreign = createSong(id = 99, duration = 200_000, path = "/music/99.flac")
