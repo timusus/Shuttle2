@@ -183,6 +183,25 @@ class MediaSessionSpecTest {
     }
 
     @Test
+    fun `RS-44a a restored song that can't load shows a controller no player error, until it's played`() {
+        val harness = sessionHarness(songs = album)
+        val queue = harness.playback.queueOperations
+        val browser = harness.connect()
+        harness.playback.run { queue.setQueue(listOf(PlaybackHarness.unreadableSong(9)), position = 0) }
+        var result: Result<Boolean>? = null
+
+        harness.playback.playbackOperations.load(0, skipUnloadable = false) { result = it }
+        harness.playback.runUntil { result != null }
+        harness.playback.idle()
+
+        result?.isFailure shouldBe true
+        browser.playerError shouldBe null
+
+        browser.play()
+        harness.playback.runUntil { browser.playerError != null }
+    }
+
+    @Test
     fun `RS-44 play with no queue loaded resumes the saved queue once it's restored`() {
         // As when a headset's play button starts the app: the saved queue is still being restored.
         val harness = sessionHarness(restored = false)

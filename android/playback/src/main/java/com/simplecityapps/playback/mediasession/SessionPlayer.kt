@@ -78,7 +78,22 @@ class SessionPlayer(
         return cachedText
     }
 
+    /**
+     * The error a load failed with while nothing was playing: a restored queue whose song can't load (a server out of
+     * reach). Controllers aren't shown it, as a car renders a player error full screen over the browse tree; playing
+     * the song again fails with an error they are shown. The app shows the failure itself (see ItemLoader).
+     */
+    private var restoreError: PlaybackException? = null
+
+    override fun getPlayerError(): PlaybackException? = super.getPlayerError()?.takeUnless { it === restoreError }
+
     init {
+        // Registered before any controller's listener, so it sees the error before the load gives up and pauses.
+        player.addListener(object : Player.Listener {
+            override fun onPlayerErrorChanged(error: PlaybackException?) {
+                restoreError = error?.takeUnless { player.playWhenReady }
+            }
+        })
         // The session only re-reads the metadata when the song changes; the setting can change under a playing one.
         scope.launch { classicalDisplay.drop(1).collect { refreshMetadata() } }
     }
@@ -138,9 +153,13 @@ class SessionPlayer(
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = delegate.onShuffleModeEnabledChanged(shuffleModeEnabled)
 
-        override fun onPlayerError(error: PlaybackException) = delegate.onPlayerError(error)
+        override fun onPlayerError(error: PlaybackException) {
+            if (error !== restoreError) delegate.onPlayerError(error)
+        }
 
-        override fun onPlayerErrorChanged(error: PlaybackException?) = delegate.onPlayerErrorChanged(error)
+        override fun onPlayerErrorChanged(error: PlaybackException?) {
+            if (error !== restoreError) delegate.onPlayerErrorChanged(error)
+        }
 
         override fun onPositionDiscontinuity(reason: Int) = delegate.onPositionDiscontinuity(reason)
 
