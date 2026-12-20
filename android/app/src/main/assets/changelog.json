@@ -123,7 +123,7 @@
       "Servers behind a reverse proxy (Cloudflare Access, Authelia) can be given custom headers when signing in, and a server with a self-signed certificate can be trusted by its fingerprint.",
       "The queue now shows what it is playing from, such as an album, artist, playlist or genre, and tapping it takes you there.",
       "Changes you make to a Jellyfin, Emby or Plex playlist (adding, removing or reordering songs, renaming, clearing or deleting it) are now saved to the server too, and are sent later if the server can't be reached.",
-      "Shuttle Music Pro now also covers Android Auto, editing several songs' tags at once and ReplayGain. Your first use of any Pro feature starts one 14 day free trial, and the app tells you when it does. Anyone who bought Shuttle Music before keeps everything unlocked, and editing one song's tags, the equalizer and turning ReplayGain off stay free.",
+      "Shuttle Music Pro now also covers Android Auto, editing several songs' tags at once and ReplayGain. You can start a 14 day free trial of Pro yourself from the Shuttle Music Pro screen, and the app tells you when it has started. Anyone who bought Shuttle Music before keeps everything unlocked, and editing one song's tags, the equalizer and turning ReplayGain off stay free.",
       "New setting, Now playing artwork: show the artist's image instead of the album art on Now Playing, the mini player, the notification and Android Auto.",
       "You can now choose Shuttle's language from Android's per-app language settings.",
       "New Crossfade setting in Playback settings fades one song into the next, from off up to 12 seconds. Songs from the same album still play gaplessly",
