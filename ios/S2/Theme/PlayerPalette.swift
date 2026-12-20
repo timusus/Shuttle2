@@ -19,14 +19,14 @@ struct PlayerPalette: Equatable {
 
     /// The ground's saturation and brightness per scheme; the cover's hue is kept.
     enum Tone {
-        static let lightGroundSaturation: ClosedRange<Double> = 0.2...0.36
+        static let lightGroundSaturation: ClosedRange<Double> = 0...0.14
         static let lightGroundBrightness = 0.95
-        static let lightGlowSaturation: ClosedRange<Double> = 0.35...0.6
-        static let lightGlowBrightness = 0.86
-        static let darkGroundSaturation: ClosedRange<Double> = 0.4...0.7
-        static let darkGroundBrightness = 0.2
-        static let darkGlowSaturation: ClosedRange<Double> = 0.45...0.75
-        static let darkGlowBrightness = 0.34
+        static let lightGlowSaturation: ClosedRange<Double> = 0...0.28
+        static let lightGlowBrightness = 0.90
+        static let darkGroundSaturation: ClosedRange<Double> = 0...0.40
+        static let darkGroundBrightness = 0.18
+        static let darkGlowSaturation: ClosedRange<Double> = 0...0.50
+        static let darkGlowBrightness = 0.28
     }
 
     /// The neutral grounds for a cover with no dominant hue.

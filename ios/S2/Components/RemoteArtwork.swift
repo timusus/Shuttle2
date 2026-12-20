@@ -40,12 +40,30 @@ extension View {
     /// Rows and tiles take this and no shadow; heroes and the player add `artworkShadow` on top.
     func artworkStyle(_ shape: S2Shape = .artworkRow) -> some View {
         clipShape(shape)
-            .overlay { shape.strokeBorder(ArtworkHairline.color, lineWidth: ArtworkHairline.width) }
+            .modifier(ArtworkHairlineOverlay(shape: shape))
     }
 }
 
 /// The artwork edge `artworkStyle` draws.
 enum ArtworkHairline {
-    static let color = Color.primary.opacity(0.08)
+    static let opacity = 0.08
+    /// With Increase Contrast the edge has to read against a ground close to the cover's own colour.
+    static let increasedContrastOpacity = 0.3
     static let width = Spacing.hairline
+    static let color = Color.primary.opacity(opacity)
+
+    static func color(increasedContrast: Bool) -> Color {
+        Color.primary.opacity(increasedContrast ? increasedContrastOpacity : opacity)
+    }
+}
+
+private struct ArtworkHairlineOverlay: ViewModifier {
+    let shape: S2Shape
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            shape.strokeBorder(ArtworkHairline.color(increasedContrast: colorSchemeContrast == .increased), lineWidth: ArtworkHairline.width)
+        }
+    }
 }

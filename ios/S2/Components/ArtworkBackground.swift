@@ -17,10 +17,11 @@ struct ArtworkBackground: View {
 
     /// 60 pt of blur over a 1.3x scale: nothing above 256 px survives that, however big the screen.
     static let pixels = 256
-    /// The blurred cover's saturation boost: a blur averages colours toward grey, this brings them back.
-    static let saturation = 1.5
+    /// The blurred cover's saturation: left as the cover has it, so the ground stays quiet behind the controls.
+    static let saturation = 1.0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var image: UIImage?
 
@@ -33,7 +34,7 @@ struct ArtworkBackground: View {
                 endPoint: .center
             )
 
-            if let image {
+            if let image, !reduceTransparency {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -91,7 +92,7 @@ struct ArtworkBackground: View {
         case (.sideBySide, true): [(1, 0), (1, 1)]
         case (.sideBySide, false): [(0.94, 0), (0.95, 1)]
         case (.stacked, true): [(0.2, 0), (0.6, 0.45), (1, 0.6), (1, 1)]
-        case (.stacked, false): [(0.05, 0), (0.25, 0.4), (0.7, 0.6), (0.85, 0.7), (0.9, 1)]
+        case (.stacked, false): [(0.30, 0), (0.45, 0.4), (0.7, 0.6), (0.85, 0.7), (0.9, 1)]
         }
     }
 }
