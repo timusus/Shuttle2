@@ -76,6 +76,15 @@ class PlayBillingTest {
     }
 
     @Test
+    fun `restore fails instead of hanging when Play never answers setup`() = runTest {
+        val play = play()
+        every { play.client.startConnection(any()) } answers { play.connectAttempts++ }
+        val billing = billing(play, backgroundScope)
+
+        assertEquals(RestoreResult.Failed, billing.restorePurchases())
+    }
+
+    @Test
     fun `refreshing offers while a connection is in flight does not connect again`() = runTest {
         val play = play()
         play.ready = false

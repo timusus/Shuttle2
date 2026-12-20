@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 /** [Billing] backed by the Play Billing library. */
@@ -238,7 +239,8 @@ class PlayBilling internal constructor(
     /** Asks Play for every owned product and publishes them. Returns null if Play couldn't answer for every product type. */
     private suspend fun queryOwnedProducts(): Set<String>? {
         // Querying a client that isn't ready can crash the billing service, so wait for a connection first.
-        if (!connect().await()) return null
+        // A setup Play never answers would otherwise hang Restore's spinner for good.
+        if (withTimeoutOrNull(CONNECT_WAIT_MS) { connect().await() } != true) return null
         val productTypes = listOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS)
         val pass = OwnedProductsQuery(productTypes.toSet())
         var outcome: OwnedProductsQuery.Outcome = OwnedProductsQuery.Outcome.Pending
@@ -307,6 +309,7 @@ class PlayBilling internal constructor(
     companion object {
         private const val INITIAL_RETRY_DELAY = 1000L
         private const val MAX_RETRY_DELAY = 60_000L
+        private const val CONNECT_WAIT_MS = 20_000L
         private const val MICROS_PER_UNIT = 1_000_000.0
     }
 }
