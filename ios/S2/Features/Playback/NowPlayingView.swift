@@ -182,7 +182,7 @@ struct NowPlayingContent: View {
             HStack(spacing: Spacing.xlarge) {
                 cover
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                controls(spacing: Spacing.medium)
+                controls(spacings: ControlSpacing(info: 12, transport: Spacing.medium, bottom: Spacing.large))
                     .frame(maxWidth: ArtworkSize.playerMaximum)
                     .frame(maxHeight: .infinity)
             }
@@ -191,44 +191,58 @@ struct NowPlayingContent: View {
         } else {
             VStack(spacing: Spacing.large) {
                 cover
-                    .frame(maxHeight: .infinity)
-                controls(spacing: Spacing.large)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                controls(spacings: ControlSpacing(info: Spacing.medium, transport: Spacing.large, bottom: Spacing.xlarge))
             }
             .padding(.horizontal, Spacing.large)
             .padding(.bottom, Spacing.medium)
         }
     }
 
-    private func controls(spacing: CGFloat) -> some View {
-        VStack(spacing: spacing) {
-            if let work = state.work {
-                ClassicalTitleBlock(
-                    work: work, secondaryInk: secondaryInk, qualityBadge: state.qualityBadge,
-                    spokenQualityBadge: state.spokenQualityBadge,
-                    onOpenComposer: work.composer.map { composer in { actions.openRoute(.composer(name: composer)) } }
-                ) { songAccessibilityActions }
-                    .contentShape(Rectangle())
-                    .contextMenu { songMenu }
-                    .confirmationDialog("Add to Playlist", isPresented: $showPlaylistChoices, titleVisibility: .visible) {
-                        playlistChoices
+    /// The artist and album lines are tap targets; this keeps them comfortable to hit at the default type size.
+    private static let detailLineMinHeight: CGFloat = 32
+
+    /// Gaps between the three control groups: title + scrubber, transport, bottom capsule.
+    private struct ControlSpacing {
+        let info: CGFloat
+        let transport: CGFloat
+        let bottom: CGFloat
+    }
+
+    private func controls(spacings: ControlSpacing) -> some View {
+        VStack(spacing: spacings.bottom) {
+            VStack(spacing: spacings.transport) {
+                VStack(spacing: spacings.info) {
+                    if let work = state.work {
+                        ClassicalTitleBlock(
+                            work: work, secondaryInk: secondaryInk, qualityBadge: state.qualityBadge,
+                            spokenQualityBadge: state.spokenQualityBadge,
+                            onOpenComposer: work.composer.map { composer in { actions.openRoute(.composer(name: composer)) } }
+                        ) { songAccessibilityActions }
+                            .contentShape(Rectangle())
+                            .contextMenu { songMenu }
+                            .confirmationDialog("Add to Playlist", isPresented: $showPlaylistChoices, titleVisibility: .visible) {
+                                playlistChoices
+                            }
+                        WorkRibbonView(
+                            work: work, positionMs: state.positionMs, secondaryInk: secondaryInk,
+                            onJump: actions.selectQueueItem, onOpenList: { showMovements = true }
+                        )
+                    } else {
+                        titleBlock
                     }
-                WorkRibbonView(
-                    work: work, positionMs: state.positionMs, secondaryInk: secondaryInk,
-                    onJump: actions.selectQueueItem, onOpenList: { showMovements = true }
-                )
-            } else {
-                titleBlock
-            }
-            NowPlayingScrubber(
-                positionMs: state.positionMs, durationMs: state.durationMs, isScrubbing: $isScrubbing, timeInk: secondaryInk,
-                onSeek: actions.seek
-            )
-            HStack(spacing: 0) {
-                shuffleButton
-                    .frame(maxWidth: .infinity)
-                NowPlayingTransport(isPlaying: state.isPlaying, isLoading: state.isLoading, actions: actions)
-                repeatButton
-                    .frame(maxWidth: .infinity)
+                    NowPlayingScrubber(
+                        positionMs: state.positionMs, durationMs: state.durationMs, isScrubbing: $isScrubbing,
+                        timeInk: secondaryInk, onSeek: actions.seek
+                    )
+                }
+                HStack(spacing: 0) {
+                    shuffleButton
+                        .frame(maxWidth: .infinity)
+                    NowPlayingTransport(isPlaying: state.isPlaying, isLoading: state.isLoading, actions: actions)
+                    repeatButton
+                        .frame(maxWidth: .infinity)
+                }
             }
             bottomCapsule
         }
@@ -249,7 +263,7 @@ struct NowPlayingContent: View {
         .contextMenu { songMenu }
         .artworkShadow(.player)
         .nowPlayingMatchedGeometry(id: NowPlayingCover.matchedGeometryID)
-        .scaleEffect(state.isPlaying ? 1 : Motion.pausedCoverScale)
+        .scaleEffect(state.isPlaying ? 1 : Motion.pausedCoverScale, anchor: isTwoColumn ? .center : .bottom)
         .animation(Motion.coverScale.reduced(reduceMotion), value: state.isPlaying)
         .frame(maxWidth: ArtworkSize.playerMaximum, maxHeight: ArtworkSize.playerMaximum)
         .accessibilityHidden(true)
@@ -259,7 +273,7 @@ struct NowPlayingContent: View {
     /// ViewModel offers that for the song. A long press opens the song's menu; VoiceOver has the same actions on the
     /// title.
     private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: Spacing.tiny) {
+        VStack(alignment: .leading, spacing: Spacing.xsmall) {
             MarqueeText(state.title ?? "")
                 .font(.s2HeroTitle)
                 .foregroundStyle(.primary)
@@ -267,10 +281,10 @@ struct NowPlayingContent: View {
                 .accessibilityActions { songAccessibilityActions }
                 .accessibilityIdentifier("nowPlaying.title")
             if let artist = state.artist {
-                detailLine(artist, font: .title3, opens: .goToArtist, id: "nowPlaying.artist")
+                detailLine(artist, font: .s2PlayerSubtitle, opens: .goToArtist, id: "nowPlaying.artist")
             }
             if let album = state.album {
-                detailLine(album, font: .body, opens: .goToAlbum, id: "nowPlaying.album")
+                detailLine(album, font: .s2PlayerSubtitle, opens: .goToAlbum, id: "nowPlaying.album")
             }
             if let badge = state.qualityBadge {
                 Text(badge)
@@ -314,7 +328,9 @@ struct NowPlayingContent: View {
         .foregroundStyle(secondaryInk)
         if state.songActions.contains(action) {
             Button { perform(action) } label: {
-                line.contentShape(Rectangle())
+                line
+                    .frame(minHeight: Self.detailLineMinHeight, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(text)
@@ -322,6 +338,7 @@ struct NowPlayingContent: View {
             .accessibilityIdentifier(id)
         } else {
             line
+                .frame(minHeight: Self.detailLineMinHeight, alignment: .leading)
                 .accessibilityIdentifier(id)
         }
     }

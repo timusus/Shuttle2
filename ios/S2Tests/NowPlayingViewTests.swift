@@ -37,6 +37,23 @@ struct NowPlayingViewTests {
         #expect((try? sut.inspect().find(text: "OK Computer")) != nil)
     }
 
+    @Test func artistAndAlbumShareTheRegularSubtitleFont() throws {
+        let sut = NowPlayingContent(state: state())
+        for id in ["nowPlaying.artist", "nowPlaying.album"] {
+            let line = try sut.inspect().find(viewWithAccessibilityIdentifier: id).find(MarqueeText.self)
+            #expect(try line.font() == .s2PlayerSubtitle)
+        }
+    }
+
+    @Test func skipButtonsUsePrimaryInkSoThePlayDiscStaysTheOnlyAccent() throws {
+        let sut = NowPlayingContent(state: state())
+        for label in ["Previous", "Next"] {
+            let glyph = try sut.inspect().find(viewWithAccessibilityLabel: label).find(ViewType.Image.self)
+            // Throws when the style is a tint colour instead of the hierarchical primary.
+            _ = try glyph.foregroundStyleShapeStyle(HierarchicalShapeStyle.self)
+        }
+    }
+
     @Test func showsElapsedAndRemainingTimes() throws {
         let sut = NowPlayingContent(state: state())
         #expect((try? sut.inspect().find(text: "1:30")) != nil)

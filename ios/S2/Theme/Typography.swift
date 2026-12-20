@@ -14,6 +14,8 @@ extension Font {
     static let s2LargeTitle = Font.system(.largeTitle, weight: .bold)
     /// A detail hero's title and the Now Playing song title (a `MarqueeText` line).
     static let s2HeroTitle = Font.system(.title2, weight: .bold)
+    /// The artist and album lines under the Now Playing title: regular, so the bold title stays dominant.
+    static let s2PlayerSubtitle = Font.body
 
     // MARK: Titles
 

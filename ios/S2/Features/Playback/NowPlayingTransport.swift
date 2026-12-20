@@ -69,7 +69,7 @@ struct NowPlayingTransport: View {
         } label: {
             Image(systemName: systemImage)
                 .font(.s2ScaledGlyph(size, weight: Self.weight))
-                .foregroundStyle(tint)
+                .foregroundStyle(.primary)
                 .frame(minWidth: Self.skipTarget, minHeight: Self.skipTarget)
                 .contentShape(Rectangle())
         }
