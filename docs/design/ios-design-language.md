@@ -42,6 +42,7 @@ so the navigation bar's large title is the system's own bold.
 |---|---|---|
 | `s2LargeTitle` | `.largeTitle` bold | The first-run welcome |
 | `s2HeroTitle` | `.title2` bold | A detail hero's title, the Now Playing song |
+| `s2PlayerSubtitle` | `.body` regular | The artist and album lines under the Now Playing title |
 | `s2Title` | `.title2` bold | Empty states, onboarding steps |
 | `s2Title3` | `.title3` semibold | A title's supporting line, a sign-in heading |
 | `s2SectionTitle` | `.title3` bold | In-content section headers (`SectionHeader`) |
@@ -152,7 +153,7 @@ still takes a full target.
 | `capsuleButton(prominent:)` | `.glassProminent` / `.glass` | `.borderedProminent` / `.bordered` capsule | Hero and player actions |
 
 The player's fallbacks reproduce its pre-#685 look (ultra-thin bar, regular discs, no hairline): the backdrop is a
-dark, artwork-tinted ground, so the material is legible without an edge, and a hairline there only adds noise. The
+quiet artwork-tinted ground (brightness 0.95 in light, 0.18 in dark), so the material is legible without an edge, and a hairline there only adds noise. The
 mini player floats over a pale list, so it keeps the thick material and hairline.
 
 System bars (tab bar, navigation bar, toolbars) get their glass from the system; never paint over them.
@@ -172,6 +173,24 @@ swaps it for a fade) under Reduce Motion.
 | `disclosure` | snappy 0.3 s | Expanding and collapsing a section |
 | `tintChange` | ease-in-out 0.5 s | Crossfading an artwork tint |
 | `backdropChange` | ease-in-out 0.8 s | Crossfading the player's backdrop |
+
+### The player (`NowPlayingView`, `PlayerPalette`, `ArtworkBackground`)
+
+The Android player redesign's principles, adapted to the HIG:
+
+1. **Calm ground.** The cover's hue is kept, but the ground is capped in saturation (light 0.14, dark 0.40; glows 0.28
+   and 0.50) at brightness 0.95 / 0.18, and the blurred cover is not saturation-boosted. With Reduce Transparency the
+   blurred image is dropped and only the glow-to-ground gradient draws.
+2. **One accent.** The play disc and the scrubber fill carry the tint; skip, shuffle and repeat use primary ink.
+3. **Dominant title.** Bold `s2HeroTitle`, over regular `s2PlayerSubtitle` artist and album lines in the secondary ink.
+4. **Grouped spacing.** Title + scrubber, transport, then the bottom capsule, each group further apart than the last
+   (stacked 16 / 24 / 32, two-column 12 / 16 / 24), so the controls read as three units.
+5. **Cover on the title block.** Stacked, the cover is bottom-aligned (and pauses toward its bottom edge), so slack
+   sits above it. Two-column stays centred.
+6. **Hairline.** The artwork edge is 8% primary, 30% under Increase Contrast.
+
+Not adopted: tinting the skip glyphs (one accent) and any change to the 60 pt transport targets or the mode buttons'
+wash. The controls stay plain system-style glyphs, as the HIG expects.
 
 ## 3. The component list (phase 2)
 
