@@ -63,7 +63,7 @@ class RowMoreButtonTest {
     }
 
     @Test
-    fun `the top search result's overflow glyph is on the rows' keyline, with Play beside it`() {
+    fun `the top search result's overflow glyph is on the card's own trailing keyline, with Play beside it`() {
         composeTestRule.setContent {
             S2Theme {
                 Column(Modifier.width(400.dp).testTag("stack")) {
@@ -84,8 +84,8 @@ class RowMoreButtonTest {
         val rootWidthPx = composeTestRule.onNodeWithTag("stack").fetchSemanticsNode().boundsInRoot.right
         val card = composeTestRule.onAllNodesWithContentDescription("More options")[0].fetchSemanticsNode().boundsInRoot
         val play = composeTestRule.onNodeWithContentDescription("Play Night Bus").fetchSemanticsNode().boundsInRoot
-        // mdpi: one px per dp. The card clips the 40dp button's trailing edge, so the centre is measured from its left.
-        assertEquals(28f, rootWidthPx - (card.left + 20f), 0.5f)
+        // mdpi: one px per dp. The card is inset 16dp, and the glyph sits 28dp inside the card's edge.
+        assertEquals(44f, rootWidthPx - (card.left + card.right) / 2f, 0.5f)
         assertEquals(8f, card.left - play.right, 0.5f)
     }
 

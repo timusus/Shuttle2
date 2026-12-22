@@ -145,9 +145,9 @@ fun SearchTopResult(
                 Text(line, style = MaterialTheme.typography.rowSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (onPlay != null || onMore != null) {
-                // With a ⋮ the pair shifts as one: the ⋮ lands on the rows' keyline and Play stays beside it.
+                // With a ⋮ the pair shifts as one: the ⋮ takes the card's own trailing keyline, as in a row, and Play stays beside it.
                 Row(
-                    modifier = if (onMore != null) Modifier.trailingActionKeyline(edgeInset = S2Spacing.medium) else Modifier,
+                    modifier = if (onMore != null) Modifier.trailingActionKeyline() else Modifier,
                     horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
                 ) {
                     if (onPlay != null) {
