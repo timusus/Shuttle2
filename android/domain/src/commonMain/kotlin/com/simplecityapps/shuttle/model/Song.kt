@@ -109,8 +109,11 @@ data class Song(
         }
 
     /** [albumIdentity], or for a song read on its own, the identity it has as its album's only song. */
-    // Computed, not lazy: a library song carries its identity, and a lazy delegate costs an object per song.
-    val resolvedAlbumIdentity: AlbumIdentity get() = albumIdentity ?: AlbumIdentityRule.resolve(listOf(identityTags)).getValue(id)
+    // Memoised in a plain field, not a lazy delegate (an object per song): a song without an identity would otherwise
+    // re-resolve it on every read, and artist queries read it for every library song.
+    val resolvedAlbumIdentity: AlbumIdentity get() = albumIdentity ?: cachedAlbumIdentity ?: AlbumIdentityRule.resolve(listOf(identityTags)).getValue(id).also { cachedAlbumIdentity = it }
+
+    private var cachedAlbumIdentity: AlbumIdentity? = null
 
     val albumGroupKey: AlbumGroupKey get() = resolvedAlbumIdentity.groupKey
 
