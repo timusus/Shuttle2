@@ -87,10 +87,63 @@ private val catalogue: Map<String, Spec> = mapOf(
     "podcasts_promo_dismissed" to Spec(setOf("surface"), Cardinality.Install)
 )
 
+/** The pending product decisions of #1183's table. An event exists only to answer one. */
+private enum class AnalyticsDecision {
+    BetaPlaybackReliability,
+    UpgradeSafety,
+    TrialPerformance,
+    PaywallPerformance,
+    BuyerSourceMix,
+    ProviderInvestment,
+    GateValue,
+    IosLaunchReadiness,
+    Retention,
+    CrossPromoValue,
+    CastSupport
+}
+
+/** Events with no row in #1183's table are left out on purpose; the test below names them. */
+private val decisions: Map<String, AnalyticsDecision> = mapOf(
+    "paywall_shown" to AnalyticsDecision.PaywallPerformance,
+    "paywall_dismissed" to AnalyticsDecision.PaywallPerformance,
+    "purchase_started" to AnalyticsDecision.PaywallPerformance,
+    "purchase_completed" to AnalyticsDecision.PaywallPerformance,
+    "purchase_failed" to AnalyticsDecision.PaywallPerformance,
+    "pro_gate_blocked" to AnalyticsDecision.GateValue,
+    "car_locked_row_shown" to AnalyticsDecision.GateValue,
+    "trial_offer_shown" to AnalyticsDecision.TrialPerformance,
+    "trial_offer_declined" to AnalyticsDecision.TrialPerformance,
+    "trial_expired" to AnalyticsDecision.TrialPerformance,
+    "trial_started" to AnalyticsDecision.TrialPerformance,
+    "trial_converted" to AnalyticsDecision.TrialPerformance,
+    "upgrade_outcome" to AnalyticsDecision.UpgradeSafety,
+    "server_connected" to AnalyticsDecision.ProviderInvestment,
+    "sign_in_failed" to AnalyticsDecision.ProviderInvestment,
+    "onboarding_completed" to AnalyticsDecision.IosLaunchReadiness,
+    "entitlement_resolved" to AnalyticsDecision.BuyerSourceMix,
+    "source_added" to AnalyticsDecision.IosLaunchReadiness,
+    "import_completed" to AnalyticsDecision.IosLaunchReadiness,
+    "import_failed" to AnalyticsDecision.IosLaunchReadiness,
+    "playback_started" to AnalyticsDecision.Retention,
+    "playback_error" to AnalyticsDecision.BetaPlaybackReliability,
+    "purchase_restored" to AnalyticsDecision.UpgradeSafety,
+    "restore_failed" to AnalyticsDecision.UpgradeSafety,
+    "restore_found_nothing" to AnalyticsDecision.UpgradeSafety,
+    "podcasts_promo_shown" to AnalyticsDecision.CrossPromoValue,
+    "podcasts_promo_tapped" to AnalyticsDecision.CrossPromoValue,
+    "podcasts_promo_dismissed" to AnalyticsDecision.CrossPromoValue,
+    "cast_session_started" to AnalyticsDecision.CastSupport
+)
+
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsCatalogueTest {
     private val recorder = RecordingAnalytics()
+
+    @Test
+    fun `every event in the catalogue names the decision it answers`() {
+        (catalogue.keys - decisions.keys) shouldBe emptySet()
+    }
 
     @Test
     fun `every event the app can send is in the catalogue with exactly its property keys`() {
