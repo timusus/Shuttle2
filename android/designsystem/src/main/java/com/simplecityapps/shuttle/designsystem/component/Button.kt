@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.simplecityapps.shuttle.designsystem.preview.S2Preview
@@ -56,6 +59,23 @@ fun S2Button(
     interactionSource: MutableInteractionSource? = null,
     textContentColor: Color = Color.Unspecified,
     scaleIconWithText: Boolean = false,
+) = S2Button(AnnotatedString(text), onClick, modifier, style, size, icon, enabled, interactionSource, textContentColor, scaleIconWithText)
+
+/** A styled label (a struck-through price, say); [contentDescription] replaces what a screen reader says for it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun S2Button(
+    text: AnnotatedString,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: S2ButtonStyle = S2ButtonStyle.Filled,
+    size: S2ButtonSize = S2ButtonSize.Small,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    textContentColor: Color = Color.Unspecified,
+    scaleIconWithText: Boolean = false,
+    contentDescription: String? = null,
 ) {
     val height = size.height
     val shapes = ButtonDefaults.shapesFor(height)
@@ -67,7 +87,11 @@ fun S2Button(
             Icon(icon, contentDescription = null, modifier = Modifier.size(if (scaleIconWithText) iconSize * LocalDensity.current.fontScale else iconSize))
             Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(height)))
         }
-        Text(text, style = ButtonDefaults.textStyleFor(height))
+        Text(
+            text,
+            modifier = if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier,
+            style = ButtonDefaults.textStyleFor(height)
+        )
     }
     when (style) {
         S2ButtonStyle.Filled -> Button(

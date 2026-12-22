@@ -37,6 +37,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.mediaprovider.iconResId
@@ -181,7 +184,8 @@ private fun PurchaseBar(
     S2BottomActionBar {
         bar.buttons.forEach { button ->
             S2Button(
-                text = button.label.resolve(),
+                text = button.label.resolve().withStruck(button.struckPrice),
+                contentDescription = button.description?.resolve(),
                 onClick = { onEvent(button.tap.event()) },
                 style = when (button.emphasis) {
                     PaywallViewState.Emphasis.Filled -> S2ButtonStyle.Filled
@@ -283,6 +287,12 @@ private val HeroIconSize = 32.dp
 private fun PaywallViewState.Copy.resolve(): String = when (this) {
     is PaywallViewState.Copy.Res -> stringResource(id, *args.toTypedArray())
     is PaywallViewState.Copy.Plural -> pluralStringResource(id, count, count)
+}
+
+private fun String.withStruck(struck: String?): AnnotatedString = buildAnnotatedString {
+    append(this@withStruck)
+    val start = struck?.let { this@withStruck.indexOf(it) } ?: -1
+    if (start >= 0) addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), start, start + struck!!.length)
 }
 
 @Composable

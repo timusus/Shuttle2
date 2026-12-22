@@ -37,7 +37,10 @@ data class PaywallViewState(
         val label: Copy,
         val tap: Tap,
         val enabled: Boolean,
-        val emphasis: Emphasis
+        val emphasis: Emphasis,
+        /** Struck through inside [label] (which already contains it); [description] is what a screen reader says instead. */
+        val struckPrice: String? = null,
+        val description: Copy? = null
     )
 
     enum class Tap { StartTrial, Purchase, Retry }
@@ -87,7 +90,20 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
 private fun buyButton(uiState: PaywallUiState, withTrial: Boolean): PaywallViewState.Button {
     val emphasis = if (withTrial) PaywallViewState.Emphasis.Tonal else PaywallViewState.Emphasis.Filled
     val price = uiState.offer?.formattedPrice
+    val regular = uiState.offer?.regularPrice
     return when {
+        price != null && regular != null -> PaywallViewState.Button(
+            PaywallViewState.Copy.Res(if (withTrial) R.string.paywall_buy_once_price else R.string.paywall_unlock_price, listOf("$regular $price")),
+            PaywallViewState.Tap.Purchase,
+            uiState.canPurchase,
+            emphasis,
+            struckPrice = regular,
+            description = PaywallViewState.Copy.Res(
+                if (withTrial) R.string.paywall_buy_once_sale_description else R.string.paywall_unlock_sale_description,
+                listOf(price, regular)
+            )
+        )
+
         price != null -> PaywallViewState.Button(
             PaywallViewState.Copy.Res(if (withTrial) R.string.paywall_buy_once_price else R.string.paywall_unlock_price, listOf(price)),
             PaywallViewState.Tap.Purchase,

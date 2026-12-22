@@ -65,6 +65,10 @@
     <string name="paywall_purchase">Get Shuttle Music Pro</string>
     <!-- Shuttle Music Pro screen: the purchase button with Play's price, e.g. 'Unlock for $14.99' -->
     <string name="paywall_unlock_price">Unlock for <xliff:g example="$14.99" id="price">%1$s</xliff:g></string>
+    <!-- Shuttle Music Pro screen: screen-reader text for the purchase button during a sale -->
+    <string name="paywall_unlock_sale_description">Unlock for <xliff:g example="$9.99" id="price">%1$s</xliff:g>, regularly <xliff:g example="$14.99" id="regular_price">%2$s</xliff:g></string>
+    <!-- Shuttle Music Pro screen: screen-reader text for the purchase button below Start free trial during a sale -->
+    <string name="paywall_buy_once_sale_description">Buy once for <xliff:g example="$9.99" id="price">%1$s</xliff:g>, regularly <xliff:g example="$14.99" id="regular_price">%2$s</xliff:g></string>
     <!-- Shuttle Music Pro screen: the purchase button below Start free trial, with Play's price -->
     <string name="paywall_buy_once_price">Buy once for <xliff:g example="$14.99" id="price">%1$s</xliff:g></string>
     <!-- Shuttle Music Pro screen: the main button before the trial has started -->

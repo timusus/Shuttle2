@@ -31,7 +31,17 @@ class PaywallViewStateTest {
     fun `a sale shows the sale price on the buy and the regular price beside the offer`() {
         val state = paywallViewState(PaywallScenarios.sale)
 
-        state.purchaseBar?.buttons shouldBe listOf(startTrialButton, buy(Copy.Res(R.string.paywall_buy_once_price, listOf("$7.99")), emphasis = Emphasis.Tonal))
+        state.purchaseBar?.buttons shouldBe listOf(
+            startTrialButton,
+            Button(
+                Copy.Res(R.string.paywall_buy_once_price, listOf("$9.99 $7.99")),
+                Tap.Purchase,
+                enabled = true,
+                Emphasis.Tonal,
+                struckPrice = "$9.99",
+                description = Copy.Res(R.string.paywall_buy_once_sale_description, listOf("$7.99", "$9.99"))
+            )
+        )
         state.offer shouldBe Copy.Res(R.string.paywall_price_once, listOf("$7.99"))
         state.regularPrice shouldBe "$9.99"
     }
