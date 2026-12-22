@@ -66,7 +66,7 @@ failures() {
             print d
         }
         # A test name has no whitespace (spaces become %20) so land can pass it back in LAND_ONLY.
-        function addt(prefix, n) { gsub(/ /, "%20", n); print prefix n }
+        function addt(prefix, n) { gsub(/%/, "%25", n); gsub(/ /, "%20", n); print prefix n }
         /^---- raw Gradle log$/ { wwr = 0; inb = 0; ift = 0; next }
         wwr {
             # Only the first message line is the failure; the rest is detail and stack frames.
@@ -211,15 +211,13 @@ ios_class() {
     printf '%s\n' "$1" | sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)\..+$/\1/p'
 }
 
-# decode_name NAME: percent-decodes until stable; land re-encodes the %20 we print (as %2520), so one pass is not enough.
+# decode_name NAME: undoes one layer of the encoding (space as %20, % as %25) that our test names and land's
+# LAND_ONLY each apply. %20 goes first: after a decoded-away "%25" no "%20" can be formed, and a literal
+# "%20" is written %2520. Literal patterns and replacements only, so bash 5.2's patsub_replacement ('&') is moot.
 decode_name() {
-    local s=$1 hex c
-    while [[ $s =~ %([0-9A-Fa-f]{2}) ]]; do
-        hex=${BASH_REMATCH[1]}
-        printf -v c '%b' "\\x$hex"
-        s=${s//"%$hex"/$c}
-    done
-    printf '%s\n' "$s"
+    local s=$1
+    s=${s//%20/ }
+    printf '%s\n' "${s//%25/%}"
 }
 
 # plan_confirm: from LAND_ONLY fill unit_plan/arch_plan ("module<TAB>Class.method" lines) and ios_plan
@@ -236,7 +234,8 @@ plan_confirm() {
         case "$n" in
             test:*)
                 name=${n#test:}
-                name=$(decode_name "$name")
+                # land's layer, then ours.
+                name=$(decode_name "$(decode_name "$name")")
                 class=$(test_class "$name")
                 module=""
                 [ -n "$class" ] && module=$(test_module "$class")

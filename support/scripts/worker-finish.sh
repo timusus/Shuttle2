@@ -126,6 +126,17 @@ else
   fail lint
 fi
 
+if [ -n "$(git diff --name-only origin/main -- support/scripts/land-verify support/scripts/land-verify_test.sh)" ]; then
+  if bash support/scripts/land-verify_test.sh >"$log" 2>&1; then
+    echo "land-verify_test: ok"
+  else
+    echo "land-verify_test: FAILED (not committed)"
+    grep -v '^ok ' "$log"
+    echo "log: $log"
+    exit 1
+  fi
+fi
+
 if ! support/scripts/native-test-names >"$log" 2>&1; then
   echo "native test names: FAILED (not committed)"
   cat "$log"

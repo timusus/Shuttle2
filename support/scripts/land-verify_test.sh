@@ -38,14 +38,19 @@ expect "plan_confirm: architecture split out" "$(printf ':android:architecture-t
 expect "plan_confirm: ios class" "FooTests" "${ios_plan[*]}"
 expect "plan_confirm: all mapped" "1 1 1" "$confirm $unit_ok $ios_ok"
 
-name='com.x.queue.QueueTest.adds a song, then plays'
-for enc in 'com.x.queue.QueueTest.adds%20a%20song,%20then%20plays' \
-  'com.x.queue.QueueTest.adds%2520a%2520song,%2520then%2520plays' \
-  'com.x.queue.QueueTest.adds%2520a%2520song%252C%2520then%2520plays' \
-  'com.x.queue.QueueTest.adds%252520a%252520song,%252520then%252520plays'; do
-  confirm=0 unit_plan="" arch_plan=""
-  LAND_MODE=confirm LAND_ONLY="test:$enc" plan_confirm
-  expect "plan_confirm: decodes $enc" "$(printf ':android:playback\t%s' "$name")" "$(printf '%s' "$unit_plan")"
+# Round trip through the real encoder (addt), then land's encoding (only_join: % -> %25, space -> %20).
+addt_def=$(grep 'function addt' "$SCRIPT")
+for name in 'com.x.queue.QueueTest.adds a song, then plays' \
+  'com.x.queue.QueueTest.a & b' \
+  'com.x.queue.QueueTest.50% off' \
+  'com.x.queue.QueueTest.50%20off' \
+  'com.x.queue.QueueTest.back\slash and \n' \
+  'com.x.queue.QueueTest.100%25 & more'; do
+  printed=$(printf '%s\n' "$name" | awk "$addt_def"' { addt("test:", $0) }')
+  sent=$(printf '%s' "$printed" | awk '{ gsub(/%/, "%25"); gsub(/ /, "%20"); print }')
+  confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan=""
+  LAND_MODE=confirm LAND_ONLY="$sent" plan_confirm
+  expect "plan_confirm: round trip $name" "$(printf ':android:playback\t%s' "$name")" "$(printf '%s' "$unit_plan")"
 done
 
 confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
