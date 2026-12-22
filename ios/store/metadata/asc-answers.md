@@ -4,22 +4,23 @@ Entered in App Store Connect on 2026-10-03. Keep this file in step with the port
 does not have to re-derive the answers. The listing text is in `en-AU/`; review notes and the launch
 checklist are in `ios/docs/app-store-review.md`.
 
-## Portal state (2026-10-03)
+## Portal state (2026-12-22)
 
 The primary language is English (U.S.), and the `en-AU/` copy went into that localisation.
 
 - App Information: subtitle, Content Rights, category, age rating (4+) and privacy policy URL are saved.
-- App Privacy: the portal still holds the earlier "Data Not Collected" (saved, never published). The answers
-  below (#776, Sentry and PostHog) are **not yet entered**; the owner enters and publishes them, which is an
-  attestation.
+- App Privacy: published, with the seven data types below (#776, Sentry and PostHog).
 - Pricing: Free, available in all 175 countries.
 - In-app purchases: both are in all countries, with en-US name and description and review notes. Each
-  carries the 14-day paywall (`iap-review/paywall.png`) as its review screenshot.
-  - Trial (6818776748): $0, "14-day Free Trial". Family Sharing off.
+  carries the 14-day paywall (`iap-review/paywall.png`) as its review screenshot. Both sit in the draft
+  review submission from 2026-10-05, which goes to review with version 1.0.
+  - Trial (6818776748): $0, "14-day Free Trial" ("Stream from Jellyfin, Emby and Plex free for 14 days").
+    Family Sharing off.
   - Lifetime (6818777051): $14.99 at launch and staying there (#762); $19.99 is only a possible later test, so
-    schedule no price change. Owner steps in App Store Connect: rename the trial product to "14-day Free Trial"
-    (description "free for 14 days") and set the Lifetime base price to $14.99.
-    Family Sharing is on, which can't be turned off.
+    schedule no price change. Family Sharing is on, which can't be turned off.
+- Multicast networking entitlement: requested 2026-12-22 (Apple request T5J4428PZ6, #911); Apple replies by email.
+- Small Business Program: not enrolled. Enrolling asks the owner to confirm the Paid Applications Agreement
+  and list associated developer accounts.
 - Version 1.0 has these saved:
   - Promotional text, description and keywords.
   - Support URL, marketing URL and copyright ("2026 Simplecity Apps Pty Ltd").
@@ -28,7 +29,7 @@ The primary language is English (U.S.), and the `en-AU/` copy went into that loc
     password; it is never written in the repo.
   - Review notes, describing the Emby demo (`ios/docs/app-store-review.md`), with the FFmpeg source URL.
   - Screenshots: six each for iPhone 6.5" (used for every iPhone size) and iPad 13".
-- Version 1.0 still needs a build.
+  - Build 26122201 (2026.12.22, tag `ios/v26122201`), manual release.
 
 ## App Information
 
