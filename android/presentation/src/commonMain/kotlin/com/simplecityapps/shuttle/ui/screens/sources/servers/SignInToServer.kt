@@ -5,6 +5,8 @@ import com.simplecityapps.mediaprovider.server.ServerLogin
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.analytics.SignInStage
+import com.simplecityapps.shuttle.analytics.connectionKind
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.Inject
@@ -35,13 +37,13 @@ class SignInToServer @Inject constructor(
         val authentication = authentications.getValue(type)
         return authentication.authenticate(login).fold(
             onSuccess = {
-                analytics.serverConnected(type, SignInMethod.Password)
+                analytics.serverConnected(type, SignInMethod.Password, connectionKind(login.address))
                 if (rememberLogin) authentication.rememberLogin(login)
                 Result.Success
             },
             onFailure = { error ->
                 logger.error { "$type authentication failed. Error ${error.message}" }
-                analytics.signInFailed(type, SignInMethod.Password, classifyFailure.classify(error))
+                analytics.signInFailed(type, SignInMethod.Password, classifyFailure.classify(error), SignInStage.Authenticate, connectionKind(login.address))
                 Result.Failure(error.message ?: UNKNOWN_ERROR_MESSAGE)
             },
         )

@@ -4,6 +4,7 @@ import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.SignInPin
+import com.simplecityapps.shuttle.analytics.ConnectionKind
 
 /**
  * A PIN sign-in whose PIN is approved once [approveAfterChecks] checks have seen it waiting (never, if null), and whose
@@ -18,6 +19,7 @@ class FakePinAuthentication : PinAuthentication {
     val failuresBeforeChecks = ArrayDeque<Throwable>()
     var serversFailure: Throwable? = null
     var connectFailure: Throwable? = null
+    var connectedKind: ConnectionKind? = ConnectionKind.RemoteHttps
     var approveAfterChecks: Int? = 0
     var servers = listOf(server("home", "Home"))
     var signedInTo: String? = null
@@ -42,11 +44,11 @@ class FakePinAuthentication : PinAuthentication {
 
     override fun isSignedInTo(server: AccountServer): Boolean = server.id == signedInTo
 
-    override suspend fun connect(server: AccountServer): Result<Unit> {
+    override suspend fun connect(server: AccountServer): Result<ConnectionKind?> {
         connectFailure?.let { return Result.failure(it) }
         connected += server
         signedInTo = server.id
-        return Result.success(Unit)
+        return Result.success(connectedKind)
     }
 
     companion object {

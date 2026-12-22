@@ -27,7 +27,7 @@ class ConnectToAccountServerTest {
         connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.Success(switchedServer = true)
 
         plex.connected shouldBe listOf(home)
-        analytics.events shouldBe listOf(RecordingAnalytics.Event("server_connected", mapOf("type" to "plex", "method" to "pin")))
+        analytics.events shouldBe listOf(RecordingAnalytics.Event("server_connected", mapOf("type" to "plex", "method" to "pin", "connection" to "remote_https")))
     }
 
     @Test
@@ -43,7 +43,7 @@ class ConnectToAccountServerTest {
 
         connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.Failure("Couldn't reach Home.")
         analytics.events shouldBe listOf(
-            RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to "unreachable")),
+            RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to "unreachable", "stage" to "discovery")),
         )
     }
 }

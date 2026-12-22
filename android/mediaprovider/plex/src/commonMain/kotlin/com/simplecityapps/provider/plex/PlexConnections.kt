@@ -1,6 +1,8 @@
 package com.simplecityapps.provider.plex
 
 import com.simplecityapps.mediaprovider.server.ServerConnection
+import com.simplecityapps.shuttle.analytics.ConnectionKind
+import com.simplecityapps.shuttle.analytics.connectionKind
 import io.ktor.http.Url
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -46,6 +48,21 @@ internal suspend fun firstReachable(
         probes.firstOrNull { (_, reachable) -> reachable.await() }?.first
     } finally {
         probes.forEach { (_, reachable) -> reachable.cancel() }
+    }
+}
+
+/**
+ * The kind of connection [uri], one of [connections]' probe uris, is: Plex's own word on relay and local, then its scheme.
+ * A uri that matches none (can't happen for a probed one) is classified by its address alone.
+ */
+internal fun connectionKindOf(connections: List<ServerConnection>, uri: String): ConnectionKind? {
+    val connection = connections.firstOrNull { it.uri == uri } ?: connections.firstOrNull { it.matches(uri) }
+        ?: return connectionKind(uri)
+    val https = uri.startsWith("https://", ignoreCase = true)
+    return when {
+        connection.relay -> ConnectionKind.Relay
+        connection.local -> if (https) ConnectionKind.LocalHttps else ConnectionKind.LocalHttp
+        else -> if (https) ConnectionKind.RemoteHttps else ConnectionKind.RemoteHttp
     }
 }
 

@@ -32,6 +32,28 @@ class MonetisationAnalyticsTest {
     )
 
     @Test
+    fun `a sign-in failure carries its stage and the connection kind when known`() {
+        analytics.signInFailed(MediaProviderType.Plex, SignInMethod.Pin, SignInFailureReason.Tls, SignInStage.Discovery, ConnectionKind.Relay)
+        analytics.signInFailed(MediaProviderType.Jellyfin, SignInMethod.QuickConnect, SignInFailureReason.Expired, SignInStage.AuthoriseWait)
+
+        events shouldBe listOf(
+            "sign_in_failed" to mapOf("type" to "plex", "method" to "pin", "reason" to "tls", "stage" to "discovery", "connection" to "relay"),
+            "sign_in_failed" to mapOf("type" to "jellyfin", "method" to "quick_connect", "reason" to "expired", "stage" to "authorise_wait")
+        )
+    }
+
+    @Test
+    fun `a connected server carries the connection kind when known`() {
+        analytics.serverConnected(MediaProviderType.Emby, SignInMethod.Password, ConnectionKind.LocalHttp)
+        analytics.serverConnected(MediaProviderType.Emby)
+
+        events shouldBe listOf(
+            "server_connected" to mapOf("type" to "emby", "method" to "password", "connection" to "local_http"),
+            "server_connected" to mapOf("type" to "emby", "method" to "password")
+        )
+    }
+
+    @Test
     fun `media_sources lists the source kinds sorted and both local scanners as one`() {
         analytics.mediaSourcesChanged(listOf(MediaProviderType.Plex, MediaProviderType.Shuttle, MediaProviderType.MediaStore, MediaProviderType.Jellyfin))
 

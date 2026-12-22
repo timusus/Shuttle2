@@ -15,6 +15,7 @@ import com.simplecityapps.provider.plex.http.UserService
 import com.simplecityapps.provider.plex.http.formUrlEncode
 import com.simplecityapps.provider.plex.http.plexClientHeaders
 import com.simplecityapps.provider.plex.http.redactToken
+import com.simplecityapps.shuttle.analytics.ConnectionKind
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.Song
 
@@ -84,9 +85,9 @@ class PlexAuthenticationManager(
      * Saves the first of [server]'s connections to answer, in [orderConnections]' order, as the address, and the server's
      * own token as the session; a shared server rejects the account's. The session's user id is the server's id, so a
      * later sign-in can tell it's the same server whichever of its connections answers. Any password saved by the old
-     * plex.tv sign-in is forgotten. Fails, leaving the saved server alone, when none of them answers.
+     * plex.tv sign-in is forgotten. Succeeds with the kind of connection chosen. Fails, leaving the saved server alone, when none of them answers.
      */
-    suspend fun connect(server: AccountServer): Result<Unit> {
+    suspend fun connect(server: AccountServer): Result<ConnectionKind?> {
         logger.debug { "connect(server: ${server.name})" }
         val uri = firstReachable(server.connections) { uri -> userService.isReachable(uri) }
             ?: run {
@@ -97,7 +98,7 @@ class PlexAuthenticationManager(
         credentialStore.address = uri
         credentialStore.loginCredentials = null
         credentialStore.authenticatedCredentials = AuthenticatedCredentials(server.accessToken, server.id)
-        return Result.success(Unit)
+        return Result.success(connectionKindOf(server.connections, uri))
     }
 
     /** Plex's web sign-in, which approves [code] for this client once the user signs in. */

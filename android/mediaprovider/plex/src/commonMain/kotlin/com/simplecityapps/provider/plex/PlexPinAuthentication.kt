@@ -4,6 +4,7 @@ import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.networking.userDescription
+import com.simplecityapps.shuttle.analytics.ConnectionKind
 import dev.zacsweers.metro.Inject
 
 /** Plex's sign-in: a plex.tv PIN the user approves, then one of the account's servers. */
@@ -19,7 +20,7 @@ class PlexPinAuthentication @Inject constructor(
     override fun isSignedInTo(server: AccountServer): Boolean = authenticationManager.isSignedInTo(server)
 
     // Its failure already says what went wrong, in the user's terms
-    override suspend fun connect(server: AccountServer): Result<Unit> = authenticationManager.connect(server)
+    override suspend fun connect(server: AccountServer): Result<ConnectionKind?> = authenticationManager.connect(server)
 
     private fun <T> Result<T>.userFriendly(): Result<T> = recoverCatching { error -> throw Exception(error.userDescription(), error) }
 }

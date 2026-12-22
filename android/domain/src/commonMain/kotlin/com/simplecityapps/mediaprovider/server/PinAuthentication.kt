@@ -1,5 +1,7 @@
 package com.simplecityapps.mediaprovider.server
 
+import com.simplecityapps.shuttle.analytics.ConnectionKind
+
 /**
  * A sign-in PIN waiting for the user to approve it: in the browser at [authUrl] on this device, or by entering [code]
  * at [linkUrl] on any other. It runs out after [expiresInSeconds].
@@ -53,6 +55,6 @@ interface PinAuthentication {
     /** Whether [server] is the one signed in now, at the saved address or under the saved session. */
     fun isSignedInTo(server: AccountServer): Boolean
 
-    /** Finds a connection to [server] that answers, then saves it and the server's token as the session. */
-    suspend fun connect(server: AccountServer): Result<Unit>
+    /** Finds a connection to [server] that answers, then saves it and the server's token as the session; succeeds with its kind. */
+    suspend fun connect(server: AccountServer): Result<ConnectionKind?>
 }

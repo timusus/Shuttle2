@@ -16,6 +16,7 @@ import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueState
 import com.simplecityapps.shuttle.analytics.ActivationAnalytics
 import com.simplecityapps.shuttle.analytics.ActivationWatcher
+import com.simplecityapps.shuttle.analytics.ConnectionKind
 import com.simplecityapps.shuttle.analytics.ImportFailureReason
 import com.simplecityapps.shuttle.analytics.LocalSourceType
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
@@ -24,6 +25,7 @@ import com.simplecityapps.shuttle.analytics.PlaybackErrorKind
 import com.simplecityapps.shuttle.analytics.PurchaseFailureReason
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
 import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.analytics.SignInStage
 import com.simplecityapps.shuttle.entitlement.Entitlement
 import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.ProFeature
@@ -72,8 +74,8 @@ private val catalogue: Map<String, Spec> = mapOf(
     "upgrade_outcome" to Spec(setOf("provider", "outcome", "held_legacy_bucket"), Cardinality.Install),
     "trial_started" to Spec(setOf("source"), Cardinality.Install),
     "trial_converted" to Spec(setOf("product"), Cardinality.Install),
-    "server_connected" to Spec(setOf("type", "method"), Cardinality.Action),
-    "sign_in_failed" to Spec(setOf("type", "method", "reason"), Cardinality.Action),
+    "server_connected" to Spec(setOf("type", "method", "connection"), Cardinality.Action),
+    "sign_in_failed" to Spec(setOf("type", "method", "reason", "stage", "connection"), Cardinality.Action),
     "onboarding_completed" to Spec(setOf("path"), Cardinality.Install),
     "entitlement_resolved" to Spec(setOf("source"), Cardinality.Install),
     "source_added" to Spec(setOf("type"), Cardinality.Action),
@@ -167,8 +169,8 @@ class AnalyticsCatalogueTest {
         monetisation.trialExpired()
         activation.upgradeOutcome(MediaProviderType.Shuttle, heldLegacy = 3)
         monetisation.trialConverted("pro")
-        monetisation.serverConnected(MediaProviderType.Plex)
-        monetisation.signInFailed(MediaProviderType.Plex, SignInMethod.Password, SignInFailureReason.Auth)
+        monetisation.serverConnected(MediaProviderType.Plex, SignInMethod.Password, ConnectionKind.LocalHttp)
+        monetisation.signInFailed(MediaProviderType.Plex, SignInMethod.Password, SignInFailureReason.Auth, SignInStage.Authenticate, ConnectionKind.LocalHttp)
         monetisation.onboardingCompleted(OnboardingPath.Server)
         monetisation.entitlementResolved(Entitlement.Free(trialUsed = false))
         activation.sourceAdded(LocalSourceType.Saf)

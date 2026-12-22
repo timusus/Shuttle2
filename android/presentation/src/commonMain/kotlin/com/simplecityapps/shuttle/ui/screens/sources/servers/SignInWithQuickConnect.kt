@@ -6,6 +6,8 @@ import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
 import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.analytics.SignInStage
+import com.simplecityapps.shuttle.analytics.connectionKind
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.delay
@@ -45,7 +47,7 @@ class SignInWithQuickConnect @Inject constructor(
         val authentication = authentications.getValue(type)
 
         val code = authentication.initiate(address).getOrElse { error ->
-            failed(type, classifyFailure.classify(error))
+            failed(type, address, classifyFailure.classify(error), SignInStage.AuthoriseStart)
             emit(State.Failed(error.message.orEmpty()))
             return@flow
         }
@@ -53,23 +55,23 @@ class SignInWithQuickConnect @Inject constructor(
 
         when (val result = withTimeoutOrNull(EXPIRY_MILLIS) { pollUntilResolved(authentication, address, code.secret) }) {
             null -> {
-                failed(type, SignInFailureReason.Expired)
+                failed(type, address, SignInFailureReason.Expired, SignInStage.AuthoriseWait)
                 emit(State.Expired)
             }
 
             is PollResult.Failed -> {
-                failed(type, result.reason)
+                failed(type, address, result.reason, SignInStage.AuthoriseWait)
                 emit(State.Failed(result.message))
             }
 
             PollResult.Approved -> {
                 authentication.authenticate(address, code.secret).fold(
                     onSuccess = {
-                        analytics.serverConnected(type, SignInMethod.QuickConnect)
+                        analytics.serverConnected(type, SignInMethod.QuickConnect, connectionKind(address))
                         emit(State.Success)
                     },
                     onFailure = { error ->
-                        failed(type, classifyFailure.classify(error))
+                        failed(type, address, classifyFailure.classify(error), SignInStage.Authenticate)
                         emit(State.Failed(error.message.orEmpty()))
                     },
                 )
@@ -92,7 +94,7 @@ class SignInWithQuickConnect @Inject constructor(
         }
     }
 
-    private fun failed(type: MediaProviderType, reason: SignInFailureReason) = analytics.signInFailed(type, SignInMethod.QuickConnect, reason)
+    private fun failed(type: MediaProviderType, address: String, reason: SignInFailureReason, stage: SignInStage) = analytics.signInFailed(type, SignInMethod.QuickConnect, reason, stage, connectionKind(address))
 
     companion object {
         private const val POLL_INTERVAL_MILLIS = 5_000L

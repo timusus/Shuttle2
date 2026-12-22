@@ -30,6 +30,15 @@ class SentryCrashReporting @Inject constructor(
 
     private val errorFilter = SentryErrorFilter()
 
+    @Volatile
+    private var queueSize: String? = null
+
+    /** Tags every later event with the queue's size [bucket]; kept so a Sentry started later (consent) gets it too. */
+    fun setQueueSize(bucket: String) {
+        queueSize = bucket
+        Sentry.configureScope { scope -> scope.setTag(QUEUE_SIZE_TAG, bucket) }
+    }
+
     @Synchronized
     override fun setEnabled(enabled: Boolean) {
         if (BuildConfig.SENTRY_DSN.isBlank() || enabled == this.enabled) return
@@ -37,6 +46,7 @@ class SentryCrashReporting @Inject constructor(
         if (enabled) {
             try {
                 SentryAndroid.init(application, ::configure)
+                queueSize?.let(::setQueueSize)
                 Breadcrumbs.sink = { category, message ->
                     Sentry.addBreadcrumb(
                         Breadcrumb().apply {
@@ -85,6 +95,7 @@ class SentryCrashReporting @Inject constructor(
 
     internal companion object {
         private const val PLAY_STORE = "com.android.vending"
+        private const val QUEUE_SIZE_TAG = "queue_size"
 
         /** Where this build came from: the Play Store (any track, closed testing included), a debug build, or a sideload. */
         fun buildChannel(

@@ -14,6 +14,7 @@ import com.simplecityapps.shuttle.appinitializers.MediaProviderInitializer
 import com.simplecityapps.shuttle.appinitializers.PlaybackInitializer
 import com.simplecityapps.shuttle.appinitializers.PlaybackReportingInitializer
 import com.simplecityapps.shuttle.appinitializers.PodcastsPromoInitializer
+import com.simplecityapps.shuttle.appinitializers.QueueSizeTagInitializer
 import com.simplecityapps.shuttle.appinitializers.ScrobblingInitializer
 import com.simplecityapps.shuttle.appinitializers.SearchIndexInitializer
 import com.simplecityapps.shuttle.appinitializers.ShortcutInitializer
@@ -84,6 +85,11 @@ abstract class AppBindsModule {
     @IntoMap
     @InitializerKey(ActivationInitializer::class)
     abstract fun provideActivationInitializer(bind: ActivationInitializer): AppInitializer
+
+    @Binds
+    @IntoMap
+    @InitializerKey(QueueSizeTagInitializer::class)
+    abstract fun provideQueueSizeTagInitializer(bind: QueueSizeTagInitializer): AppInitializer
 
     @Binds
     @IntoMap

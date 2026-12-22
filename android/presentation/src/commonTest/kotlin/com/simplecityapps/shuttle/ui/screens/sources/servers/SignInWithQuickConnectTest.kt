@@ -24,7 +24,10 @@ class SignInWithQuickConnectTest {
         SignInFailureClassifier { SignInFailureReason.Offline },
     )
 
-    private fun signInFailed(reason: String) = RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "jellyfin", "method" to "quick_connect", "reason" to reason))
+    private fun signInFailed(reason: String, stage: String) = RecordingAnalytics.Event(
+        "sign_in_failed",
+        mapOf("type" to "jellyfin", "method" to "quick_connect", "reason" to reason, "stage" to stage, "connection" to "remote_http")
+    )
 
     @Test
     fun `approval authenticates and reports success`() = runTest {
@@ -35,7 +38,7 @@ class SignInWithQuickConnectTest {
         states shouldBe listOf(SignInWithQuickConnect.State.AwaitingApproval("123456"), SignInWithQuickConnect.State.Success)
         quickConnect.authenticated shouldBe listOf("http://server" to "secret-1")
         analytics.events shouldBe listOf(
-            RecordingAnalytics.Event("server_connected", mapOf("type" to "jellyfin", "method" to "quick_connect")),
+            RecordingAnalytics.Event("server_connected", mapOf("type" to "jellyfin", "method" to "quick_connect", "connection" to "remote_http")),
         )
     }
 
@@ -50,7 +53,7 @@ class SignInWithQuickConnectTest {
             SignInWithQuickConnect.State.Failed("Quick Connect sign-in was denied."),
         )
         quickConnect.authenticated shouldBe emptyList()
-        analytics.events shouldBe listOf(signInFailed("denied"))
+        analytics.events shouldBe listOf(signInFailed("denied", "authorise_wait"))
     }
 
     @Test
@@ -61,7 +64,7 @@ class SignInWithQuickConnectTest {
 
         states shouldBe listOf(SignInWithQuickConnect.State.AwaitingApproval("123456"), SignInWithQuickConnect.State.Expired)
         quickConnect.authenticated shouldBe emptyList()
-        analytics.events shouldBe listOf(signInFailed("expired"))
+        analytics.events shouldBe listOf(signInFailed("expired", "authorise_wait"))
     }
 
     @Test
@@ -71,7 +74,24 @@ class SignInWithQuickConnectTest {
         val states = signIn(MediaProviderType.Jellyfin, "http://server").toList()
 
         states shouldBe listOf(SignInWithQuickConnect.State.Failed("boom"))
-        analytics.events shouldBe listOf(signInFailed("offline"))
+        analytics.events shouldBe listOf(signInFailed("offline", "authorise_start"))
+    }
+
+    @Test
+    fun `a failure redeeming the approved code is an authenticate failure`() = runTest {
+        quickConnect.pollState = QuickConnectPollState.Authenticated
+        quickConnect.authenticateFailure = IllegalStateException("boom")
+
+        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed("boom")
+        analytics.events shouldBe listOf(signInFailed("offline", "authenticate"))
+    }
+
+    @Test
+    fun `a failure polling is an authorise_wait failure`() = runTest {
+        quickConnect.pollFailure = IllegalStateException("boom")
+
+        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed("boom")
+        analytics.events shouldBe listOf(signInFailed("offline", "authorise_wait"))
     }
 
     @Test

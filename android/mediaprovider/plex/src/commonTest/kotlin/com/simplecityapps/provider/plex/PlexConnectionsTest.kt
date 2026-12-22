@@ -1,6 +1,7 @@
 package com.simplecityapps.provider.plex
 
 import com.simplecityapps.mediaprovider.server.ServerConnection
+import com.simplecityapps.shuttle.analytics.ConnectionKind
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -19,6 +20,22 @@ class PlexConnectionsTest {
     fun `local comes before remote - the relay last - and https before http within each`() {
         orderConnections(listOf(relay, remoteHttp, localHttp, remoteHttps, localHttps)) shouldContainExactly
             listOf(localHttps, localHttp, remoteHttps, remoteHttp, relay)
+    }
+
+    @Test
+    fun `the chosen uri's kind comes from Plex's own local and relay flags and the uri's scheme`() {
+        val connections = listOf(remoteHttps, localHttps, relay)
+
+        connectionKindOf(connections, localHttps.uri) shouldBe ConnectionKind.LocalHttps
+        connectionKindOf(connections, remoteHttps.uri) shouldBe ConnectionKind.RemoteHttps
+        connectionKindOf(connections, relay.uri) shouldBe ConnectionKind.Relay
+    }
+
+    @Test
+    fun `a local connection answering on its plain http twin is local http`() {
+        val local = ServerConnection("https://192-168-1-20.aaaa.plex.direct:32400", local = true, address = "192.168.1.20", port = 32400)
+
+        connectionKindOf(listOf(local), "http://192.168.1.20:32400") shouldBe ConnectionKind.LocalHttp
     }
 
     @Test

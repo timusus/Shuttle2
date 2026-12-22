@@ -24,7 +24,7 @@ class SignInWithPinTest {
         SignInFailureClassifier { SignInFailureReason.Offline },
     )
 
-    private fun signInFailed(reason: String) = RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to reason))
+    private fun signInFailed(reason: String, stage: String) = RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to reason, "stage" to stage))
 
     @Test
     fun `approval lists the account's servers - the user's own first - with the account's token`() = runTest {
@@ -49,7 +49,7 @@ class SignInWithPinTest {
         val states = signIn(MediaProviderType.Plex).toList()
 
         states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Expired)
-        analytics.events shouldBe listOf(signInFailed("expired"))
+        analytics.events shouldBe listOf(signInFailed("expired", "authorise_wait"))
     }
 
     @Test
@@ -61,7 +61,7 @@ class SignInWithPinTest {
         val states = signIn(MediaProviderType.Plex).toList()
 
         states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Expired)
-        analytics.events shouldBe listOf(signInFailed("expired"))
+        analytics.events shouldBe listOf(signInFailed("expired", "authorise_wait"))
     }
 
     @Test
@@ -69,7 +69,7 @@ class SignInWithPinTest {
         plex.createFailure = IllegalStateException("Couldn't reach plex.tv.")
 
         signIn(MediaProviderType.Plex).toList() shouldBe listOf(SignInWithPin.State.Failed("Couldn't reach plex.tv."))
-        analytics.events shouldBe listOf(signInFailed("offline"))
+        analytics.events shouldBe listOf(signInFailed("offline", "authorise_start"))
     }
 
     @Test
@@ -81,7 +81,7 @@ class SignInWithPinTest {
 
         states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("plex.tv said no."))
         currentTime shouldBe 2_000
-        analytics.events shouldBe listOf(signInFailed("server_error"))
+        analytics.events shouldBe listOf(signInFailed("server_error", "authorise_wait"))
     }
 
     @Test
@@ -105,7 +105,7 @@ class SignInWithPinTest {
 
         states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("Couldn't reach plex.tv."))
         currentTime shouldBe 10_000
-        analytics.events shouldBe listOf(signInFailed("offline"))
+        analytics.events shouldBe listOf(signInFailed("offline", "authorise_wait"))
     }
 
     @Test
@@ -115,7 +115,15 @@ class SignInWithPinTest {
         val states = signIn(MediaProviderType.Plex).toList()
 
         states.last() shouldBe SignInWithPin.State.Failed("There's no Plex Media Server on this account.")
-        analytics.events shouldBe listOf(signInFailed("other"))
+        analytics.events shouldBe listOf(signInFailed("other", "discovery"))
+    }
+
+    @Test
+    fun `a failure listing the servers is a discovery failure`() = runTest {
+        plex.serversFailure = IllegalStateException("Couldn't reach plex.tv.")
+
+        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed("Couldn't reach plex.tv.")
+        analytics.events shouldBe listOf(signInFailed("offline", "discovery"))
     }
 
     @Test

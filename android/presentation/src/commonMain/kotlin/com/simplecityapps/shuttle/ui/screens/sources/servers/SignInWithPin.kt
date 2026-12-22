@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
 import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.analytics.SignInStage
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.Inject
@@ -42,7 +43,7 @@ class SignInWithPin @Inject constructor(
         val authentication = authentications.getValue(type)
 
         val pin = authentication.createPin().getOrElse { error ->
-            failed(type, classifyFailure.classify(error))
+            failed(type, classifyFailure.classify(error), SignInStage.AuthoriseStart)
             emit(State.Failed(error.message.orEmpty()))
             return@flow
         }
@@ -56,32 +57,32 @@ class SignInWithPin @Inject constructor(
             // Still unreachable at expiry: say so rather than that the user was too slow
             accountToken == null && lastNetworkError != null -> {
                 val error = lastNetworkError!!
-                failed(type, classifyFailure.classify(error))
+                failed(type, classifyFailure.classify(error), SignInStage.AuthoriseWait)
                 emit(State.Failed(error.message.orEmpty()))
             }
 
             accountToken == null -> {
-                failed(type, SignInFailureReason.Expired)
+                failed(type, SignInFailureReason.Expired, SignInStage.AuthoriseWait)
                 emit(State.Expired)
             }
 
             accountToken.isFailure -> {
                 val error = accountToken.exceptionOrNull()!!
-                failed(type, classifyFailure.classify(error))
+                failed(type, classifyFailure.classify(error), SignInStage.AuthoriseWait)
                 emit(State.Failed(error.message.orEmpty()))
             }
 
             else -> authentication.servers(accountToken.getOrThrow()).fold(
                 onSuccess = { servers ->
                     if (servers.isEmpty()) {
-                        failed(type, SignInFailureReason.Other)
+                        failed(type, SignInFailureReason.Other, SignInStage.Discovery)
                         emit(State.Failed(NO_SERVERS_MESSAGE))
                     } else {
                         emit(State.Approved(servers.sortedWith(compareByDescending<AccountServer> { it.owned }.thenBy { it.name.lowercase() })))
                     }
                 },
                 onFailure = { error ->
-                    failed(type, classifyFailure.classify(error))
+                    failed(type, classifyFailure.classify(error), SignInStage.Discovery)
                     emit(State.Failed(error.message.orEmpty()))
                 },
             )
@@ -112,7 +113,7 @@ class SignInWithPin @Inject constructor(
         }
     }
 
-    private fun failed(type: MediaProviderType, reason: SignInFailureReason) = analytics.signInFailed(type, SignInMethod.Pin, reason)
+    private fun failed(type: MediaProviderType, reason: SignInFailureReason, stage: SignInStage) = analytics.signInFailed(type, SignInMethod.Pin, reason, stage)
 
     companion object {
         private val logger = Logger.tagged("SignInWithPin")

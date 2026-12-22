@@ -93,19 +93,34 @@ constructor(
 
     fun trialStarted(source: PaywallSource) = analytics.capture("trial_started", mapOf("source" to source.value))
 
+    /** [connection] is how the server was reached, or null when unknown. */
     fun serverConnected(
         type: MediaProviderType,
-        method: SignInMethod = SignInMethod.Password
-    ) = analytics.capture("server_connected", mapOf("type" to type.analyticsValue, "method" to method.value))
+        method: SignInMethod = SignInMethod.Password,
+        connection: ConnectionKind? = null
+    ) {
+        val properties = mutableMapOf<String, Any>("type" to type.analyticsValue, "method" to method.value)
+        if (connection != null) properties["connection"] = connection.value
+        analytics.capture("server_connected", properties)
+    }
 
+    /** [stage] is the step that failed; [connection] is the kind of address in use, or null before one is known. */
     fun signInFailed(
         type: MediaProviderType,
         method: SignInMethod,
-        reason: SignInFailureReason
-    ) = analytics.capture(
-        "sign_in_failed",
-        mapOf("type" to type.analyticsValue, "method" to method.value, "reason" to reason.value)
-    )
+        reason: SignInFailureReason,
+        stage: SignInStage,
+        connection: ConnectionKind? = null
+    ) {
+        val properties = mutableMapOf<String, Any>(
+            "type" to type.analyticsValue,
+            "method" to method.value,
+            "reason" to reason.value,
+            "stage" to stage.value
+        )
+        if (connection != null) properties["connection"] = connection.value
+        analytics.capture("sign_in_failed", properties)
+    }
 
     /** The first-run setup finished: [path] is how (iOS only; Android has no first run). */
     fun onboardingCompleted(path: OnboardingPath) = analytics.capture("onboarding_completed", mapOf("path" to path.value))
@@ -192,6 +207,26 @@ enum class SignInMethod(
 
     /** Plex: a plex.tv PIN approved on the web, then one of the account's servers. */
     Pin("pin"),
+}
+
+/** The sign-in step that failed, one vocabulary for every provider and method. */
+enum class SignInStage(
+    val value: String
+) {
+    /** Creating the Plex PIN or the Jellyfin Quick Connect code. */
+    AuthoriseStart("authorise_start"),
+
+    /** Polling for approval of that PIN or code. */
+    AuthoriseWait("authorise_wait"),
+
+    /** The password request, or exchanging an approved code for a token. */
+    Authenticate("authenticate"),
+
+    /** Plex listing the account's servers and probing them. */
+    Discovery("discovery"),
+
+    /** The first request to the chosen server. */
+    Connect("connect"),
 }
 
 /** Why a server sign-in failed, as a bucket: the error's own text never leaves the device. */

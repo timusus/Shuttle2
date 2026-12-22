@@ -30,7 +30,7 @@ class SignInToServerTest {
         jellyfin.remembered shouldBe login
         plex.authenticated shouldBe emptyList()
         analytics.events shouldBe listOf(
-            RecordingAnalytics.Event("server_connected", mapOf("type" to "jellyfin", "method" to "password")),
+            RecordingAnalytics.Event("server_connected", mapOf("type" to "jellyfin", "method" to "password", "connection" to "remote_http")),
         )
     }
 
@@ -50,7 +50,7 @@ class SignInToServerTest {
 
         plex.remembered shouldBe null
         analytics.events shouldBe listOf(
-            RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "password", "reason" to "unreachable")),
+            RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "password", "reason" to "unreachable", "stage" to "authenticate", "connection" to "remote_http")),
         )
     }
 
