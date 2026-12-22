@@ -86,6 +86,7 @@ class ServerSignInViewModelTest {
             SignInWithQuickConnect(quickConnects, monetisation, classifyFailure),
             SignInWithPin(pins, monetisation, classifyFailure),
             ConnectToAccountServer(pins, monetisation, classifyFailure),
+            ConnectToTypedAddress(pins, monetisation),
             songDownloader,
             discovery,
             localNetwork,

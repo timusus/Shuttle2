@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
-import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerDiscovery
@@ -57,6 +56,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     private val signInWithQuickConnect: SignInWithQuickConnect,
     private val signInWithPin: SignInWithPin,
     private val connectToAccountServer: ConnectToAccountServer,
+    private val connectToTypedAddress: ConnectToTypedAddress,
     private val songDownloader: SongDownloader,
     private val serverDiscovery: ServerDiscovery,
     private val localNetworkAccess: LocalNetworkAccess,
@@ -371,8 +371,6 @@ class ServerSignInViewModel @AssistedInject constructor(
                     canChooseAnother = accountServers.size > 1,
                 )
             }
-
-            is ConnectToAccountServer.Result.AddressFailed -> step.value = ServerSignInStep.Failed(result.error.name)
         }
     }
 
@@ -388,23 +386,20 @@ class ServerSignInViewModel @AssistedInject constructor(
             is PlexAddressResult.Valid -> parsed.address
         }
         step.value = current.copy(addressError = null, checking = true)
-        pinJob = viewModelScope.launch { connectToTypedAddress(current, address) }
+        pinJob = viewModelScope.launch { connectAtAddress(current, address) }
     }
 
-    private suspend fun connectToTypedAddress(current: ServerSignInStep.ServerUnreachable, address: String) {
+    private suspend fun connectAtAddress(current: ServerSignInStep.ServerUnreachable, address: String) {
         if (!gate.await(localNetworkAccess.needsRequest(address))) {
-            return localNetworkDenied { pinJob = viewModelScope.launch { connectToTypedAddress(current, address) } }
+            return localNetworkDenied { pinJob = viewModelScope.launch { connectAtAddress(current, address) } }
         }
-        when (val result = connectToAccountServer.toAddress(type, accountServers, address)) {
-            is ConnectToAccountServer.Result.Success -> {
+        when (val result = connectToTypedAddress(type, accountServers, address)) {
+            is ConnectToTypedAddress.Result.Success -> {
                 if (result.switchedServer) songDownloader.removeAll(type)
                 finishSignIn()
             }
 
-            is ConnectToAccountServer.Result.AddressFailed -> step.value = current.copy(addressError = result.error, checking = false)
-
-            // toAddress only answers with the two above
-            else -> step.value = current.copy(addressError = PlexAddressError.NoAnswer, checking = false)
+            is ConnectToTypedAddress.Result.Failed -> step.value = current.copy(addressError = result.error, checking = false)
         }
     }
 

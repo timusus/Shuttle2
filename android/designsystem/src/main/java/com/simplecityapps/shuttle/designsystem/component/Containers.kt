@@ -113,12 +113,14 @@ fun S2TextField(
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    isError: Boolean = false,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
+        isError = isError,
         label = { S2Text(label) },
         placeholder = placeholder?.let { { S2Text(it) } },
         supportingText = supportingText?.let { { S2Text(it) } },

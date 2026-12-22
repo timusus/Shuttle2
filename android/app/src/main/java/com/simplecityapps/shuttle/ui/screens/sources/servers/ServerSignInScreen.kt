@@ -57,6 +57,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2DialogContent
 import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2Text
+import com.simplecityapps.shuttle.designsystem.component.S2TextField
 import com.simplecityapps.shuttle.designsystem.preview.S2Preview
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -451,12 +452,12 @@ private fun ServerUnreachable(
             S2Text(stringResource(R.string.media_provider_plex_unreachable_tried, tried), style = MaterialTheme.typography.bodySmall)
         }
         S2Text(stringResource(R.string.media_provider_plex_unreachable_hint, name), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
+        S2TextField(
             value = address,
             onValueChange = actions.onAddressChange,
-            label = { S2Text(stringResource(R.string.media_provider_plex_address_label)) },
-            placeholder = { S2Text(stringResource(R.string.media_provider_plex_address_placeholder)) },
-            supportingText = { S2Text(error ?: stringResource(R.string.media_provider_plex_address_helper)) },
+            label = stringResource(R.string.media_provider_plex_address_label),
+            placeholder = stringResource(R.string.media_provider_plex_address_placeholder),
+            supportingText = error ?: stringResource(R.string.media_provider_plex_address_helper),
             isError = error != null,
             enabled = !step.checking,
             singleLine = true,
