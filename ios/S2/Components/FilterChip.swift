@@ -19,7 +19,8 @@ struct FilterChip: View {
                 .padding(.vertical, Spacing.small)
                 .foregroundStyle(isSelected ? ink : .primary)
                 .background(Capsule().fill(isSelected ? AnyShapeStyle(tint) : AnyShapeStyle(Color(.tertiarySystemFill))))
-                .contentShape(Capsule())
+                .frame(minHeight: TouchTarget.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.pressScale)
         .accessibilityLabel(title)

@@ -199,7 +199,7 @@ struct SearchCategoryChips: View {
             .padding(.horizontal, AdaptiveLayout.contentInset(layoutTier))
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .padding(.vertical, Spacing.small)
+        .padding(.vertical, Spacing.xsmall)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Result Types")
     }

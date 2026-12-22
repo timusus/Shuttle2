@@ -111,8 +111,12 @@ struct SectionHeader: View {
         case .expand(let expand):
             HStack(alignment: .firstTextBaseline) {
                 titles(chevron: false)
-                Button(String(localized: "See All"), action: expand)
-                    .font(.subheadline)
+                Button(action: expand) {
+                    Text("See All")
+                        .frame(minHeight: TouchTarget.minimum)
+                        .contentShape(Rectangle())
+                }
+                .font(.subheadline)
             }
         case nil:
             titles(chevron: false)
