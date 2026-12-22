@@ -17,8 +17,8 @@ set -euo pipefail
 #   2. Gradle: scripts/build-framework.sh links the Release iosArm64 Shared.framework. FFmpeg is
 #      a dynamic FFmpeg.framework from the AudioPlaybackKit package the S2Playback package resolves;
 #      it is embedded in S2.app/Frameworks.
-#   3. Optional: sentry-cli and SENTRY_AUTH_TOKEN (environment or ~/.config/s2-telemetry/ios.env) to
-#      upload the dSYMs to Sentry (scripts/upload-dsyms.sh); without them that step is skipped.
+#   3. Optional: sentry-cli and SENTRY_AUTH_TOKEN (environment or `secret get shuttle2 SENTRY_AUTH_TOKEN`) to
+#      upload the dSYMs to Sentry (scripts/upload-dsyms.sh); without them, or on failure, it warns and goes on.
 #
 # Usage:
 #   ./archive-and-upload.sh [--build-number N] [--marketing-version V] [--no-upload]
@@ -147,7 +147,7 @@ if [ -n "$MARKETING_VERSION" ] && [ "$ARCHIVED_VERSION" != "$MARKETING_VERSION" 
 fi
 
 # Crash symbolication (#776): S2.app.dSYM, which carries Shared.framework's code too. Skips, without failing, when
-# there is no Sentry auth token or sentry-cli on this Mac.
+# there is no Sentry auth token or sentry-cli on this Mac, or the upload fails.
 "$SCRIPT_DIR/scripts/upload-dsyms.sh" "$ARCHIVE_PATH"
 
 # ExportOptions.plist is the manual-signing form (App Store profiles by name). Work on a copy in build/.
