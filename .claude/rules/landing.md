@@ -24,7 +24,8 @@ paths:
   (`post_land_hook`) runs detached when the landing touched what the phone runs and the phone is reachable.
 - **Full verify.** `support/scripts/full-verify.sh` (via `detach start full-verify -- ...`) runs the whole suites
   (including `iosSimulatorArm64Test`) at `origin/main` and records the sha as the watermark; `--status` shows how far main
-  is past it, SessionStart prints the same, and `/deploy-android` runs it before tagging if the watermark isn't the release commit.
+  is past it, SessionStart prints the same, `post_land_hook` runs `full-verify-catchup` (starts it detached at 15 commits or
+  12 h past, not twice within 6 h), and `/deploy-android` runs it before tagging if the watermark isn't the release commit.
 - **Worker worktree pool (#923).** `worktree-pool lease <name>` (devtools; on PATH) hands a worker one of `S2_WORKTREE_POOL_SIZE`
   (default 6) locked, reusable slots `.claude/worktrees/pool-<k>` on a fresh `worktree-<name>` branch at `origin/main`, so the Gradle
   configuration cache, `build/`, `ios/build/DerivedData` and Shared.framework stay warm (tracked changes and untracked non-ignored

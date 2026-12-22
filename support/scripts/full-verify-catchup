@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# full-verify-catchup — start support/scripts/full-verify.sh detached once origin/main has drifted past the
+# watermark. Run from land's post_land_hook, so the catch-up happens when the queue goes idle instead of
+# inside /deploy-android. Modelled on podcasts' scripts/full-verify-catchup, minus its land-lock yielding,
+# per-platform coverage and failure issue backoff.
+#
+#   support/scripts/full-verify-catchup [--dry-run]   decide and start; --dry-run only prints the decision
+#
+# Starts the run only when origin/main is FULL_VERIFY_CATCHUP_COMMITS (15) commits or its oldest commit past
+# the watermark is FULL_VERIFY_CATCHUP_HOURS (12) hours old, no `full-verify` job is running, and no catch-up
+# was started in the last FULL_VERIFY_CATCHUP_RETRY_HOURS (6) hours (so a failing run isn't restarted by
+# every land). A never-run watermark counts as drift.
+set -euo pipefail
+
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+cd "$(dirname "$SELF")/../.." || exit 2
+export PATH="/usr/sbin:/sbin:$PATH"
+
+dry=0
+[ "${1:-}" = "--dry-run" ] && dry=1
+
+COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
+PRIMARY=$(dirname "$COMMON_DIR")
+STAMP="${FULL_VERIFY_CATCHUP_STAMP:-$COMMON_DIR/s2-catchup-started}"
+MIN_COMMITS="${FULL_VERIFY_CATCHUP_COMMITS:-15}"
+MIN_HOURS="${FULL_VERIFY_CATCHUP_HOURS:-12}"
+RETRY_HOURS="${FULL_VERIFY_CATCHUP_RETRY_HOURS:-6}"
+FV="$(dirname "$SELF")/full-verify.sh"
+now=$(date +%s)
+
+status=$("$FV" --status 2>/dev/null) || { echo "full-verify-catchup: no status"; exit 0; }
+wsha=$(sed -n 's/^watermark: \([0-9a-f]\{4,\}\) .*/\1/p' <<<"$status")
+commits=$(sed -n 's/^commits on origin\/main since: //p' <<<"$status")
+[ -n "$wsha" ] || commits=$MIN_COMMITS
+
+age_hours=0
+if [ -n "$wsha" ]; then
+  oldest=$(git log --reverse --format=%ct "$wsha..origin/main" | head -1)
+  [ -z "$oldest" ] || age_hours=$(( (now - oldest) / 3600 ))
+fi
+
+if [ "${commits:-0}" -lt "$MIN_COMMITS" ] && [ "$age_hours" -lt "$MIN_HOURS" ]; then
+  echo "full-verify-catchup: not due ($commits commits, ${age_hours} h)"
+  exit 0
+fi
+
+if detach status full-verify --cwd "$PRIMARY" 2>/dev/null | head -1 | grep -q '^running'; then
+  echo "full-verify-catchup: a full verify is running"
+  exit 0
+fi
+
+if [ -f "$STAMP" ]; then
+  last=$(tr -d '[:space:]' < "$STAMP")
+  if [ -n "$last" ] && [ $(( now - last )) -lt $(( RETRY_HOURS * 3600 )) ]; then
+    echo "full-verify-catchup: started less than $RETRY_HOURS h ago"
+    exit 0
+  fi
+fi
+
+echo "full-verify-catchup: due ($commits commits, ${age_hours} h): starting full-verify"
+[ "$dry" -eq 0 ] || exit 0
+echo "$now" > "$STAMP"
+detach start full-verify --cwd "$PRIMARY" -- "$PRIMARY/support/scripts/full-verify.sh"
