@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -125,7 +126,12 @@ fun SearchTopResult(
     ) {
         Row(
             modifier = Modifier
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(
+                    onClick = onClick,
+                    role = Role.Button,
+                    onLongClickLabel = stringResource(R.string.ds_show_actions),
+                    onLongClick = onLongClick,
+                )
                 .padding(
                     start = S2Spacing.large,
                     top = S2Spacing.medium,

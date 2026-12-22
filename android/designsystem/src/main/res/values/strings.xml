@@ -4,6 +4,7 @@
     <string name="ds_pro_badge">Pro</string>
     <string name="ds_pro_badge_description">Requires Shuttle Music Pro</string>
     <string name="ds_now_playing">Now playing</string>
+    <string name="ds_show_actions">Show actions</string>
     <string name="ds_play_work">Play %1$s</string>
     <string name="ds_expand_work">Expand</string>
     <string name="ds_collapse_work">Collapse</string>

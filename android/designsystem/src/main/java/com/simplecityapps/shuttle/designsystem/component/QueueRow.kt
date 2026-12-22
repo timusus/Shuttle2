@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,7 @@ fun QueueRow(
     onLongClick: (() -> Unit)? = null,
 ) {
     val current = position == QueuePosition.Current
+    val nowPlaying = stringResource(R.string.ds_now_playing)
     Surface(
         modifier = modifier,
         color = when {
@@ -64,7 +67,8 @@ fun QueueRow(
         MediaRow(
             title = AnnotatedString(title),
             onClick = onClick,
-            modifier = if (position == QueuePosition.Played && !dragging) Modifier.alpha(0.6f) else Modifier,
+            modifier = (if (position == QueuePosition.Played && !dragging) Modifier.alpha(0.6f) else Modifier)
+                .semantics { if (current) stateDescription = nowPlaying },
             supporting = AnnotatedString(subtitle),
             meta = duration,
             leading = artwork,

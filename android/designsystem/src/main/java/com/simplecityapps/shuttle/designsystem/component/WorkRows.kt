@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +84,12 @@ fun WorkHeaderRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.ds_show_actions),
+                onLongClick = onLongClick,
+            )
             .padding(start = S2Spacing.medium, end = S2Spacing.medium, top = S2Spacing.small, bottom = S2Spacing.xsmall),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(S2Spacing.smallMedium),
@@ -157,7 +163,12 @@ fun MovementRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.ds_show_actions),
+                onLongClick = onLongClick,
+            )
             .workRule(accent = playing)
             .padding(start = RuleInset + RuleWidth + S2Spacing.xsmall, end = S2Spacing.medium),
         verticalAlignment = Alignment.CenterVertically,

@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -87,12 +89,13 @@ fun SongRow(
     tabularDuration: Boolean = false,
 ) {
     // On a track list the playing mark takes the track number's place, keeping the secondary line for the offline mark
+    val nowPlaying = stringResource(R.string.ds_now_playing)
     val playingInLeading = playing && artwork == null && trackNumber != null
     val playingOnLine = playing && !playingInLeading
     MediaRow(
         title = title,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics { if (playing) stateDescription = nowPlaying },
         // The playing and offline marks sit on the secondary line, so it stays for them even without a subtitle
         supporting = subtitle ?: AnnotatedString("").takeIf { playingOnLine || offlineState != SongOfflineState.None },
         meta = duration,
