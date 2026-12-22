@@ -559,7 +559,7 @@ class PlaybackSpecTest {
     }
 
     @Test
-    fun `RS-28 updating the data of songs spread through the queue is one timeline change, leaving playback and the shuffle order`() {
+    fun `RS-28 updating the data of songs spread through the queue leaves the timeline, playback and the shuffle order alone`() {
         val songs = (1L..60L).map { song(it) }
         startPlaying(songs)
         harness.run { queue.setShuffleMode(ShuffleMode.On, reshuffle = true) }
@@ -591,7 +591,7 @@ class PlaybackSpecTest {
         harness.run { queue.updateSongs(updated.values.toList()) }
         harness.idle()
 
-        timelineChanges.size shouldBe 1
+        timelineChanges.size shouldBe 0
         transitions shouldBe 0
         val after = queue.queueStateFlow.value
         after.items.map { it.song.id } shouldBe before.items.map { it.song.id }

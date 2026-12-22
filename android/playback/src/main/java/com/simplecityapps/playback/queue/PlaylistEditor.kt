@@ -1,6 +1,5 @@
 package com.simplecityapps.playback.queue
 
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.simplecityapps.playback.chromecast.isRemote
@@ -70,7 +69,7 @@ internal class PlaylistEditor(
             } else {
                 // Songs added to an empty queue arrive marked; a queue that is set is the context.
                 val items = queue.items.map { it.withoutMark() }
-                songUriResolver.queued(items)
+                record(queue.entries.map { entry -> entry.copy(addedOutsideContext = false) })
                 writer.setMediaItems(items, index, 0)
             }
             player.setShuffleOrder(S2ShuffleOrder(queue.order.shuffleOrder))
@@ -93,37 +92,43 @@ internal class PlaylistEditor(
     }
 
     /**
-     * Adds [items], built for [songs], to the end of the queue: the end of the unshuffled order, and the end of the
+     * Adds [new] items, built for [songs], to the end of the queue: the end of the unshuffled order, and the end of the
      * shuffled order. Added to an empty queue, they're set as a new queue, as [setQueue] sets it, and this returns true.
      */
     fun add(
         songs: List<Song>,
-        items: List<MediaItem>
+        new: NewItems
     ): Boolean {
-        if (player.mediaItemCount == 0) return setQueue(PreparedQueue.of(songs, items, null, 0))
-        songUriResolver.queued(items)
-        writer.addMediaItems(items)
+        if (player.mediaItemCount == 0) return setQueue(PreparedQueue.of(songs, new, null, 0))
+        record(new.entries)
+        writer.addMediaItems(new.items)
         return false
     }
 
     /**
-     * Adds [items], built for [songs], after the current item, in both the unshuffled and the shuffled order. Added to
+     * Adds [new] items, built for [songs], after the current item, in both the unshuffled and the shuffled order. Added to
      * an empty queue, they're set as a new queue, as [setQueue] sets it, and this returns true.
      */
     fun addNext(
         songs: List<Song>,
-        items: List<MediaItem>
+        new: NewItems
     ): Boolean {
-        if (player.mediaItemCount == 0) return setQueue(PreparedQueue.of(songs, items, null, 0))
+        if (player.mediaItemCount == 0) return setQueue(PreparedQueue.of(songs, new, null, 0))
         publisher.batch {
-            songUriResolver.queued(items)
+            record(new.entries)
             val current = player.currentMediaItemIndex
             val shuffled = ShuffleOrder(player.shuffledIndices())
-            writer.addMediaItems(current + 1, items)
+            writer.addMediaItems(current + 1, new.items)
             // The shuffled order places the new items right after the current one too.
-            player.setShuffleOrder(S2ShuffleOrder(shuffled.insertedNext(current, items.size)))
+            player.setShuffleOrder(S2ShuffleOrder(shuffled.insertedNext(current, new.items.size)))
         }
         return false
+    }
+
+    /** Makes [entries] resolvable and their streams fresh, before their items join the playlist. */
+    private fun record(entries: List<QueueEntry>) {
+        QueueEntries.put(entries)
+        songUriResolver.queued(entries)
     }
 
     /** Gives each item whose song id matches one of [songsById] that song's data, keeping its uid and place. */
@@ -152,12 +157,14 @@ internal class PlaylistEditor(
         clearMarks: Boolean = false
     ) {
         val shuffled = player.shuffledIndices()
-        val changed = player.queueEntries().zip(songs).withIndex().mapNotNull { (index, pair) ->
+        val newEntries = player.queueEntries().zip(songs).withIndex().mapNotNull { (index, pair) ->
             val (entry, song) = pair
             val unmark = clearMarks && entry.addedOutsideContext
-            if (song == entry.song && !unmark) null else Triple(index, player.getMediaItemAt(index), QueueEntry(entry.uid, song, addedOutsideContext = entry.addedOutsideContext && !unmark).toMediaItem())
+            if (song == entry.song && !unmark) null else index to QueueEntry(entry.uid, song, addedOutsideContext = entry.addedOutsideContext && !unmark)
         }
-        songUriResolver.queued(changed.map { it.third })
+        // Recording a replacement overwrites its predecessor, so the old song is released with it.
+        record(newEntries.map { it.second })
+        val changed = newEntries.map { (index, entry) -> Triple(index, player.getMediaItemAt(index), entry.toUnregisteredMediaItem()) }
         // The player updates a range in place only if every source in it accepts its new item, so a run goes in one
         // call (one timeline change) only when no item's stream changed; those go one at a time.
         val (inPlace, restreamed) = changed.partition { (_, old, new) -> new.sameStreamAs(old) }

@@ -20,6 +20,7 @@ import com.simplecityapps.playback.chromecast.isRemote
 import com.simplecityapps.playback.dsp.crossfade.CrossfadePlan.Next
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 
 /**
  * Where [entry]'s item is clipped to end with a crossfade of [crossfadeMs], or null when it plays in full: crossfade
@@ -334,7 +335,7 @@ class Crossfade(
         // Entries replaced since they were clipped play unclipped.
         wanted.forEach { want -> if (clips[want.entry.uid]?.let { it.entry != want.entry } == true) clips -= want.entry.uid }
         for ((index, decoded) in changes) {
-            val uid = checkNotNull(mediaItemAt(index)?.queueEntryOrNull).uid
+            val uid = checkNotNull(mediaItemAt(index)?.queueUid)
             if (decoded != null) clips[uid] = decoded else clips -= uid
         }
 

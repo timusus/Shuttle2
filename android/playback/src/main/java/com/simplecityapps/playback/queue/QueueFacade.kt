@@ -19,7 +19,7 @@ import timber.log.Timber
 
 /**
  * [QueueOperations] over [player]'s playlist, which is the queue. The playlist holds the whole queue in its unshuffled
- * order, each item tagged with its [QueueEntry]; its [S2ShuffleOrder] is the shuffled order, and its current item is
+ * order, each item keyed to its [QueueEntry]; its [S2ShuffleOrder] is the shuffled order, and its current item is
  * the queue's current item. Nothing is stored here that the player doesn't hold. Calls are forwarded to the pieces
  * that do the work: [QueueStatePublisher] derives the flows from player events, [PlaylistEditor] makes each change on
  * the player, and [QueueBuilder] builds new items off the main thread and applies them in the order they were made.
@@ -183,15 +183,15 @@ class QueueFacade(
         getQueue().getOrNull(position)?.let(::setCurrentItem) ?: Timber.e("Couldn't skip to position $position, no associated queue item found")
     }
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = builder.buildThenApply(newItems(songs, addedOutsideContext)) { items -> playerThread.guarded { editor.add(songs, items) } }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = builder.buildThenApply(newItems(songs, addedOutsideContext)) { new -> playerThread.guarded { editor.add(songs, new) } }
 
-    override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { items -> playerThread.guarded { editor.addNext(songs, items) } }
+    override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { new -> playerThread.guarded { editor.addNext(songs, new) } }
 
     /** New entries for [songs], to build off the main thread. */
     private fun newItems(
         songs: List<Song>,
         addedOutsideContext: Boolean = true
-    ) = { songs.map { song -> song.toQueueEntry(addedOutsideContext).toMediaItem() } }
+    ) = { NewItems.of(songs, addedOutsideContext) }
 
     override fun updateSongs(songs: List<Song>) {
         val songsById = songs.associateBy { it.id }

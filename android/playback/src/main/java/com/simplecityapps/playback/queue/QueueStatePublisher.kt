@@ -96,6 +96,7 @@ internal class QueueStatePublisher(
     fun publish() {
         if (batchDepth > 0) return
         val entries = player.queueEntries()
+        QueueEntries.retainOnly(entries.map { it.uid })
         songUriResolver.retainOnly(entries)
         val published = _queueState.value.republished(
             size = entries.size,

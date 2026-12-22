@@ -28,8 +28,7 @@ import com.simplecityapps.playback.persistence.NowPlayingSnapshot
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.ShuffleMode
-import com.simplecityapps.playback.queue.toMediaItem
-import com.simplecityapps.playback.queue.toQueueEntry
+import com.simplecityapps.playback.queue.toRequestedItem
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
 import kotlinx.coroutines.CoroutineDispatcher
@@ -328,7 +327,7 @@ class SessionCallback(
         mediaItems: List<MediaItem>
     ): ListenableFuture<List<MediaItem>> = scope.listenableFuture(mainImmediateDispatcher) {
         requireLibrary(mediaSession, controller)
-        mediaItems.flatMap { item -> songsFor(item) }.map { song -> song.toQueueEntry().toMediaItem() }
+        mediaItems.flatMap { item -> songsFor(item) }.map { song -> song.toRequestedItem() }
     }
 
     /**
@@ -346,7 +345,7 @@ class SessionCallback(
         val queue = queueOperations.queueStateFlow.value
         if (!isForPlayback && !queue.isRestored && queue.items.isEmpty()) {
             nowPlaying()?.let { snapshot ->
-                return@listenableFuture MediaItemsWithStartPosition(listOf(snapshot.toSong().toQueueEntry().toMediaItem()), 0, snapshot.positionMs.toLong())
+                return@listenableFuture MediaItemsWithStartPosition(listOf(snapshot.toSong().toRequestedItem()), 0, snapshot.positionMs.toLong())
             }
         }
         requestHold.during { queueOperations.queueStateFlow.awaitRestored() }

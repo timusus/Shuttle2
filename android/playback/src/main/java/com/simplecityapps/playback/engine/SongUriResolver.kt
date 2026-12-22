@@ -2,7 +2,6 @@ package com.simplecityapps.playback.engine
 
 import android.net.Uri
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
@@ -12,8 +11,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.simplecityapps.mediaprovider.TimeSeekableStream
 import com.simplecityapps.playback.awaitBlocking
 import com.simplecityapps.playback.exoplayer.MediaResolver
+import com.simplecityapps.playback.queue.QueueEntries
 import com.simplecityapps.playback.queue.QueueEntry
-import com.simplecityapps.playback.queue.queueEntry
 import com.simplecityapps.playback.queue.uri
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -31,8 +30,9 @@ import kotlinx.coroutines.async
  * Resolves a remote song's own URI (`jellyfin://`, `emby://`, `plex://`, `subsonic://`) to the URL it streams from, only when the
  * player opens it, so building a queue never waits on a server.
  *
- * [queued] records which entry each URI belongs to, and [retainOnly] forgets the entries the playlist no longer holds.
- * [dataSourceFactory]'s data sources then ask [mediaResolver] for that entry's stream, under its play id, when they open its URI. They open
+ * A URI's entry is found in [QueueEntries] by the uid in its fragment; [queued] starts its resolution afresh and
+ * [retainOnly] forgets the resolutions of entries the playlist no longer holds.
+ * [dataSourceFactory]'s data sources ask [mediaResolver] for that entry's stream, under its play id, when they open its URI. They open
  * it on one of the player's loader threads, which Media3 lets a data source's open block, so that thread
  * waits (see [awaitBlocking]) while the resolution runs on [ioContext]; cancelling the load interrupts the wait. File,
  * content and http(s) URIs open as they are.
@@ -41,8 +41,6 @@ class SongUriResolver(
     private val mediaResolver: MediaResolver,
     ioContext: CoroutineContext
 ) {
-    private val entries = ConcurrentHashMap<String, QueueEntry>()
-
     private val scope = CoroutineScope(SupervisorJob() + ioContext)
 
     /**
@@ -51,25 +49,21 @@ class SongUriResolver(
      */
     private val resolutions = ConcurrentHashMap<String, Deferred<Resolution>>()
 
-    /** Records the songs [items] play, so the player can open them. Call it before they join the playlist. */
-    fun queued(items: List<MediaItem>) {
-        items.forEach { item ->
-            val uri = item.localConfiguration?.uri ?: return@forEach
-            if (!uri.isDirect()) {
-                entries[uri.toString()] = item.queueEntry
-                // A newly queued item resolves afresh, as a stream URL can carry a token that expires. A load already
-                // waiting on the earlier resolution (the same entry, queued again) still gets it.
-                resolutions.remove(uri.toString())
-            }
+    /** Starts [entries] afresh, before they join the playlist. */
+    fun queued(entries: List<QueueEntry>) {
+        entries.forEach { entry ->
+            val uri = entry.uri()
+            // A newly queued item resolves afresh, as a stream URL can carry a token that expires. A load already
+            // waiting on the earlier resolution (the same entry, queued again) still gets it.
+            if (!uri.isDirect()) resolutions.remove(uri.toString())
         }
     }
 
-    /** Forgets every song but those [playlist] holds, so what's recorded stays bounded by the playlist. */
+    /** Forgets every resolution but those of the songs [playlist] holds, so what's recorded stays bounded by the playlist. */
     fun retainOnly(playlist: List<QueueEntry>) {
         // A queue of local files records nothing, and this runs on every change to the queue.
-        if (entries.isEmpty() && resolutions.isEmpty()) return
+        if (resolutions.isEmpty()) return
         val keep = playlist.mapTo(HashSet()) { entry -> entry.uri().toString() }
-        entries.keys.retainAll(keep)
         (resolutions.keys - keep).forEach { key -> resolutions.remove(key)?.cancel() }
     }
 
@@ -119,7 +113,8 @@ class SongUriResolver(
         key: String,
         uri: Uri
     ): Deferred<Resolution> {
-        val entry = entries[key] ?: throw MediaResolutionException("No song queued for ${uri.scheme} URI")
+        // A remote entry's URI carries its uid as the fragment (see [QueueEntry.uri]).
+        val entry = uri.fragment?.toLongOrNull()?.let { uid -> QueueEntries[uid] } ?: throw MediaResolutionException("No song queued for ${uri.scheme} URI")
         val song = entry.song
         val resolution =
             scope.async(start = CoroutineStart.LAZY) {

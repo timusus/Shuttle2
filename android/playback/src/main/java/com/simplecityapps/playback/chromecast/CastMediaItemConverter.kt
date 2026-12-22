@@ -11,6 +11,7 @@ import com.google.android.gms.cast.MediaQueueItem
 import com.google.android.gms.common.images.WebImage
 import com.simplecityapps.playback.queue.queueEntry
 import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONObject
 
@@ -72,7 +73,7 @@ class CastMediaItemConverter(
         val mediaInfo = mediaQueueItem.media
         val customData = mediaInfo?.customData
         val uid = customData?.optLong(KEY_UID, NO_UID)?.takeIf { it != NO_UID }
-        uid?.let(sent::get)?.let { return it }
+        uid?.let(sent::get)?.takeIf { it.queueEntryOrNull != null }?.let { return it }
         val url = mediaInfo?.contentUrl ?: mediaInfo?.contentId
         val songId = customData?.optLong(KEY_SONG_ID, NO_UID)?.takeIf { it != NO_UID && Uri.parse(url.orEmpty()).host == hostAddress() }
         return MediaItem.Builder()
@@ -84,7 +85,7 @@ class CastMediaItemConverter(
 
     /** Forgets every sent item but those in [items], before a new queue is sent. */
     fun retainOnly(items: List<MediaItem>) {
-        val keep = items.mapNotNullTo(HashSet()) { it.queueEntryOrNull?.uid }
+        val keep = items.mapNotNullTo(HashSet()) { it.queueUid }
         sent.keys.retainAll(keep)
     }
 

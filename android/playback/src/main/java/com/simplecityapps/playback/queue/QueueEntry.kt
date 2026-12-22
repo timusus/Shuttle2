@@ -8,11 +8,13 @@ import com.simplecityapps.playback.dsp.replaygain.ReplayGain
 import com.simplecityapps.playback.dsp.replaygain.replayGain
 import com.simplecityapps.playback.engine.SongUriResolver.Companion.isDirect
 import com.simplecityapps.shuttle.model.Song
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * One entry in the player's playlist: the tag of its [MediaItem]. [uid] tells two entries for the same song apart,
- * and is the [QueueItem.uid] the queue publishes. [replayGain] is what [com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor]
- * applies when the entry's stream starts.
+ * One entry in the player's playlist, held in [QueueEntries] under its [uid] and keyed from its [MediaItem] by a
+ * [QueueKey]. [uid] tells two entries for the same song apart, and is the [QueueItem.uid] the queue publishes.
+ * [replayGain] is what [com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor] applies when the entry's
+ * stream starts.
  */
 data class QueueEntry(
     val uid: Long,
@@ -30,25 +32,92 @@ fun Song.toQueueEntry(addedOutsideContext: Boolean = false): QueueEntry = QueueE
 
 fun QueueEntry.toQueueItem(isCurrent: Boolean): QueueItem = QueueItem(uid, song, isCurrent, addedOutsideContext)
 
+/** What a [MediaItem] carries as its tag: enough to find its [QueueEntry], so a stale timeline pins no [Song]. */
+internal data class QueueKey(
+    val uid: Long,
+    val addedOutsideContext: Boolean
+)
+
 /**
- * The [MediaItem] the player queues for this entry. Its URI is [uri]: a remote song's is resolved to a stream URL only
- * when the player opens it (see [com.simplecityapps.playback.engine.SongUriResolver]). Its cache key is the song's
- * path, which its download is stored under.
+ * Every entry the player's playlist holds, by uid: the only place a queue's songs live. Items in the playlist are
+ * always present (they're added before the item joins it and dropped by [QueueStatePublisher] once it has left), and
+ * a read off the player's thread sees an entry for as long as its item is in the timeline. A [ConcurrentHashMap] gives
+ * those readers (loader threads, the audio processor) that without a lock.
+ */
+internal object QueueEntries {
+    private val entries = ConcurrentHashMap<Long, QueueEntry>()
+
+    val size: Int get() = entries.size
+
+    operator fun get(uid: Long): QueueEntry? = entries[uid]
+
+    /** Adds [added], replacing any entry with the same uid. */
+    fun put(added: Collection<QueueEntry>) {
+        added.forEach { entry -> entries[entry.uid] = entry }
+    }
+
+    /** Drops every entry whose uid isn't in [uids]. */
+    fun retainOnly(uids: Collection<Long>) {
+        // Entries are only added for items that join the playlist, so equal counts mean nothing has left.
+        if (uids.size == entries.size) return
+        entries.keys.retainAll(uids.toSet())
+    }
+}
+
+/**
+ * The [MediaItem] the player queues for this entry, with the entry recorded in [QueueEntries] so it resolves through
+ * [queueEntry]. Use [toUnregisteredMediaItem] to build off the main thread, where the entry must not be recorded before
+ * the item joins the playlist.
+ */
+fun QueueEntry.toMediaItem(): MediaItem {
+    QueueEntries.put(listOf(this))
+    return toUnregisteredMediaItem()
+}
+
+/**
+ * The [MediaItem] for this entry, not yet in [QueueEntries]. Its URI is [uri]: a remote song's is resolved to a stream
+ * URL only when the player opens it (see [com.simplecityapps.playback.engine.SongUriResolver]). Its cache key is the
+ * song's path, which its download is stored under.
  *
  * Its metadata is what the media session shows (the notification, the lock screen, Android Auto). It carries no
  * artwork URI: artwork is loaded by song (see [com.simplecityapps.playback.mediasession.ArtworkBitmapLoader]).
  */
-fun QueueEntry.toMediaItem(): MediaItem = MediaItem.Builder()
+internal fun QueueEntry.toUnregisteredMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(song.id.toString())
     .setUri(uri())
     .setCustomCacheKey(song.path)
     .setMimeType(MimeTypes.normalizeMimeType(song.mimeType))
     .setMediaMetadata(song.toMediaMetadata())
-    .setTag(this)
+    .setTag(QueueKey(uid, addedOutsideContext))
     .build()
 
+/** New entries and their items, built off the main thread for [PlaylistEditor] to record and add. */
+internal class NewItems(
+    val entries: List<QueueEntry>,
+    val items: List<MediaItem>
+) {
+    companion object {
+        fun of(
+            songs: List<Song>,
+            addedOutsideContext: Boolean = false
+        ): NewItems {
+            val entries = songs.map { song -> song.toQueueEntry(addedOutsideContext) }
+            return NewItems(entries, entries.map { entry -> entry.toUnregisteredMediaItem() })
+        }
+    }
+}
+
+/** An item for a song a media session controller asked to play, which [requestedSong] reads back. It never joins the playlist. */
+fun Song.toRequestedItem(): MediaItem = toQueueEntry().toUnregisteredMediaItem().buildUpon().setTag(this).build()
+
+/** The song a controller's request item (see [toRequestedItem]) is for. */
+val MediaItem.requestedSong: Song? get() = localConfiguration?.tag as? Song
+
 /** This item as part of the queue's play context; itself if it already is. */
-internal fun MediaItem.withoutMark(): MediaItem = queueEntry.takeIf { it.addedOutsideContext }?.copy(addedOutsideContext = false)?.toMediaItem() ?: this
+internal fun MediaItem.withoutMark(): MediaItem {
+    val key = localConfiguration?.tag as? QueueKey ?: return this
+    return if (key.addedOutsideContext) buildUpon().setTag(key.copy(addedOutsideContext = false)).build() else this
+}
 
 /** Whether [other] opens the same stream, whatever song data its tag and metadata carry. */
 fun MediaItem.sameStreamAs(other: MediaItem): Boolean {
@@ -71,16 +140,20 @@ internal fun Song.toMediaMetadata(): MediaMetadata = MediaMetadata.Builder()
     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
     .build()
 
-/** The entry [toMediaItem] tagged this item with. Every item in the playlist was built by it. */
+/** The entry [toMediaItem] built this item for. Every item in the playlist has one. */
 val MediaItem.queueEntry: QueueEntry
     get() = checkNotNull(queueEntryOrNull) { "MediaItem $mediaId has no queue entry" }
 
 /**
- * The entry this item is tagged with, if any. A Cast receiver's playlist can hold items with none: one it hasn't
- * reported in full yet, or one another sender queued.
+ * The entry this item is keyed to, if any. None for a Cast receiver's item it hasn't reported in full yet or another
+ * sender queued, or an item that has left the queue.
  */
 val MediaItem.queueEntryOrNull: QueueEntry?
-    get() = localConfiguration?.tag as? QueueEntry
+    get() = queueUid?.let { uid -> QueueEntries[uid] }
+
+/** The uid of the entry this item is keyed to, which needs no lookup, so it survives the entry leaving the queue. */
+val MediaItem.queueUid: Long?
+    get() = (localConfiguration?.tag as? QueueKey)?.uid
 
 /** A path is either an absolute file path or a URI. */
 fun Song.uri(): Uri = if (path.startsWith("/")) Uri.fromFile(java.io.File(path)) else Uri.parse(path)

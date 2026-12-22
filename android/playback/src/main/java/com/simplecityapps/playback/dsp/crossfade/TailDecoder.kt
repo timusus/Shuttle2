@@ -18,8 +18,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainMode
 import com.simplecityapps.playback.dsp.replaygain.isWorkMovementAt
-import com.simplecityapps.playback.queue.queueEntry
-import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 import java.nio.ByteBuffer
 import timber.log.Timber
 
@@ -58,8 +57,8 @@ internal fun tailGainMode(
 ): ReplayGainMode {
     if (replayGain.mode != ReplayGainMode.Track || !replayGain.albumGainForWorks) return replayGain.mode
     val window = Timeline.Window()
-    val uid = item.queueEntry.uid
-    val index = (0 until timeline.windowCount).firstOrNull { timeline.getWindow(it, window).mediaItem.queueEntryOrNull?.uid == uid } ?: return replayGain.mode
+    val uid = checkNotNull(item.queueUid)
+    val index = (0 until timeline.windowCount).firstOrNull { timeline.getWindow(it, window).mediaItem.queueUid == uid } ?: return replayGain.mode
     return if (isWorkMovementAt(timeline, index, replayGain.shuffled)) ReplayGainMode.Album else ReplayGainMode.Track
 }
 
@@ -117,7 +116,7 @@ class TailDecoder(
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState != Player.STATE_ENDED) return
-                    val tail = capture.tail(item.queueEntry.uid, clipEndUs = clipEndMs * 1000, decodeNanos = System.nanoTime() - started)
+                    val tail = capture.tail(checkNotNull(item.queueUid), clipEndUs = clipEndMs * 1000, decodeNanos = System.nanoTime() - started)
                     tail?.let { Timber.d("Crossfade: decoded ${it.frameCount * 1000L / it.sampleRate} ms of ${item.mediaId} at ${"%.1f".format(it.decodeSpeed)}x real time") }
                     finish(tail?.let(TailOutcome::Ready) ?: TailOutcome.Missing(CrossfadeSkip.DecodeFailed))
                 }

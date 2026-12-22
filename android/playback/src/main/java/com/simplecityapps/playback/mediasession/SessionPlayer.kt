@@ -20,7 +20,8 @@ import com.simplecityapps.playback.PlaybackOperations
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.ShuffleMode
-import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
+import com.simplecityapps.playback.queue.requestedSong
 import com.simplecityapps.playback.queue.toRepeatMode
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
@@ -38,8 +39,8 @@ import timber.log.Timber
  *
  * The commands can't go to the player directly: playing takes audio focus and restores the saved position, skipping
  * honours S2's own repeat and restart-the-song rules, shuffling reorders the queue through S2's shuffle order, and a
- * new queue is built from songs so each item carries its [com.simplecityapps.playback.queue.QueueEntry] (the tag
- * replay gain and the queue read) and is written to the player that owns the queue while casting.
+ * new queue is built from songs so each item has its [com.simplecityapps.playback.queue.QueueEntry] (which replay gain
+ * and the queue read) and is written to the player that owns the queue while casting.
  *
  * Runs on the main thread, where the session calls it.
  */
@@ -64,7 +65,7 @@ class SessionPlayer(
     override fun getMediaMetadata(): MediaMetadata {
         val metadata = super.getMediaMetadata()
         if (!classicalDisplay.value) return metadata
-        val uid = currentMediaItem?.queueEntryOrNull?.uid ?: return metadata
+        val uid = currentMediaItem?.queueUid ?: return metadata
         val text = classicalText(uid) ?: return metadata
         return metadata.withClassicalText(text)
     }
@@ -250,7 +251,7 @@ class SessionPlayer(
             return
         }
         // The session counts in playlist order; the queue counts in the order it's presented, which shuffle changes.
-        val uid = getMediaItemAt(mediaItemIndex).queueEntryOrNull?.uid ?: return
+        val uid = getMediaItemAt(mediaItemIndex).queueUid ?: return
         val position = queueOperations.getQueue().indexOfFirst { item -> item.uid == uid }
         if (position != -1) playbackOperations.skipTo(position)
     }
@@ -302,7 +303,7 @@ class SessionPlayer(
             if (startIndex != C.INDEX_UNSET && startIndex != currentMediaItemIndex) seekTo(startIndex, startPositionMs)
             return
         }
-        val songs = mediaItems.mapNotNull { item -> item.queueEntryOrNull?.song }
+        val songs = mediaItems.mapNotNull { item -> item.requestedSong }
         if (songs.size != mediaItems.size) {
             Timber.w("Ignoring ${mediaItems.size} media items: not all of them are songs")
             return
@@ -332,7 +333,7 @@ class SessionPlayer(
 
     /** Adds songs after the current item when asked to put them there, otherwise at the end of the queue. */
     override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
-        val songs = mediaItems.mapNotNull { item -> item.queueEntryOrNull?.song }
+        val songs = mediaItems.mapNotNull { item -> item.requestedSong }
         if (songs.isEmpty()) return
         scope.launch {
             if (mediaItemCount > 0 && index == currentMediaItemIndex + 1) {
@@ -348,7 +349,7 @@ class SessionPlayer(
     }
 
     override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
-        val uids = (fromIndex until toIndex.coerceAtMost(mediaItemCount)).mapNotNull { index -> getMediaItemAt(index).queueEntryOrNull?.uid }.toSet()
+        val uids = (fromIndex until toIndex.coerceAtMost(mediaItemCount)).mapNotNull { index -> getMediaItemAt(index).queueUid }.toSet()
         val items = queueOperations.getQueue().filter { item -> item.uid in uids }
         items.forEach(playbackOperations::removeQueueItem)
     }
@@ -380,5 +381,5 @@ class SessionPlayer(
 
     private fun currentMediaItems(): List<MediaItem> = List(mediaItemCount, ::getMediaItemAt)
 
-    private fun List<MediaItem>.uids(): List<Long?> = map { item -> item.queueEntryOrNull?.uid }
+    private fun List<MediaItem>.uids(): List<Long?> = map { item -> item.queueUid }
 }

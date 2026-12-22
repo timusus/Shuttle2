@@ -5,7 +5,8 @@ import com.simplecityapps.shuttle.model.Song
 
 /**
  * A queue built ready to set: the playlist items for [songs] and both the orders it could start in ([order]), so
- * setting it on the main thread only hands them to the player.
+ * setting it on the main thread only hands them to the player. The [entries] aren't recorded in [QueueEntries] until
+ * [PlaylistEditor] sets the queue.
  *
  * [NewQueueOrder.position] is an index into [shuffleSongs] when they're given and shuffle is on when it's set, else
  * into [songs]. Without [shuffleSongs], a new shuffled order starts at the item at that position.
@@ -13,6 +14,7 @@ import com.simplecityapps.shuttle.model.Song
 internal class PreparedQueue private constructor(
     val songs: List<Song>,
     val shuffleSongs: List<Song>?,
+    val entries: List<QueueEntry>,
     val items: List<MediaItem>,
     val order: NewQueueOrder
 ) {
@@ -22,14 +24,14 @@ internal class PreparedQueue private constructor(
             songs: List<Song>,
             shuffleSongs: List<Song>?,
             position: Int
-        ): PreparedQueue = of(songs, songs.map { song -> song.toQueueEntry().toMediaItem() }, shuffleSongs, position)
+        ): PreparedQueue = of(songs, NewItems.of(songs, addedOutsideContext = false), shuffleSongs, position)
 
-        /** A queue of [items], built for [songs]. */
+        /** A queue of [new] items, built for [songs]. */
         fun of(
             songs: List<Song>,
-            items: List<MediaItem>,
+            new: NewItems,
             shuffleSongs: List<Song>?,
             position: Int
-        ): PreparedQueue = PreparedQueue(songs, shuffleSongs, items, NewQueueOrder.of(songs.map { it.id }, shuffleSongs?.map { it.id }, position))
+        ): PreparedQueue = PreparedQueue(songs, shuffleSongs, new.entries, new.items, NewQueueOrder.of(songs.map { it.id }, shuffleSongs?.map { it.id }, position))
     }
 }
