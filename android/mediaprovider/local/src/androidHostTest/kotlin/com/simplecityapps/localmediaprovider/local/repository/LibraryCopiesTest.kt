@@ -363,6 +363,15 @@ class LibraryCopiesTest {
         }
     }
 
+    @Test
+    fun `a merged song read with its copies is the library's own instance`() = runTest {
+        insert(local(1..1) + emby(1..1))
+        val repository = songRepository()
+        val listed = repository.observeSongs(SongQuery.All()).first().single()
+
+        repository.loadSongs(SongQuery.SongIds(listOf(listed.id), withCopies = true)).single() shouldBeSameInstanceAs listed
+    }
+
     private fun TestScope.copies(library: Flow<List<Song>> = database.songDataDao().getAll()) = LibraryCopies(backgroundScope, UnconfinedTestDispatcher(testScheduler), library, merge)
 
     private fun TestScope.songRepository(copies: LibraryCopies = copies()) = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex(), copies = copies)

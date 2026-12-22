@@ -298,7 +298,7 @@ class QueueStore(
      */
     private suspend fun savedSongs(songIds: List<Long>): Map<Long, Song> {
         val library = songRepository.loadedSongs.value
-        val inMemory = if (library == null) emptyMap() else songIds.mapNotNull { id -> library[id] }.associateBy { song -> song.id }
+        val inMemory = if (library == null) emptyMap() else songIds.mapNotNull { id -> library[id]?.takeUnless { song -> song.blacklisted } }.associateBy { song -> song.id }
         val missing = songIds.filterNot(inMemory::containsKey)
         if (missing.isEmpty()) return inMemory
         return inMemory + songRepository.loadSongs(SongQuery.SongIds(missing)).associateBy { song -> song.id }

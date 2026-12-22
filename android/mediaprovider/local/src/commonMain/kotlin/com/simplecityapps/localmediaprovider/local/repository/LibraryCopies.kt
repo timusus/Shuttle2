@@ -121,7 +121,13 @@ class CopyLibrary(
 
     override fun get(songId: Long): Song? = listedById[songId] ?: rawById[songId]
 
-    override fun shared(song: Song): Song = listedById[song.id]?.takeIf { it == song } ?: rawById[song.id]?.takeIf { it == song } ?: song
+    // A merged song read with its copies is the exact copy plus its group, so it never equals the listed stand-in (folded
+    // history); equal ids and copies, which hold each copy's data, make it the same song.
+    override fun shared(song: Song): Song = listedById[song.id]?.takeIf { it == song || it.sameMergedSong(song) }
+        ?: rawById[song.id]?.takeIf { it == song }
+        ?: song
+
+    private fun Song.sameMergedSong(other: Song) = copies.size > 1 && copies == other.copies
 
     companion object {
         /** Each merged song is [previous]'s instance where its data, copies included, hasn't changed. */

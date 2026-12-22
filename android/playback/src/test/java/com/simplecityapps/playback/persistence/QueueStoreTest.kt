@@ -510,7 +510,7 @@ class QueueStoreTest {
     ) : SongRepository by fake {
         override val loadedSongs = MutableStateFlow(inMemory?.let(::Snapshot))
 
-        override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).map { song -> song.copy() }
+        override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).filter { song -> query.includeExcluded || !song.blacklisted }.map { song -> song.copy() }
     }
 
     private class Snapshot(songs: List<Song>) : LoadedSongs {
@@ -537,6 +537,17 @@ class QueueStoreTest {
         queued[0] shouldBeSameInstanceAs inMemory[0]
         queued[1] shouldBeSameInstanceAs inMemory[1]
         repository.fake.loadedQueries.filter { query -> query is SongQuery.SongIds && !query.withCopies } shouldBe listOf(SongQuery.SongIds(listOf(3L)))
+    }
+
+    @Test
+    fun `a restore leaves out a saved song that has been excluded since, though the library holds it in memory`() {
+        saved(queueIds = "1,2,3", queuePosition = 0, playbackPosition = 0, repeatMode = RepeatMode.Off)
+        val withExcluded = library.map { song -> if (song.id == 2L) song.copy(blacklisted = true) else song.copy() }
+        val harness = harness(songRepository = LoadedLibrary(FakeSongRepository(withExcluded), withExcluded))
+
+        harness.restore()
+
+        harness.queuedSongs().map { it.id } shouldBe listOf(1L, 3L)
     }
 
     @Test
