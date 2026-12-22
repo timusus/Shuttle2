@@ -372,6 +372,17 @@ class LibraryCopiesTest {
         repository.loadSongs(SongQuery.SongIds(listOf(listed.id), withCopies = true)).single() shouldBeSameInstanceAs listed
     }
 
+    @Test
+    fun `a merged song edited since the library's snapshot keeps its fresh data`() = runTest {
+        insert(local(1..1) + emby(1..1))
+        val listed = songRepository().observeSongs(SongQuery.All()).first().single()
+        val row = listed.copies.single { it.id == listed.id }
+        val snapshot = CopyLibrary(raw = listed.copies, songs = listOf(listed), groups = listed.copies.associate { it.id to listed.copies })
+
+        snapshot.shared(row.copy(copies = listed.copies)) shouldBeSameInstanceAs listed
+        snapshot.shared(row.copy(name = "Edited", copies = listed.copies)).name shouldBe "Edited"
+    }
+
     private fun TestScope.copies(library: Flow<List<Song>> = database.songDataDao().getAll()) = LibraryCopies(backgroundScope, UnconfinedTestDispatcher(testScheduler), library, merge)
 
     private fun TestScope.songRepository(copies: LibraryCopies = copies()) = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex(), copies = copies)
