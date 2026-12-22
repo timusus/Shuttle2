@@ -22,5 +22,7 @@ class PlexPinAuthentication @Inject constructor(
     // Its failure already says what went wrong, in the user's terms
     override suspend fun connect(server: AccountServer): Result<ConnectionKind?> = authenticationManager.connect(server)
 
+    override suspend fun connectAt(servers: List<AccountServer>, address: String): Result<AccountServer> = authenticationManager.connectAt(servers, address)
+
     private fun <T> Result<T>.userFriendly(): Result<T> = recoverCatching { error -> throw Exception(error.userDescription(), error) }
 }

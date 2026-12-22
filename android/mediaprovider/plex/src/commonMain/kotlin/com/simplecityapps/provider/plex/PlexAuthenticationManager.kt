@@ -3,10 +3,15 @@ package com.simplecityapps.provider.plex
 import com.simplecityapps.mediaprovider.ClientIdentity
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerUnreachable
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.mediaprovider.server.TranscodeCodec
+import com.simplecityapps.mediaprovider.server.TriedConnection
+import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.mediaprovider.server.checkSession
 import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.provider.plex.http.PLEX_PLATFORM
@@ -18,6 +23,7 @@ import com.simplecityapps.provider.plex.http.redactToken
 import com.simplecityapps.shuttle.analytics.ConnectionKind
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.Song
+import io.ktor.http.Url
 
 class PlexAuthenticationManager(
     private val userService: UserService,
@@ -92,14 +98,41 @@ class PlexAuthenticationManager(
         val uri = firstReachable(server.connections) { uri -> userService.isReachable(uri) }
             ?: run {
                 logger.debug { "connect: no connection to ${server.name} answered" }
-                return Result.failure(Exception("Couldn't reach ${server.name}. Check it's running, then try again."))
+                return Result.failure(ServerUnreachable(server.name, orderConnections(server.connections).map(::triedConnection).distinct()))
             }
         logger.debug { "connect: chose ${redactToken(uri)}" }
-        credentialStore.address = uri
-        credentialStore.loginCredentials = null
-        credentialStore.authenticatedCredentials = AuthenticatedCredentials(server.accessToken, server.id)
+        save(server, uri)
         return Result.success(connectionKindOf(server.connections, uri))
     }
+
+    /**
+     * Saves [address], a full URL, as the address of whichever of [servers] answers there (found by its `/identity`,
+     * so it needn't be the one that failed), with that server's own token. Fails with a [ServerAddressFailure]: nothing
+     * answered, the server isn't on the account, or it rejected the account's token for it.
+     */
+    suspend fun connectAt(servers: List<AccountServer>, address: String): Result<AccountServer> {
+        logger.debug { "connectAt(${redactToken(address)})" }
+        val machineId = userService.identity(address) ?: return Result.failure(ServerAddressFailure(PlexAddressError.NoAnswer))
+        val server = servers.firstOrNull { it.id == machineId } ?: return Result.failure(ServerAddressFailure(PlexAddressError.NotOnAccount))
+        if (!userService.acceptsToken(address, server.accessToken)) return Result.failure(ServerAddressFailure(PlexAddressError.NotAccepted))
+        save(server, address)
+        return Result.success(server)
+    }
+
+    private fun save(server: AccountServer, address: String) {
+        credentialStore.address = address
+        credentialStore.loginCredentials = null
+        credentialStore.authenticatedCredentials = AuthenticatedCredentials(server.accessToken, server.id)
+    }
+
+    private fun triedConnection(connection: ServerConnection) = TriedConnection(
+        kind = when {
+            connection.relay -> TriedKind.Relay
+            connection.local -> TriedKind.Local
+            else -> TriedKind.Remote
+        },
+        host = if (connection.relay) null else connection.address ?: runCatching { Url(connection.uri).host }.getOrNull()
+    )
 
     /** Plex's web sign-in, which approves [code] for this client once the user signs in. */
     private fun authUrl(code: String): String = "$AUTH_URL#?" +

@@ -10,7 +10,7 @@ import dev.zacsweers.metro.Inject
 class AndroidLocalNetworkAccess @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : LocalNetworkAccess {
-    override fun needsRequest(address: String) = needsRequestToSearch() && LocalNetworkPermission.isLocalAddress(address)
+    override fun needsRequest(address: String) = needsRequestToSearch() && isLocalAddress(address)
 
     override fun needsRequestToSearch() = LocalNetworkPermission.isEnforced(context) && !LocalNetworkPermission.isGranted(context)
 }

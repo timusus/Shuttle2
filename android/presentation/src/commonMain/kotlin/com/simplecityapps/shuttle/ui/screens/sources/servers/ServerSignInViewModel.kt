@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerDiscovery
@@ -331,7 +332,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     fun onLeave() {
         when (step.value) {
             is ServerSignInStep.AwaitingCode -> onCancelQuickConnect()
-            is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer -> onCancelPin()
+            is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer, is ServerSignInStep.ServerUnreachable -> onCancelPin()
             ServerSignInStep.Form, is ServerSignInStep.Failed, is ServerSignInStep.UntrustedCertificate -> connections.forgetUnused()
             else -> Unit
         }
@@ -361,6 +362,68 @@ class ServerSignInViewModel @AssistedInject constructor(
             }
 
             is ConnectToAccountServer.Result.Failure -> step.value = ServerSignInStep.Failed(result.message)
+
+            is ConnectToAccountServer.Result.Unreachable -> {
+                form.update { it.copy(address = "", missing = it.missing - ServerSignInField.Address) }
+                step.value = ServerSignInStep.ServerUnreachable(
+                    server = ServerChoice(server.id, server.name, server.owned),
+                    tried = result.tried,
+                    canChooseAnother = accountServers.size > 1,
+                )
+            }
+
+            is ConnectToAccountServer.Result.AddressFailed -> step.value = ServerSignInStep.Failed(result.error.name)
+        }
+    }
+
+    /**
+     * Connects to the server at the address typed into the form, from [ServerSignInStep.ServerUnreachable]: any server
+     * on the account, with the token already held. A reason it can't be used shows on the step.
+     */
+    fun onConnectToAddress() {
+        val current = step.value as? ServerSignInStep.ServerUnreachable ?: return
+        if (current.checking) return
+        val address = when (val parsed = plexServerAddress(form.value.address)) {
+            is PlexAddressResult.Rejected -> return run { step.value = current.copy(addressError = parsed.error) }
+            is PlexAddressResult.Valid -> parsed.address
+        }
+        step.value = current.copy(addressError = null, checking = true)
+        pinJob = viewModelScope.launch { connectToTypedAddress(current, address) }
+    }
+
+    private suspend fun connectToTypedAddress(current: ServerSignInStep.ServerUnreachable, address: String) {
+        if (!gate.await(localNetworkAccess.needsRequest(address))) {
+            return localNetworkDenied { pinJob = viewModelScope.launch { connectToTypedAddress(current, address) } }
+        }
+        when (val result = connectToAccountServer.toAddress(type, accountServers, address)) {
+            is ConnectToAccountServer.Result.Success -> {
+                if (result.switchedServer) songDownloader.removeAll(type)
+                finishSignIn()
+            }
+
+            is ConnectToAccountServer.Result.AddressFailed -> step.value = current.copy(addressError = result.error, checking = false)
+
+            // toAddress only answers with the two above
+            else -> step.value = current.copy(addressError = PlexAddressError.NoAnswer, checking = false)
+        }
+    }
+
+    /** Tries the chosen server's connections again with the token already held: no new PIN. */
+    fun onRetryConnect() {
+        val current = step.value as? ServerSignInStep.ServerUnreachable ?: return
+        if (current.checking) return
+        val server = accountServers.firstOrNull { it.id == current.server.id } ?: return
+        pinJob = viewModelScope.launch { connectTo(server) }
+    }
+
+    /** Back to the account's server list when it has more than one server; otherwise stops the sign-in. */
+    fun onBackToServers() {
+        val current = step.value as? ServerSignInStep.ServerUnreachable ?: return
+        pinJob?.cancel()
+        if (current.canChooseAnother) {
+            step.value = ServerSignInStep.ChoosingServer(accountServers.map { ServerChoice(it.id, it.name, it.owned) })
+        } else {
+            onCancelPin()
         }
     }
 

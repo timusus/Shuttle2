@@ -2,6 +2,8 @@ package com.simplecityapps.fakes
 
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.shuttle.analytics.ConnectionKind
@@ -49,6 +51,19 @@ class FakePinAuthentication : PinAuthentication {
         connected += server
         signedInTo = server.id
         return Result.success(connectedKind)
+    }
+
+    /** Why the next [connectAt] fails, or null to connect to [servers] entry [addressServerId]. */
+    var connectAtFailure: PlexAddressError? = null
+    var addressServerId: String? = null
+    val connectedAt = mutableListOf<String>()
+
+    override suspend fun connectAt(servers: List<AccountServer>, address: String): Result<AccountServer> {
+        connectedAt += address
+        connectAtFailure?.let { return Result.failure(ServerAddressFailure(it)) }
+        val server = servers.first { addressServerId == null || it.id == addressServerId }
+        signedInTo = server.id
+        return Result.success(server)
     }
 
     companion object {

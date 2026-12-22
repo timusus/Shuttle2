@@ -9,9 +9,13 @@ import com.simplecityapps.fakes.FakeSongDownloader
 import com.simplecityapps.fakes.RecordingAnalytics
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.QuickConnectPollState
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerLogin
+import com.simplecityapps.mediaprovider.server.ServerUnreachable
+import com.simplecityapps.mediaprovider.server.TriedConnection
+import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
@@ -298,6 +302,122 @@ class ServerSignInViewModelTest {
         viewModel.uiState.value.step shouldBe ServerSignInStep.Failed("Couldn't reach Home.")
 
         viewModel.onRetry()
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Form
+    }
+
+    private val tried = listOf(TriedConnection(TriedKind.Local, "192.168.1.20"), TriedConnection(TriedKind.Relay, null))
+
+    private suspend fun TestScope.unreachableViewModel(): ServerSignInViewModel {
+        plex.connectFailure = ServerUnreachable("Home", tried)
+        val viewModel = viewModel(MediaProviderType.Plex)
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+        return viewModel
+    }
+
+    @Test
+    fun `a Plex server that can't be reached offers what was tried and a typed address`() = runTest {
+        val viewModel = unreachableViewModel()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.ServerUnreachable(
+            server = ServerChoice("home", "Home", owned = true),
+            tried = tried,
+            canChooseAnother = false,
+        )
+        viewModel.form.address shouldBe ""
+        analytics.names shouldBe listOf("sign_in_failed")
+    }
+
+    @Test
+    fun `Retry connects with the held token and asks for no new PIN`() = runTest {
+        val viewModel = unreachableViewModel()
+        val checks = plex.checkCount
+        plex.connectFailure = null
+
+        viewModel.onRetryConnect()
+        runCurrent()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Connected
+        plex.connected.map { it.id } shouldBe listOf("home")
+        plex.checkCount shouldBe checks
+        plex.serversRequestedWith shouldBe listOf(FakePinAuthentication.ACCOUNT_TOKEN)
+    }
+
+    @Test
+    fun `a typed address that answers finishes the sign-in`() = runTest {
+        val viewModel = unreachableViewModel()
+
+        viewModel.onAddressChange("192.168.1.20")
+        viewModel.onConnectToAddress()
+        runCurrent()
+
+        plex.connectedAt shouldBe listOf("http://192.168.1.20:32400")
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Connected
+    }
+
+    @Test
+    fun `a typed address that fails says why and keeps the step`() = runTest {
+        val viewModel = unreachableViewModel()
+        plex.connectAtFailure = PlexAddressError.NotAccepted
+        viewModel.onAddressChange("192.168.1.20")
+
+        viewModel.onConnectToAddress()
+        runCurrent()
+
+        val step = viewModel.uiState.value.step as ServerSignInStep.ServerUnreachable
+        step.addressError shouldBe PlexAddressError.NotAccepted
+        step.checking shouldBe false
+        viewModel.form.address shouldBe "192.168.1.20"
+    }
+
+    @Test
+    fun `an address that can't be parsed is refused before any request`() = runTest {
+        val viewModel = unreachableViewModel()
+        viewModel.onAddressChange("not an address:abc")
+
+        viewModel.onConnectToAddress()
+
+        (viewModel.uiState.value.step as ServerSignInStep.ServerUnreachable).addressError shouldBe PlexAddressError.Invalid
+        plex.connectedAt shouldBe emptyList()
+    }
+
+    @Test
+    fun `http to an address outside the home network is refused before any request`() = runTest {
+        val viewModel = unreachableViewModel()
+        viewModel.onAddressChange("http://203.0.113.9")
+
+        viewModel.onConnectToAddress()
+
+        (viewModel.uiState.value.step as ServerSignInStep.ServerUnreachable).addressError shouldBe PlexAddressError.Unencrypted
+        plex.connectedAt shouldBe emptyList()
+    }
+
+    @Test
+    fun `with several servers the unreachable step goes back to the list`() = runTest {
+        plex.servers = listOf(FakePinAuthentication.server("home", "Home"), FakePinAuthentication.server("friend", "Friend's", owned = false))
+        plex.connectFailure = ServerUnreachable("Friend's", tried)
+        val viewModel = viewModel(MediaProviderType.Plex)
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+        viewModel.onChooseServer("friend")
+        runCurrent()
+        (viewModel.uiState.value.step as ServerSignInStep.ServerUnreachable).canChooseAnother shouldBe true
+
+        viewModel.onBackToServers()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.ChoosingServer(
+            listOf(ServerChoice("home", "Home", owned = true), ServerChoice("friend", "Friend's", owned = false)),
+        )
+    }
+
+    @Test
+    fun `with one server Cancel on the unreachable step starts over`() = runTest {
+        val viewModel = unreachableViewModel()
+
+        viewModel.onBackToServers()
+
         viewModel.uiState.value.step shouldBe ServerSignInStep.Form
     }
 

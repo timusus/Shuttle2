@@ -1,6 +1,8 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.TriedConnection
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.server.CustomHeader
 import com.simplecityapps.shuttle.server.ServerOrigin
@@ -42,6 +44,19 @@ sealed interface ServerSignInStep {
 
     /** The PIN was approved, and the account has more than one server to choose from. */
     data class ChoosingServer(val servers: List<ServerChoice>) : ServerSignInStep
+
+    /**
+     * No connection to the chosen [server] answered, [tried] being what was probed. The account is still approved, so
+     * the user can try again, type the server's address (kept in [ServerSignInForm.address]; [addressError] says why the
+     * last one didn't work, [checking] that one is being tried) or, when [canChooseAnother], pick another server. Plex only.
+     */
+    data class ServerUnreachable(
+        val server: ServerChoice,
+        val tried: List<TriedConnection>,
+        val addressError: PlexAddressError? = null,
+        val checking: Boolean = false,
+        val canChooseAnother: Boolean,
+    ) : ServerSignInStep
 
     data object Connected : ServerSignInStep
 

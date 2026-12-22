@@ -5,8 +5,13 @@ import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.FixtureServer
 import com.simplecityapps.mediaprovider.server.LoginCredentials
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerUnreachable
+import com.simplecityapps.mediaprovider.server.TriedConnection
+import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.networking.createHttpClient
 import com.simplecityapps.provider.plex.http.ItemsService
 import com.simplecityapps.provider.plex.http.PLEX_PLATFORM
@@ -131,6 +136,74 @@ class PlexPinSignInTest {
     }
 
     @Test
+    fun `a server none of whose connections answer fails with what it tried`() = runTest {
+        server.respond("/identity", code = 503)
+
+        val failure = withContext(Dispatchers.Default) { authenticationManager.connect(home).exceptionOrNull() } as ServerUnreachable
+
+        failure.tried shouldBe listOf(
+            TriedConnection(TriedKind.Local, "192.168.1.20"),
+            TriedConnection(TriedKind.Remote, "198.51.100.4"),
+            TriedConnection(TriedKind.Relay, null)
+        )
+    }
+
+    @Test
+    fun `a typed address connects to the account server whose machine identifier answers there - with its own token`() = runTest {
+        server.respond("/identity", "identity_server_home.json")
+        server.respond("/")
+        val shared = AccountServer("server-shared", "Friend's Server", owned = false, accessToken = "shared-token", connections = listOf(ServerConnection("https://x.plex.direct:32400")))
+        credentialStore.loginCredentials = LoginCredentials("listener", "old-password")
+
+        val connected = withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(shared, home), "http://192.168.1.20:32400").getOrThrow() }
+
+        connected shouldBe home
+        credentialStore.address shouldBe "http://192.168.1.20:32400"
+        credentialStore.authenticatedCredentials shouldBe AuthenticatedCredentials(accessToken = "home-token", userId = "server-home")
+        credentialStore.loginCredentials.shouldBeNull()
+        server.requestsTo("/").single().headers["X-Plex-Token"] shouldBe "home-token"
+    }
+
+    @Test
+    fun `a server's identity is its resource's client identifier`() = runTest {
+        server.respond(RESOURCES, "resources.json")
+        server.respond("/identity", "identity_server_home.json")
+
+        val accountServers = authenticationManager.servers("account-token").getOrThrow()
+        val identity = withContext(Dispatchers.Default) { UserService(client).identity(server.address) }
+
+        accountServers.map { it.id }.contains(identity) shouldBe true
+    }
+
+    @Test
+    fun `a typed address nothing answers at fails with NoAnswer - keeping the saved server`() = runTest {
+        credentialStore.address = "http://old.server:32400"
+
+        withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(home), "http://192.168.1.99:32400") }.addressError() shouldBe PlexAddressError.NoAnswer
+
+        credentialStore.address shouldBe "http://old.server:32400"
+    }
+
+    @Test
+    fun `a typed address of a server not on the account fails with NotOnAccount`() = runTest {
+        server.respond("/identity", "identity_server_home.json")
+
+        withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(other), "http://192.168.1.20:32400") }.addressError() shouldBe PlexAddressError.NotOnAccount
+        credentialStore.address.shouldBeNull()
+    }
+
+    @Test
+    fun `a typed address whose server rejects the token fails with NotAccepted`() = runTest {
+        server.respond("/identity", "identity_server_home.json")
+        server.respond("/", code = 401)
+
+        withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(home), "http://192.168.1.20:32400") }.addressError() shouldBe PlexAddressError.NotAccepted
+        credentialStore.address.shouldBeNull()
+    }
+
+    private fun Result<AccountServer>.addressError() = (exceptionOrNull() as ServerAddressFailure).error
+
+    @Test
     fun `the signed-in server is known by its id - or by the address the user typed for it`() {
         authenticationManager.isSignedInTo(home) shouldBe false
 
@@ -168,6 +241,8 @@ class PlexPinSignInTest {
     private companion object {
         const val PINS = "/api/v2/pins"
         const val RESOURCES = "/api/v2/resources"
+
+        val other = AccountServer("server-other", "Other", owned = true, accessToken = "other-token", connections = listOf(ServerConnection("https://y.plex.direct:32400")))
 
         val home = AccountServer(
             id = "server-home",

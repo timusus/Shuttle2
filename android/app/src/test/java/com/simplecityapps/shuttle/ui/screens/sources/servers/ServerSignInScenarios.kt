@@ -1,6 +1,9 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.TriedConnection
+import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.shuttle.model.MediaProviderType
 
 fun serverSignInForm(
@@ -21,6 +24,27 @@ fun serverSignInAwaitingPin(
 ) = ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.AwaitingPin(code, authUrl, "https://plex.tv/link"))
 
 fun serverSignInChoosingServer(vararg servers: ServerChoice) = ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.ChoosingServer(servers.toList()))
+
+fun serverSignInServerUnreachable(
+    address: String = "",
+    addressError: PlexAddressError? = null,
+    checking: Boolean = false,
+    canChooseAnother: Boolean = false,
+) = ServerSignInUiState(
+    MediaProviderType.Plex,
+    form = ServerSignInForm(address = address),
+    step = ServerSignInStep.ServerUnreachable(
+        server = ServerChoice("home", "Home", owned = true),
+        tried = listOf(
+            TriedConnection(TriedKind.Local, "192.168.1.20"),
+            TriedConnection(TriedKind.Remote, "198.51.100.4"),
+            TriedConnection(TriedKind.Relay, null),
+        ),
+        addressError = addressError,
+        checking = checking,
+        canChooseAnother = canChooseAnother,
+    ),
+)
 
 fun serverSignInConnected(type: MediaProviderType = MediaProviderType.Jellyfin) = ServerSignInUiState(type, step = ServerSignInStep.Connected)
 

@@ -27,6 +27,9 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
     val chosenServers = mutableListOf<String>()
     var pinCancelled = 0
     var trusted = 0
+    var connectedToAddress = 0
+    var retriedConnect = 0
+    var backToServers = 0
     val rememberPassword = mutableListOf<Boolean>()
     val showAdvanced = mutableListOf<Boolean>()
 
@@ -52,6 +55,9 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
                     onHeaderChange = { _, _, _ -> },
                     onRemoveHeader = {},
                     onTrustCertificate = { trusted++ },
+                    onConnectToAddress = { connectedToAddress++ },
+                    onRetryConnect = { retriedConnect++ },
+                    onBackToServers = { backToServers++ },
                 ),
             )
         }

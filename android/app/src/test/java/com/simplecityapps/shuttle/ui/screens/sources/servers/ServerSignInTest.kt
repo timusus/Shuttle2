@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.server.CustomHeader
 import com.simplecityapps.shuttle.server.ServerOrigin
@@ -99,6 +100,52 @@ class ServerSignInTest {
         robot.clickText("Sam's Server")
 
         robot.chosenServers shouldBe listOf("friend")
+    }
+
+    @Test
+    fun `an unreachable server says what was tried and offers a typed address`() {
+        robot.setContent(serverSignInServerUnreachable())
+
+        robot.assertTextDisplayed("Couldn't reach Home")
+        robot.assertTextDisplayed("Shuttle Music signed in to your Plex account, but couldn't connect to Home.")
+        robot.assertTextDisplayed("Tried: your home network (192.168.1.20), the internet (198.51.100.4), Plex Relay.")
+        robot.assertTextDisplayed("Port 32400 is added if you leave it out.")
+        robot.assertTextNotDisplayed("Choose another server")
+    }
+
+    @Test
+    fun `Connect - Try again and Choose another server are forwarded`() {
+        robot.setContent(serverSignInServerUnreachable(canChooseAnother = true))
+
+        robot.clickText("Connect")
+        robot.clickText("Try again")
+        robot.clickText("Choose another server")
+
+        robot.connectedToAddress shouldBe 1
+        robot.retriedConnect shouldBe 1
+        robot.backToServers shouldBe 1
+    }
+
+    @Test
+    fun `a rejected address shows its reason on the field`() {
+        robot.setContent(serverSignInServerUnreachable(address = "192.168.1.9", addressError = PlexAddressError.NoAnswer))
+
+        robot.assertTextDisplayed("No Plex server answered at 192.168.1.9. Check the address, and that this phone is on the same network.")
+    }
+
+    @Test
+    fun `an account that doesn't accept the server names it`() {
+        robot.setContent(serverSignInServerUnreachable(address = "192.168.1.9", addressError = PlexAddressError.NotAccepted))
+
+        robot.assertTextDisplayed("Home didn't accept your Plex account. Ask the server's owner to share it with you.")
+    }
+
+    @Test
+    fun `checking an address shows progress and withholds the actions`() {
+        robot.setContent(serverSignInServerUnreachable(address = "192.168.1.9", checking = true))
+
+        robot.assertTextDisplayed("Connecting to 192.168.1.9…")
+        robot.assertTextNotDisplayed("Try again")
     }
 
     @Test

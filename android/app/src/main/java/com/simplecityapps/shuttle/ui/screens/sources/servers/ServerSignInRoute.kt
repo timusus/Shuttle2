@@ -65,6 +65,9 @@ fun ServerSignInRoute(
             onHeaderChange = viewModel::onHeaderChange,
             onRemoveHeader = viewModel::onRemoveHeader,
             onTrustCertificate = viewModel::onTrustCertificate,
+            onConnectToAddress = viewModel::onConnectToAddress,
+            onRetryConnect = viewModel::onRetryConnect,
+            onBackToServers = viewModel::onBackToServers,
         )
     }
     ServerSignInDialog(uiState, actions)

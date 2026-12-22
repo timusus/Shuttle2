@@ -31,6 +31,25 @@
     <string name="media_provider_plex_choose_server">Choose a server</string>
     <!-- Plex sign-in: under a server that belongs to someone else and is shared with the user -->
     <string name="media_provider_plex_server_shared">Shared with you</string>
+    <string name="media_provider_plex_unreachable_title">Couldn\'t reach %1$s</string>
+    <string name="media_provider_plex_unreachable_body">Shuttle Music signed in to your Plex account, but couldn\'t connect to %1$s.</string>
+    <string name="media_provider_plex_unreachable_tried">Tried: %1$s.</string>
+    <string name="media_provider_plex_tried_local">your home network (%1$s)</string>
+    <string name="media_provider_plex_tried_remote">the internet (%1$s)</string>
+    <string name="media_provider_plex_tried_relay">Plex Relay</string>
+    <string name="media_provider_plex_unreachable_hint">If %1$s is only on your home network, connect this phone to the same Wi-Fi, or enter its address below. Plex shows it under Settings &gt; Remote Access.</string>
+    <string name="media_provider_plex_address_label">Server address</string>
+    <string name="media_provider_plex_address_placeholder">192.168.1.20</string>
+    <string name="media_provider_plex_address_helper">Port 32400 is added if you leave it out.</string>
+    <string name="media_provider_plex_address_invalid">Enter an address like 192.168.1.20 or 192.168.1.20:32400.</string>
+    <string name="media_provider_plex_address_unencrypted">Use https:// for an address outside your home network, so your Plex sign-in isn\'t sent unencrypted.</string>
+    <string name="media_provider_plex_address_no_answer">No Plex server answered at %1$s. Check the address, and that this phone is on the same network.</string>
+    <string name="media_provider_plex_address_not_on_account">That\'s a Plex server, but it isn\'t on your Plex account.</string>
+    <string name="media_provider_plex_address_not_accepted">%1$s didn\'t accept your Plex account. Ask the server\'s owner to share it with you.</string>
+    <string name="media_provider_plex_connecting_to">Connecting to %1$s…</string>
+    <string name="media_provider_plex_try_again">Try again</string>
+    <string name="media_provider_plex_choose_another">Choose another server</string>
+    <string name="media_provider_button_connect">Connect</string>
     <string name="media_provider_more_options">More options</string>
     <string name="media_provider_fewer_options">Fewer options</string>
     <string name="media_provider_address_invalid">Enter a server address, like music.example.com or 192.168.1.10:8096</string>

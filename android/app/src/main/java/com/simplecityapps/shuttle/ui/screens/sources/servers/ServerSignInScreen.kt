@@ -46,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.InlineLoadingIndicator
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
@@ -78,6 +80,9 @@ class ServerSignInActions(
     val onHeaderChange: (index: Int, name: String, value: String) -> Unit,
     val onRemoveHeader: (Int) -> Unit,
     val onTrustCertificate: () -> Unit,
+    val onConnectToAddress: () -> Unit,
+    val onRetryConnect: () -> Unit,
+    val onBackToServers: () -> Unit,
 )
 
 /** A Jellyfin, Emby, Plex or Subsonic server's sign-in dialog. */
@@ -101,17 +106,28 @@ internal fun ServerSignInForm(
     uiState: ServerSignInUiState,
     actions: ServerSignInActions,
 ) {
+    val unreachable = uiState.step as? ServerSignInStep.ServerUnreachable
     S2DialogContent(
-        title = stringResource(uiState.type.longTitleRes),
+        title = if (unreachable != null) {
+            stringResource(R.string.media_provider_plex_unreachable_title, unreachable.server.name)
+        } else {
+            stringResource(uiState.type.longTitleRes)
+        },
         onDismiss = actions.onDismiss,
-        confirmLabel = stringResource(if (uiState.signsInWithPin) R.string.media_provider_button_sign_in_with_plex else R.string.media_provider_button_authenticate),
-        onConfirm = actions.onAuthenticate,
+        confirmLabel = stringResource(
+            when {
+                unreachable != null -> R.string.media_provider_button_connect
+                uiState.signsInWithPin -> R.string.media_provider_button_sign_in_with_plex
+                else -> R.string.media_provider_button_authenticate
+            },
+        ),
+        onConfirm = if (unreachable != null) actions.onConnectToAddress else actions.onAuthenticate,
         // These steps carry their own Cancel
         dismissLabel = when (uiState.step) {
             is ServerSignInStep.AwaitingCode, is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer -> null
             else -> stringResource(R.string.dialog_button_cancel)
         },
-        confirmEnabled = uiState.step == ServerSignInStep.Form,
+        confirmEnabled = uiState.step == ServerSignInStep.Form || (unreachable != null && !unreachable.checking),
         error = (uiState.step as? ServerSignInStep.Failed)?.message,
     ) {
         when (val step = uiState.step) {
@@ -124,6 +140,8 @@ internal fun ServerSignInForm(
             is ServerSignInStep.AwaitingPin -> SignInPinCode(step, onOpenBrowser = { actions.onOpenUrl(step.authUrl) }, onCancel = actions.onCancelPin)
 
             is ServerSignInStep.ChoosingServer -> ServerChoices(step.servers, actions.onChooseServer, actions.onCancelPin)
+
+            is ServerSignInStep.ServerUnreachable -> ServerUnreachable(step, uiState.form.address, actions)
 
             ServerSignInStep.Connected -> Progress(stringResource(R.string.media_provider_authentication_success), showSpinner = false)
 
@@ -401,6 +419,69 @@ private fun ServerChoices(
     }
 }
 
+/** No connection to the chosen server answered: what was tried, retry, or a typed address checked against the held token. */
+@Composable
+private fun ServerUnreachable(
+    step: ServerSignInStep.ServerUnreachable,
+    address: String,
+    actions: ServerSignInActions,
+) {
+    val name = step.server.name
+    val tried = step.tried.map { connection ->
+        when (connection.kind) {
+            TriedKind.Local -> stringResource(R.string.media_provider_plex_tried_local, connection.host.orEmpty())
+            TriedKind.Remote -> stringResource(R.string.media_provider_plex_tried_remote, connection.host.orEmpty())
+            TriedKind.Relay -> stringResource(R.string.media_provider_plex_tried_relay)
+        }
+    }.joinToString(", ")
+    val error = when (step.addressError) {
+        null -> null
+        PlexAddressError.Invalid -> stringResource(R.string.media_provider_plex_address_invalid)
+        PlexAddressError.Unencrypted -> stringResource(R.string.media_provider_plex_address_unencrypted)
+        PlexAddressError.NoAnswer -> stringResource(R.string.media_provider_plex_address_no_answer, address)
+        PlexAddressError.NotOnAccount -> stringResource(R.string.media_provider_plex_address_not_on_account)
+        PlexAddressError.NotAccepted -> stringResource(R.string.media_provider_plex_address_not_accepted, name)
+    }
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(S2Spacing.small),
+    ) {
+        S2Text(stringResource(R.string.media_provider_plex_unreachable_body, name))
+        if (tried.isNotEmpty()) {
+            S2Text(stringResource(R.string.media_provider_plex_unreachable_tried, tried), style = MaterialTheme.typography.bodySmall)
+        }
+        S2Text(stringResource(R.string.media_provider_plex_unreachable_hint, name), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = address,
+            onValueChange = actions.onAddressChange,
+            label = { S2Text(stringResource(R.string.media_provider_plex_address_label)) },
+            placeholder = { S2Text(stringResource(R.string.media_provider_plex_address_placeholder)) },
+            supportingText = { S2Text(error ?: stringResource(R.string.media_provider_plex_address_helper)) },
+            isError = error != null,
+            enabled = !step.checking,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (step.checking) {
+            Progress(stringResource(R.string.media_provider_plex_connecting_to, address), showSpinner = true)
+        } else {
+            S2Button(
+                text = stringResource(R.string.media_provider_plex_try_again),
+                onClick = actions.onRetryConnect,
+                style = S2ButtonStyle.Text,
+            )
+            if (step.canChooseAnother) {
+                S2Button(
+                    text = stringResource(R.string.media_provider_plex_choose_another),
+                    onClick = actions.onBackToServers,
+                    style = S2ButtonStyle.Text,
+                )
+            }
+        }
+    }
+}
+
 /** Quick Connect's code, up until the user approves it in another Jellyfin client or cancels. */
 @Composable
 private fun QuickConnectCode(
@@ -493,7 +574,7 @@ private val MediaProviderType.addressHelperRes: Int
         else -> R.string.media_provider_config_helper_address
     }
 
-private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {})
+private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {})
 
 @Preview
 @Composable

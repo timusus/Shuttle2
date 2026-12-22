@@ -57,4 +57,26 @@ interface PinAuthentication {
 
     /** Finds a connection to [server] that answers, then saves it and the server's token as the session; succeeds with its kind. */
     suspend fun connect(server: AccountServer): Result<ConnectionKind?>
+
+    /**
+     * Connects to the server at [address], a full URL the user typed: whichever of [servers] answers there, saved as in
+     * [connect]. Fails with a [ServerAddressFailure] saying why. Never sends a request over `http://` to a non-local
+     * address; the caller checks that.
+     */
+    suspend fun connectAt(servers: List<AccountServer>, address: String): Result<AccountServer>
 }
+
+/** How a connection [TriedConnection] probed reaches its server. */
+enum class TriedKind { Local, Remote, Relay }
+
+/** One connection a sign-in probed to a server, with its plain [host] (an IP) when the provider says; null for a relay. */
+data class TriedConnection(val kind: TriedKind, val host: String?)
+
+/** Why a typed server address didn't connect. [Invalid] and [Unencrypted] are caught before any request goes out. */
+enum class PlexAddressError { Invalid, Unencrypted, NoAnswer, NotOnAccount, NotAccepted }
+
+/** [PinAuthentication.connect] found no connection to [serverName] that answers; [tried] is what it probed. */
+class ServerUnreachable(serverName: String, val tried: List<TriedConnection>) : Exception("Couldn't reach $serverName. Check it's running, then try again.")
+
+/** [PinAuthentication.connectAt] failed for [error]. */
+class ServerAddressFailure(val error: PlexAddressError) : Exception(error.name)

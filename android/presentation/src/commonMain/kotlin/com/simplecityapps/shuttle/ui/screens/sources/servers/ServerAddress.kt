@@ -1,5 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
+import com.simplecityapps.mediaprovider.server.PlexAddressError
+
 /**
  * The server address [typed] as the sign-in uses it: trimmed, `http://` added when it has no scheme, and without
  * trailing slashes. An IPv6 host may come bracketed (`[fe80::1]:8096`) or bare (`fe80::1`, wrapped in brackets here,
@@ -33,8 +35,100 @@ fun serverAddress(typed: String): String? {
 /** Whether [typed] names a host the sign-in can connect to: a missing scheme is fine, a bare scheme isn't. */
 fun isValidServerAddress(typed: String): Boolean = serverAddress(typed) != null
 
+/** What [plexServerAddress] made of what the user typed. */
+sealed interface PlexAddressResult {
+    /** [address] is a full URL, ready to connect to. */
+    data class Valid(val address: String) : PlexAddressResult
+
+    data class Rejected(val error: PlexAddressError) : PlexAddressResult
+}
+
+private const val PLEX_DEFAULT_PORT = 32400
+
 /**
- * Whether two server addresses name the same server: the host compared case-insensitively, then the port and path.
+ * [typed] (a host, host:port or URL; IPv4, IPv6 or a name) as the full URL to connect to a Plex server at. No scheme
+ * is `http://` for a local address and `https://` for any other; no port is `:32400`, except after an explicit
+ * `https://` (a reverse proxy on 443). `http://` to a non-local address is rejected as [PlexAddressError.Unencrypted]:
+ * the Plex token must not cross the internet unencrypted, and there is no override.
+ */
+fun plexServerAddress(typed: String): PlexAddressResult {
+    val invalid = PlexAddressResult.Rejected(PlexAddressError.Invalid)
+    val normalised = serverAddress(typed) ?: return invalid
+    val explicitScheme = "://" in typed
+    val scheme = if (explicitScheme) {
+        normalised.substringBefore("://").lowercase()
+    } else if (isLocalAddress(normalised)) {
+        "http"
+    } else {
+        "https"
+    }
+    if (scheme != "http" && scheme != "https") return invalid
+    val rest = normalised.substringAfter("://")
+    val authority = rest.substringBefore('/')
+    val path = rest.removePrefix(authority)
+    val hostEnd = if (authority.startsWith('[')) authority.indexOf(']') + 1 else authority.indexOf(':').takeIf { it >= 0 } ?: authority.length
+    val host = authority.substring(0, hostEnd)
+    val typedPort = authority.substring(hostEnd).removePrefix(":")
+    if (authority.length > hostEnd && typedPort.toIntOrNull()?.takeIf { it in 1..65535 } == null) return invalid
+    val withPort = if (typedPort.isNotEmpty() || (scheme == "https" && explicitScheme)) authority else "$host:$PLEX_DEFAULT_PORT"
+    val address = "$scheme://$withPort$path"
+    if (scheme == "http" && !isLocalAddress(address)) return PlexAddressResult.Rejected(PlexAddressError.Unencrypted)
+    return PlexAddressResult.Valid(address)
+}
+
+/**
+ * Whether the typed server address names a host on the local network: a
+ * private, link-local or CGNAT IPv4 or IPv6 literal (an IPv4 one may also be `::ffff:`-mapped), a `.local`, `.lan`,
+ * `.home.arpa` or `.internal` name, or a single-label name such as `nas` (resolved by mDNS or the LAN's DNS).
+ * Loopback (`localhost`, 127/8, `::1`) never leaves the device, so it isn't counted. A public name that resolves
+ * to a LAN address can't be told apart without a lookup, so it isn't counted either.
+ */
+fun isLocalAddress(typedAddress: String): Boolean {
+    val authority = serverAddress(typedAddress)?.substringAfter("://")?.substringBefore('/') ?: return false
+    val host = (if (authority.startsWith('[')) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')).lowercase()
+    if (':' in host) return isLocalIpv6(host)
+    ipv4Octets(host)?.let { return isLocalIpv4(it) }
+    val name = host.trimEnd('.')
+    if (name.isEmpty() || name == "localhost") return false
+    return '.' !in name || LOCAL_SUFFIXES.any { name.endsWith(it) }
+}
+
+private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
+
+private fun ipv4Octets(host: String): List<Int>? {
+    val parts = host.split('.')
+    if (parts.size != 4) return null
+    return parts.map { part -> part.takeIf { it.isNotEmpty() && it.length <= 3 && it.all(Char::isDigit) }?.toInt()?.takeIf { it <= 255 } ?: return null }
+}
+
+private fun isLocalIpv4(o: List<Int>): Boolean = when {
+    o[0] == 10 -> true
+    o[0] == 172 && o[1] in 16..31 -> true
+    o[0] == 192 && o[1] == 168 -> true
+    o[0] == 169 && o[1] == 254 -> true
+    o[0] == 100 && o[1] in 64..127 -> true
+    else -> false
+}
+
+private fun isLocalIpv6(host: String): Boolean {
+    val h = host.substringBefore('%')
+    mappedIpv4(h)?.let { return isLocalIpv4(it) }
+    val first = h.substringBefore(':').toIntOrNull(16) ?: return false
+    // fe80::/10 link-local, fc00::/7 unique local
+    return first in 0xfe80..0xfebf || first in 0xfc00..0xfdff
+}
+
+/** The IPv4 address inside an IPv4-mapped IPv6 one (`::ffff:192.168.1.5` or `::ffff:c0a8:105`), if it is one. */
+private fun mappedIpv4(host: String): List<Int>? {
+    val tail = host.removePrefix("::ffff:").takeIf { it != host } ?: return null
+    ipv4Octets(tail)?.let { return it }
+    val groups = tail.split(':').map { it.toIntOrNull(16)?.takeIf { g -> g in 0..0xffff } ?: return null }
+    if (groups.size != 2) return null
+    return listOf(groups[0] shr 8, groups[0] and 0xff, groups[1] shr 8, groups[1] and 0xff)
+}
+
+/**
+ * Whether two server addresses name the same server:the host compared case-insensitively, then the port and path.
  * The scheme (`http` → `https`), a default port and trailing slashes don't count.
  */
 fun isSameServerAddress(a: String, b: String): Boolean = serverIdentity(a)?.let { it == serverIdentity(b) } ?: false

@@ -4,10 +4,12 @@ import com.simplecityapps.networking.networkResult
 import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.shuttle.logging.Logger
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,6 +63,41 @@ class UserService(private val client: HttpClient) {
         logger.debug { "probe ${redactToken(uri)}: timed out after ${timeoutMillis}ms" }
         false
     }
+
+    /** The `machineIdentifier` the server at [uri] reports on its `/identity`, which is its account resource's `clientIdentifier`; null when nothing answers there. Never throws. */
+    suspend fun identity(
+        uri: String,
+        timeoutMillis: Long = PROBE_TIMEOUT_MILLIS
+    ): String? = withTimeoutOrNull(timeoutMillis) {
+        try {
+            val response = client.get("${uri.trimEnd('/')}/identity")
+            logger.debug { "identity ${redactToken(uri)}: HTTP ${response.status.value}" }
+            if (response.status.isSuccess()) response.body<IdentityResult>().mediaContainer.machineIdentifier else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug { "identity ${redactToken(uri)}: ${e::class.simpleName}" }
+            null
+        }
+    }
+
+    /** Whether the server at [uri] takes [token]: false only when it answers 401. Anything else, a failed request included, is left for the connection to show. */
+    suspend fun acceptsToken(
+        uri: String,
+        token: String,
+        timeoutMillis: Long = PROBE_TIMEOUT_MILLIS
+    ): Boolean = withTimeoutOrNull(timeoutMillis) {
+        try {
+            val status = client.get("${uri.trimEnd('/')}/") { header(PLEX_TOKEN, token) }.status
+            logger.debug { "token check ${redactToken(uri)}: HTTP ${status.value}" }
+            status != HttpStatusCode.Unauthorized
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug { "token check ${redactToken(uri)}: ${e::class.simpleName}" }
+            true
+        }
+    } ?: true
 
     companion object {
         private val logger = Logger.tagged("PlexUserService")
