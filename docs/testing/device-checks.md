@@ -4,33 +4,15 @@ Checks that need a real device, real audio, or a real Cast/Jellyfin setup, and t
 checks (`support/scripts/checks/run-all.sh`) can't cover. Work through them on a debug or internal
 build, tick them off, and file anything wrong with `/note`. Remove ticked items once a release ships.
 
+iOS checks are in [device-checks-ios.md](device-checks-ios.md).
+
 ## Playback refactor (#250), S0–S7 and the callbacks → flows work
 
-### Position and restore
-- [x] Pause mid-track, force-stop the app, reopen it. It resumes at the paused position. — automated: `emu-verify.sh --check restore-position`
-- [x] Let a track finish into the next one, force-stop, reopen. It resumes on the new track near 0:00. — automated: `emu-verify.sh --check restore-track-finish`
-- [x] Skip and pause right away, before the new track is audible, then force-stop and reopen. It resumes on the new track at 0:00. — automated: `emu-verify.sh --check restore-skip-pause`
-- [x] Podcasts and audiobooks resume about 5 s before where they stopped. — automated: `emu-verify.sh --check spoken-word-rewind`
-
-### Sleep timer
-- [x] A sleep timer without "play to end" pauses when it runs out. — automated: `emu-verify.sh --check sleep-timer-expiry`
-- [x] A sleep timer with "play to end" lets the current track finish, then pauses. — automated: `emu-verify.sh --check sleep-timer-expiry`
-
-### Repeat, shuffle and speed
-- [x] Repeat one, repeat all and off each behave correctly at the end of a track and the end of the queue. — automated: `PlaybackSpecTest` (#543, was `emu-verify.sh --check repeat-modes`)
-- [x] Turn shuffle on mid-queue. The next track comes from the shuffled order. — automated: `PlaybackSpecTest` (#543, was `emu-verify.sh --check queue-shuffle`)
-- [x] Set playback speed ≠ 1.0×, then change repeat mode. The speed doesn't reset. — automated: `emu-verify.sh --check speed-survives-repeat`
-
 ### Service and notification
-- [x] Pause, then swipe S2 away in Recents. The service stops and the notification goes, with no crash. — automated: `emu-verify.sh --check service-stop`
-- [x] The notification can be dismissed while paused, with no crash. — automated: `emu-verify.sh --check dismiss-paused-notification`
-- [x] Resume playback from a headset/Bluetooth media button after the service has stopped. — automated: `emu-verify.sh --check media-buttons`
 - [ ] Resume playback from the notification after the service has stopped.
-- [ ] RS-53: unplug wired headphones while playing. Playback pauses. (The emulator check went with S2's own noisy receiver in #345 step 3; ExoPlayer handles it now.)
 - [ ] RS-53: disconnect Bluetooth while playing. Playback pauses.
 
 ### Next-track preparation and slow loads (#300)
-- [x] Gapless auto-advance still works after reordering the queue, turning shuffle on, and removing the next track. — automated: `emu-verify.sh --check gapless-after-edits`
 - [ ] A slow Jellyfin transcode or Cast load (weak Wi-Fi, large FLAC) that takes more than 30 s still plays that track instead of skipping it.
 
 ### Next-track ownership (#315)
@@ -38,31 +20,17 @@ build, tick them off, and file anything wrong with `/note`. Remove ticked items 
 - [ ] On a slow server, skip and then immediately reorder the queue: the track that plays next is the new next song, not the old one.
 
 ### Widgets (after the WidgetManager migration)
-- [x] Each widget layout shows the current song and its play/pause state, and the empty state renders. — automated: `NowPlayingWidgetRenderTest`
-- [x] The play/pause, next, previous, shuffle and repeat buttons send the right playback action. — automated: `NowPlayingWidgetRenderTest`
-- [x] Shuffle/repeat state shows on the layouts that display it. — automated: `NowPlayingWidgetRenderTest`
 - [ ] On the launcher, the widget updates on skip, pause and resume, and shows the artwork.
 - [ ] The widget controls work while the app is in the background and after a force-stop.
 
 ### Tag edits reaching a queued song (#270)
-- [x] With the Shuttle (TagLib) local provider set up (needs a real SAF folder pick, which
-      `seed-test-media.sh` deliberately skips by using the MediaStore provider), queue several
-      songs and play one. Edit the playing song's title via the batch tag editor; now playing
-      and the notification update without playback interrupting. — automated: `emu-verify.sh --check tag-edit-queued`
 - [ ] After that edit, the queue sheet and mini player show the new title too.
-- [x] Edit a queued-but-not-playing song's title the same way; the queue screen shows the new
-      title, playback isn't affected. — automated: `emu-verify.sh --check tag-edit-queued`
 
 ### Audio (still outstanding from earlier stages)
-- [x] ReplayGain track and album modes change the level by the tagged gain, within ±0.5 dB. — automated: `ReplayGainLevelTest`
 - [ ] ReplayGain sounds right by ear (final listening pass).
-- [x] Gapless joins with the EQ off: no inserted silence or discontinuity. — automated: `GaplessJoinTest`
 - [ ] Gapless joins with the EQ on have no click (#365; its test is ignored until fixed), and a real FLAC album plays gapless by ear.
-- [x] EQ bands boost/cut by the set amount (±1 dB) and still apply after a skip. — automated: `EqualizerResponseTest`
 - [ ] The EQ survives a Cast round-trip.
-- [x] 24-bit PCM goes through EQ and ReplayGain to the end cleanly. — automated: `AudioOutputSpecTest` (RS-17, 24-bit WAV)
 - [ ] A real 24-bit FLAC plays cleanly (FLAC decoding is native, device-only).
-- [x] Jellyfin streaming: play, skip, seek and resume after a force-stop. — automated: `emu-verify.sh --remote jellyfin --check remote-playback`
 - [ ] Plex streaming (#362): from the first song of "S2 Transcode Test", one skip lands on the WMA track, which plays (transcoded), as do the ALAC and AIFF ones; pause, force-stop and reopen, and the queue restores on the same song and position. — automated: `emu-verify.sh --remote plex --check remote-playback`
 
 ## Ported PRs (Sep 2026)
@@ -74,20 +42,15 @@ build, tick them off, and file anything wrong with `/note`. Remove ticked items 
 - [ ] Unplug the DAC mid-track. Playback continues (or pauses) on the phone speaker with no crash; replug and it goes direct again.
 
 ### Open audio files from other apps (#186)
-- [x] An MP3 opened by a MediaStore content:// URI, and an MP3 and a FLAC opened by file path, each play in S2. — automated: `emu-verify.sh --check open-file-intent`
-- [x] A library song opened by content:// URI and by file path plays as the library song alone, keeps playing after back, and restores after a force-stop; a file outside the library comes back as an empty queue (#425). — automated: `emu-verify.sh --check open-file-intent`
 - [ ] A FLAC by content:// URI, and a real messaging-app attachment (a FileProvider URI with a read grant), each play in S2.
 - [ ] After opening a file, force-stop and reopen S2. The queue restores without errors, and the opened file is skipped with a message if it can no longer be read.
 
 ### M3U playlist sync (#168), needs a real SAF folder
-- [x] With a Shuttle/Taglib folder containing an .m3u (including a line S2 can't resolve), remove a song from that playlist in-app. The .m3u loses only that song's entry; the unresolved line is still there. — automated: `emu-verify.sh --check m3u-sync` (removal driven via debug broadcast, not the UI gesture — see #383)
 - [ ] Add a folder holding an .m3u as an S2 Media Provider on a fresh install (#371, #127). The playlist appears after that first scan, with no rescan. Then edit the .m3u on disk (swap a song) and rescan (#116): the playlist holds exactly the file's songs in its order, and the file itself is unchanged by the rescan.
 - [ ] No folder granted (#415): put an .m3u in Download or Music (songs it names relative to its own folder, e.g. `../Music/a.mp3`) and rescan. The playlist appears. Then grant the folder holding it: still one playlist after the rescan, not two. Try it on Android 13+ with only the audio permission: if the playlist doesn't appear, READ_MEDIA_AUDIO doesn't expose .m3u files on that build (no extra permission is requested for it), so note the Android version here. Before granting, add a song to the playlist in S2 and rescan: the song stays (S2 can't write the file, so it keeps its own edits and only adds songs new in the file; a song removed in S2 that the file still lists comes back). After granting and rescanning, it's still one playlist with that song, and the file now lists it too. A playlist in an excluded folder isn't imported, nor is an HLS `.m3u8` (a video or radio stream index).
 
 ### Playback reporting (#191)
-- [x] Jellyfin and Emby each show a song S2 plays as now playing with a moving position, then paused on pause. — automated: `emu-verify.sh --remote jellyfin --check remote-reporting` (and `--remote emby`)
 - [ ] Play a Jellyfin song, then an Emby song, in one session. The Jellyfin dashboard clears it when S2 moves to Emby, and each dashboard clears it on stop.
-- [x] Play a Plex song to the end. It shows in Plex's now playing and is marked played afterwards. — automated: `emu-verify.sh --remote plex --check remote-reporting`
 
 ## Cast through Media3's Cast player (#345)
 
@@ -125,15 +88,9 @@ notification is Media3's own, with shuffle and repeat as its extra buttons.
 - [ ] Android Auto (DHU), on a phone where Android Auto came from Play rather than with the system: the root lists Artists, Albums, Playlists and Shuffle All, not an empty list, so Auto is still trusted by its package name now that the signature check is gone (RS-47). Ask Google Assistant on the phone to "play <song> on Shuttle Music": it plays.
 - [ ] Lock screen: title, artist and artwork show; play, pause, skip and seek work; the shuffle and repeat buttons change the modes and their icons follow (RS-45).
 - [ ] Notification: the same controls work, the artwork shows, and there's only one S2 media notification. Paused, it can be swiped away.
-- [x] With Settings, "Media session artwork" turned off, the lock screen shows no artwork. — automated: `emu-verify.sh --check notification-art` (asserts the media notification has no large icon; the lock screen reads the same session metadata, so eyeball it once on a device)
 - [ ] Bluetooth headset: play/pause, next and previous (single, double and triple press) act on S2.
-- [x] Widget: play/pause, next and previous work with the app open, and with the app force-stopped (the service starts in the foreground without a crash). — automated: `emu-verify.sh --check widget-controls`
 - [ ] Resumption after reboot: after a reboot, the system's media resumption controls (quick settings) show the last song; play resumes the saved queue at that song (RS-44). The same with a headset's play button.
 - [ ] Assistant, spoken (#424): "play <artist> on S2", "play the album <album> on S2", "play <song> by <artist> on S2", "play the playlist <playlist> on S2", "play some <genre> on S2" and "play music on S2" each play the right thing (RS-60, RS-61), with S2 force-stopped (RS-62) and with it open. Try the name the launcher shows too ("on Shuttle"), and note which names Assistant picks S2 for; the intent itself is automated by `checks/voice-search.sh`.
-- [x] Cold start from the widget, API 31+: play something, then force-stop S2 (Settings, Apps, S2, Force stop) so the app is dead. Press the widget's play button. A notification appears (a "Loading" one first on a large library, then the playing song's), the saved queue plays, and nothing crashes, even if the queue takes several seconds to restore (RS-48). — automated: `emu-verify.sh --check cold-start-widget`
-- [x] Cold start from a headset button, API 31+: the same, with the app force-stopped, pressing a Bluetooth or wired headset's play button. A notification appears, the saved queue plays, and nothing crashes; a double press still skips (RS-48). — automated: `emu-verify.sh --check cold-start-media-button`
-- [x] A third-party controller app connected to S2: it can play, pause and skip, but clearing, adding to or reordering the queue from it does nothing, and it can't browse S2's library (RS-47). — automated: `emu-verify.sh --check external-controller`
-- [x] An app on the old session library plays a song by its media id (RS-46), plays a search, and an empty search resumes the queue (RS-61). — automated: `emu-verify.sh --check legacy-controller-media-id`, `--check legacy-controller-search`
 - [ ] A 10,000-song queue: the notification and lock screen stay responsive when the queue changes.
 
 ## Android 17 background-audio hardening (#571), needs an API 37 image and targetSdk 37
@@ -156,16 +113,13 @@ At targetSdk 37, playback, audio focus requests and volume changes from the back
 ExoPlayer handles audio focus now, in place of S2's own helper, and keeps focus while paused; `CallHold` holds
 a play during a call. Rules in `docs/testing/playback-behaviour-spec.md`.
 
-- [x] RS-50: while playing, take a phone call. Playback pauses; end the call and it resumes by itself. — automated: `emu-verify.sh --check phone-call`
 - [ ] RS-50: while playing, take a phone call and pause S2 from its notification during the call. End the call: S2 stays paused.
-- [x] RS-55: while S2 is held paused by a call, check the notification and lock screen, and press play during the call. Nothing plays over the call; S2 resumes when the call ends. — automated: `emu-verify.sh --check phone-call`
 - [ ] RS-55: while playing, hold the home button for the voice assistant, and press play in S2's notification while it listens. S2 takes focus back and plays at once.
 - [ ] RS-51: with navigation (Google Maps) giving spoken directions, S2's volume drops during each prompt and comes back after it, without pausing.
 - [ ] RS-52: while playing, start another music app (e.g. YouTube Music). S2 pauses and stays paused after the other app stops.
 - [ ] RS-04: pause S2, then start another music app. It plays normally; stop it, and S2 stays paused.
 - [ ] RS-04: pause S2, then let a navigation prompt or a notification sound play. S2 stays paused afterwards.
 - [ ] RS-54 (Android 12+): with S2 paused, take a phone call and press play in S2 (app, notification, and a headset button). Nothing plays over the call, and S2 shows paused; end the call and S2 starts playing.
-- [x] RS-54 (Android 12+): as above, but pause S2 again before ending the call. S2 stays paused after the call. — automated: `emu-verify.sh --check phone-call`
 - [ ] RS-54 (Android 11 or lower): with S2 paused, take a phone call and press play in S2. Nothing plays over the call, and S2 stays paused after it; press play again to start.
 - [ ] RS-54: with S2 paused, start a WhatsApp or Meet call and press play in S2. Same as a phone call.
 - [ ] Cast: duck while casting (a navigation prompt), then switch back to the phone. Local playback is at full volume.
@@ -190,7 +144,6 @@ The S2 (TagLib) provider now finds files with a MediaStore query and reads them 
 - [ ] On an API 29 device, import with only the S2 provider. Every song imports with the same tags as the MediaStore provider shows, and they play.
 - [ ] On an API 24–28 device, the same check as on API 29.
 - [ ] On a real 10k-track library, time a full import with the S2 provider (`Import complete in` in logcat) and compare it with the last Play build, which walks SAF folders.
-- [x] Put music in a folder containing `.nomedia` and grant that folder under Media > Directories. Those songs don't import (expected until the optional SAF "Add folder" lands); nothing else breaks. — automated: `emu-verify.sh --check nomedia-import`
 
 ## Devices without Google Play (#167)
 
@@ -259,7 +212,6 @@ Set On mobile data to 128 kbps and use mobile data (or a metered hotspot). The S
 
 - [ ] Transcode format Opus, Android: Jellyfin and Emby play the FLAC as an Opus HLS transcode in fMP4 segments (unverified against either server: the dashboard should show Opus), and seeking works. Plex falls back to AAC, Subsonic to MP3.
 - [ ] Transcode format MP3, Android: Jellyfin, Emby and Plex play an MP3 HLS transcode (MPEG-TS segments) and seek; on Plex this is the first use of MP3 in its HLS profile.
-- [ ] Transcode format Opus, iOS: Jellyfin, Emby and Subsonic play a progressive Opus transcode and a seek re-opens it at the right place; Plex stays MP3.
 - [ ] Download quality 192 kbps: downloading the FLAC from each server saves a 192 kbps file in the chosen format (MP3 on Plex) that plays offline; a song already under 192 kbps downloads as the original.
 
 ## Crossfade clipping and the equalizer preamp (#544, #545, #236)
@@ -290,80 +242,6 @@ Crossfade is not user-enabled yet; turn it on with a debug build's crossfade set
 - [ ] Equalizer: turn it on, pick a preset (including Vocal reduce) and move the preamp; kill and relaunch the app; all three are kept and still audibly apply.
 - [ ] Settings: the ReplayGain toggle still changes playback loudness between tracks.
 - [ ] Settings: copying and sharing the logs still works, and the last-scan date shows the same as before.
-
-## iOS Now Playing parity (#621)
-
-- [ ] iPhone: the AirPlay button lists the AirPlay speakers and moves playback to one.
-- [ ] iPhone: in the queue, Edit then drag a song to reorder it; swipe one away and Undo brings it back; Clear and Undo.
-- [ ] iPhone: heart the playing song; it shows in Favorites and stays hearted after relaunch.
-- [ ] iPhone: play a queue at 1.5x, shuffle on, repeat all; pause mid-song, kill and relaunch; the same queue, song, position, speed and modes come back, paused.
-- [ ] iPhone: Go to Album and Go to Artist from the Now Playing menu close the player and open that screen.
-
-## iOS UI polish (#624)
-
-- [ ] iPhone (iOS 26): minimise the tab bar by scrolling; the mini player's title and artist stay legible over light and dark artwork.
-- [ ] iPhone: the mini player is hidden on a fresh install with nothing queued, and appears as soon as a song plays.
-- [ ] iPhone: Now Playing's backdrop takes the artwork's colours; the transport controls and queue read clearly over it.
-- [ ] iPhone: "Dos mundos (final)" and other albums without server artwork show artwork (S2 API fallback).
-- [ ] iPhone (iOS 26): Library's title is inline and the chip rail stays visible and tappable under the glass bar; switching Artists back to another list works.
-- [ ] iPhone (iOS 18): Library's Genres and Playlists titles aren't faded at rest.
-- [ ] iPad: Now Playing, the mini player and Library lay out well in regular width, and in Split View.
-
-## iOS system Now Playing artwork and the Shuttle Music name (#640, #641)
-
-- [ ] iPhone: play a Jellyfin song, then lock the phone; the lock screen and Control Center show its cover, and skipping to the next song swaps the cover.
-- [ ] iPhone: the home-screen label reads "Shuttle Music"; Android's launcher label and the playback notification channel do too.
-
-## iOS Sources, Settings and Home (#645, #646)
-
-- [ ] iPhone and iPad: during an import, the activity's "Open Sources" opens Sources (from Library and from Home).
-- [ ] iPhone: Sources reads clearly in light and dark; tapping a server opens its detail with status, address and user, and Scan and Sign In Again work.
-- [ ] iPhone: removing a server (swipe or the detail's Remove Server) asks first; adding the same server again starts from an empty sign-in. Android: removing a server and adding it again also starts empty.
-- [ ] iPhone: Settings keeps the ReplayGain pre-amp; the Equalizer keeps its own Preamp.
-- [ ] iPhone: Home starts at Jump back in with no Continue card; genre tiles use calm tones that match Android for the same genre; missing artwork shows a neutral grey placeholder in light and dark.
-
-## iOS Library and Now Playing polish (#643, #644)
-
-- [ ] iPhone: Library opens on the category used last, even after relaunch; there are no category cards.
-- [ ] iPhone: dragging the category chips up or down doesn't move them or start a refresh; pulling the list below still refreshes.
-- [ ] iPhone: genres and playlists show a 2x2 cover mosaic; the A–Z strip is in the same place in list and grid; every category's title lines up.
-- [ ] iPhone: each Library list starts with a Shuffle row that shuffles that list; there's no Shuffle in the top bar.
-- [ ] iPhone: loading placeholders look like rows in list mode and tiles in grid mode.
-- [ ] iPhone: Now Playing has four bottom buttons; Audio holds speed and the Equalizer; repeat off, all and one look different.
-- [ ] iPhone: tapping the artist or album line opens it; the heart is at the top; long-pressing the cover offers Add to Playlist, Go to and Exclude.
-- [ ] iPhone: the queue reads as one list with Now Playing, Up Next and Played headers.
-- [ ] iPhone: Search shows recent searches when empty; results group into Top result, Songs, Albums, Artists and more, with See all; type chips filter; tapping a song plays it and a result opens it.
-
-## iOS lock screen and Control Center in sync with the player (#691)
-
-- [ ] iPhone: pause in the app, then lock the phone. The lock screen shows a play button and a frozen elapsed time; Control Center shows the same. Play from the lock screen; the app's mini player shows it playing.
-- [ ] iPhone: pause from the lock screen, from AirPods (double-tap or stem) and by unplugging wired headphones. Each time the lock screen and the app agree it's paused, at the same position.
-- [ ] iPhone: during a phone call or Siri, playback pauses and the lock screen shows it paused; after a short interruption it resumes and both show it playing.
-- [ ] iPhone: skip next and previous from the lock screen, and let a song play into the next. The title, artist, album, artwork and duration change together, and elapsed time starts from 0:00 rather than the previous song's position.
-- [ ] iPhone: scrub on the lock screen, playing and paused. The app jumps to the same place and the lock screen stays there.
-- [ ] iPhone: let the queue play to its end. The lock screen shows it paused at the end, not still playing.
-- [ ] iPhone: a song without a duration tag shows a scrubber with the stream's length, as the app does.
-- [ ] iPhone: pause a few seconds before the end of a song on a gapless album, wait, then play. The elapsed time carries on from where it paused (no jump), and the next song starts on time with the title, lock screen and elapsed time changing together. The engine's output is paused while paused, so this checks its clock survives the restart.
-- [ ] iPhone: start a phone call (or play in another app that takes the audio exclusively), then press play in S2 from the app and from the lock screen. Nothing plays, the app doesn't crash, and both the app and the lock screen stay paused; after the call, play works.
-
-## iOS Bluetooth route changes (#714, #715)
-
-Stream the logs while testing: `log stream --predicate 'subsystem == "com.simplecityapps.shuttle2"' --level info`
-(category `playback`) shows each command with its source, state change and pause.
-
-- [ ] iPhone with Bluetooth headphones: a minute into a song (without pausing first), switch output mid-track: turn the headphones off and on, or pick the speaker then the headphones again in Control Center. Playback carries on (or, once disconnected, pauses) at the position it was heard, never back at 0:00; play resumes from there.
-- [ ] iPhone with Bluetooth headphones: press the headphones' volume keys up and down several times while playing. Playback never pauses.
-- [ ] iPhone with Bluetooth headphones: turn the headphones off (or walk out of range) while playing. Playback pauses and doesn't come back on the speaker; reconnecting doesn't resume it either.
-- [ ] Connect/disconnect Bluetooth or a USB DAC mid-song: playback continues at the same position (#813)
-
-## iOS buffering on a stalled stream (#963)
-
-- [ ] iPhone on a slow stream (throttle with Network Link Conditioner): while the spinner shows mid-song, seek. The spinner stays until playback resumes at the new position.
-- [ ] Emby FLAC with metered cap forced to 320 over wireless CarPlay, no repeated pauses (#950).
-
-## iOS sleep timer "end of song" (#953)
-
-- [ ] iPhone, an album playing gaplessly: set the sleep timer with "end of song" on. It pauses on the song's last moment, with none of the next song heard, and Now Playing still shows the finished song.
 
 ## System shortcuts and session actions (#761)
 - [ ] Notification: shuffle and repeat buttons show with the current state; tapping each changes the mode and the icon follows.
@@ -409,9 +287,6 @@ Stream the logs while testing: `log stream --predicate 'subsystem == "com.simple
 ## Crossfade (#570)
 - [ ] Settings, Playback: set Crossfade to 6 s and play two songs from different albums: the first fades out as the second fades in near the end. Songs that are consecutive on the same album still play gaplessly with no fade. While casting, no fade happens.
 
-## iOS Now Playing (#747)
-- [ ] iOS Now Playing More button press highlight matches the heart (#747)
-
 ## Favourites reach the server (#497)
 - [ ] Jellyfin and Emby: heart a song in the app, then check the web UI shows it as a favourite; unheart it and the web UI clears it.
 - [ ] Plex: heart a track and Plex Web shows it rated 5 stars. Unheart it and the rating clears (the clear sends `rating=-1`, which is unverified against a real server). A track you rated 3 stars yourself is left alone when unhearted from a non-favourite state. Server side verified against the Plex test server, 2026-10-05: `rating=10` sets 5 stars and `rating=-1` clears it. The 3-star guard is client logic, not exercised on the server.
@@ -425,22 +300,7 @@ Stream the logs while testing: `log stream --predicate 'subsystem == "com.simple
 - [ ] Plex test server, "S2 Transcode Test" album: queue the 30 s AIFF then the WMA track, play the AIFF, wait about 10 s (the WMA's transcode starts ahead of time), then seek to 0. Watch the server's `/transcode/sessions` and `adb logcat | grep -i transcode`: before the fix the AIFF stops with a 404 (its session was replaced by the WMA's); with it, logcat shows "Transcode replaced, opening it again" and the AIFF plays on from 0 within a couple of seconds, then moves on to the WMA. `support/scripts/plex-transcode-probe.sh` shows the server-side replacement on its own.
 
 ## Share diagnostics (#768)
-- [ ] iOS device build, Settings → Share diagnostics: the share sheet offers shuttle-diagnostics.txt; save it (Files) or mail it to yourself and open the file: the Swift `Logger` lines are readable text, not `<private>` (unified-log redaction must not have stripped the message bodies).
 - [ ] Android, Settings → Share debug logs (with debug logging on and something played first): the chooser opens with a log file attached, and the receiving app (e.g. Files or Gmail) can read its contents. With nothing logged, "Log file empty" shows instead and no chooser opens.
-
-## iOS offline downloads (#759, #858)
-- [ ] iOS, signed in to a server with Pro or the trial: start downloading an album, swipe the app away mid-download, then relaunch. The downloads that were running finish or resume, none is stuck as downloading, and the finished songs play offline.
-- [ ] Start downloading an album, then lock the phone or switch to another app until it would finish. Return: the songs show Downloaded without reopening the album, and play in airplane mode.
-- [ ] Download a song, Remove Download, then at once Download it again. It ends up Downloaded exactly once and plays offline; the removed copy does not reappear or cancel the new one.
-- [ ] Download a song that is already downloaded again (or Download from an album that contains it). The song stays playable throughout, with no duplicate or empty file, and plays offline afterwards.
-- [ ] With a song downloaded, let the trial lapse (or use a sandbox account without Pro) and play it: it plays, offline too. A song that is not downloaded opens the paywall (#858).
-
-## iOS Last.fm scrobbling (#503)
-- [ ] iOS build with the Last.fm keys: Settings > Playback & sound shows Scrobbling; a build without them hides the row.
-- [ ] Scrobbling > Sign in opens last.fm in Safari. Approve, switch back: the screen reads "Signed in as <name>" without tapping anything. Pulling down Notification Centre while awaiting approval does not try to finish.
-- [ ] Play a song past half its length (or 4 minutes): it appears on the last.fm profile within a minute, and Now Playing shows there while it plays.
-- [ ] In airplane mode, play two songs through, then turn the network back on and reopen the app: both scrobbles arrive once, with their original times.
-- [ ] Sign out: the screen reads "Not signed in", and later plays don't reach last.fm.
 
 ## Play Billing 8 → 9.1 (3cb98b130)
 
@@ -451,11 +311,7 @@ Billing is mocked in the JVM tests; the upgrade needs a real Play-signed build o
 - [ ] Pro state after a force-stop and a cold start, with the device offline. It stays Pro.
 
 ## Subsonic / Navidrome provider (#502)
-Sign in with `support/scripts/seed-remote-provider.sh navidrome` (`~/.config/s2-test/navidrome.env`; `S2_SEED_URL` gives the app another address, e.g. a phone tunnelled over USB with `adb reverse`). Ticked items passed on a Pixel 8 Pro against Navidrome 0.64.2 on 2026-10-05.
-- [x] The import's Subsonic song count matches the server's `getScanStatus` count (8196 = 8196).
-- [x] At Original quality a FLAC streams as the original file and seeks forward and back.
-- [x] With both quality caps at 128 kbps, a FLAC plays through `getTranscodeStream` as 128 kbps MP3; seeking forward and back re-requests it from the new second (`offset=`) and plays on from the right position.
-- [x] With both caps at 128 kbps, a 320 kbps MP3 is transcoded to 128 kbps.
+Sign in with `support/scripts/seed-remote-provider.sh navidrome` (`~/.config/s2-test/navidrome.env`; `S2_SEED_URL` gives the app another address, e.g. a phone tunnelled over USB with `adb reverse`).
 - [ ] Sign in through Settings → Sources with a username and password (not the seed script), and once with an API key as the password and no username (servers with `apiKeyAuthentication`). The Sources screen shows the server and the library fills.
 - [ ] The transcoded song's Now Playing screen shows the song's own duration, and the seek bar lands where it's dragged.
 - [ ] A song already under the cap (e.g. a 96 kbps MP3 with a 128 kbps cap) streams as the original.
@@ -474,36 +330,6 @@ Plex's sign-in and the local-network suggestions talk to real plex.tv and real s
 - [ ] Emby on the same Wi-Fi as an Emby server: the same suggestion appears (Emby answers "who is EmbyServer?" on UDP 7359).
 - [ ] On mobile data, or a network with no server, the Jellyfin and Emby sign-ins show no suggestions and nothing errors.
 - [ ] Jellyfin with Quick Connect enabled: "Use Quick Connect" is the filled button above the username and password.
-
-## iOS widgets, Siri and Shortcuts (#758)
-Needs the App Group (`group.com.simplecityapps.shuttle.dev` / `group.com.simplecityapps.shuttle`) and the `.widgets` bundle ids registered in the developer portal.
-- [ ] Add the Now Playing widget (small and medium) to the Home Screen. It shows the playing song, its artist and cover; its play/pause button pauses and resumes the app, and the button and the in-app player change together. Medium's Next skips.
-- [ ] With nothing queued (a fresh install with a library), the widget says Not Playing and its play button shuffles the library.
-- [ ] Lock Screen: the rectangular, circular and inline widgets show the song and their buttons play and pause, with the screen locked.
-- [ ] iOS 18: add the Play or Pause control to Control Center and to the Action button. It plays and pauses and shows the state the app is in.
-- [ ] Siri: "Shuffle Shuttle Music", "Play or pause Shuttle Music", "Next song in Shuttle Music" and "Play Road Trip in Shuttle Music" (a playlist's name) each do what they say, with the app in the background and after it was swiped away.
-- [ ] Spotlight: searching "Shuttle" lists the app's shortcuts; Shortcuts lists the four actions, and Play Playlist offers the library's playlists.
-- [ ] Clear the queue: the widgets go back to Not Playing.
-
-## iOS light-mode detail heroes and artist nav title (#744, #635)
-
-- [ ] Light mode, iOS 26 and iOS 18: open albums with gold, navy, green and beige covers. The hero carries a wash in the cover's hue, and the Play, Shuffle and artist-line text stay readable. Dark mode looks as before.
-- [ ] iOS 26: the Shuffle capsule (Liquid Glass, `.glassProminent`) text stays readable over the light-mode wash.
-- [ ] iOS 26, light mode: on an artist with a photo, scroll until the title moves into the nav bar. Over the photo it's white; past the photo it's dark and readable.
-
-## iOS CarPlay (#692)
-
-Needs a real head unit (or a wired CarPlay dongle) and a signed device build, so it waits on the App Groups signing fix (#917).
-
-- [ ] The car's home screen shows "Shuttle Music" with its icon; opening it shows the Home, Albums, Artists, Playlists and Songs tabs (fewer if the car allows fewer).
-- [ ] Launch from the car with the app not running on the phone: every tab fills in; none stays on Loading.
-- [ ] Home: Shuffle All shuffles the library; a Jump Back In row resumes where it left off and shows its progress; a suggestion row plays.
-- [ ] Albums, Artists and Playlists each open a song list with Shuffle first; tapping a song plays the list from it, Shuffle shuffles it, and Now Playing opens.
-- [ ] Songs: Shuffle All, then the library's songs (capped to the car's limit); tapping one plays from it.
-- [ ] Rows show artwork (a playlist shows its first song's cover); a list long enough to hit the car's item limit doesn't fail to open.
-- [ ] Now Playing: play, pause, skip and seek work; the shuffle and repeat buttons toggle and their icons follow the phone; Up Next lists the queue from the current song and tapping one plays it.
-- [ ] Unplug mid-song: playback carries on (or pauses, per the route rule) and reconnecting refills the tabs.
-- [ ] Phone locked, play an album for 15+ minutes over CarPlay: the car's progress and the phone's position keep moving. Podcasts saw the engine's render-clock reads fail for most of an episode in exactly this setup while the audio played on (its `ClockStallDetector`, 2026-09-18); S2's Playback package has no such detector, so if the position freezes, `sudo log collect --device` (the `playback` category) and file it.
 
 ## Android 17 local-network permission (#527)
 
@@ -581,16 +407,6 @@ Needs a release build (an internal or release-candidate install: a debug build c
 - [ ] The artwork hairline (loaded artwork only, not placeholders) and the detail top-bar icon scrims look right by eye in light and dark theme, over both pale and dark covers.
 - [ ] Play a remote stream (Jellyfin, Emby, Plex or Subsonic): the seek bar shows a buffered range ahead of the position, mirrored in RTL. Play a local file: no buffered range shows.
 
-## iOS play-start latency (#822), needs an iPhone and a Jellyfin server
-
-Stream the logs while testing: `log stream --predicate 'subsystem == "com.simplecityapps.shuttle2" AND category == "playback"' --level info`.
-Each load, skip or seek that plays prints one `time to first audio: song <id>, <n> ms` line, timed from the player's load
-or play to the player's first audio at the speaker. A resume prints none; a skip onto a song already decoded ahead prints
-a short time. Time before the load (the tap, building the queue) isn't in it.
-
-- [ ] Tap-to-load gap: on a Jellyfin or Emby library of at least a few thousand songs, tap a song in Songs, then one inside an album, then one in a large playlist, five starts each from a cold queue, timing each from the tap to the sound by ear or screen recording. Compare that with the `time to first audio` line. If the gap is regularly over about 300 ms and grows with library or playlist size, opening the tapped song before the queue is built is worth doing; if it stays near zero, close the idea.
-- [ ] Jellyfin `/universal` against `static=true`: on a Jellyfin server (not Emby), start ten different songs on Wi-Fi with the current build and note the median `time to first audio`. Then change `MediaBrowserAuthenticationManager.universalPath` (`:android:mediaprovider:server`) to request `static=true` for direct-play formats, rebuild and repeat on the same songs. Keep the change only if that median drops clearly with no format that stops playing; it also changes Android's stream URL, so play a FLAC and an MP3 on Android before landing it.
-
 ## Landscape phone and tabletop layouts (#1011)
 
 - [ ] Landscape phone, full player: artwork on the left, title, seek bar, transport and actions on the right; nothing sits under the camera cutout or the navigation bar, with gesture and 3-button navigation, rotated both ways.
@@ -600,39 +416,10 @@ a short time. Time before the load (the tap, building the queue) isn't in it.
 - [ ] Landscape phone, Library: the small top bar hides on scroll down and returns on scroll up; Search's field and chips do the same, and come back when a new search returns only a few results or the field is focused.
 - [ ] Landscape phone, navigation rail: no expand/collapse button.
 
-## iOS queue keeps played songs (#1021)
-
-- [ ] iOS, play an album, skip ahead a few songs, open the queue from Now Playing. It opens at the playing song with the Played songs dimmed above it (scroll up to see them) and Up Next below; the pinned header doesn't cover the playing row. Tap a played song: it plays and becomes Now Playing.
-
-## iOS letter index while scrolling (#1019)
-
-- [ ] iOS, Library Songs, Albums (list and grid) and Artists sorted by name: fling hard, then touch a letter on the A–Z strip while the list is still moving. The list stops and jumps to that letter on the first touch; dragging along the strip keeps jumping. Repeat in a playlist or other screen with the index to check it stops the right list.
-
 ## Add server resumes after the paywall (#982)
 
 - [ ] Android, no Pro and no trial used: Settings > Sources > Add server, pick Jellyfin. The paywall opens; start the 14-day trial. The paywall closes and the Jellyfin sign-in opens without another tap. Repeat from the Home or Library connect-server sheet, and by buying Pro instead (close the paywall after the thank-you).
 - [ ] Same start, but close the paywall without starting the trial or buying. No sign-in opens. Buy Pro later from Settings: still no sign-in opens by itself.
-
-## iOS #1020
-
-The app now plays through AudioPlaybackKit's `Player`. Stream the logs while testing:
-`log stream --predicate 'subsystem BEGINSWITH "com.simplecityapps"' --level info`.
-
-- [ ] iPhone: play a gapless album (a live album or a DJ mix) across at least three track changes. No gap or click at the joins; the title, lock screen and elapsed time change together at each.
-- [ ] iPhone, during playback: reorder, remove and add ("Play next") songs in the queue, then turn shuffle on and off. The current song plays on uninterrupted and the next song played is the one the queue shows next.
-- [ ] iPhone: set the sleep timer to "end of track" mid-song. Playback pauses at the end of that song, with the next song shown and ready; play continues from its start.
-- [ ] iPhone: while playing, take a phone call, then hang up; ask Siri something, then dismiss it. Playback pauses for each and resumes after. Unplug wired headphones (or turn off Bluetooth ones): playback pauses and stays paused.
-- [ ] iPhone, locked: play, pause, next, previous and scrub from the lock screen and Control Center. Each takes effect, and the title, artwork, elapsed time and play/pause button follow.
-- [ ] iPhone, locked, a music song: the lock screen shows next and previous. Previous more than 2 s in restarts the song; within 2 s it goes back a song. Next on the queue's last song goes to its first.
-- [ ] iPhone, locked, an audiobook (an `.m4b` or a file under an "audiobook" folder) and a podcast episode: the lock screen shows skip back 10 and skip forward 30 in place of previous and next; each moves that far in the song. Back to a music song: next and previous return.
-- [ ] iPhone: set the speed to 1.5× in the Audio sheet; the lock screen's elapsed time runs at 1.5×. Long-press the lock screen's play button (or use the rate control where shown) to pick a speed: the in-app speed follows.
-- [ ] CarPlay (Pro): play, pause, next, previous and scrub from the Now Playing template, for a music song and an audiobook (skip ±N there). Each takes effect; title, artwork and elapsed time follow.
-- [ ] iPhone, playing: take a phone call and hang up. Playback pauses, the lock screen shows play during the call, and playback resumes after with the lock screen back to pause.
-- [ ] iPhone, playing: switch the output to an AirPlay speaker from Control Center. Playback continues on the speaker, and the lock screen's controls and elapsed time still work.
-- [ ] iPhone: play a song from Jellyfin and one from Subsonic (Navidrome), on Wi-Fi and on cellular. Each starts, seeks and moves on to the next song.
-- [ ] iPhone, on cellular with a quality cap that forces a transcode: play a song from Jellyfin, one from Plex and one from Subsonic. Each shows the song's full duration; scrub forward and back several times: playback resumes within a couple of seconds at the scrubbed point, and the elapsed time stays right through to the end, which moves on to the next song.
-- [ ] iPhone, the same transcode mid-song: turn on Airplane Mode for ~10 s, then off. Playback resumes at the point it stopped, not from the start and not on the next song.
-- [ ] iPhone, after the trial ends: play a paywalled track. It doesn't play and the paywall shows, with no crash and no stuck loading state; a free track still plays.
 
 ## Upgrade from 1.0.10 as a purchaser (#1024)
 

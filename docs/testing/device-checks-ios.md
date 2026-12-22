@@ -166,3 +166,9 @@ The app now plays through AudioPlaybackKit's `Player`. Stream the logs while tes
 - [ ] iPhone, on cellular with a quality cap that forces a transcode: play a song from Jellyfin, one from Plex and one from Subsonic. Each shows the song's full duration; scrub forward and back several times: playback resumes within a couple of seconds at the scrubbed point, and the elapsed time stays right through to the end, which moves on to the next song.
 - [ ] iPhone, the same transcode mid-song: turn on Airplane Mode for ~10 s, then off. Playback resumes at the point it stopped, not from the start and not on the next song.
 - [ ] iPhone, after the trial ends: play a paywalled track. It doesn't play and the paywall shows, with no crash and no stuck loading state; a free track still plays.
+
+## iOS transcode format (#893)
+- [ ] Transcode format Opus, iOS: Jellyfin, Emby and Subsonic play a progressive Opus transcode and a seek re-opens it at the right place; Plex stays MP3.
+
+## iOS share diagnostics (#768)
+- [ ] iOS device build, Settings → Share diagnostics: the share sheet offers shuttle-diagnostics.txt; save it (Files) or mail it to yourself and open the file: the Swift `Logger` lines are readable text, not `<private>` (unified-log redaction must not have stripped the message bodies).
