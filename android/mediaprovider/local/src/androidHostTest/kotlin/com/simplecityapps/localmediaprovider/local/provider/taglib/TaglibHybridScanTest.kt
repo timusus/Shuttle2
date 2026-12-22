@@ -88,6 +88,7 @@ class TaglibHybridScanTest {
         Documents.listed.clear()
         Documents.lookedUp.clear()
         Documents.lookupError = null
+        Documents.noCursor = false
     }
 
     @Test
@@ -174,6 +175,28 @@ class TaglibHybridScanTest {
 
         provider.findSongs(existing).songs().map { it.path } shouldBe listOf("$primary/Music/a.mp3")
         provider.unreadableRoots shouldContainExactlyInAnyOrder setOf("$tree/document/", "$primary/Music/")
+    }
+
+    @Test
+    fun `a tree whose provider answers with no cursor is unreadable, not empty, so its songs stay`() = runTest(dispatcher) {
+        TaglibMediaProviderTest.FakeMediaProvider.rows = emptyList()
+        Documents.noCursor = true
+        val existing = listOf(storedDocument("Hidden/b.mp3"))
+        val provider = provider()
+
+        provider.findSongs(existing).songs() shouldBe emptyList()
+        provider.unreadableRoots shouldContainExactlyInAnyOrder setOf("$tree/document/", "$primary/Music/")
+    }
+
+    @Test
+    fun `an include tree missing from the persisted grants is unreadable and isn't queried`() = runTest(dispatcher) {
+        TaglibMediaProviderTest.FakeMediaProvider.rows = emptyList()
+        val provider = provider(granted = emptyList())
+
+        provider.findSongs(listOf(storedDocument("Hidden/b.mp3"))).songs() shouldBe emptyList()
+        provider.unreadableRoots shouldContainExactlyInAnyOrder setOf("$tree/document/", "$primary/Music/")
+        Documents.listed.toList() shouldBe emptyList()
+        Documents.lookedUp.toList() shouldBe emptyList()
     }
 
     @Test
@@ -274,7 +297,7 @@ class TaglibHybridScanTest {
         playlists.map { it.externalId } shouldBe listOf(Uri.fromFile(File("$primary/Music/Hidden/x.m3u")).toString())
     }
 
-    private fun provider() = TaglibMediaProvider(context, kTagLibWithoutNativeLibrary(), scanner, tagReadGuard, dispatcher, grantedTrees = { listOf(tree) }, mountedRoots = { setOf("$primary/") }) {
+    private fun provider(granted: List<Uri> = listOf(tree)) = TaglibMediaProvider(context, kTagLibWithoutNativeLibrary(), scanner, tagReadGuard, dispatcher, grantedTrees = { granted }, mountedRoots = { setOf("$primary/") }) {
         ScannerFolders(filter = FolderFilter(includes = listOf("$primary/Music")), includeTrees = listOf(tree))
     }
 
@@ -366,6 +389,10 @@ class TaglibHybridScanTest {
             // What a lookup throws: a SecurityException once access to the tree was lost, or another failure
             @Volatile
             var lookupError: RuntimeException? = null
+
+            // A provider with no grant for the tree it's asked about may answer every query with no cursor
+            @Volatile
+            var noCursor = false
         }
 
         override fun onCreate() = true
@@ -377,13 +404,15 @@ class TaglibHybridScanTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?
         ): Cursor? {
+            if (noCursor) return null
             val cursor = MatrixCursor(projection)
             val documentId = DocumentsContract.getDocumentId(uri)
             val folders = files.flatMap { file -> file.split('/').dropLast(1).runningReduce { folder, name -> "$folder/$name" } }.toSet()
             if (uri.pathSegments.last() == "children") {
                 listed += documentId
                 (files + folders).filter { id -> id != documentId && id.substringBeforeLast('/') == documentId }.forEach { id -> cursor.addRow(row(projection!!, id, id in folders)) }
-            } else if (documentId in folders) {
+            } else if (documentId in folders || documentId.endsWith(":")) {
+                // A volume's root document ("primary:") exists even with nothing in it
                 cursor.addRow(row(projection!!, documentId, dir = true))
             } else {
                 lookedUp += documentId

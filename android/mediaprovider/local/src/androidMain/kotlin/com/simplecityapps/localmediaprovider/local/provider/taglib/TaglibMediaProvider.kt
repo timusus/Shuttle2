@@ -151,7 +151,9 @@ class TaglibMediaProvider(
             unavailableTrees = walk.unavailableExtraTrees.map { treeUri -> treeUri.toString() }
         )
         legacyPaths = legacySongPaths(existingSongs, folders, primaryStoragePath)
-        val unwalkedTrees = includeTrees.filter { tree -> treeKey(tree) !in walk.completeTrees }
+        val lostKeys = walk.lostIncludeTrees.mapTo(HashSet()) { tree -> treeKey(tree) }
+        // A lost tree isn't looked up song by song: it's unreadable as a whole, and its songs stay
+        val unwalkedTrees = includeTrees.filter { tree -> treeKey(tree) !in walk.completeTrees && treeKey(tree) !in lostKeys }
         val listedPaths = mediaStorePaths.orEmpty() + walkedFiles.map { file -> file.key.lowercase() }
         val unlisted =
             existingSongs.mapNotNull { song ->
@@ -162,7 +164,7 @@ class TaglibMediaProvider(
                 includeDocument(song.path, unwalkedTrees, primaryStoragePath)?.let { document -> song to document }
             }
         // The include trees a lookup found this app can no longer read, whose songs the delete guard keeps
-        val lostTrees: MutableSet<Uri> = Collections.synchronizedSet(mutableSetOf())
+        val lostTrees: MutableSet<Uri> = Collections.synchronizedSet(walk.lostIncludeTrees.toMutableSet())
         val total = files.size + walkedFiles.size + extraDocuments.size + unlisted.size
         val folderImageReader = FolderImageReader(sharedStorageListsImages = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
         val filesWithImages = withContext(ioDispatcher) { files.map { file -> file to folderImageReader.imagesNear(file.path) } }
@@ -306,8 +308,11 @@ class TaglibMediaProvider(
         folders: ScannerFolders,
         primaryStoragePath: String
     ): TreeWalk = withContext(ioDispatcher) {
-        val trees = includeTrees + folders.extraTrees
-        if (trees.isEmpty()) return@withContext TreeWalk()
+        // A tree Android no longer holds a grant for can't be read, which isn't the same as holding no music
+        val granted = grantedTrees().mapTo(HashSet()) { tree -> treeKey(tree) }
+        val (grantedIncludes, ungrantedIncludes) = includeTrees.partition { tree -> treeKey(tree) in granted }
+        val trees = grantedIncludes + folders.extraTrees
+        if (trees.isEmpty()) return@withContext TreeWalk(lostIncludeTrees = ungrantedIncludes)
         val excludes = FolderFilter(excludes = folders.filter.excludes)
         // Read from the walks' concurrent collectors
         val excludedFolders: MutableList<DocumentNodeTree> = Collections.synchronizedList(mutableListOf())
@@ -352,7 +357,10 @@ class TaglibMediaProvider(
                     .distinctBy { node -> node.uri },
             completeTrees = walked.map { tree -> treeKey(tree.rootUri) }.toSet(),
             unavailableExtraTrees =
-                statuses.filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>().map { status -> status.rootUri }.filter { tree -> treeKey(tree) in extraKeys }
+                statuses.filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>().map { status -> status.rootUri }.filter { tree -> treeKey(tree) in extraKeys },
+            lostIncludeTrees =
+                ungrantedIncludes +
+                    statuses.filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>().map { status -> status.rootUri }.filter { tree -> treeKey(tree) !in extraKeys }
         )
     }
 
@@ -513,7 +521,9 @@ private data class TreeWalk(
     val includeFiles: List<WalkedFile> = emptyList(),
     val extraDocuments: List<DocumentNode> = emptyList(),
     val completeTrees: Set<String> = emptySet(),
-    val unavailableExtraTrees: List<Uri> = emptyList()
+    val unavailableExtraTrees: List<Uri> = emptyList(),
+    /** Include trees with no grant or that couldn't be listed: unreadable rather than empty. */
+    val lostIncludeTrees: List<Uri> = emptyList()
 )
 
 /**
