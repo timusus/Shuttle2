@@ -64,6 +64,6 @@ appId: com.simplecityapps.shuttle.dev
 - inputText: "Mars Volta"
 - extendedWaitUntil:
     visible:
-      id: "search.topResult.kind"
+      id: "search.topResult.subtitle"
     timeout: 60000
 - takeScreenshot: search-top-result

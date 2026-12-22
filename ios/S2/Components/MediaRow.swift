@@ -71,15 +71,32 @@ struct MediaRow<Trailing: View>: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder
     private var artworkView: some View {
+        MediaRowArtwork(
+            artwork: artwork, mosaic: mosaic, tintedGlyph: tintedGlyph, size: artworkSize,
+            placeholderSymbol: placeholderSymbol, playback: playback
+        )
+    }
+}
+
+/// A row's leading artwork tile: a mosaic, an auto playlist's glyph, remote artwork or a placeholder, with the
+/// now-playing indicator over it.
+struct MediaRowArtwork: View {
+    let artwork: ArtworkSource?
+    var mosaic: CoverMosaic?
+    var tintedGlyph: String?
+    let size: CGFloat
+    var placeholderSymbol = "music.note"
+    var playback = MediaRowPlayback.none
+
+    var body: some View {
         let image = Group {
             if let mosaic {
                 mosaic
             } else if let tintedGlyph {
                 AutoPlaylistArtwork(symbol: tintedGlyph)
             } else if let artwork {
-                RemoteArtwork(artwork, points: artworkSize) {
+                RemoteArtwork(artwork, points: size) {
                     ArtworkPlaceholder(symbol: placeholderSymbol)
                 }
             } else {
@@ -89,7 +106,7 @@ struct MediaRow<Trailing: View>: View {
         .overlay {
             if playback != .none {
                 NowPlayingIndicator(isAnimating: playback == .playing)
-                    .padding(artworkSize * 0.25)
+                    .padding(size * 0.25)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.black.opacity(0.35))
             }
@@ -97,10 +114,10 @@ struct MediaRow<Trailing: View>: View {
 
         if mosaic != nil {
             // The mosaic draws its own corners and hairline.
-            image.frame(width: artworkSize, height: artworkSize)
+            image.frame(width: size, height: size)
                 .accessibilityIdentifier("mediaRow.artwork")
         } else {
-            image.artworkTile(artworkSize, shape: .artwork(.artworkRow, for: artwork))
+            image.artworkTile(size, shape: .artwork(.artworkRow, for: artwork))
                 .accessibilityIdentifier("mediaRow.artwork")
         }
     }

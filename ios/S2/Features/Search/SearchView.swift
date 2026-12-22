@@ -297,20 +297,41 @@ struct SearchResultList: View {
         .accessibilityIdentifier("search.results")
     }
 
-    /// The best match as a card: its kind in the tint, a larger row, and a Play button that plays it without opening it.
+    /// The best match as a card: artwork, title and "Kind · detail", and a Play button that plays it without opening
+    /// it. A song has none: tapping its card already plays it.
     private func topResultCard(_ top: SearchCategory) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text(top.kindLabel)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tint)
-                .accessibilityIdentifier("search.topResult.kind")
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small))
-                : AnyLayout(HStackLayout(spacing: Spacing.small))
-            layout {
-                row(top, index: 0, artworkSize: Self.topResultArtwork)
+        let content = SearchTopResult(top, items: items)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Spacing.small))
+        return layout {
+            Button { openTop(top) } label: {
+                HStack(spacing: Spacing.smallMedium) {
+                    MediaRowArtwork(
+                        artwork: content.artwork, mosaic: content.mosaic, size: Self.topResultArtwork,
+                        placeholderSymbol: content.placeholderSymbol, playback: topPlayback(top)
+                    )
+                    VStack(alignment: .leading, spacing: Spacing.tiny) {
+                        Text(content.title)
+                            .font(.s2Headline)
+                            .lineLimit(2)
+                        Text(content.subtitle)
+                            .textRole(.rowSubtitle)
+                            .foregroundStyle(.s2TextSecondary)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("search.topResult.subtitle")
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressScale)
+            .accessibilityIdentifier(Self.resultIdentifier(top))
+            .contextMenu { resultMenu(top, index: 0) }
+            if top != .songs {
                 Button { playTop(top) } label: {
-                    Label("Play \(topTitle(top))", systemImage: "play.fill").labelStyle(.iconOnly)
+                    Label("Play \(content.title)", systemImage: "play.fill").labelStyle(.iconOnly)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.circle)
@@ -319,19 +340,38 @@ struct SearchResultList: View {
             }
         }
         .padding(Spacing.smallMedium)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.s2SurfaceContainer)
+        .clipShape(S2Shape.card)
     }
 
-    private static let topResultArtwork: CGFloat = 96
+    private static let topResultArtwork: CGFloat = 64
 
-    /// The top result's title, for its Play button's label.
-    private func topTitle(_ category: SearchCategory) -> String {
+    private static func resultIdentifier(_ category: SearchCategory) -> String {
         switch category {
-        case .artists: AlbumArtistRow.title(items.artists[0])
-        case .albums: items.albums[0].name ?? "Unknown"
-        case .songs: items.songs[0].name ?? "Unknown"
-        case .genres: items.genres[0].name.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .playlists: items.playlists[0].name
+        case .artists: "search.result.artist"
+        case .albums: "search.result.album"
+        case .songs: "search.result.song"
+        case .genres: "search.result.genre"
+        case .playlists: "search.result.playlist"
+        }
+    }
+
+    private func topPlayback(_ category: SearchCategory) -> MediaRowPlayback {
+        switch category {
+        case .artists: nowPlaying.playback(albumArtist: items.artists[0])
+        case .albums: nowPlaying.playback(album: items.albums[0])
+        case .songs: nowPlaying.playback(song: items.songs[0])
+        case .genres, .playlists: .none
+        }
+    }
+
+    private func openTop(_ category: SearchCategory) {
+        switch category {
+        case .artists: onOpen(.albumArtist(items.artists[0]))
+        case .albums: onOpen(.album(items.albums[0]))
+        case .songs: onPlaySong(0)
+        case .genres: onOpen(.genre(items.genres[0]))
+        case .playlists: onOpen(.playlist(items.playlists[0]))
         }
     }
 
@@ -356,54 +396,65 @@ struct SearchResultList: View {
 
     /// The `index`th hit of `category`'s group. Ids are the category and index, stable for a given result set.
     @ViewBuilder
-    private func row(_ category: SearchCategory, index: Int, artworkSize: CGFloat? = nil) -> some View {
+    private func row(_ category: SearchCategory, index: Int) -> some View {
         switch category {
         case .artists:
             let artist = items.artists[index]
-            resultLink(.albumArtist(artist), identifier: "search.result.artist") {
+            resultLink(.albumArtist(artist), identifier: Self.resultIdentifier(category)) {
                 MediaRow(
                     AlbumArtistRow.title(artist),
                     subtitle: AlbumArtistRow.subtitle(artist),
                     artwork: .albumArtist(artist),
-                    artworkSize: artworkSize ?? ArtworkSize.row,
                     placeholderSymbol: "music.mic",
                     playback: nowPlaying.playback(albumArtist: artist)
                 )
             }
-            .contextMenu { menu(MediaSelectionAlbumArtists(albumArtist: artist)) }
+            .contextMenu { resultMenu(category, index: index) }
         case .albums:
             let album = items.albums[index]
-            resultLink(.album(album), identifier: "search.result.album") {
-                AlbumRow(album: album, playback: nowPlaying.playback(album: album), artworkSize: artworkSize ?? ArtworkSize.albumRow)
+            resultLink(.album(album), identifier: Self.resultIdentifier(category)) {
+                AlbumRow(album: album, playback: nowPlaying.playback(album: album))
             }
-            .contextMenu { menu(MediaSelectionAlbums(album: album)) }
+            .contextMenu { resultMenu(category, index: index) }
         case .songs:
             let song = items.songs[index]
             Button { onPlaySong(index) } label: {
-                SongRow(song: song, playback: nowPlaying.playback(song: song), artworkSize: artworkSize ?? ArtworkSize.row)
+                SongRow(song: song, playback: nowPlaying.playback(song: song))
             }
             .buttonStyle(.pressScale)
-            .accessibilityIdentifier("search.result.song")
-            .contextMenu {
-                // Reading the song's badge rebuilds this menu when its download starts, finishes or is removed.
-                let _ = downloadBadges[song.path]
-                SongRowMenu(
-                    song: song,
-                    onPlayNext: { onAction(MediaActionPlayNext(selection: MediaSelectionSongs(song: $0))) },
-                    onAddToQueue: { onAction(MediaActionAddToQueue(selection: MediaSelectionSongs(song: $0))) },
-                    onExclude: { onAction(MediaActionExclude(selection: MediaSelectionSongs(song: $0))) },
-                    onSongInfo: { songInfo = SongInfoTarget(songID: $0.id) },
-                    downloads: downloads
-                )
-            }
+            .accessibilityIdentifier(Self.resultIdentifier(category))
+            .contextMenu { resultMenu(category, index: index) }
         case .genres:
             let genre = items.genres[index]
-            resultLink(.genre(genre), identifier: "search.result.genre") { GenreRow(genre: genre, artworkSize: artworkSize ?? ArtworkSize.row) }
-                .contextMenu { menu(MediaSelectionGenres(genre: genre)) }
+            resultLink(.genre(genre), identifier: Self.resultIdentifier(category)) { GenreRow(genre: genre) }
+                .contextMenu { resultMenu(category, index: index) }
         case .playlists:
             let playlist = items.playlists[index]
-            resultLink(.playlist(playlist), identifier: "search.result.playlist") { PlaylistRow(playlist: playlist, artworkSize: artworkSize ?? ArtworkSize.row) }
-                .contextMenu { menu(MediaSelectionPlaylists(playlist: playlist)) }
+            resultLink(.playlist(playlist), identifier: Self.resultIdentifier(category)) { PlaylistRow(playlist: playlist) }
+                .contextMenu { resultMenu(category, index: index) }
+        }
+    }
+
+    /// The long-press menu of the `index`th hit of `category`'s group, in its row and, for the first, the top card.
+    @ViewBuilder
+    private func resultMenu(_ category: SearchCategory, index: Int) -> some View {
+        switch category {
+        case .artists: menu(MediaSelectionAlbumArtists(albumArtist: items.artists[index]))
+        case .albums: menu(MediaSelectionAlbums(album: items.albums[index]))
+        case .songs:
+            let song = items.songs[index]
+            // Reading the song's badge rebuilds this menu when its download starts, finishes or is removed.
+            let _ = downloadBadges[song.path]
+            SongRowMenu(
+                song: song,
+                onPlayNext: { onAction(MediaActionPlayNext(selection: MediaSelectionSongs(song: $0))) },
+                onAddToQueue: { onAction(MediaActionAddToQueue(selection: MediaSelectionSongs(song: $0))) },
+                onExclude: { onAction(MediaActionExclude(selection: MediaSelectionSongs(song: $0))) },
+                onSongInfo: { songInfo = SongInfoTarget(songID: $0.id) },
+                downloads: downloads
+            )
+        case .genres: menu(MediaSelectionGenres(genre: items.genres[index]))
+        case .playlists: menu(MediaSelectionPlaylists(playlist: items.playlists[index]))
         }
     }
 
@@ -423,6 +474,45 @@ struct SearchResultList: View {
         Button("Play", systemImage: "play") { onAction(MediaActionPlay(selection: selection, position: 0)) }
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { onAction(MediaActionPlayNext(selection: selection)) }
         Button("Add to Queue", systemImage: "text.append") { onAction(MediaActionAddToQueue(selection: selection)) }
+    }
+}
+
+/// What the top result card shows for the first hit of a category: its title, "Kind · detail" and artwork.
+struct SearchTopResult {
+    let title: String
+    let subtitle: String
+    let artwork: ArtworkSource?
+    let mosaic: CoverMosaic?
+    let placeholderSymbol: String
+
+    init(_ category: SearchCategory, items: SearchResultItems) {
+        func subtitle(_ detail: String?) -> String { eyebrow(category.kindLabel, detail) }
+        switch category {
+        case .artists:
+            let artist = items.artists[0]
+            self.init(AlbumArtistRow.title(artist), subtitle(AlbumArtistRow.subtitle(artist)), artwork: .albumArtist(artist), symbol: "music.mic")
+        case .albums:
+            let album = items.albums[0]
+            self.init(album.name ?? "Unknown", subtitle(album.albumArtist), artwork: .album(album))
+        case .songs:
+            let song = items.songs[0]
+            self.init(song.name ?? "Unknown", subtitle(SongRow.credit(song, omitting: nil)), artwork: .song(song))
+        case .genres:
+            let genre = items.genres[0]
+            let name = genre.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.init(name, subtitle(pluralized(Int(genre.songCount), .song)), mosaic: .genre(genre.name, covers: []))
+        case .playlists:
+            let playlist = items.playlists[0]
+            self.init(playlist.name, subtitle(PlaylistRow.subtitle(playlist)), mosaic: .playlist(playlist.name, covers: []))
+        }
+    }
+
+    private init(_ title: String, _ subtitle: String, artwork: ArtworkSource? = nil, mosaic: CoverMosaic? = nil, symbol: String = "music.note") {
+        self.title = title
+        self.subtitle = subtitle
+        self.artwork = artwork
+        self.mosaic = mosaic
+        placeholderSymbol = symbol
     }
 }
 

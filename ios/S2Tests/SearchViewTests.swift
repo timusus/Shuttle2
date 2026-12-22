@@ -93,7 +93,7 @@ struct SearchViewTests {
         for header in ["Top Result", "Artists", "Albums", "Songs"] {
             #expect((try? sut.inspect().find(text: header)) != nil)
         }
-        #expect((try? sut.inspect().find(text: "3 albums · 42 songs")) != nil)
+        #expect((try? sut.inspect().find(text: "Artist · 3 albums · 42 songs")) != nil)
         // A track-only artist (#637) counts their songs.
         #expect((try? sut.inspect().find(text: "2 songs")) != nil)
         // Songs are capped at five, with a See All; the demo has exactly five, so none.
@@ -153,9 +153,20 @@ struct SearchViewTests {
             onOpen: { _ in opened += 1 }, onPlaySong: { played = $0 }, onPlay: { selections.append($0) }, onAction: { _ in }
         )
         .environment(\.appServices, makeTestServices())
-        try songResults.inspect().find(ViewType.Button.self, where: { (try? $0.accessibilityIdentifier()) == "search.topResult.play" }).tap()
+        // A song's card has no Play button: tapping the card plays it.
+        #expect((try? songResults.inspect().find(ViewType.Button.self, where: { (try? $0.accessibilityIdentifier()) == "search.topResult.play" })) == nil)
+        try songResults.inspect().find(ViewType.Button.self, where: { (try? $0.accessibilityIdentifier()) == "search.result.song" }).tap()
         #expect(played == 0)
         #expect(selections.count == 1)
         #expect(opened == 0)
+    }
+
+    @Test func theTopResultsSubtitleNamesItsKindAndDetail() {
+        let items = SearchResultItems(results(
+            artists: [artist("Radiohead", albums: 3, songs: 42)], albums: [album("OK Computer")], songs: [TestSongs.demo[0]]
+        ))
+        #expect(SearchTopResult(.artists, items: items).subtitle == "Artist · 3 albums · 42 songs")
+        #expect(SearchTopResult(.albums, items: items).subtitle == "Album · Radiohead")
+        #expect(SearchTopResult(.songs, items: items).subtitle == "Song · Radiohead")
     }
 }
