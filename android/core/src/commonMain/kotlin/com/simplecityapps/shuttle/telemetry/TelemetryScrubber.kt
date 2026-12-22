@@ -12,7 +12,8 @@ package com.simplecityapps.shuttle.telemetry
  * - host names of any case (`music.example.com`, `Tims-NAS.local`), leaving code names (`kotlin.`, `com.simplecityapps.`)
  *   and source files (`Queue.kt`) be; a single-label one (`homeserver`) where the text marks it as a host: after
  *   `connect to`, `resolve`, `host:` or `//`, or before `/<ip>` or a port
- * - absolute file paths (`/var/mobile/...`, `/storage/emulated/0/...`)
+ * - absolute file paths (`/var/mobile/...`, `/storage/emulated/0/...`), spaces in names included, and SAF document ids
+ *   (`primary:Music/...`)
  */
 object TelemetryScrubber {
     fun scrub(text: String): String {
@@ -30,6 +31,7 @@ object TelemetryScrubber {
         }
         // Paths before host names, so a file name (song.flac) goes with its folder rather than as a host
         result = PATH.replace(result, "<path>")
+        result = SAF_DOCUMENT.replace(result, "<path>")
         result = HOST.replace(result) { match -> if (match.value.isCodeName()) match.value else "<host>" }
         result = HOST_AFTER_KEYWORD.replace(result) { match ->
             if (match.groupValues[2].isOrdinaryWord()) match.value else "${match.groupValues[1]}<host>"
@@ -74,7 +76,17 @@ object TelemetryScrubber {
     private val HOST_BEFORE_ADDRESS = Regex(
         """(?<![\w.<>/:-])([A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:(?=/<ip>)|:\d{2,5}(?![\d:]))"""
     )
-    private val PATH = Regex("""(?<![\w.<>])(?:/[^\s/"'<>:]+){2,}/?""")
+
+    // A name with spaces ends at its extension (`/Music/Some Artist/01 Track.flac`); without one, a path ends at the
+    // first space. A SAF document id (`primary:Music/...`) takes the same rules after its volume prefix.
+    private const val SEGMENT = """[^/\n"'<>:]"""
+    private const val EXTENSION = """\.[A-Za-z0-9]{2,5}(?![\w/])"""
+    private val PATH = Regex(
+        """(?<![\w.<>])(?:/$SEGMENT+(?:/$SEGMENT+)*?/$SEGMENT*?$EXTENSION|(?:/[^\s/"'<>:]+){2,}/?)"""
+    )
+    private val SAF_DOCUMENT = Regex(
+        """(?<![\w/<>.-])(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}):(?:$SEGMENT+?(?:/$SEGMENT+?)*?$EXTENSION|[^\s/"'<>:]+(?:/[^\s/"'<>:]+)*/?)"""
+    )
 
     private val CODE_PREFIXES = listOf(
         "kotlin.", "kotlinx.", "java.", "javax.", "android.", "androidx.", "dalvik.", "com.simplecityapps.", "io.ktor.",

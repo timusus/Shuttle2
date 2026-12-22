@@ -78,6 +78,31 @@ class TelemetryScrubberTest {
     }
 
     @Test
+    fun `a path with spaces goes to the end of its file name`() {
+        scrub("No such file /storage/emulated/0/Music/Some Artist/Some Album/01 Track One.flac here") shouldBe "No such file <path> here"
+        scrub("open /storage/emulated/0/Music/Some Artist/Some Album/01 Track One.flac") shouldBe "open <path>"
+    }
+
+    @Test
+    fun `a saf document id goes after its volume prefix`() {
+        scrub("bad primary:Music/Some Artist/Some Album/01 Track One.flac end") shouldBe "bad <path> end"
+        scrub("Failed to determine if primary:Music/Some Artist/Some Album/01 Track One.flac is child of primary:Music") shouldBe
+            "Failed to determine if <path> is child of <path>"
+    }
+
+    @Test
+    fun `an EACCES message with a path tail loses the tail`() {
+        scrub("/storage/emulated/0/Music/Some Artist/01 Track One.flac: open failed: EACCES (Permission denied)") shouldBe
+            "<path>: open failed: EACCES (Permission denied)"
+    }
+
+    @Test
+    fun `a plain sentence with a colon stays`() {
+        val text = "Playback failed: the queue is empty, try again"
+        scrub(text) shouldBe text
+    }
+
+    @Test
     fun `emails go`() {
         scrub("signed in as sam@example.com") shouldBe "signed in as <email>"
     }
