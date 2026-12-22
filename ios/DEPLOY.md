@@ -61,6 +61,12 @@ support/scripts/asc testflight submit-review <build-number>   # beta app review
 support/scripts/asc review-info                            # contact, demo account, notes
 support/scripts/asc review-info set --notes "..." | --contact-email E | --demo-user U --demo-password-env VAR
 support/scripts/asc whats-new <build-number> "text"        # What to Test
+support/scripts/asc iap                                    # purchases: state, en-US name, current + scheduled price
+support/scripts/asc iap set-name <product-id> --name N [--description D]
+support/scripts/asc iap set-price <product-id> <usd-price>   # USA base price, from now, no schedule
+support/scripts/asc version                                # editable iOS version: state, release type, build, description
+support/scripts/asc version set-description <file> | set-build <build-number> | set-release manual
+support/scripts/asc version submit                         # review submission for the version
 ```
 
 Chrome is only for what the API can't do: agreements, tax and banking, the App Privacy questionnaire.

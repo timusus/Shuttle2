@@ -11,12 +11,15 @@ Default app: --app <bundle id>, else $ASC_APP_BUNDLE, else com.simplecityapps.sh
   asc review-info [--app B]
   asc review-info set [--notes T] [--contact-email E] [--demo-user U --demo-password-env VAR]
   asc whats-new BUILD "text"
+  asc iap | set-name PRODUCT_ID --name N [--description D] | set-price PRODUCT_ID USD_PRICE
+  asc version | set-description FILE | set-build BUILD | set-release manual | submit
 
 Global flags: --json (raw output), --yes (perform writes), --dry-run (print the request, send nothing).
 Writes without --yes print what they would change and exit.
 """
 import argparse
 import base64
+import decimal
 import json
 import os
 import subprocess
@@ -329,6 +332,203 @@ def cmd_whats_new(a, c):
         print("updated")
 
 
+def paginate(client, path, params=None):
+    data, included = [], []
+    while path:
+        r = client.call("GET", path, params)
+        data += r.get("data", [])
+        included += r.get("included", [])
+        nxt = r.get("links", {}).get("next")
+        path, params = (nxt[len(API):] if nxt else None), None
+    return data, included
+
+
+def find_iap(client, app_id, product_id):
+    items, _ = paginate(client, f"/v1/apps/{app_id}/inAppPurchasesV2", {"limit": "200"})
+    for i in items:
+        if i["attributes"]["productId"] == product_id:
+            return i
+    die(f"no in-app purchase '{product_id}' (have: {', '.join(i['attributes']['productId'] for i in items)})")
+
+
+def en_us_localization(client, path, what):
+    locs, _ = paginate(client, path, {"limit": "200"})
+    cur = next((x for x in locs if x["attributes"]["locale"] == "en-US"), None)
+    if not cur:
+        die(f"{what} has no en-US localization")
+    return cur
+
+
+def iap_prices(client, iap_id, today):
+    """(current, scheduled) USD-base prices as (customerPrice, startDate) pairs."""
+    sched = client.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule",
+                        {"include": "baseTerritory,manualPrices"})
+    base = sched["data"]["relationships"]["baseTerritory"]["data"]
+    manual, inc = paginate(client, f"/v1/inAppPurchasePriceSchedules/{sched['data']['id']}/manualPrices",
+                           {"include": "inAppPurchasePricePoint,territory", "limit": "200"})
+    points = {x["id"]: x["attributes"].get("customerPrice") for x in inc if x["type"] == "inAppPurchasePricePoints"}
+    rows = []
+    for m in manual:
+        rel = m["relationships"]
+        terr = (rel.get("territory", {}).get("data") or {}).get("id")
+        pp = (rel.get("inAppPurchasePricePoint", {}).get("data") or {}).get("id")
+        if base and terr != base["id"]:
+            continue
+        rows.append((m["attributes"].get("startDate") or "", points.get(pp), m["attributes"].get("endDate")))
+    rows.sort(key=lambda x: x[0])
+    past = [r for r in rows if r[0] <= today and (not r[2] or r[2] > today)]
+    current = past[-1] if past else None
+    return current, [r for r in rows if r[0] > today]
+
+
+def cmd_iap(a, c):
+    app_id, _ = resolve_app(c, a.app)
+    sub = a.iap_cmd
+    if sub == "set-name":
+        iap = find_iap(c, app_id, a.product_id)
+        loc = en_us_localization(c, f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations", a.product_id)
+        attrs = {"name": a.name}
+        if a.description is not None:
+            attrs["description"] = a.description
+        body = {"data": {"type": "inAppPurchaseLocalizations", "id": loc["id"], "attributes": attrs}}
+        r = write(a, c, f"Set en-US {a.product_id}: {json.dumps(attrs)}", "PATCH",
+                  f"/v1/inAppPurchaseLocalizations/{loc['id']}", body)
+        if r:
+            print("updated")
+    elif sub == "set-price":
+        iap = find_iap(c, app_id, a.product_id)
+        points, _ = paginate(c, f"/v2/inAppPurchases/{iap['id']}/pricePoints",
+                             {"filter[territory]": "USA", "limit": "200"})
+        want = decimal.Decimal(a.price)
+        match = [p for p in points if p["attributes"].get("customerPrice") is not None
+                 and decimal.Decimal(p["attributes"]["customerPrice"]) == want]
+        if not match:
+            die(f"no USA price point with customerPrice {a.price} for {a.product_id}")
+        body = {"data": {"type": "inAppPurchasePriceSchedules", "relationships": {
+                    "inAppPurchase": {"data": {"type": "inAppPurchases", "id": iap["id"]}},
+                    "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
+                    "manualPrices": {"data": [{"type": "inAppPurchasePrices", "id": "${price}"}]}}},
+                # A null startDate means effective immediately; no endDate keeps it the only price.
+                "included": [{"type": "inAppPurchasePrices", "id": "${price}",
+                              "attributes": {"startDate": None},
+                              "relationships": {"inAppPurchasePricePoint": {
+                                  "data": {"type": "inAppPurchasePricePoints", "id": match[0]["id"]}}}}]}
+        r = write(a, c, f"Set {a.product_id} base price to USD {a.price} (USA, from now)", "POST",
+                  "/v1/inAppPurchasePriceSchedules", body)
+        if r:
+            print("updated")
+    else:
+        items, _ = paginate(c, f"/v1/apps/{app_id}/inAppPurchasesV2", {"limit": "200"})
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        lines, raw = [], []
+        for i in items:
+            at = i["attributes"]
+            loc = en_us_localization(c, f"/v2/inAppPurchases/{i['id']}/inAppPurchaseLocalizations", at["productId"])
+            cur, future = iap_prices(c, i["id"], today)
+            raw.append({"purchase": i, "localization": loc, "price": cur, "scheduled": future})
+            price = f"USD {cur[1]}" if cur else "none"
+            nxt = "".join(f"  then USD {p[1]} from {p[0]}" for p in future)
+            lines.append(f"{at['productId']}  {i['id']}  {at.get('state')}  familySharable={at.get('familySharable')}  "
+                         f"\"{loc['attributes'].get('name')}\" / \"{loc['attributes'].get('description')}\"  "
+                         f"price={price}{nxt}")
+        out(a, raw, lines)
+
+
+EDITABLE_STATES = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED",
+                   "INVALID_BINARY")
+
+
+def editable_version(client, app_id):
+    r = client.call("GET", f"/v1/apps/{app_id}/appStoreVersions",
+                    {"filter[platform]": "IOS", "include": "build", "limit": "50"})
+    for v in r["data"]:
+        if v["attributes"].get("appStoreState") in EDITABLE_STATES:
+            build = (v["relationships"].get("build", {}).get("data") or {})
+            inc = next((x for x in r.get("included", []) if x["type"] == "builds" and x["id"] == build.get("id")), None)
+            return v, inc
+    die("no editable iOS App Store version (have: "
+        + ", ".join(f"{v['attributes']['versionString']} {v['attributes'].get('appStoreState')}" for v in r["data"]) + ")")
+
+
+def cmd_version(a, c):
+    app_id, _ = resolve_app(c, a.app)
+    v, build = editable_version(c, app_id)
+    vat = v["attributes"]
+    label = f"{vat['versionString']} ({vat.get('appStoreState')})"
+    build_no = build["attributes"]["version"] if build else None
+    sub = a.version_cmd
+    if sub == "set-description":
+        with open(a.file) as f:
+            text = f.read().rstrip("\n")
+        loc = en_us_localization(c, f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", label)
+        body = {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"description": text}}}
+        r = write(a, c, f"Set en-US description of {label} ({len(text)} chars) from {a.file}", "PATCH",
+                  f"/v1/appStoreVersionLocalizations/{loc['id']}", body)
+        if r:
+            print("updated")
+    elif sub == "set-build":
+        found = c.call("GET", "/v1/builds", {"filter[app]": app_id, "filter[version]": a.build, "limit": "1"})["data"]
+        if not found:
+            die(f"no build number {a.build}")
+        state = found[0]["attributes"].get("processingState")
+        if state != "VALID":
+            die(f"build {a.build} is {state}, not VALID")
+        body = {"data": {"type": "builds", "id": found[0]["id"]}}
+        r = write(a, c, f"Attach build {a.build} to {label}", "PATCH",
+                  f"/v1/appStoreVersions/{v['id']}/relationships/build", body)
+        if r is not None:
+            print("updated")
+    elif sub == "set-release":
+        body = {"data": {"type": "appStoreVersions", "id": v["id"], "attributes": {"releaseType": "MANUAL"}}}
+        r = write(a, c, f"Set release type of {label} to MANUAL", "PATCH", f"/v1/appStoreVersions/{v['id']}", body)
+        if r:
+            print("updated")
+    elif sub == "submit":
+        version_submit(a, c, app_id, v, label, build_no)
+    else:
+        loc = en_us_localization(c, f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", label)
+        desc = loc["attributes"].get("description") or ""
+        first = desc.split("\n", 1)[0]
+        out(a, {"version": v, "build": build, "localization": loc}, [
+            f"version: {label}  releaseType={vat.get('releaseType')}  build={build_no or '-'}",
+            f"description (en-US): {len(desc)} chars; first line: {first}"])
+
+
+def version_submit(a, c, app_id, v, label, build_no):
+    iaps, _ = paginate(c, f"/v1/apps/{app_id}/inAppPurchasesV2", {"limit": "200"})
+    print(f"Submit for review: version {label}, build {build_no or 'NONE'}, "
+          f"releaseType {v['attributes'].get('releaseType')}")
+    for i in iaps:
+        print(f"  purchase {i['attributes']['productId']}: {i['attributes'].get('state')}")
+    if not build_no:
+        die("the version has no build attached")
+    sub_body = {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                         "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}
+
+    def item_body(sid):
+        return {"data": {"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sid}},
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}}
+
+    def done_body(sid):
+        return {"data": {"type": "reviewSubmissions", "id": sid, "attributes": {"submitted": True}}}
+
+    if a.dry_run:
+        for m, p, b in (("POST", "/v1/reviewSubmissions", sub_body),
+                        ("POST", "/v1/reviewSubmissionItems", item_body("<submission id>")),
+                        ("PATCH", "/v1/reviewSubmissions/<submission id>", done_body("<submission id>"))):
+            print(f"  {m} {p}\n  body: {json.dumps(b)}")
+        print("(dry run: nothing sent)")
+        return
+    if not a.yes:
+        print("(not applied: pass --yes)")
+        return
+    sid = c.call("POST", "/v1/reviewSubmissions", body=sub_body)["data"]["id"]
+    c.call("POST", "/v1/reviewSubmissionItems", body=item_body(sid))
+    r = c.call("PATCH", f"/v1/reviewSubmissions/{sid}", body=done_body(sid))
+    print(f"submitted: {r['data']['attributes'].get('state', '')}")
+
+
 def parser():
     def shared(sub):
         # Subparser copies use SUPPRESS so a flag given before the leaf command is not reset to its default.
@@ -378,6 +578,28 @@ def parser():
     w.add_argument("text")
     w.add_argument("--locale", default="en-US")
     w.set_defaults(fn=cmd_whats_new)
+
+    i = s.add_parser("iap", parents=[common])
+    i.set_defaults(fn=cmd_iap, iap_cmd=None)
+    isub = i.add_subparsers(dest="iap_cmd")
+    x = isub.add_parser("set-name", parents=[common])
+    x.add_argument("product_id")
+    x.add_argument("--name", required=True)
+    x.add_argument("--description")
+    x = isub.add_parser("set-price", parents=[common])
+    x.add_argument("product_id")
+    x.add_argument("price", help="USD customer price, e.g. 14.99")
+
+    v = s.add_parser("version", parents=[common])
+    v.set_defaults(fn=cmd_version, version_cmd=None)
+    vsub = v.add_subparsers(dest="version_cmd")
+    x = vsub.add_parser("set-description", parents=[common])
+    x.add_argument("file")
+    x = vsub.add_parser("set-build", parents=[common])
+    x.add_argument("build")
+    x = vsub.add_parser("set-release", parents=[common])
+    x.add_argument("release", choices=["manual"])
+    vsub.add_parser("submit", parents=[common])
     return p
 
 
