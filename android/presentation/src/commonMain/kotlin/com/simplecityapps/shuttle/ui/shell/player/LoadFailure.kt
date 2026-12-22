@@ -8,7 +8,14 @@ sealed interface LoadFailure {
     /** The song's server couldn't be reached; the message opens Sources. */
     data class ServerUnreachable(val provider: MediaProviderType) : LoadFailure
 
+    /** Android no longer lets the app open the song's folder; the message opens Sources, where it can be granted again. */
+    data object FolderAccessLost : LoadFailure
+
     data object CantPlay : LoadFailure
 }
 
-internal fun SongLoadFailure.toLoadFailure(): LoadFailure = if (serverUnreachable && song.mediaProvider.remote) LoadFailure.ServerUnreachable(song.mediaProvider) else LoadFailure.CantPlay
+internal fun SongLoadFailure.toLoadFailure(): LoadFailure = when {
+    serverUnreachable && song.mediaProvider.remote -> LoadFailure.ServerUnreachable(song.mediaProvider)
+    folderAccessLost -> LoadFailure.FolderAccessLost
+    else -> LoadFailure.CantPlay
+}

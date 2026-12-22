@@ -29,6 +29,8 @@
     <string name="player_cant_reach_source">Can\'t reach <xliff:g example="Plex" id="source">%1$s</xliff:g></string>
     <!-- Shown in the player in place of the seek bar when the current song fails to load -->
     <string name="player_cant_play_song">Couldn\'t play this song</string>
+    <!-- Shown in the player when Android no longer lets the app open the song's folder; tapping it opens Sources to grant the folder again -->
+    <string name="player_folder_access_lost">Lost access to this song\'s folder. Tap to grant it again</string>
     <!-- Shown when some text is copied to the clipboard -->
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <!-- Accessibility action on the player's song title, artist and album: copies the text to the clipboard -->

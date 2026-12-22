@@ -17,11 +17,15 @@ data class Play(
     val uid: Long
 )
 
-/** The queue entry [uid] (a copy of [song]) failed to load; [serverUnreachable] when the cause was a connection error rather than the song itself. */
+/**
+ * The queue entry [uid] (a copy of [song]) failed to load; [serverUnreachable] when the cause was a connection error rather
+ * than the song itself, [folderAccessLost] when Android no longer lets this app open the folder the song is in.
+ */
 data class SongLoadFailure(
     val uid: Long,
     val song: Song,
-    val serverUnreachable: Boolean
+    val serverUnreachable: Boolean,
+    val folderAccessLost: Boolean = false
 )
 
 /** The read side of playback: state, progress and events; commands are on [PlaybackOperations]. */

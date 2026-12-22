@@ -225,7 +225,7 @@ class ItemLoader(
         // Playback stops here, so whatever plays the entry again is the user's retry, of every copy.
         triedCopies = null
         if (failedEntry != null && failedIndex == player.currentMediaItemIndex) {
-            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure())
+            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost())
         }
         complete(Result.failure(error))
         giveUp()
@@ -311,6 +311,9 @@ class ItemLoader(
 
 /** Whether this failed for want of a connection to the server (or to resolve its stream), not for anything in the song. */
 private fun Throwable.isConnectionFailure(): Boolean = generateSequence(this) { it.cause }.any { it is ConnectException || it is UnknownHostException || it is SocketTimeoutException || it is NoRouteToHostException }
+
+/** Whether a content provider refused to open the song for want of a grant (a plain file path's EACCES is another failure). */
+private fun Throwable.isFolderAccessLost(): Boolean = generateSequence(this) { it.cause }.any { it is SecurityException }
 
 /** Whether this failed for something in the copy itself: its file gone, its format unplayable, or its server no longer holding it. */
 private fun PlaybackException.isCopyMissing(): Boolean = !isConnectionFailure() &&

@@ -345,6 +345,20 @@ class ItemLoaderTest {
     }
 
     @Test
+    fun `a song in a folder Android no longer grants access to says so, apart from a source error`() {
+        val denied = java.io.IOException("open", SecurityException("Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider"))
+
+        playingFailure(denied) shouldBe SongLoadFailure(uidAt(0), playable, serverUnreachable = false, folderAccessLost = true)
+    }
+
+    @Test
+    fun `a refused file path isn't a lost folder grant`() {
+        val denied = java.io.FileNotFoundException("/storage/emulated/0/Music/a.mp3: open failed: EACCES (Permission denied)")
+
+        playingFailure(denied) shouldBe SongLoadFailure(uidAt(0), playable, serverUnreachable = false)
+    }
+
+    @Test
     fun `a stream that can't be resolved for another reason doesn't blame the server`() {
         serverUnreachable(MediaResolutionException("no such song")) shouldBe false
         failures shouldBe emptyList()

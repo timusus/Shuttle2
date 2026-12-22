@@ -948,6 +948,17 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `a song whose folder access was lost says so rather than that it can't be played`() = runTest {
+        val viewModel = viewModel()
+        val song = createSong(id = 1, name = "Local")
+        queueOperations.queueStateFlow.value = queueOf(listOf(song))
+
+        playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, folderAccessLost = true)
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.FolderAccessLost
+    }
+
+    @Test
     fun `a local song never blames a server`() = runTest {
         val viewModel = viewModel()
         val song = createSong(id = 1, name = "Local")
