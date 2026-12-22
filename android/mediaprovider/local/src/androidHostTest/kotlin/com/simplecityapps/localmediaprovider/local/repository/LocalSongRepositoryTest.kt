@@ -21,6 +21,8 @@ import com.simplecityapps.shuttle.sorting.SongSortOrder
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import kotlin.time.Clock
@@ -334,6 +336,23 @@ class LocalSongRepositoryTest {
         repository.loadSongs(SongQuery.All()).map(Song::name) shouldContainExactlyInAnyOrder listOf("Exact", "Long", "Unknown")
         repository.observeSongs(SongQuery.All()).first().map(Song::name) shouldContainExactlyInAnyOrder listOf("Exact", "Long", "Unknown")
         repository.loadSongs(SongQuery.Search("Short")) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a play-all read hands back the library's own songs, and an edited song comes back as a new one`() = runTest {
+        val repository = LocalSongRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), database.songDataDao(), database.libraryAlbumIndex())
+        insertSongs(listOf("First", "Second"))
+        val library = repository.observeSongs(SongQuery.All()).first().sortedBy(Song::id)
+
+        val played = repository.loadSongs(SongQuery.All()).sortedBy(Song::id)
+        played[0] shouldBeSameInstanceAs library[0]
+        played[1] shouldBeSameInstanceAs library[1]
+
+        repository.update(library[0].copy(name = "Retagged"))
+        val edited = repository.observeSongs(SongQuery.All()).first { songs -> songs.any { song -> song.name == "Retagged" } }.sortedBy(Song::id)
+        edited[0] shouldNotBeSameInstanceAs library[0]
+        edited[1] shouldBeSameInstanceAs library[1]
+        repository.loadSongs(SongQuery.All()).sortedBy(Song::id)[0] shouldBeSameInstanceAs edited[0]
     }
 
     @Test

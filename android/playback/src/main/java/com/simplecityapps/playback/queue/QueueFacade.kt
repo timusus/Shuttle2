@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.playback.engine.PlayerThread
 import com.simplecityapps.playback.engine.S2ShuffleOrder
 import com.simplecityapps.playback.engine.SongUriResolver
@@ -198,6 +199,9 @@ class QueueFacade(
         if (songsById.isEmpty()) return
         playerThread.run { editor.updateSongs(songsById) }
     }
+
+    /** Has the queue hold [library]'s instances of the songs it holds equal copies of, so it holds no second copy of them. */
+    fun shareSongs(library: LoadedSongs) = playerThread.run { editor.shareSongs(library) }
 
     /** Plays [song] in place of the entry [uid]'s, keeping its uid and place: another copy of the same song. Main thread only. */
     internal fun replaceSong(

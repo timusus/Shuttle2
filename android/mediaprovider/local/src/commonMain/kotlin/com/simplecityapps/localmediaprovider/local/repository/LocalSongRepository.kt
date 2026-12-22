@@ -5,6 +5,7 @@ import com.simplecityapps.localmediaprovider.local.data.room.dao.toSongs
 import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongData
 import com.simplecityapps.localmediaprovider.local.data.room.entity.toSongDataUpdate
 import com.simplecityapps.mediaprovider.SongPathRemap
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.songs.SongSearchEntry
 import com.simplecityapps.mediaprovider.repository.songs.comparator
@@ -22,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,6 +55,8 @@ class LocalSongRepository(
     private val _updatedSongIds = MutableSharedFlow<Set<Long>>(extraBufferCapacity = UPDATE_BUFFER)
 
     override val updatedSongIds: SharedFlow<Set<Long>> = _updatedSongIds.asSharedFlow()
+
+    override val loadedSongs: StateFlow<LoadedSongs?> = copies.loaded
 
     /**
      * Songs by id (a restored queue, a song a controller names) are read by id, so the cost is bounded by how many are
@@ -115,6 +119,8 @@ class LocalSongRepository(
             .let { found -> if (exact) found else copies.merge(found) }
             .let { found -> if (query is SongQuery.SongIds && query.withCopies) copies.withCopies(found) else found }
             .listed(query, min)
+            // The rows just read stand in for the library's instances only where their data differs, so playing them holds no second copy.
+            .let { found -> copies.loaded.value?.let { library -> found.map(library::shared) } ?: found }
     }
 
     /**

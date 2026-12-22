@@ -5,6 +5,8 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -46,6 +48,12 @@ interface SongRepository {
      * positions, exclusion and removals aren't reported here.
      */
     val updatedSongIds: Flow<Set<Long>>
+
+    /**
+     * The library as it's held in memory now, the instances [observeSongs] lists, or null before it has loaded; watching
+     * this doesn't start the load. A song keeps its instance from one snapshot to the next until its data changes.
+     */
+    val loadedSongs: StateFlow<LoadedSongs?> get() = notLoaded
 
     suspend fun insert(
         songs: List<Song>,
@@ -103,3 +111,14 @@ interface SongRepository {
     fun getFavouriteSongIds(): Flow<Set<Long>> = observeSongs(SongQuery.Favourites)
         .map { songs -> songs.mapTo(mutableSetOf()) { song -> song.id } }
 }
+
+/** One snapshot of the songs a library holds in memory, so the queue shares them rather than holding a second copy of each. */
+interface LoadedSongs {
+    /** The song with [songId] as the library lists it, else as its exact copy, or null if the library doesn't hold it. */
+    operator fun get(songId: Long): Song?
+
+    /** The library's own instance with [song]'s id and data, or [song] itself when it holds none. */
+    fun shared(song: Song): Song
+}
+
+private val notLoaded: StateFlow<LoadedSongs?> = MutableStateFlow(null)

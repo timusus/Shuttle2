@@ -2,6 +2,7 @@ package com.simplecityapps.playback.queue
 
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.playback.chromecast.isRemote
 import com.simplecityapps.playback.engine.S2ShuffleOrder
 import com.simplecityapps.playback.engine.SongUriResolver
@@ -136,6 +137,18 @@ internal class PlaylistEditor(
         publisher.batch {
             replaceChanged(player.queueEntries().map { entry -> songsById[entry.song.id] ?: entry.song })
         }
+    }
+
+    /**
+     * Swaps each entry's song for [library]'s instance with the same data, leaving the items alone: nothing plays or
+     * publishes differently. The published queue lets go of the old instances at its next change.
+     */
+    fun shareSongs(library: LoadedSongs) {
+        QueueEntries.put(
+            player.queueEntries().mapNotNull { entry ->
+                library.shared(entry.song).takeIf { shared -> shared !== entry.song }?.let { shared -> entry.copy(song = shared) }
+            }
+        )
     }
 
     /** Gives the item with [uid] [song]'s data, keeping its uid and place. */

@@ -1,10 +1,12 @@
 package com.simplecityapps.playback.persistence
 
 import androidx.media3.common.Player
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.chromecast.FakeSongRepository
 import com.simplecityapps.playback.fakes.testSong
+import com.simplecityapps.playback.queue.QueueEntries
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.ShuffleMode
 import com.simplecityapps.playback.spec.PlaybackHarness
@@ -23,10 +25,12 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -497,6 +501,59 @@ class QueueStoreTest {
         libraryLoaded.complete(Unit)
         harness.runUntil { harness.queueOperations.queueStateFlow.value.items.first().song.copies.isNotEmpty() }
         harness.queueOperations.queueStateFlow.value.items.map { item -> item.song.copies.map { it.id } } shouldBe listOf(listOf(1L, 4L), listOf(2L, 4L))
+    }
+
+    /** [fake] with [inMemory] as the library it holds in memory, and every database read a fresh instance of each row, as Room's is. */
+    private class LoadedLibrary(
+        val fake: FakeSongRepository,
+        inMemory: List<Song>?
+    ) : SongRepository by fake {
+        override val loadedSongs = MutableStateFlow(inMemory?.let(::Snapshot))
+
+        override suspend fun loadSongs(query: SongQuery) = fake.loadSongs(query).map { song -> song.copy() }
+    }
+
+    private class Snapshot(songs: List<Song>) : LoadedSongs {
+        private val byId = songs.associateBy { it.id }
+
+        override fun get(songId: Long) = byId[songId]
+
+        override fun shared(song: Song) = byId[song.id]?.takeIf { it == song } ?: song
+    }
+
+    private fun PlaybackHarness.queuedSongs() = queueOperations.queueStateFlow.value.items.map { item -> checkNotNull(QueueEntries[item.uid]).song }
+
+    @Test
+    fun `a restore takes the songs the library holds in memory as they are, and reads only the rest, in one query`() {
+        saved(queueIds = "1,2,3", queuePosition = 0, playbackPosition = 0, repeatMode = RepeatMode.Off)
+        val inMemory = library.take(2).map { song -> song.copy() }
+        val repository = LoadedLibrary(FakeSongRepository(library), inMemory)
+        val harness = harness(songRepository = repository)
+
+        harness.restore()
+
+        val queued = harness.queuedSongs()
+        queued.map { it.id } shouldBe listOf(1L, 2L, 3L)
+        queued[0] shouldBeSameInstanceAs inMemory[0]
+        queued[1] shouldBeSameInstanceAs inMemory[1]
+        repository.fake.loadedQueries.filter { query -> query is SongQuery.SongIds && !query.withCopies } shouldBe listOf(SongQuery.SongIds(listOf(3L)))
+    }
+
+    @Test
+    fun `a queue restored before the library loads holds the library's songs once it has, and an edited one stays its own`() {
+        saved(queueIds = "1,2", queuePosition = 0, playbackPosition = 0, repeatMode = RepeatMode.Off)
+        val repository = LoadedLibrary(FakeSongRepository(library), inMemory = null)
+        val harness = harness(songRepository = repository)
+        harness.restore()
+        harness.queuedSongs().map { it.id } shouldBe listOf(1L, 2L)
+
+        val loaded = listOf(library[0].copy(), library[1].copy(name = "Edited"))
+        repository.loadedSongs.value = Snapshot(loaded)
+        harness.idle()
+
+        val queued = harness.queuedSongs()
+        queued[0] shouldBeSameInstanceAs loaded[0]
+        queued[1].name shouldBe library[1].name
     }
 
     @Test

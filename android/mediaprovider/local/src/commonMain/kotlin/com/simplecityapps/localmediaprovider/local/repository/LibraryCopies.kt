@@ -1,5 +1,6 @@
 package com.simplecityapps.localmediaprovider.local.repository
 
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.SongCopyAvailability
 import com.simplecityapps.shuttle.model.SongCopyGrouping
@@ -8,8 +9,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
@@ -39,17 +43,24 @@ class LibraryCopies(
     private val preferences: Flow<SongCopyPreferences> = flowOf(SongCopyPreferences()),
     private val grouping: Flow<SongCopyGrouping> = flowOf(SongCopyGrouping())
 ) {
+    private val _loaded = MutableStateFlow<CopyLibrary?>(null)
+
+    /** The last snapshot [library] built, of either setting; watching this leaves the library to load when something lists it. */
+    val loaded: StateFlow<CopyLibrary?> = _loaded.asStateFlow()
+
     /** The library as it lists, or null until it has loaded. */
     val library: StateFlow<CopyLibrary?> = enabled
         .flatMapLatest { enabled ->
+            // Room reads every row afresh on each change: an unchanged song keeps the instance the queue and the UI hold.
+            val shared = songs.map { songs -> _loaded.value?.let { previous -> songs.map(previous::shared) } ?: songs }
             // Ranking and grouping are only collected while merging, so availability changes cost nothing with it off.
             val built = if (enabled) {
-                combine(songs, ranking(), grouping) { songs, ranking, grouping -> CopyLibrary.merged(songs, grouping, ranking) }
+                combine(shared, ranking(), grouping) { songs, ranking, grouping -> CopyLibrary.merged(songs, grouping, ranking, _loaded.value) }
             } else {
-                songs.map { songs -> CopyLibrary(songs, songs, emptyMap(), merging = false) }
+                shared.map { songs -> CopyLibrary(songs, songs, emptyMap(), merging = false) }
             }
             // Null first, so a snapshot from before this toggle is never replayed while the new one builds.
-            built.onStart<CopyLibrary?> { emit(null) }
+            built.onEach { library -> _loaded.value = library }.onStart<CopyLibrary?> { emit(null) }
         }
         .flowOn(ioDispatcher)
         .stateIn(scope, SharingStarted.Lazily, null)
@@ -101,19 +112,29 @@ class CopyLibrary(
     val songs: List<Song>,
     val groups: Map<Long, List<Song>>,
     val merging: Boolean = true
-) {
+) : LoadedSongs {
     val standIns: Map<Long, Song> by lazy { songs.flatMap { song -> song.copies.map { copy -> copy.id to song } }.toMap() }
 
+    private val rawById: Map<Long, Song> by lazy { raw.associateBy { song -> song.id } }
+
+    private val listedById: Map<Long, Song> by lazy { if (songs === raw) rawById else songs.associateBy { song -> song.id } }
+
+    override fun get(songId: Long): Song? = listedById[songId] ?: rawById[songId]
+
+    override fun shared(song: Song): Song = listedById[song.id]?.takeIf { it == song } ?: rawById[song.id]?.takeIf { it == song } ?: song
+
     companion object {
+        /** Each merged song is [previous]'s instance where its data, copies included, hasn't changed. */
         fun merged(
             songs: List<Song>,
             grouping: SongCopyGrouping,
-            ranking: Comparator<Song>
+            ranking: Comparator<Song>,
+            previous: LoadedSongs? = null
         ): CopyLibrary {
             val groups = grouping.group(songs)
             return CopyLibrary(
                 raw = songs,
-                songs = groups.flatMap { group -> grouping.merged(group, ranking) },
+                songs = groups.flatMap { group -> grouping.merged(group, ranking) }.let { merged -> if (previous == null) merged else merged.map(previous::shared) },
                 groups = groups.filter { it.size > 1 }.flatMap { group -> group.map { song -> song.id to group } }.toMap()
             )
         }

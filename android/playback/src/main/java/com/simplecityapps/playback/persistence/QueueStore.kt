@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -265,7 +266,10 @@ class QueueStore(
         }
 
         Timber.v("Queue restored in ${timings.total}ms (${timings.stages})")
-        if (restored) fillCopies()
+        if (restored) {
+            fillCopies()
+            shareWithLibrary()
+        }
     }
 
     /**
@@ -288,6 +292,26 @@ class QueueStore(
         if (withCopies.isNotEmpty()) withContext(mainDispatcher) { queue.updateSongs(withCopies) }
     }
 
+    /**
+     * The songs with [songIds], by id: the library's own instances where it's in memory, so the queue holds no second
+     * copy, and the rest read in one query, without copies, as finding them waits for the whole library (fillCopies adds them).
+     */
+    private suspend fun savedSongs(songIds: List<Long>): Map<Long, Song> {
+        val library = songRepository.loadedSongs.value
+        val inMemory = if (library == null) emptyMap() else songIds.mapNotNull { id -> library[id] }.associateBy { song -> song.id }
+        val missing = songIds.filterNot(inMemory::containsKey)
+        if (missing.isEmpty()) return inMemory
+        return inMemory + songRepository.loadSongs(SongQuery.SongIds(missing)).associateBy { song -> song.id }
+    }
+
+    /** Once the library has loaded, the restored queue holds its instances of the songs it read separately (see [QueueFacade.shareSongs]). */
+    private fun shareWithLibrary() {
+        scope.launch {
+            val library = songRepository.loadedSongs.filterNotNull().first()
+            queue.shareSongs(library)
+        }
+    }
+
     /** The saved queue, built ready to set, or null if there's none or none of its songs are left. */
     private suspend fun readQueue(
         shuffleMode: ShuffleMode,
@@ -295,11 +319,7 @@ class QueueStore(
         timings: RestoreTimings
     ): SavedQueue? {
         val saved = playbackPreferenceManager.readSavedQueue(shuffleMode, queuePosition) { songIds ->
-            timings.measureSuspending("DB") {
-                // Without copies: finding them waits for the whole library to load (fillCopies adds them after).
-                songRepository.loadSongs(SongQuery.SongIds(songIds))
-                    .associateBy { song -> song.id }
-            }
+            timings.measureSuspending("DB") { savedSongs(songIds) }
         }
         if (saved == null) {
             Timber.w("Queue restoration failed: none of the saved songs are in the library")
