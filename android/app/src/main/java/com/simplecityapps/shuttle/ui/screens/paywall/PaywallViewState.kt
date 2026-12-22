@@ -12,10 +12,12 @@ data class PaywallViewState(
     /** Null while the trial is on offer: the disclosure already says so. */
     val status: Copy?,
     val explainsTrialEnd: Boolean,
-    /** Null for a Pro user, who has nothing to buy. */
+    /** Null for a Pro user with nothing to buy: anyone but a subscriber, who can still buy lifetime. */
     val purchaseBar: PurchaseBar?,
-    /** Null for a Pro user. */
+    /** Null when there is nothing to buy, as for [purchaseBar]. */
     val offer: Copy?,
+    /** Tells a subscriber that lifetime replaces the subscription and the subscription then needs cancelling. Null otherwise. */
+    val replacesSubscription: Copy?,
     /** The undiscounted price, shown struck through beside [offer] while a sale runs. Null otherwise. */
     val regularPrice: String?,
     val showPricesError: Boolean,
@@ -51,6 +53,9 @@ data class PaywallViewState(
 fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
     val status = uiState.status
     val isPro = status is PaywallStatus.Pro
+    val isSubscriber = status is PaywallStatus.Pro && (status.source == ProSource.Subscription || status.source == ProSource.LegacySubscription)
+    // A subscriber can still buy lifetime; every other Pro user has nothing to buy
+    val sellsLifetime = !isPro || isSubscriber
     return PaywallViewState(
         disclosure = when (status) {
             is PaywallStatus.Pro -> null
@@ -66,8 +71,8 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
             is PaywallStatus.Pro -> PaywallViewState.Copy.Res(if (status.isLegacy) R.string.paywall_status_pro_legacy else R.string.paywall_status_pro)
         },
         explainsTrialEnd = uiState.explainsTrialEnd,
-        purchaseBar = if (isPro) null else purchaseBar(uiState),
-        offer = if (isPro) {
+        purchaseBar = if (sellsLifetime) purchaseBar(uiState) else null,
+        offer = if (!sellsLifetime) {
             null
         } else {
             val price = uiState.offer?.formattedPrice
@@ -77,12 +82,13 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
                 else -> PaywallViewState.Copy.Res(R.string.paywall_price_unavailable)
             }
         },
-        regularPrice = if (isPro) null else uiState.offer?.regularPrice,
-        showPricesError = !isPro && uiState.offersUnavailable,
+        replacesSubscription = if (isSubscriber) PaywallViewState.Copy.Res(R.string.paywall_replaces_subscription) else null,
+        regularPrice = if (sellsLifetime) uiState.offer?.regularPrice else null,
+        showPricesError = sellsLifetime && uiState.offersUnavailable,
         showRestore = !isPro,
         showRedeemCode = !isPro,
         restoreEnabled = !uiState.restoring,
-        showManageSubscription = status is PaywallStatus.Pro && (status.source == ProSource.Subscription || status.source == ProSource.LegacySubscription)
+        showManageSubscription = isPro && (isSubscriber || uiState.ownsSubscription)
     )
 }
 

@@ -146,7 +146,7 @@ fun PaywallScreen(
                     )
                 }
             }
-            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer, viewState.regularPrice) } }
+            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer, viewState.regularPrice, viewState.replacesSubscription) } }
             item(key = "footer") {
                 S2Button(
                     text = stringResource(R.string.paywall_privacy_policy),
@@ -304,10 +304,14 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun LifetimeOffer(
     offer: PaywallViewState.Copy,
-    regularPrice: String?
+    regularPrice: String?,
+    replacesSubscription: PaywallViewState.Copy?
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
         SectionTitle(stringResource(R.string.paywall_offer_heading))
+        if (replacesSubscription != null) {
+            S2Text(replacesSubscription.resolve(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         OutlinedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(S2Spacing.medium)) {
                 S2Text(stringResource(R.string.paywall_plan_lifetime), style = MaterialTheme.typography.titleMedium)

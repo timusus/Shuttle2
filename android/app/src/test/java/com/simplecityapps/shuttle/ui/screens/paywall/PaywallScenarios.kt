@@ -21,6 +21,8 @@ object PaywallScenarios {
 
     val subscriber = pro.copy(status = PaywallStatus.Pro(ProSource.Subscription))
 
+    val legacySubscriber = pro.copy(status = PaywallStatus.Pro(ProSource.LegacySubscription))
+
     val legacyPro = pro.copy(status = PaywallStatus.Pro(ProSource.LegacyLifetime))
 
     val pending = free.copy(status = PaywallStatus.PurchasePending())

@@ -70,7 +70,10 @@ class PaywallScreenshotTest {
     fun trial() = shot("trial", PaywallScenarios.trial)
 
     @Test
-    fun pro() = shot("pro", PaywallScenarios.subscriber)
+    fun pro() = shot("pro", PaywallScenarios.pro)
+
+    @Test
+    fun subscriber() = shot("subscriber", PaywallScenarios.subscriber)
 
     @Test
     fun pricesUnavailable() = shot("prices-unavailable", PaywallScenarios.pricesUnavailable)

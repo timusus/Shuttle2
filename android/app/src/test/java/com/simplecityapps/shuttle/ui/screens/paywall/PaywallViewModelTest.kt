@@ -73,6 +73,19 @@ class PaywallViewModelTest {
     }
 
     @Test
+    fun `a subscription still owned after lifetime is bought is reported so it can be cancelled`() = runTest {
+        val viewModel = collectedViewModel()
+        billing.ownedProductIds.value = setOf("s2_pro", "s2_pro_lifetime")
+        entitlement.value = Entitlement.Pro(ProSource.Lifetime)
+
+        viewModel.uiState.value.ownsSubscription shouldBe true
+        paywallViewState(viewModel.uiState.value).showManageSubscription shouldBe true
+
+        billing.ownedProductIds.value = setOf("s2_pro_lifetime")
+        viewModel.uiState.value.ownsSubscription shouldBe false
+    }
+
+    @Test
     fun `closing the paywall without buying logs a dismissal`() {
         clearedViewModel()
 

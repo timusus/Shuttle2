@@ -5,6 +5,7 @@ import com.simplecityapps.shuttle.ui.screens.paywall.PaywallViewState.Button
 import com.simplecityapps.shuttle.ui.screens.paywall.PaywallViewState.Copy
 import com.simplecityapps.shuttle.ui.screens.paywall.PaywallViewState.Emphasis
 import com.simplecityapps.shuttle.ui.screens.paywall.PaywallViewState.Tap
+import com.simplecityapps.trial.PaywallOffers
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -127,16 +128,48 @@ class PaywallViewStateTest {
     }
 
     @Test
-    fun `a subscriber can manage their subscription`() {
-        paywallViewState(PaywallScenarios.subscriber).showManageSubscription shouldBe true
+    fun `a subscriber can buy lifetime and manage their subscription but not restore or redeem`() {
+        val state = paywallViewState(PaywallScenarios.subscriber)
+
+        state.status shouldBe Copy.Res(R.string.paywall_status_pro)
+        state.purchaseBar?.buttons shouldBe listOf(buy(Copy.Res(R.string.paywall_unlock_price, listOf("$9.99")), emphasis = Emphasis.Filled))
+        state.offer shouldBe Copy.Res(R.string.paywall_price_once, listOf("$9.99"))
+        state.replacesSubscription shouldBe Copy.Res(R.string.paywall_replaces_subscription)
+        state.showManageSubscription shouldBe true
+        state.showRestore shouldBe false
+        state.showRedeemCode shouldBe false
     }
 
     @Test
-    fun `an earlier purchase is thanked as legacy Pro with nothing to manage`() {
+    fun `a legacy subscriber is offered lifetime during a sale and told when prices fail`() {
+        val onSale = paywallViewState(PaywallScenarios.legacySubscriber.copy(offers = PaywallScenarios.sale.offers))
+        onSale.regularPrice shouldBe "$9.99"
+        onSale.purchaseBar?.buttons?.single()?.struckPrice shouldBe "$9.99"
+        onSale.showManageSubscription shouldBe true
+
+        val unavailable = paywallViewState(PaywallScenarios.legacySubscriber.copy(offers = PaywallOffers.Unavailable))
+        unavailable.showPricesError shouldBe true
+        unavailable.purchaseBar?.buttons shouldBe listOf(buy(Copy.Res(R.string.paywall_retry), tap = Tap.Retry, emphasis = Emphasis.Filled))
+    }
+
+    @Test
+    fun `an earlier purchase is thanked as legacy Pro with nothing to buy or manage`() {
         val state = paywallViewState(PaywallScenarios.legacyPro)
 
         state.status shouldBe Copy.Res(R.string.paywall_status_pro_legacy)
         state.purchaseBar shouldBe null
+        state.offer shouldBe null
+        state.replacesSubscription shouldBe null
         state.showManageSubscription shouldBe false
+    }
+
+    @Test
+    fun `lifetime bought over a subscription hides the purchase bar but keeps manage until it is cancelled`() {
+        val state = paywallViewState(PaywallScenarios.pro.copy(ownsSubscription = true))
+
+        state.purchaseBar shouldBe null
+        state.offer shouldBe null
+        state.replacesSubscription shouldBe null
+        state.showManageSubscription shouldBe true
     }
 }

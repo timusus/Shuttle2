@@ -81,6 +81,8 @@
     <!-- Shuttle Music Pro screen: opens Google Play's screen for entering a promo code -->
     <string name="paywall_redeem_code">Redeem a code</string>
     <string name="paywall_manage_subscription">Manage subscription</string>
+    <!-- Shuttle Music Pro screen: shown to a subscriber beside the one-time lifetime purchase -->
+    <string name="paywall_replaces_subscription">A one-time purchase replaces your subscription. After buying, cancel the subscription in Google Play so you aren\'t charged again.</string>
     <string name="paywall_purchase_failed">Couldn\'t open Google Play. Please try again.</string>
     <!-- Shuttle Music Pro screen: snackbar once a purchase or promo code has gone through -->
     <string name="paywall_thank_you">Thank you for supporting Shuttle Music!</string>

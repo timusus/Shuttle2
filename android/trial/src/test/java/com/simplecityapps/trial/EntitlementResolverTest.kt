@@ -44,6 +44,10 @@ class EntitlementResolverTest {
             Entitlement.Pro(ProSource.Lifetime),
             resolve(owned = setOf(ProductIds.LEGACY_SUBSCRIPTION_YEARLY, ProductIds.PRO_LIFETIME))
         )
+        assertEquals(
+            Entitlement.Pro(ProSource.Lifetime),
+            resolve(owned = setOf(ProductIds.PRO_SUBSCRIPTION, ProductIds.PRO_LIFETIME))
+        )
     }
 
     @Test

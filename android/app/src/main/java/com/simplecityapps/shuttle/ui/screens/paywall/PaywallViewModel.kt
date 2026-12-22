@@ -13,6 +13,7 @@ import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.trial.Billing
 import com.simplecityapps.trial.PaywallOffer
 import com.simplecityapps.trial.PaywallOffers
+import com.simplecityapps.trial.ProductIds
 import com.simplecityapps.trial.RestoreResult
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -58,6 +60,8 @@ data class PaywallUiState(
     val status: PaywallStatus = PaywallStatus.TrialAvailable,
     val offers: PaywallOffers = PaywallOffers.Loading,
     val restoring: Boolean = false,
+    /** A subscription purchase is still owned, even once lifetime has taken over as the Pro source: it still needs cancelling. */
+    val ownsSubscription: Boolean = false,
     val events: List<PendingEvent<PaywallUiEvent>> = emptyList()
 ) {
     /** The lifetime offer, or null while loading or when Play can't sell it. */
@@ -138,12 +142,18 @@ class PaywallViewModel @AssistedInject constructor(
 
     private val status = combine(entitlement, billing.pendingProductIds) { entitlement, pending -> entitlement.toStatus(pending) }
 
-    val uiState: StateFlow<PaywallUiState> = combine(status, billing.offers, restoring, events.flow) { status, offers, restoring, events ->
-        PaywallUiState(status, offers, restoring, events)
+    private val ownsSubscription = billing.ownedProductIds.map { it.ownsSubscription() }
+
+    val uiState: StateFlow<PaywallUiState> = combine(status, billing.offers, restoring, ownsSubscription, events.flow) { status, offers, restoring, ownsSubscription, events ->
+        PaywallUiState(status, offers, restoring, ownsSubscription, events)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = PaywallUiState(entitlement.value.toStatus(billing.pendingProductIds.value), billing.offers.value)
+        initialValue = PaywallUiState(
+            entitlement.value.toStatus(billing.pendingProductIds.value),
+            billing.offers.value,
+            ownsSubscription = billing.ownedProductIds.value.ownsSubscription()
+        )
     )
 
     // Unlike iOS, which logs a dismissal for a user who opened it as Pro, a paywall opened as Pro is never a dismissal
@@ -240,6 +250,8 @@ class PaywallViewModel @AssistedInject constructor(
         analytics.paywallDismissed(source)
     }
 }
+
+private fun Set<String>?.ownsSubscription() = this?.any { it in ProductIds.subscriptions } == true
 
 private fun Entitlement.toStatus(pendingProductIds: Set<String>): PaywallStatus = when {
     this is Entitlement.Pro -> PaywallStatus.Pro(source)
