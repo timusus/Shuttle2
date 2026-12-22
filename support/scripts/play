@@ -2,12 +2,14 @@
 # Play Store promote, staged rollout and rollout gate for Shuttle Music (release-android uploads to internal).
 #
 #   play promote --tracks alpha|beta|production[,...] [--version-code N] [--rollout F] [--previous complete|supersede]
-#                [--hold] [--dry-run]
+#                [--hold] [--over-testers] [--dry-run]
 #                                  promote the internal release (default: the newest completed) to those tracks in ONE
 #                                  Play edit; production defaults to a 5% staged rollout (F=1 is 100%). A live staged
 #                                  production release needs --previous: complete finishes it to 100% in the same edit,
 #                                  supersede drops it. --hold (Managed Publishing on) implies supersede, refuses
 #                                  complete, and needs the marker from `play confirm-managed-publishing`.
+#                                  A production build newer than live alpha/beta builds (not promoted with it) would
+#                                  replace them for testers: refused unless --over-testers.
 #   play rollout <F|complete|halt> [--dry-run] [--yes]
 #                                  change the live production rollout in place; halt keeps the fraction
 #   play rollout-gate              is the next step due? dwell, Play vitals (Sentry: unavailable); exit 0 due, 1 not, 2 unknown
@@ -78,6 +80,7 @@ cmd_promote() {
   if [ -n "$VERSION_CODE" ]; then args+=(--version-code "$VERSION_CODE"); fi
   if [ -n "$PREVIOUS" ]; then args+=(--previous "$PREVIOUS"); fi
   if [ "$DRY_RUN" = 1 ]; then args+=(--dry-run); fi
+  if [ "$OVER_TESTERS" = 1 ]; then args+=(--over-testers); fi
   log "Promoting internal to $TRACKS in one edit (production fraction $ROLLOUT)"
   # A dry run with --version-code and no credentials prints the offline plan.
   if [ "$DRY_RUN" = 1 ] && [ -n "$VERSION_CODE" ]; then load_play_credentials 2> /dev/null || true; else load_play_credentials; fi
@@ -166,6 +169,7 @@ shift
 DRY_RUN=0
 ASSUME_YES=0
 HOLD=0
+OVER_TESTERS=0
 JSON=0
 VERSION_CODE=""
 TRACKS=""
@@ -178,6 +182,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1 ;;
     --yes) ASSUME_YES=1 ;;
     --hold) HOLD=1 ;;
+    --over-testers) OVER_TESTERS=1 ;;
     --json) JSON=1 ;;
     --version-code) VERSION_CODE="${2:?--version-code needs a value}"; shift ;;
     --tracks | --track) TRACKS="${2:?--tracks needs a value}"; shift ;;

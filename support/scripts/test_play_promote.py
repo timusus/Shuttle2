@@ -172,6 +172,21 @@ class TruncatedBody:
         raise http.client.IncompleteRead(b"")
 
 
+class ShadowedTestersTest(unittest.TestCase):
+    def test_older_live_testing_build_is_shadowed(self):
+        testing = {"beta": [COMPLETED, {"versionCodes": ["45"], "status": "inProgress"}], "alpha": []}
+        self.assertEqual(play_promote.shadowed_testers(50, testing), [("beta", 45)])
+
+    def test_same_or_newer_testing_build_is_not_shadowed(self):
+        testing = {"beta": [{"versionCodes": ["50"], "status": "completed"}],
+                   "alpha": [{"versionCodes": ["60"], "status": "completed"}]}
+        self.assertEqual(play_promote.shadowed_testers(50, testing), [])
+
+    def test_halted_testing_build_does_not_count(self):
+        testing = {"beta": [{"versionCodes": ["60"], "status": "halted"}, COMPLETED]}
+        self.assertEqual(play_promote.shadowed_testers(50, testing), [("beta", 40)])
+
+
 class MainTest(unittest.TestCase):
     def run_main(self, fake, *args, creds=True):
         env = {"PLAY_CREDENTIALS_FILE": "/fake"} if creds else {}
@@ -207,6 +222,22 @@ class MainTest(unittest.TestCase):
 
     def deleted(self, fake):
         return ("DELETE", "p/edits/e1") in fake.calls
+
+    def test_production_over_older_beta_is_refused(self):
+        fake = self.fresh()
+        fake.tracks["beta"] = [dict(COMPLETED)]
+        code, _, err = self.run_main(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("would replace beta (newest 40)", err)
+        self.assertEqual(self.commits(fake), [])
+
+    def test_over_testers_promotes_with_a_warning(self):
+        fake = self.fresh()
+        fake.tracks["beta"] = [dict(COMPLETED)]
+        code, out, _ = self.run_main(fake, "--over-testers")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: production 50 replaces beta (newest 40)", out)
+        self.assertEqual(fake.tracks["production"][0]["versionCodes"], ["50"])
 
     def test_4xx_commit_is_a_definite_rejection(self):
         fake = self.fresh(http_error(400))

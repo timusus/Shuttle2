@@ -15,7 +15,9 @@ Production gets inProgress at --fraction (default 0.05; 1 means completed), ever
 older inProgress or halted production release is never dropped silently: --previous is required (also by
 --dry-run and --verify-only, which refuse without it). supersede drops it and keeps the completed release;
 complete makes the inProgress one the track's completed release in the same edit, beside the new staged build
-(a halted one is refused). A track that already holds the version code (not halted) is left alone, so a rerun
+(a halted one is refused). A production build newer than every live build on alpha or beta, when those tracks
+are not promoted too, would replace it for their testers (a 1.0.x hotfix over the rewrite): refused unless
+--over-testers. A track that already holds the version code (not halted) is left alone, so a rerun
 never commits twice; a halted release of the code is refused. Credentials: PLAY_CREDENTIALS_FILE (the `play`
 script writes it). --dry-run reads the tracks through an edit that is deleted unsent; with no credentials and
 --version-code it prints the offline plan. --verify-only plans and never commits. After the commit the tracks
@@ -33,6 +35,7 @@ import play_notes
 from play_rollout import API, NOT_SENT_EXIT, PlayError, Refusal, call, commit_edit, same_state, show
 
 SUPPORTED = ("production", "beta", "alpha")
+TESTING = ("beta", "alpha")
 
 
 def source_release(internal, version_code):
@@ -123,6 +126,18 @@ def superseded(current, intended):
                    for c in r.get("versionCodes", []) if c not in kept})
 
 
+def shadowed_testers(code, testing):
+    """Testing tracks whose newest live build is older than code, as (track, newest); Play serves a tester the
+    highest version code they are eligible for, and testers are eligible for production too."""
+    shadowed = []
+    for track, releases in testing.items():
+        live = [int(c) for r in releases if r.get("status") in ("completed", "inProgress")
+                for c in r.get("versionCodes", [])]
+        if live and max(live) < code:
+            shadowed.append((track, max(live)))
+    return shadowed
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--package", required=True)
@@ -132,6 +147,7 @@ def main():
     p.add_argument("--previous", choices=("complete", "supersede"))
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--verify-only", action="store_true")
+    p.add_argument("--over-testers", action="store_true")
     a = p.parse_args()
     tracks = [t for t in a.tracks.split(",") if t]
     if not tracks or any(t not in SUPPORTED for t in tracks) or len(set(tracks)) != len(tracks):
@@ -175,6 +191,18 @@ def main():
             for t in tracks:
                 current[t] = call(token, "GET", f"{base}/edits/{edit}/tracks/{t}").get("releases", [])
                 intended[t] = plan_track(current[t], t, src, a.fraction, a.previous)
+            if "production" in tracks:
+                code = max(int(v) for v in src["versionCodes"])
+                testing = {t: call(token, "GET", f"{base}/edits/{edit}/tracks/{t}").get("releases", [])
+                           for t in TESTING if t not in tracks}
+                shadowed = shadowed_testers(code, testing)
+                desc = ", ".join(f"{t} (newest {c})" for t, c in shadowed)
+                if shadowed and not a.over_testers:
+                    raise Refusal(f"production {code} would replace {desc} for those testers; add the tracks to "
+                                  "--tracks to ship it there too, or pass --over-testers and upload a newer "
+                                  "build to them right after")
+                if shadowed:
+                    print(f"warning: production {code} replaces {desc} until a newer build reaches them")
         except Refusal as e:
             sys.exit(f"error: {e}")
         todo = [t for t in tracks if not same_state(intended[t], current[t])]

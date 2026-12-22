@@ -141,7 +141,7 @@ detach tail release-android 40
 
 ## Staged rollout
 
-- `support/scripts/play promote --tracks alpha,production --previous supersede [--hold] [--dry-run]` promotes internal in one Play edit (production at 5%).
+- `support/scripts/play promote --tracks alpha,production --previous supersede [--hold] [--dry-run]` promotes internal in one Play edit (production at 5%). A production build newer than the live alpha/beta builds it is not promoted with would replace them for testers (a 1.0.x hotfix over the rewrite), so it is refused unless `--over-testers`; then upload a newer testing build right after.
 - `support/scripts/play rollout 0.2|0.5|complete|halt [--dry-run]` moves the live production release; steps 5% → 20% → 50% → 100%.
 - `support/scripts/play rollout-gate` says whether the next step is due: dwell 24h/48h/48h, Play crash < 1.09% and ANR < 0.47% for the new code, crash ≤ 0.3 points above the previous code (Sentry: unavailable for now).
 - `promote` carries the release notes to every track it touches. `support/scripts/play notes --version-code N [--dry-run]` sets them on every track already serving N.
