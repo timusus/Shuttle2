@@ -19,6 +19,9 @@ The primary language is English (U.S.), and the `en-AU/` copy went into that loc
   - Lifetime (6818777051): $14.99 at launch and staying there (#762); $19.99 is only a possible later test, so
     schedule no price change. Family Sharing is on, which can't be turned off.
 - Multicast networking entitlement: requested 2026-12-22 (Apple request T5J4428PZ6, #911); Apple replies by email.
+- App Compliance (China mainland): Security Assessment "No" and AI Generated or Synthetic Content "No"
+  (2026-12-22); App Review won't take a new app while either is missing.
+- Version 1.0 and both in-app purchases submitted for review 2026-12-22 (submission b53d44a4).
 - Small Business Program: not enrolled. Enrolling asks the owner to confirm the Paid Applications Agreement
   and list associated developer accounts.
 - Version 1.0 has these saved:
