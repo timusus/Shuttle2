@@ -11,6 +11,7 @@ import com.simplecityapps.playback.queue.QueueFacade
 import com.simplecityapps.playback.queue.ShuffleMode
 import com.simplecityapps.playback.queue.queueEntries
 import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 import com.simplecityapps.playback.queue.shuffledIndices
 import com.simplecityapps.playback.queue.toRepeatMode
 import com.simplecityapps.playback.queue.toShuffleMode
@@ -85,7 +86,7 @@ class QueueStore(
     private val writer = SavedQueueWriter(playbackPreferenceManager)
 
     /** The uid of [player]'s current entry, as of the last item transition. */
-    private var currentUid: Long? = player.currentMediaItem?.queueEntryOrNull?.uid
+    private var currentUid: Long? = player.currentMediaItem?.queueUid
 
     private var playingSaves: Job? = null
 
@@ -164,7 +165,7 @@ class QueueStore(
         mediaItem: MediaItem?,
         reason: Int
     ) {
-        val uid = mediaItem?.queueEntryOrNull?.uid
+        val uid = mediaItem?.queueUid
         val previousUid = currentUid
         currentUid = uid
         // Another item became current by a skip or a queue change (not the first item of a queue set on an empty one,
@@ -183,8 +184,8 @@ class QueueStore(
         // A seek, or playing on to the next item or back to the start on repeat. Not the first item of a queue set on an
         // empty one taking its place, nor a skip or a queue change moving to another item, whose transition clears the
         // position instead (onMediaItemTransition).
-        val oldUid = oldPosition.mediaItem?.queueEntryOrNull?.uid ?: return
-        if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && newPosition.mediaItem?.queueEntryOrNull?.uid != oldUid) return
+        val oldUid = oldPosition.mediaItem?.queueUid ?: return
+        if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && newPosition.mediaItem?.queueUid != oldUid) return
         saveCurrentPosition()
     }
 

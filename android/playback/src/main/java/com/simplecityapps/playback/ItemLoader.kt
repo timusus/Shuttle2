@@ -14,6 +14,7 @@ import com.simplecityapps.playback.engine.isResolutionFailure
 import com.simplecityapps.playback.engine.notFound
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import java.net.ConnectException
@@ -99,7 +100,7 @@ class ItemLoader(
 
     /** Whether the current item has been ready to play since it became current. */
     val isCurrentReady: Boolean
-        get() = readyUid == player.currentMediaItem?.queueEntryOrNull?.uid
+        get() = readyUid == player.currentMediaItem?.queueUid
 
     /**
      * Moves to the current item at [positionMs] and prepares it. [completion] gets whether it loaded at the first
@@ -147,7 +148,7 @@ class ItemLoader(
         reason: Int
     ) {
         val failedUid = _loadFailure.value?.uid ?: return
-        if ((0 until player.mediaItemCount).none { player.getMediaItemAt(it).queueEntryOrNull?.uid == failedUid }) clearLoadFailure()
+        if ((0 until player.mediaItemCount).none { player.getMediaItemAt(it).queueUid == failedUid }) clearLoadFailure()
     }
 
     /**
@@ -159,8 +160,8 @@ class ItemLoader(
         mediaItem: MediaItem?,
         reason: Int
     ) {
-        if (_loadFailure.value?.uid != mediaItem?.queueEntryOrNull?.uid) clearLoadFailure()
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || triedCopies?.first != mediaItem?.queueEntryOrNull?.uid) triedCopies = null
+        if (_loadFailure.value?.uid != mediaItem?.queueUid) clearLoadFailure()
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || triedCopies?.first != mediaItem?.queueUid) triedCopies = null
         val playsOn = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
         if (playsOn && player.playerError == null) {
             val entry = mediaItem?.queueEntryOrNull

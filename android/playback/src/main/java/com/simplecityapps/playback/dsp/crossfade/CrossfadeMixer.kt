@@ -5,7 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import com.simplecityapps.playback.dsp.crossfade.CrossfadePlan.Next
 import com.simplecityapps.playback.dsp.mediaItem
-import com.simplecityapps.playback.queue.queueEntryOrNull
+import com.simplecityapps.playback.queue.queueUid
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -184,7 +184,7 @@ class CrossfadeMixer : BaseAudioProcessor() {
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        val uid = streamMetadata.mediaItem()?.queueEntryOrNull?.uid
+        val uid = streamMetadata.mediaItem()?.queueUid
         val held = held
         this.held = null
         val continuing = endedBeforeFlush && uid != null && uid == streamUid
