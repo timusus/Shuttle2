@@ -501,3 +501,10 @@ On a real phone, with a library that has long artist and album names.
 Install 1.0.10 with a folder added through the system picker, scan, then upgrade to this build.
 - [ ] Android: after the upgrade the folder's songs are still in the library. Sources > This device lists the folder as "Access removed. Tap to fix", and tapping it offers "Grant access again", which reopens the folder picker.
 - [ ] Android: play one of those songs before re-granting: the player says it lost access to the folder and tapping the message opens Sources, not a generic "can't play" error. After re-granting the same folder, the song plays and a rescan keeps every song.
+
+## Whole-library queue memory (#1197: #1242, #1243, #1244)
+- [ ] On a large library (10k+ songs, merging on), play all, then check Android Studio's memory profiler or `adb shell dumpsys meminfo com.simplecityapps.shuttle.dev`: Java heap stays well under the pre-#1242 build's on the same device, and no OOM after an hour of skipping.
+- [ ] Kill the app with that queue and reopen: the queue restores in order, a song excluded since it was saved is gone, and artwork reloads for the current and next songs.
+- [ ] Edit the tags of the playing song (merged across two sources): Now Playing, the notification and the queue show the new tags.
+- [ ] Cast handover with the whole-library queue: start casting mid-queue and stop again; position, queue and artwork carry over both ways.
+- [ ] Open an artist page on the large library: it appears without a visible delay compared with the previous build.
