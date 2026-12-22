@@ -3,9 +3,11 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="encrypted_preferences.xml"/>
         <exclude domain="sharedpref" path="device_local_preferences.xml"/>
+        <exclude domain="sharedpref" path="posthog_identity.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="encrypted_preferences.xml"/>
         <exclude domain="sharedpref" path="device_local_preferences.xml"/>
+        <exclude domain="sharedpref" path="posthog_identity.xml"/>
     </device-transfer>
 </data-extraction-rules>

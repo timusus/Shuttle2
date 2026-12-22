@@ -2,4 +2,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="encrypted_preferences.xml"/>
     <exclude domain="sharedpref" path="device_local_preferences.xml"/>
+    <exclude domain="sharedpref" path="posthog_identity.xml"/>
 </full-backup-content>
