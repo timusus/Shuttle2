@@ -69,6 +69,8 @@ struct ServerSignInState: Equatable {
         case awaitingPin(code: String, authUrl: String, linkUrl: String)
         /// The Plex account's servers, to pick the one to sign in to.
         case choosingServer([ServerOption])
+        /// No connection to the chosen Plex server answered: what was tried, and a typed address to connect to instead.
+        case serverUnreachable(Unreachable)
         case connected
         case failed(String)
         /// The server's certificate isn't one the system trusts (a self-signed one, say): its fingerprint, to trust it.
@@ -86,6 +88,20 @@ struct ServerSignInState: Equatable {
         let id: String
         let name: String
         let owned: Bool
+    }
+
+    /// Why a typed Plex server address wasn't used.
+    enum AddressError: Equatable {
+        case invalid, unencrypted, noAnswer, notOnAccount, notAccepted
+    }
+
+    /// The Plex server that couldn't be reached, with the connections tried (already worded) and the state of a typed address.
+    struct Unreachable: Equatable {
+        let serverName: String
+        let tried: [String]
+        var addressError: AddressError?
+        var checking = false
+        var canChooseAnother = false
     }
 
     /// A server that answered on the local network, offered as an address.
@@ -140,6 +156,28 @@ struct ServerSignInState: Equatable {
         case .awaitingPin(let pin): .awaitingPin(code: pin.code, authUrl: pin.authUrl, linkUrl: pin.linkUrl)
         case .choosingServer(let choosing):
             .choosingServer(choosing.servers.map { ServerOption(id: $0.id, name: $0.name, owned: $0.owned) })
+        case .serverUnreachable(let unreachable):
+            .serverUnreachable(Unreachable(
+                serverName: unreachable.server.name,
+                tried: unreachable.tried.map { connection in
+                    switch connection.kind {
+                    case .local: "your home network (\(connection.host ?? ""))"
+                    case .remote: "the internet (\(connection.host ?? ""))"
+                    case .relay: "Plex Relay"
+                    }
+                },
+                addressError: unreachable.addressError.map { error in
+                    switch error {
+                    case .invalid: .invalid
+                    case .unencrypted: .unencrypted
+                    case .noAnswer: .noAnswer
+                    case .notOnAccount: .notOnAccount
+                    case .notAccepted: .notAccepted
+                    }
+                },
+                checking: unreachable.checking,
+                canChooseAnother: unreachable.canChooseAnother
+            ))
         case .connected: .connected
         case .failed(let failed): .failed(failed.message)
         case .untrustedCertificate(let untrusted):
@@ -171,6 +209,9 @@ struct ServerSignInActions {
     var onHeaderChange: (Int, String, String) -> Void = { _, _, _ in }
     var onRemoveHeader: (Int) -> Void = { _ in }
     var onTrustCertificate: () -> Void = {}
+    var onConnectToAddress: () -> Void = {}
+    var onRetryConnect: () -> Void = {}
+    var onBackToServers: () -> Void = {}
 }
 
 extension ServerSignInActions {
@@ -191,7 +232,10 @@ extension ServerSignInActions {
             onAddHeader: { viewModel.onAddHeader() },
             onHeaderChange: { viewModel.onHeaderChange(index: Int32($0), name: $1, value: $2) },
             onRemoveHeader: { viewModel.onRemoveHeader(index: Int32($0)) },
-            onTrustCertificate: { viewModel.onTrustCertificate() }
+            onTrustCertificate: { viewModel.onTrustCertificate() },
+            onConnectToAddress: { viewModel.onConnectToAddress() },
+            onRetryConnect: { viewModel.onRetryConnect() },
+            onBackToServers: { viewModel.onBackToServers() }
         )
     }
 }
@@ -245,6 +289,8 @@ struct ServerSignInContent: View {
                 SignInPinSection(code: code, linkUrl: linkUrl, onOpenBrowser: { actions.onOpenUrl(authUrl) }, onCancel: actions.onCancelPin)
             case .choosingServer(let servers):
                 ServerChoiceSection(servers: servers, onChoose: actions.onChooseServer, onCancel: actions.onCancelPin)
+            case .serverUnreachable(let unreachable):
+                unreachableSections(unreachable)
             case .connected:
                 SignedInSection(type: state.type)
                 submission
@@ -276,7 +322,95 @@ struct ServerSignInContent: View {
     private var editable: Bool {
         switch state.step {
         case .form, .failed: true
-        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .connected, .untrustedCertificate: false
+        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate: false
+        }
+    }
+
+    /// Plex signed in but no connection to the server answered: why, a field for its address, then Connect, Try Again
+    /// (the held token, no new PIN) and Cancel.
+    @ViewBuilder private func unreachableSections(_ unreachable: ServerSignInState.Unreachable) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: Spacing.xsmall) {
+                Label("Couldn't Reach \(unreachable.serverName)", systemImage: "exclamationmark.triangle.fill")
+                    .font(.s2Headline)
+                    .foregroundStyle(.s2Error)
+                Text("Shuttle Music signed in to your Plex account, but couldn't connect to \(unreachable.serverName).")
+                if !unreachable.tried.isEmpty {
+                    Text("Tried: \(unreachable.tried.joined(separator: ", ")).")
+                        .font(.footnote)
+                        .foregroundStyle(.s2TextSecondary)
+                }
+                Text("If \(unreachable.serverName) is only on your home network, connect this phone to the same Wi-Fi, or enter its address below. Plex shows it under Settings > Remote Access.")
+                    .font(.footnote)
+                    .foregroundStyle(.s2TextSecondary)
+            }
+            .padding(.vertical, Spacing.xsmall)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("serverSignIn.unreachable")
+        }
+        Section {
+            TextField("Server Address", text: $address, prompt: Text("192.168.1.20"))
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .address)
+                .submitLabel(.go)
+                .onSubmit(actions.onConnectToAddress)
+                .disabled(unreachable.checking)
+                .accessibilityIdentifier("serverSignIn.address")
+        } header: {
+            Text("Server Address")
+        } footer: {
+            if let error = unreachable.addressError {
+                Label(Self.message(for: error, address: address, serverName: unreachable.serverName), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.s2Error)
+                    .accessibilityIdentifier("serverSignIn.addressError")
+            } else {
+                Text("Port 32400 is added if you leave it out.")
+            }
+        }
+        Section {
+            Button {
+                focus = nil
+                actions.onConnectToAddress()
+            } label: {
+                HStack(spacing: Spacing.small) {
+                    if unreachable.checking {
+                        ProgressView()
+                        Text("Connecting to \(address)…")
+                    } else {
+                        Text("Connect")
+                    }
+                }
+                .font(.s2Headline)
+                .frame(maxWidth: .infinity)
+            }
+            .disabled(unreachable.checking)
+            .accessibilityIdentifier("serverSignIn.connectToAddress")
+            Button("Try Again", action: actions.onRetryConnect)
+                .frame(maxWidth: .infinity)
+                .disabled(unreachable.checking)
+                .accessibilityIdentifier("serverSignIn.retryConnect")
+            if unreachable.canChooseAnother {
+                Button("Choose Another Server", action: actions.onBackToServers)
+                    .frame(maxWidth: .infinity)
+                    .disabled(unreachable.checking)
+                    .accessibilityIdentifier("serverSignIn.chooseAnother")
+            }
+            Button("Cancel", role: .cancel, action: actions.onCancelPin)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("serverSignIn.cancelPin")
+        }
+    }
+
+    static func message(for error: ServerSignInState.AddressError, address: String, serverName: String) -> String {
+        switch error {
+        case .invalid: "Enter an address like 192.168.1.20 or 192.168.1.20:32400."
+        case .unencrypted: "Use https:// for an address outside your home network, so your Plex sign-in isn't sent unencrypted."
+        case .noAnswer: "No Plex server answered at \(address). Check the address, and that this phone is on the same network."
+        case .notOnAccount: "That's a Plex server, but it isn't on your Plex account."
+        case .notAccepted: "\(serverName) didn't accept your Plex account. Ask the server's owner to share it with you."
         }
     }
 
@@ -475,7 +609,7 @@ struct ServerSignInContent: View {
                         Label("Signed In", systemImage: "checkmark.circle.fill")
                     case .failed:
                         Text("Try Again")
-                    case .form, .awaitingCode, .awaitingPin, .choosingServer, .untrustedCertificate:
+                    case .form, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .untrustedCertificate:
                         Text(state.signsInWithPin ? "Sign In with Plex" : "Sign In")
                     }
                 }
@@ -501,7 +635,7 @@ struct ServerSignInContent: View {
             focus = nil
             actions.onRetry()
             actions.onAuthenticate()
-        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .connected, .untrustedCertificate:
+        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate:
             break
         }
     }

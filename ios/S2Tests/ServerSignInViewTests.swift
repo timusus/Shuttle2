@@ -232,6 +232,94 @@ struct ServerSignInViewTests {
         #expect(chosen == ["shared"])
     }
 
+    private func unreachable(
+        addressError: ServerSignInState.AddressError? = nil,
+        checking: Bool = false,
+        canChooseAnother: Bool = false
+    ) -> ServerSignInState {
+        var plex = ServerSignInState(type: .plex)
+        plex.step = .serverUnreachable(.init(
+            serverName: "Den",
+            tried: ["your home network (192.168.1.20)", "Plex Relay"],
+            addressError: addressError,
+            checking: checking,
+            canChooseAnother: canChooseAnother
+        ))
+        return plex
+    }
+
+    @Test func mapsAnUnreachablePlexServerWithWhatWasTried() {
+        let step = ServerSignInStepServerUnreachable(
+            server: ServerChoice(id: "a", name: "Den", owned: true),
+            tried: [
+                TriedConnection(kind: .local, host: "192.168.1.20"),
+                TriedConnection(kind: .remote, host: "198.51.100.4"),
+                TriedConnection(kind: .relay, host: nil),
+            ],
+            addressError: .notAccepted,
+            checking: false,
+            canChooseAnother: true
+        )
+        #expect(
+            ServerSignInState(uiState(type: .plex, step: step)).step
+                == .serverUnreachable(.init(
+                    serverName: "Den",
+                    tried: ["your home network (192.168.1.20)", "the internet (198.51.100.4)", "Plex Relay"],
+                    addressError: .notAccepted,
+                    checking: false,
+                    canChooseAnother: true
+                ))
+        )
+    }
+
+    @Test func anUnreachablePlexServerSaysWhatWasTriedAndOffersAnAddressTryAgainAndCancel() throws {
+        var calls: [String] = []
+        let sut = ServerSignInContent(
+            state: unreachable(),
+            actions: ServerSignInActions(
+                onCancelPin: { calls.append("cancel") },
+                onConnectToAddress: { calls.append("connect") },
+                onRetryConnect: { calls.append("retry") }
+            )
+        )
+        #expect((try? sut.inspect().find(text: "Tried: your home network (192.168.1.20), Plex Relay.")) != nil)
+        #expect((try? sut.inspect().find(text: "Port 32400 is added if you leave it out.")) != nil)
+        #expect((try? sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.chooseAnother")) == nil)
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.connectToAddress").button().tap()
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.retryConnect").button().tap()
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.cancelPin").button().tap()
+        #expect(calls == ["connect", "retry", "cancel"])
+    }
+
+    @Test func anUnreachableServerOnAnAccountWithSeveralOffersTheList() throws {
+        var backed = false
+        let sut = ServerSignInContent(
+            state: unreachable(canChooseAnother: true),
+            actions: ServerSignInActions(onBackToServers: { backed = true })
+        )
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.chooseAnother").button().tap()
+        #expect(backed)
+    }
+
+    @Test func aRejectedAddressShowsItsReasonUnderTheField() throws {
+        let sut = ServerSignInContent(state: unreachable(addressError: .unencrypted))
+        #expect((try? sut.inspect().find(text: "Use https:// for an address outside your home network, so your Plex sign-in isn't sent unencrypted.")) != nil)
+        #expect((try? sut.inspect().find(text: "Port 32400 is added if you leave it out.")) == nil)
+    }
+
+    @Test func eachAddressErrorHasItsOwnWording() {
+        let errors: [ServerSignInState.AddressError] = [.invalid, .unencrypted, .noAnswer, .notOnAccount, .notAccepted]
+        let messages = errors.map { ServerSignInContent.message(for: $0, address: "10.0.0.5", serverName: "Den") }
+        #expect(Set(messages).count == errors.count)
+        #expect(messages[2] == "No Plex server answered at 10.0.0.5. Check the address, and that this phone is on the same network.")
+        #expect(messages[4] == "Den didn't accept your Plex account. Ask the server's owner to share it with you.")
+    }
+
+    @Test func whileAnAddressIsBeingCheckedConnectIsDisabled() throws {
+        let sut = ServerSignInContent(state: unreachable(checking: true))
+        #expect(try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.connectToAddress").button().isDisabled())
+    }
+
     // MARK: Success
 
     @Test func connectedStartsTheImportFinishedGoesBackAndOpenUrlOpensIt() {
