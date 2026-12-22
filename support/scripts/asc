@@ -128,7 +128,7 @@ class Client:
         self.cfg = load_env()
         self.token = None
 
-    def call(self, method, path, params=None, body=None):
+    def call(self, method, path, params=None, body=None, missing_ok=False):
         if not self.token:
             self.token = make_jwt(self.cfg)
         url = API + path + ("?" + urllib.parse.urlencode(params, safe="[],") if params else "")
@@ -143,6 +143,8 @@ class Client:
                 except ValueError:
                     die(f"{method} {path}: response is not valid JSON")
         except urllib.error.HTTPError as e:
+            if missing_ok and e.code == 404:
+                return None
             try:
                 errs = json.loads(e.read()).get("errors", [])
             except Exception:
@@ -351,10 +353,10 @@ def find_iap(client, app_id, product_id):
     die(f"no in-app purchase '{product_id}' (have: {', '.join(i['attributes']['productId'] for i in items)})")
 
 
-def en_us_localization(client, path, what):
+def en_us_localization(client, path, what, required=True):
     locs, _ = paginate(client, path, {"limit": "200"})
     cur = next((x for x in locs if x["attributes"]["locale"] == "en-US"), None)
-    if not cur:
+    if not cur and required:
         die(f"{what} has no en-US localization")
     return cur
 
@@ -362,7 +364,9 @@ def en_us_localization(client, path, what):
 def iap_prices(client, iap_id, today):
     """(current, scheduled) USD-base prices as (customerPrice, startDate) pairs."""
     sched = client.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule",
-                        {"include": "baseTerritory,manualPrices"})
+                        {"include": "baseTerritory,manualPrices"}, missing_ok=True)
+    if sched is None:
+        return None, []
     base = sched["data"]["relationships"]["baseTerritory"]["data"]
     manual, inc = paginate(client, f"/v1/inAppPurchasePriceSchedules/{sched['data']['id']}/manualPrices",
                            {"include": "inAppPurchasePricePoint,territory", "limit": "200"})
@@ -391,8 +395,13 @@ def cmd_iap(a, c):
         if a.description is not None:
             attrs["description"] = a.description
         body = {"data": {"type": "inAppPurchaseLocalizations", "id": loc["id"], "attributes": attrs}}
-        r = write(a, c, f"Set en-US {a.product_id}: {json.dumps(attrs)}", "PATCH",
-                  f"/v1/inAppPurchaseLocalizations/{loc['id']}", body)
+        try:
+            r = write(a, c, f"Set en-US {a.product_id} (state {iap['attributes'].get('state')}): {json.dumps(attrs)}",
+                      "PATCH", f"/v1/inAppPurchaseLocalizations/{loc['id']}", body)
+        except SystemExit:
+            print(f"{a.product_id} is {iap['attributes'].get('state')}; once Apple locks the name it can only be "
+                  "changed in the portal", file=sys.stderr)
+            raise
         if r:
             print("updated")
     elif sub == "set-price":
@@ -413,7 +422,8 @@ def cmd_iap(a, c):
                               "attributes": {"startDate": None},
                               "relationships": {"inAppPurchasePricePoint": {
                                   "data": {"type": "inAppPurchasePricePoints", "id": match[0]["id"]}}}}]}
-        r = write(a, c, f"Set {a.product_id} base price to USD {a.price} (USA, from now)", "POST",
+        r = write(a, c, f"Set {a.product_id} base price to USD {a.price} (USA, from now). This REPLACES the whole "
+                        "price schedule: any scheduled future prices are dropped", "POST",
                   "/v1/inAppPurchasePriceSchedules", body)
         if r:
             print("updated")
@@ -438,25 +448,33 @@ EDITABLE_STATES = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "
                    "INVALID_BINARY")
 
 
-def editable_version(client, app_id):
+def version_state(v):
+    at = v["attributes"]
+    return at.get("appVersionState") or at.get("appStoreState")
+
+
+def current_version(client, app_id):
+    """The editable iOS version if there is one, else the newest, with its build."""
     r = client.call("GET", f"/v1/apps/{app_id}/appStoreVersions",
                     {"filter[platform]": "IOS", "include": "build", "limit": "50"})
-    for v in r["data"]:
-        if v["attributes"].get("appStoreState") in EDITABLE_STATES:
-            build = (v["relationships"].get("build", {}).get("data") or {})
-            inc = next((x for x in r.get("included", []) if x["type"] == "builds" and x["id"] == build.get("id")), None)
-            return v, inc
-    die("no editable iOS App Store version (have: "
-        + ", ".join(f"{v['attributes']['versionString']} {v['attributes'].get('appStoreState')}" for v in r["data"]) + ")")
+    if not r["data"]:
+        die("the app has no iOS App Store version")
+    ordered = sorted(r["data"], key=lambda x: x["attributes"].get("createdDate") or "", reverse=True)
+    v = next((x for x in ordered if version_state(x) in EDITABLE_STATES), ordered[0])
+    build = v["relationships"].get("build", {}).get("data") or {}
+    inc = next((x for x in r.get("included", []) if x["type"] == "builds" and x["id"] == build.get("id")), None)
+    return v, inc
 
 
 def cmd_version(a, c):
     app_id, _ = resolve_app(c, a.app)
-    v, build = editable_version(c, app_id)
+    v, build = current_version(c, app_id)
     vat = v["attributes"]
-    label = f"{vat['versionString']} ({vat.get('appStoreState')})"
+    label = f"{vat['versionString']} ({version_state(v)})"
     build_no = build["attributes"]["version"] if build else None
     sub = a.version_cmd
+    if sub and version_state(v) not in EDITABLE_STATES:
+        die(f"version {label} is not editable; only {', '.join(EDITABLE_STATES)} can change")
     if sub == "set-description":
         with open(a.file) as f:
             text = f.read().rstrip("\n")
@@ -467,14 +485,19 @@ def cmd_version(a, c):
         if r:
             print("updated")
     elif sub == "set-build":
-        found = c.call("GET", "/v1/builds", {"filter[app]": app_id, "filter[version]": a.build, "limit": "1"})["data"]
+        page, _ = paginate(c, "/v1/builds", {"filter[app]": app_id, "filter[version]": a.build, "limit": "50"})
+        # The filter should already scope to this app; an app relationship that says otherwise is rejected.
+        found = [b for b in page
+                 if ((b.get("relationships", {}).get("app", {}).get("data") or {}).get("id") or app_id) == app_id]
         if not found:
-            die(f"no build number {a.build}")
+            die(f"no build number {a.build} for this app")
+        if len(found) > 1:
+            die(f"{len(found)} builds are numbered {a.build} ({', '.join(b['id'] for b in found)}); refusing to guess")
         state = found[0]["attributes"].get("processingState")
         if state != "VALID":
             die(f"build {a.build} is {state}, not VALID")
         body = {"data": {"type": "builds", "id": found[0]["id"]}}
-        r = write(a, c, f"Attach build {a.build} to {label}", "PATCH",
+        r = write(a, c, f"Attach build {a.build} to {label} (replacing build {build_no or 'none'})", "PATCH",
                   f"/v1/appStoreVersions/{v['id']}/relationships/build", body)
         if r is not None:
             print("updated")
@@ -484,24 +507,42 @@ def cmd_version(a, c):
         if r:
             print("updated")
     elif sub == "submit":
-        version_submit(a, c, app_id, v, label, build_no)
+        version_submit(a, c, app_id, v, label, build)
     else:
-        loc = en_us_localization(c, f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", label)
-        desc = loc["attributes"].get("description") or ""
+        loc = en_us_localization(c, f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", label,
+                                 required=False)
+        desc = ((loc or {}).get("attributes") or {}).get("description") or ""
         first = desc.split("\n", 1)[0]
         out(a, {"version": v, "build": build, "localization": loc}, [
             f"version: {label}  releaseType={vat.get('releaseType')}  build={build_no or '-'}",
             f"description (en-US): {len(desc)} chars; first line: {first}"])
 
 
-def version_submit(a, c, app_id, v, label, build_no):
+OPEN_SUBMISSION_STATES = "READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES"
+
+
+def version_submit(a, c, app_id, v, label, build):
+    build_no = build["attributes"]["version"] if build else None
+    build_state = build["attributes"].get("processingState") if build else None
     iaps, _ = paginate(c, f"/v1/apps/{app_id}/inAppPurchasesV2", {"limit": "200"})
-    print(f"Submit for review: version {label}, build {build_no or 'NONE'}, "
+    print(f"Submit for review: version {label}, build {build_no or 'NONE'} ({build_state}), "
           f"releaseType {v['attributes'].get('releaseType')}")
     for i in iaps:
         print(f"  purchase {i['attributes']['productId']}: {i['attributes'].get('state')}")
+    print("  warning: the API cannot attach first-time in-app purchases to the version; attach them in the portal "
+          "(version page > In-App Purchases) before submitting")
     if not build_no:
         die("the version has no build attached")
+    if build_state != "VALID":
+        die(f"build {build_no} is {build_state}, not VALID")
+    open_subs, _ = paginate(c, f"/v1/apps/{app_id}/reviewSubmissions",
+                            {"filter[platform]": "IOS", "filter[state]": OPEN_SUBMISSION_STATES, "limit": "50"})
+    for s in open_subs:
+        if s["attributes"].get("state") != "READY_FOR_REVIEW":
+            die(f"review submission {s['id']} is already {s['attributes'].get('state')}")
+    reuse = open_subs[0]["id"] if open_subs else None
+    if reuse:
+        print(f"  reusing open review submission {reuse}")
     sub_body = {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
                          "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}
 
@@ -523,10 +564,23 @@ def version_submit(a, c, app_id, v, label, build_no):
     if not a.yes:
         print("(not applied: pass --yes)")
         return
-    sid = c.call("POST", "/v1/reviewSubmissions", body=sub_body)["data"]["id"]
-    c.call("POST", "/v1/reviewSubmissionItems", body=item_body(sid))
-    r = c.call("PATCH", f"/v1/reviewSubmissions/{sid}", body=done_body(sid))
-    print(f"submitted: {r['data']['attributes'].get('state', '')}")
+    sid = reuse
+    try:
+        attached = False
+        if sid:
+            items, _ = paginate(c, f"/v1/reviewSubmissions/{sid}/items", {"limit": "50"})
+            attached = any(((i.get("relationships", {}).get("appStoreVersion", {}).get("data") or {}).get("id"))
+                           == v["id"] for i in items)
+        else:
+            sid = c.call("POST", "/v1/reviewSubmissions", body=sub_body)["data"]["id"]
+        if not attached:
+            c.call("POST", "/v1/reviewSubmissionItems", body=item_body(sid))
+        r = c.call("PATCH", f"/v1/reviewSubmissions/{sid}", body=done_body(sid))
+    except SystemExit:
+        if sid:
+            print(f"review submission {sid} is left open; rerun submit to reuse it", file=sys.stderr)
+        raise
+    print(f"submitted {sid}: {r['data']['attributes'].get('state', '')}")
 
 
 def parser():

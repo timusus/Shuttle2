@@ -28,13 +28,24 @@ class Fake:
 
     def __init__(self, build_state="VALID"):
         self.calls = []
-        self.build_state = build_state
+        self.fail_on = None
+        self.routes = self.default_routes(build_state)
 
-    def call(self, method, path, params=None, body=None):
+    def call(self, method, path, params=None, body=None, missing_ok=False):
         self.calls.append((method, path, body))
+        if self.fail_on == (method, path):
+            raise SystemExit(1)
         if method != "GET":
             return {"data": {"id": "new1", "attributes": {"state": "WAITING_FOR_REVIEW"}}}
-        routes = {
+        r = self.routes[path]
+        if r is None and not missing_ok:
+            raise SystemExit(1)
+        return r
+
+    def default_routes(self, build_state):
+        return {
+            f"/v1/apps/{APP}/reviewSubmissions": {"data": []},
+            "/v1/reviewSubmissions/s9/items": {"data": []},
             "/v1/apps": {"data": [{"id": APP, "attributes": {"bundleId": asc.DEFAULT_BUNDLE}}]},
             f"/v1/apps/{APP}/inAppPurchasesV2": {"data": [IAP]},
             "/v2/inAppPurchases/i1/inAppPurchaseLocalizations":
@@ -50,12 +61,12 @@ class Fake:
                 "included": [{"type": "inAppPurchasePricePoints", "id": p["id"], "attributes": p["attributes"]}
                              for p in POINTS]},
             f"/v1/apps/{APP}/appStoreVersions": {
-                "data": [VERSION], "included": [{"type": "builds", "id": "b1", "attributes": {"version": "26100601"}}]},
+                "data": [VERSION], "included": [{"type": "builds", "id": "b1", "attributes": {
+                    "version": "26100601", "processingState": "VALID"}}]},
             "/v1/appStoreVersions/v1/appStoreVersionLocalizations":
                 {"data": [{"id": "vl1", "attributes": {"locale": "en-US", "description": "line one\nline two"}}]},
-            "/v1/builds": {"data": [{"id": "b2", "attributes": {"processingState": self.build_state}}]},
+            "/v1/builds": {"data": [{"id": "b2", "attributes": {"processingState": build_state}}]},
         }
-        return routes[path]
 
     def writes(self):
         return [c for c in self.calls if c[0] != "GET"]
@@ -182,6 +193,125 @@ class VersionTest(unittest.TestCase):
         text, _ = run(asc.cmd_version, args(version_cmd="submit", dry_run=True), f)
         self.assertEqual(f.writes(), [])
         self.assertIn("dry run", text)
+
+
+class HardeningTest(unittest.TestCase):
+    def test_paginate_follows_next_links(self):
+        class Pager:
+            def call(self, method, path, params=None, body=None, missing_ok=False):
+                if path == "/x":
+                    return {"data": [1], "included": ["a"], "links": {"next": asc.API + "/x?page=2"}}
+                self.last = (path, params)
+                return {"data": [2], "included": ["b"]}
+        p = Pager()
+        self.assertEqual(asc.paginate(p, "/x", {"limit": "1"}), ([1, 2], ["a", "b"]))
+        self.assertEqual(p.last, ("/x?page=2", None))
+
+    def test_duplicate_build_number_refused(self):
+        f = Fake()
+        f.routes["/v1/builds"] = {"data": [{"id": "b2", "attributes": {"processingState": "VALID"}},
+                                           {"id": "b3", "attributes": {"processingState": "VALID"}}]}
+        _, failed = run(asc.cmd_version, args(version_cmd="set-build", build="26100602", yes=True), f)
+        self.assertTrue(failed)
+        self.assertEqual(f.writes(), [])
+
+    def test_build_of_another_app_is_ignored(self):
+        f = Fake()
+        f.routes["/v1/builds"] = {"data": [{"id": "b2", "attributes": {"processingState": "VALID"},
+                                            "relationships": {"app": {"data": {"id": "other"}}}}]}
+        _, failed = run(asc.cmd_version, args(version_cmd="set-build", build="26100602", yes=True), f)
+        self.assertTrue(failed)
+
+    def test_set_build_names_replaced_build(self):
+        text, _ = run(asc.cmd_version, args(version_cmd="set-build", build="26100602"), Fake())
+        self.assertIn("replacing build 26100601", text)
+
+    def test_submit_reuses_open_submission_and_existing_item(self):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/reviewSubmissions"] = {"data": [{"id": "s9", "attributes": {"state": "READY_FOR_REVIEW"}}]}
+        f.routes["/v1/reviewSubmissions/s9/items"] = {"data": [{"relationships": {"appStoreVersion": {"data": {"id": "v1"}}}}]}
+        run(asc.cmd_version, args(version_cmd="submit", yes=True), f)
+        self.assertEqual([(m, p) for m, p, _ in f.writes()], [("PATCH", "/v1/reviewSubmissions/s9")])
+
+    def test_submit_refuses_already_submitted(self):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/reviewSubmissions"] = {"data": [{"id": "s9", "attributes": {"state": "IN_REVIEW"}}]}
+        _, failed = run(asc.cmd_version, args(version_cmd="submit", yes=True), f)
+        self.assertTrue(failed)
+        self.assertEqual(f.writes(), [])
+
+    def test_submit_failure_names_open_submission(self):
+        f = Fake()
+        f.fail_on = ("POST", "/v1/reviewSubmissionItems")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                asc.cmd_version(args(version_cmd="submit", yes=True), f)
+        self.assertIn("review submission new1 is left open", err.getvalue())
+
+    def test_submit_refuses_build_not_valid(self):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/appStoreVersions"]["included"][0]["attributes"]["processingState"] = "PROCESSING"
+        text, failed = run(asc.cmd_version, args(version_cmd="submit", yes=True), f)
+        self.assertTrue(failed)
+        self.assertEqual(f.writes(), [])
+        self.assertIn("warning: the API cannot attach first-time in-app purchases", text)
+
+    def test_show_works_when_in_review_but_writes_refuse(self):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/appStoreVersions"]["data"] = [
+            {**VERSION, "attributes": {**VERSION["attributes"], "appVersionState": "IN_REVIEW"}}]
+        text, failed = run(asc.cmd_version, args(), f)
+        self.assertFalse(failed)
+        self.assertIn("(IN_REVIEW)", text)
+        _, failed = run(asc.cmd_version, args(version_cmd="set-release", release="manual", yes=True), f)
+        self.assertTrue(failed)
+        self.assertEqual(f.writes(), [])
+
+    def test_show_prefers_editable_then_newest(self):
+        f = Fake()
+        old = {**VERSION, "id": "v0", "attributes": {**VERSION["attributes"], "versionString": "0.9",
+                                                      "appStoreState": "READY_FOR_SALE", "createdDate": "2026-01-01"}}
+        new = {**VERSION, "id": "v2", "attributes": {**VERSION["attributes"], "versionString": "1.1",
+                                                      "appStoreState": "READY_FOR_SALE", "createdDate": "2026-06-01"}}
+        f.routes[f"/v1/apps/{APP}/appStoreVersions"]["data"] = [old, new]
+        f.routes["/v1/appStoreVersions/v2/appStoreVersionLocalizations"] = {"data": []}
+        text, _ = run(asc.cmd_version, args(), f)
+        self.assertIn("version: 1.1", text)
+
+    def test_iap_list_without_price_schedule_prints_none(self):
+        f = Fake()
+        f.routes["/v2/inAppPurchases/i1/iapPriceSchedule"] = None
+        text, failed = run(asc.cmd_iap, args(), f)
+        self.assertFalse(failed)
+        self.assertIn("price=none", text)
+
+    def test_set_price_text_says_it_replaces_schedule(self):
+        text, _ = run(asc.cmd_iap, args(iap_cmd="set-price", product_id="pro.lifetime", price="14.99"), Fake())
+        self.assertIn("REPLACES the whole price schedule", text)
+
+    def test_set_name_failure_prints_state_hint(self):
+        f = Fake()
+        f.fail_on = ("PATCH", "/v1/inAppPurchaseLocalizations/l1")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                asc.cmd_iap(args(iap_cmd="set-name", product_id="pro.lifetime", name="N", description=None, yes=True), f)
+        self.assertIn("READY_TO_SUBMIT", err.getvalue())
+        self.assertIn("portal", err.getvalue())
+
+    def test_missing_en_us_localization_fails_writes(self):
+        f = Fake()
+        f.routes["/v2/inAppPurchases/i1/inAppPurchaseLocalizations"] = {"data": []}
+        f.routes["/v1/appStoreVersions/v1/appStoreVersionLocalizations"] = {"data": []}
+        _, failed = run(asc.cmd_iap, args(iap_cmd="set-name", product_id="pro.lifetime", name="N", yes=True), f)
+        self.assertTrue(failed)
+        _, failed = run(asc.cmd_version, args(version_cmd="set-description", file=__file__, yes=True), f)
+        self.assertTrue(failed)
+        self.assertEqual(f.writes(), [])
+        text, failed = run(asc.cmd_version, args(), f)
+        self.assertFalse(failed)
+        self.assertIn("0 chars", text)
 
 
 if __name__ == "__main__":
