@@ -272,6 +272,21 @@ struct ServerSignInViewTests {
         )
     }
 
+    @Test func theUnreachableStepsAddressFieldFollowsTheViewModelsClearedAddress() throws {
+        let step = ServerSignInStepServerUnreachable(
+            server: ServerChoice(id: "a", name: "Den", owned: true),
+            tried: [TriedConnection(kind: .relay, host: nil)],
+            addressError: nil,
+            checking: false,
+            canChooseAnother: false
+        )
+        let state = ServerSignInState(uiState(type: .plex, address: "", step: step))
+        #expect(state.address == "")
+        let sut = ServerSignInContent(state: state)
+        let field = try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.address").textField()
+        #expect(try field.input() == "")
+    }
+
     @Test func anUnreachablePlexServerSaysWhatWasTriedAndOffersAnAddressTryAgainAndCancel() throws {
         var calls: [String] = []
         let sut = ServerSignInContent(

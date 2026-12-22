@@ -312,6 +312,10 @@ struct ServerSignInContent: View {
         .frame(maxWidth: layoutTier == .compact ? .infinity : Self.readableWidth)
         .frame(maxWidth: .infinity)
         .background(Color(.systemGroupedBackground))
+        // The view model clears or rewrites the address itself (entering the unreachable step, a bare host gaining its scheme and port).
+        .onChange(of: state.address) { _, value in
+            if address != value { address = value }
+        }
         .onChange(of: address) { _, value in actions.onAddressChange(value) }
         .onChange(of: username) { _, value in actions.onUsernameChange(value) }
         .onChange(of: password) { _, value in actions.onPasswordChange(value) }
