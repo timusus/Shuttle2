@@ -14,9 +14,10 @@ internal data class OwnedState(
      */
     fun afterUpdate(purchases: List<Purchase>): OwnedState {
         val purchased = purchases.purchasedProductIds()
+        val nowOwned = if (purchased.isEmpty()) owned else owned.orEmpty() + purchased
         return OwnedState(
-            owned = if (purchased.isEmpty()) owned else owned.orEmpty() + purchased,
-            pending = pending - purchased + purchases.pendingProProductIds()
+            owned = nowOwned,
+            pending = pending + purchases.pendingProProductIds() - nowOwned.orEmpty()
         )
     }
 }
