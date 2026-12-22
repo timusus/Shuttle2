@@ -26,13 +26,16 @@ struct SearchViewTests {
         )
     }
 
-    private func results(artists: [AlbumArtist] = [], albums: [Album] = [], songs: [Song] = [], top: SearchCategory? = nil) -> SearchResults {
+    private func results(
+        artists: [AlbumArtist] = [], albums: [Album] = [], songs: [Song] = [], genres: [Genre] = [], playlists: [Playlist] = [],
+        top: SearchCategory? = nil
+    ) -> SearchResults {
         SearchResults(
             artists: artists.map { SearchHit(item: $0, query: query) },
             albums: albums.map { SearchHit(item: $0, query: query) },
             songs: songs.map { SearchHit(item: $0, query: query) },
-            genres: [],
-            playlists: [],
+            genres: genres.map { SearchHit(item: $0, query: query) },
+            playlists: playlists.map { SearchHit(item: $0, query: query) },
             top: top
         )
     }
@@ -168,5 +171,11 @@ struct SearchViewTests {
         #expect(SearchTopResult(.artists, items: items).subtitle == "Artist · 3 albums · 42 songs")
         #expect(SearchTopResult(.albums, items: items).subtitle == "Album · Radiohead")
         #expect(SearchTopResult(.songs, items: items).subtitle == "Song · Radiohead")
+        let more = SearchResultItems(results(
+            genres: [Genre(name: "Trip Hop", songCount: 2, duration: 0, mediaProviders: [.jellyfin])],
+            playlists: [Playlist(id: 1, name: "Road Trip", songCount: 12, duration: 0, sortOrder: .position, sortDescending: false, mediaProvider: .shuttle, externalId: nil)]
+        ))
+        #expect(SearchTopResult(.genres, items: more).subtitle == "Genre · 2 songs")
+        #expect(SearchTopResult(.playlists, items: more).subtitle == "Playlist · 12 songs")
     }
 }

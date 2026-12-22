@@ -302,7 +302,7 @@ struct SearchResultList: View {
 
     private var headerInsets: EdgeInsets {
         let inset = AdaptiveLayout.contentInset(layoutTier)
-        return EdgeInsets(top: Spacing.small, leading: inset, bottom: Spacing.xsmall, trailing: inset)
+        return EdgeInsets(top: Spacing.tiny, leading: inset, bottom: 0, trailing: inset)
     }
 
     /// The best match as a card: artwork, title and "Kind · detail", and a Play button that plays it without opening
@@ -326,7 +326,7 @@ struct SearchResultList: View {
                         Text(content.subtitle)
                             .textRole(.rowSubtitle)
                             .foregroundStyle(.s2TextSecondary)
-                            .lineLimit(1)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                             .accessibilityIdentifier("search.topResult.subtitle")
                     }
                     Spacer(minLength: 0)
