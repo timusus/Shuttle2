@@ -22,6 +22,7 @@ import androidx.media3.test.utils.TestExoPlayerBuilder
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.simplecityapps.playback.fakes.testSong
+import com.simplecityapps.playback.queue.QueueEntries
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.queueEntry
 import com.simplecityapps.playback.queue.toMediaItem
@@ -328,6 +329,24 @@ class CrossfadeClipTest {
         player.seekTo(0, SONG_MS - 100L)
         player.play()
         driver.runUntil(limitMs = 2L * SONG_MS) { player.currentMediaItemIndex == 1 }
+    }
+
+    @Test
+    fun `a song change the item doesn't show re-plans the tail with the new data`() {
+        queueWithAClipped()
+        val regained = a.copy(song = a.song.copy(replayGainTrack = -3.0))
+        // An equal item, so the player fires no timeline change; only the queue's song data moves.
+        QueueEntries.put(listOf(regained))
+
+        crossfade.songsChanged()
+
+        // B's decode, already running, finishes first; then A's is decoded again.
+        tails.land(b)
+        tails.decoding shouldBe a.uid
+        tails.land(regained)
+        driver.idle()
+        player.getMediaItemAt(0).clipEndMs() shouldBe SONG_MS - CROSSFADE_MS
+        mixer.plans shouldContainKey a.uid
     }
 
     @Test

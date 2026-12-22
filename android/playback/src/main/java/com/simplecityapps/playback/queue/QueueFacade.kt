@@ -41,7 +41,9 @@ class QueueFacade(
     private val mainImmediateDispatcher: CoroutineDispatcher,
     fatalErrors: FatalErrors,
     /** The player the app plays through: [player] itself, or a Cast player around it. */
-    activePlayer: Player = player
+    activePlayer: Player = player,
+    /** Called on the main thread after song data was replaced, which fires no player event when the items stay equal. */
+    private val onSongsChanged: () -> Unit = {}
 ) : QueueOperations {
     private val playerThread = PlayerThread(player, fatalErrors)
 
@@ -197,7 +199,10 @@ class QueueFacade(
     override fun updateSongs(songs: List<Song>) {
         val songsById = songs.associateBy { it.id }
         if (songsById.isEmpty()) return
-        playerThread.run { editor.updateSongs(songsById) }
+        playerThread.run {
+            editor.updateSongs(songsById)
+            onSongsChanged()
+        }
     }
 
     /** Has the queue hold [library]'s instances of the songs it holds equal copies of, so it holds no second copy of them. */
@@ -207,7 +212,10 @@ class QueueFacade(
     internal fun replaceSong(
         uid: Long,
         song: Song
-    ) = playerThread.guarded { editor.replaceSong(uid, song) }
+    ) = playerThread.guarded {
+        editor.replaceSong(uid, song)
+        onSongsChanged()
+    }
 
     override fun move(
         from: Int,

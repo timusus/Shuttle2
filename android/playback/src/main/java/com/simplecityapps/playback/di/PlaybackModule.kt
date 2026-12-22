@@ -18,6 +18,7 @@ import com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.AudioTrackMonitor
 import com.simplecityapps.playback.exoplayer.EqualizerAudioProcessor
+import com.simplecityapps.playback.exoplayer.ExoPlayerFactory
 import com.simplecityapps.playback.mediasession.UriSongResolver
 import com.simplecityapps.playback.persistence.PlaybackPreferenceManager
 import com.simplecityapps.playback.persistence.QueueStore
@@ -55,8 +56,9 @@ class PlaybackModule {
         songUriResolver: SongUriResolver,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
         @MainImmediateDispatcher mainImmediateDispatcher: CoroutineDispatcher,
-        fatalErrors: FatalErrors
-    ): QueueFacade = QueueFacade(player, playbackSettings, songUriResolver, defaultDispatcher, mainImmediateDispatcher, fatalErrors, activePlayer)
+        fatalErrors: FatalErrors,
+        exoPlayerFactory: ExoPlayerFactory
+    ): QueueFacade = QueueFacade(player, playbackSettings, songUriResolver, defaultDispatcher, mainImmediateDispatcher, fatalErrors, activePlayer, onSongsChanged = { exoPlayerFactory.crossfade.songsChanged() })
 
     @Provides
     fun provideQueueOperations(queueFacade: QueueFacade): QueueOperations = queueFacade

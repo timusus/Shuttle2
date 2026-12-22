@@ -285,6 +285,12 @@ class Crossfade(
         }
     }
 
+    /**
+     * Re-plans after the queue's song data changed. A change the item doesn't show (replay gain, work keys) fires no
+     * player event, so tails decoded with the old data would otherwise stay.
+     */
+    fun songsChanged() = update()
+
     private fun update() {
         val fallback = fallback()
         // Standing down drops the tails and unclips the items, as crossfade off does.
