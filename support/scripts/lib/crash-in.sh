@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by release-smoke.sh and e2e-release.sh.
+# Sourced by release-smoke.sh.
 #
 # crash_in <package> <threadtime-logcat-file>: prints each crash or ANR of the app and succeeds when there
 # is one. A line logged with the tag `e2e-phase` names the phase the reports after it belong to.

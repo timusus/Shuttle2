@@ -62,7 +62,7 @@ Keep in mind: [This](https://tbaggery.com/2008/04/19/a-note-about-git-commit-mes
 
 This project uses [KTLint](https://github.com/pinterest/ktlint) for code style validation.
 
-It is recommended to copy the [pre-commit](/support/scripts/git/pre-commit) and [pre-push](/support/scripts/git/pre-push) scripts to your local [git hooks](.git/hooks) folder to perform automatic linting before you commit/push.
+The git hooks live in [`.githooks/`](/.githooks) and lint before you commit/push. Enable them in your clone with `git config core.hooksPath .githooks`.
 
 Otherwise, lint the project before pushing your branch.
 
