@@ -37,6 +37,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.mediaprovider.iconResId
 import com.simplecityapps.shuttle.R
@@ -142,7 +143,7 @@ fun PaywallScreen(
                     )
                 }
             }
-            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer) } }
+            viewState.offer?.let { offer -> item(key = "offer") { LifetimeOffer(offer, viewState.regularPrice) } }
             item(key = "footer") {
                 S2Button(
                     text = stringResource(R.string.paywall_privacy_policy),
@@ -291,17 +292,29 @@ private fun SectionTitle(text: String) {
 
 /** The one-time unlock with Play's price, or a placeholder while prices load or can't be loaded. */
 @Composable
-private fun LifetimeOffer(offer: PaywallViewState.Copy) {
+private fun LifetimeOffer(
+    offer: PaywallViewState.Copy,
+    regularPrice: String?
+) {
     Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
         SectionTitle(stringResource(R.string.paywall_offer_heading))
         OutlinedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(S2Spacing.medium)) {
                 S2Text(stringResource(R.string.paywall_plan_lifetime), style = MaterialTheme.typography.titleMedium)
-                S2Text(
-                    offer.resolve(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+                    S2Text(
+                        offer.resolve(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (regularPrice != null) {
+                        S2Text(
+                            regularPrice,
+                            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

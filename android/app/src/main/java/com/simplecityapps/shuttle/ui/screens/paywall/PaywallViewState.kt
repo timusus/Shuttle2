@@ -16,6 +16,8 @@ data class PaywallViewState(
     val purchaseBar: PurchaseBar?,
     /** Null for a Pro user. */
     val offer: Copy?,
+    /** The undiscounted price, shown struck through beside [offer] while a sale runs. Null otherwise. */
+    val regularPrice: String?,
     val showPricesError: Boolean,
     val showRestore: Boolean,
     val showRedeemCode: Boolean,
@@ -72,6 +74,7 @@ fun paywallViewState(uiState: PaywallUiState): PaywallViewState {
                 else -> PaywallViewState.Copy.Res(R.string.paywall_price_unavailable)
             }
         },
+        regularPrice = if (isPro) null else uiState.offer?.regularPrice,
         showPricesError = !isPro && uiState.offersUnavailable,
         showRestore = !isPro,
         showRedeemCode = !isPro,

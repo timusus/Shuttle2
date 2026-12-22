@@ -64,6 +64,9 @@ class PaywallScreenshotTest {
     fun free() = shot("free", PaywallScenarios.free)
 
     @Test
+    fun sale() = shot("sale", PaywallScenarios.sale)
+
+    @Test
     fun trial() = shot("trial", PaywallScenarios.trial)
 
     @Test

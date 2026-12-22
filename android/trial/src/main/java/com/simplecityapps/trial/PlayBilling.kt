@@ -186,6 +186,7 @@ class PlayBilling internal constructor(
 
         val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
+            .apply { offer.offerToken?.let(::setOfferToken) }
             .build()
 
         val result = billingClient.launchBillingFlow(
