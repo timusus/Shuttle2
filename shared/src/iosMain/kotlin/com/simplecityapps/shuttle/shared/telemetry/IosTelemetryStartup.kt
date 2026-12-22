@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.telemetry
 
+import com.simplecityapps.shuttle.analytics.ActivationWatcher
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.entitlement.Entitlement
@@ -26,7 +27,8 @@ import platform.Foundation.NSBundle
  * Starts iOS telemetry, once. [start], at launch (`AppGraph.initialize()`): logged warnings and errors become Sentry
  * breadcrumbs and the consent gate applies the crash reporting choice and follows it. [startAnalytics], once the first
  * frame is up (`AppGraph.startAfterFirstFrame()`), keeping PostHog's set-up off the launch: the consent gate applies
- * the analytics choice and follows it, and PostHog's super properties follow the entitlement and the enabled sources.
+ * the analytics choice and follows it, PostHog's super properties follow the entitlement and the enabled sources, and
+ * the shared [ActivationWatcher] reports the install-to-playback funnel.
  *
  * iOS never shipped without telemetry, so it has no upgraders for Home's one-time "analytics is now on" notice
  * (`HomeEvent.AnalyticsNowOn`): the first run's welcome discloses it instead, and [start] marks the notice shown, as
@@ -40,6 +42,7 @@ class IosTelemetryStartup @Inject constructor(
     private val mediaSources: MediaSources,
     private val monetisationAnalytics: MonetisationAnalytics,
     private val entitlementResolvedReporter: EntitlementResolvedReporter,
+    private val activationWatcher: ActivationWatcher,
     private val analyticsConsentSettings: AnalyticsConsentSettings,
     @AppCoroutineScope private val scope: CoroutineScope,
 ) {
@@ -67,6 +70,7 @@ class IosTelemetryStartup @Inject constructor(
             mediaSources.enabledTypes.collect(monetisationAnalytics::mediaSourcesChanged)
         }
         scope.launch { entitlementResolvedReporter.report() }
+        activationWatcher.start()
     }
 
     companion object {
