@@ -172,3 +172,10 @@ The app now plays through AudioPlaybackKit's `Player`. Stream the logs while tes
 
 ## iOS share diagnostics (#768)
 - [ ] iOS device build, Settings → Share diagnostics: the share sheet offers shuttle-diagnostics.txt; save it (Files) or mail it to yourself and open the file: the Swift `Logger` lines are readable text, not `<private>` (unified-log redaction must not have stripped the message bodies).
+
+## iOS search results layout
+- [ ] Search with the keyboard up: scrolling the results dismisses the keyboard straight away.
+- [ ] Search: filter chips and "See All" are easy to hit with a thumb (44pt targets); a tap just above or below a chip still selects it and does not scroll the list.
+- [ ] Search at an accessibility text size (Settings → Display → Larger Text): the Top Result card stacks its Play button under the text and the subtitle is not cut off.
+- [ ] Top Result is a song: the card has no Play button and a tap plays it. Artist, album, genre or playlist: the Play button plays without opening it.
+- [ ] Library: the category chip rail is not noticeably taller than before. Playlists, queue and artist pages: section titles are black (white in dark mode), and headers with "See All" are not oddly tall.
