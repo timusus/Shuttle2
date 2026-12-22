@@ -490,3 +490,8 @@ Same setup (albums held locally and on Emby), merging on.
 On a real phone, with a library that has long artist and album names.
 - [ ] Android: tap the artist line, then the album line, in the player. Each opens its own page, with no mis-taps on the neighbouring line or the seek bar below.
 - [ ] Android: long-press the song title. It copies the title to the clipboard.
+
+## Android search results layout
+- [ ] Android: search with the keyboard up, drag the results (and the recent searches): the keyboard hides at once and the list does not jump.
+- [ ] Android: Top Result is a song: no Play button, a tap plays it. Artist, album, genre or playlist: the Play icon button plays without opening it, and the overflow button opens the actions.
+- [ ] Android: at the largest font size the Top Result card wraps its text and nothing is cut off.
