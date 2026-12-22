@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.designsystem.theme.S2Theme
@@ -59,6 +60,33 @@ class RowMoreButtonTest {
             val touch = buttons[i].fetchSemanticsNode().touchBoundsInRoot
             assertTrue(touch.width >= 48f && touch.height >= 48f)
         }
+    }
+
+    @Test
+    fun `the top search result's overflow glyph is on the rows' keyline, with Play beside it`() {
+        composeTestRule.setContent {
+            S2Theme {
+                Column(Modifier.width(400.dp).testTag("stack")) {
+                    SearchTopResult(
+                        kind = "Album",
+                        title = AnnotatedString("Night Bus"),
+                        subtitle = null,
+                        playDescription = "Play Night Bus",
+                        onClick = {},
+                        onPlay = {},
+                        onMore = {},
+                        artwork = {},
+                    )
+                    AlbumRow(title = "Row", artist = "Artist", onClick = {}, onMore = {})
+                }
+            }
+        }
+        val rootWidthPx = composeTestRule.onNodeWithTag("stack").fetchSemanticsNode().boundsInRoot.right
+        val card = composeTestRule.onAllNodesWithContentDescription("More options")[0].fetchSemanticsNode().boundsInRoot
+        val play = composeTestRule.onNodeWithContentDescription("Play Night Bus").fetchSemanticsNode().boundsInRoot
+        // mdpi: one px per dp. The card clips the 40dp button's trailing edge, so the centre is measured from its left.
+        assertEquals(28f, rootWidthPx - (card.left + 20f), 0.5f)
+        assertEquals(8f, card.left - play.right, 0.5f)
     }
 
     @Test

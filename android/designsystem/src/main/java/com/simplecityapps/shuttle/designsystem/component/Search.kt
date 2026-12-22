@@ -115,7 +115,7 @@ fun SearchTopResult(
     artwork: @Composable () -> Unit,
 ) {
     Surface(
-        // Inset 16dp like the field and rows. The ⋮ stays inside the card, so it is not on the rows' trailing keyline.
+        // Inset 16dp like the field and rows.
         modifier = modifier.fillMaxWidth().padding(horizontal = S2Spacing.medium),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -128,12 +128,7 @@ fun SearchTopResult(
                     onLongClickLabel = stringResource(R.string.ds_show_actions),
                     onLongClick = onLongClick,
                 )
-                .padding(
-                    start = S2Spacing.medium,
-                    top = S2Spacing.medium,
-                    end = S2Spacing.small,
-                    bottom = S2Spacing.medium,
-                ),
+                .padding(S2Spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(S2Spacing.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -149,11 +144,19 @@ fun SearchTopResult(
                 }
                 Text(line, style = MaterialTheme.typography.rowSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (onMore != null) {
-                S2IconButton(Icons.Rounded.MoreVert, stringResource(R.string.ds_more_options), onMore)
-            }
-            if (onPlay != null) {
-                S2IconButton(Icons.Rounded.PlayArrow, playDescription, onPlay, style = S2IconButtonStyle.Filled)
+            if (onPlay != null || onMore != null) {
+                // With a ⋮ the pair shifts as one: the ⋮ lands on the rows' keyline and Play stays beside it.
+                Row(
+                    modifier = if (onMore != null) Modifier.trailingActionKeyline(edgeInset = S2Spacing.medium) else Modifier,
+                    horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
+                ) {
+                    if (onPlay != null) {
+                        S2IconButton(Icons.Rounded.PlayArrow, playDescription, onPlay, style = S2IconButtonStyle.Filled)
+                    }
+                    if (onMore != null) {
+                        S2IconButton(Icons.Rounded.MoreVert, stringResource(R.string.ds_more_options), onMore)
+                    }
+                }
             }
         }
     }

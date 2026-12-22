@@ -13,7 +13,10 @@ import com.simplecityapps.shuttle.designsystem.R
 /** Distance from the screen edge to the centre of a trailing overflow glyph: M3's 16dp end padding plus half the 24dp icon, as in a top app bar action. */
 internal val TrailingActionKeyline = 28.dp
 
-/** A row's ⋮ button, offset past the 16dp trailing padding so its glyph sits on [TrailingActionKeyline]; [edgeInset] is the container's inset from the screen edge. */
+/** Shifts a trailing 40dp action past the 16dp trailing padding so its glyph sits on [TrailingActionKeyline]; [edgeInset] is the container's inset from the screen edge. */
+internal fun Modifier.trailingActionKeyline(edgeInset: Dp = 0.dp): Modifier = offset(x = 8.dp + edgeInset)
+
+/** A row's ⋮ button, with its glyph on [TrailingActionKeyline]; [edgeInset] is the container's inset from the screen edge. */
 @Composable
 internal fun RowMoreButton(
     onClick: () -> Unit,
@@ -25,7 +28,7 @@ internal fun RowMoreButton(
         icon = Icons.Rounded.MoreVert,
         contentDescription = stringResource(R.string.ds_more_options),
         onClick = onClick,
-        modifier = modifier.offset(x = 8.dp + edgeInset),
+        modifier = modifier.trailingActionKeyline(edgeInset),
         enabled = enabled,
     )
 }
