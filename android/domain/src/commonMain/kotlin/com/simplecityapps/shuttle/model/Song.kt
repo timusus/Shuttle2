@@ -121,7 +121,11 @@ data class Song(
     val albumArtistKeys: List<AlbumArtistGroupKey> get() = resolvedAlbumIdentity.albumArtistKeys
 
     /** The artists this song credits, each as the artist page it belongs to ([ArtistCredits]). */
-    val artistCredits: List<ArtistCredit> get() = ArtistCredits.credits(identityTags, resolvedAlbumIdentity)
+    // Memoised in a plain field: artist queries test every library song (isByArtist), and a lazy delegate costs an
+    // object per song. A racing first read only computes the same list twice; copy() starts empty.
+    val artistCredits: List<ArtistCredit> get() = cachedArtistCredits ?: ArtistCredits.credits(identityTags, resolvedAlbumIdentity).also { cachedArtistCredits = it }
+
+    private var cachedArtistCredits: List<ArtistCredit>? = null
 
     enum class Type {
         Audio,
