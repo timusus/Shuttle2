@@ -19,7 +19,10 @@ class ValuePoolTest {
         genres = listOf(fresh("Rock")),
         mimeType = fresh("audio/flac"),
         mbArtistIds = listOf(fresh("id-1")),
-        composer = fresh("Bach")
+        composer = fresh("Bach"),
+        artworkVersion = fresh("tag-1"),
+        artworkItemId = fresh("item-1"),
+        composerSort = fresh("Bach, J.S.")
     )
 
     @Test
@@ -36,6 +39,9 @@ class ValuePoolTest {
         assertSame(one.mimeType, two.mimeType)
         assertSame(one.mbArtistIds, two.mbArtistIds)
         assertSame(one.composer, two.composer)
+        assertSame(one.artworkVersion, two.artworkVersion)
+        assertSame(one.artworkItemId, two.artworkItemId)
+        assertSame(one.composerSort, two.composerSort)
         assertSame(one.date, two.date)
         one.name shouldBe "One"
         two.name shouldBe "Two"

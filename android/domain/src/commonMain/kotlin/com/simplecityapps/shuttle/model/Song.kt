@@ -109,7 +109,8 @@ data class Song(
         }
 
     /** [albumIdentity], or for a song read on its own, the identity it has as its album's only song. */
-    val resolvedAlbumIdentity: AlbumIdentity by lazy { albumIdentity ?: AlbumIdentityRule.resolve(listOf(identityTags)).getValue(id) }
+    // Computed, not lazy: a library song carries its identity, and a lazy delegate costs an object per song.
+    val resolvedAlbumIdentity: AlbumIdentity get() = albumIdentity ?: AlbumIdentityRule.resolve(listOf(identityTags)).getValue(id)
 
     val albumGroupKey: AlbumGroupKey get() = resolvedAlbumIdentity.groupKey
 
@@ -120,7 +121,7 @@ data class Song(
     val albumArtistKeys: List<AlbumArtistGroupKey> get() = resolvedAlbumIdentity.albumArtistKeys
 
     /** The artists this song credits, each as the artist page it belongs to ([ArtistCredits]). */
-    val artistCredits: List<ArtistCredit> by lazy { ArtistCredits.credits(identityTags, resolvedAlbumIdentity) }
+    val artistCredits: List<ArtistCredit> get() = ArtistCredits.credits(identityTags, resolvedAlbumIdentity)
 
     enum class Type {
         Audio,
@@ -128,20 +129,18 @@ data class Song(
         Podcast
     }
 
-    val friendlyArtistName: String? by lazy {
-        if (artists.isNotEmpty()) {
-            if (artists.size == 1) {
-                artists.first()
-            } else {
+    val friendlyArtistName: String?
+        get() = when {
+            artists.isEmpty() -> null
+
+            artists.size == 1 -> artists.first()
+
+            else ->
                 artists.groupBy { it.lowercase().removeArticles() }
                     .map { map -> map.value.maxByOrNull { it.length } }
                     .joinToString(", ")
                     .ifEmpty { null }
-            }
-        } else {
-            null
         }
-    }
 
     /** A Shuttle (SAF) song, or a MediaStore one, whose [externalId] is its MediaStore row; never a remote provider's. */
     fun canBeDeleted(): Boolean = externalId == null || mediaProvider == MediaProviderType.MediaStore
