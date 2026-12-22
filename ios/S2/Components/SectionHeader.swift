@@ -124,7 +124,8 @@ struct SectionHeader: View {
             HStack(spacing: Spacing.xsmall) {
                 Text(title)
                     .textRole(.sectionHeader)
-                    .foregroundStyle(.primary)
+                    // `.primary` resolves to the plain List header's secondary style; the label colour does not.
+                    .foregroundStyle(Color(uiColor: .label))
                 if chevron {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
