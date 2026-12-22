@@ -13,7 +13,7 @@ fun serverAddress(typed: String): String? {
     if (trimmed.any(Char::isWhitespace)) return null
     val scheme = if ("://" in trimmed) trimmed.substringBefore("://") else "http"
     val rest = trimmed.substringAfter("://").trimEnd('/')
-    val authority = rest.substringBefore('/')
+    val authority = authorityOf(rest)
     val path = rest.removePrefix(authority)
     val hostAndPort =
         when {
@@ -31,6 +31,12 @@ fun serverAddress(typed: String): String? {
         }
     return hostAndPort?.let { "$scheme://$it$path" }
 }
+
+/** The authority at the start of [rest] (what follows `scheme://`): it ends at the first `/`, `?` or `#`. */
+private fun authorityOf(rest: String): String = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+
+/** Whether [address] has a query, fragment or userinfo, none of which a server address may carry. */
+fun hasUnsupportedParts(address: String): Boolean = address.any { it == '?' || it == '#' || it == '@' }
 
 /** Whether [typed] names a host the sign-in can connect to: a missing scheme is fine, a bare scheme isn't. */
 fun isValidServerAddress(typed: String): Boolean = serverAddress(typed) != null
@@ -53,6 +59,7 @@ private const val PLEX_DEFAULT_PORT = 32400
  */
 fun plexServerAddress(typed: String): PlexAddressResult {
     val invalid = PlexAddressResult.Rejected(PlexAddressError.Invalid)
+    if (hasUnsupportedParts(typed)) return invalid
     val normalised = serverAddress(typed) ?: return invalid
     val explicitScheme = "://" in typed
     val scheme = if (explicitScheme) {
@@ -64,7 +71,7 @@ fun plexServerAddress(typed: String): PlexAddressResult {
     }
     if (scheme != "http" && scheme != "https") return invalid
     val rest = normalised.substringAfter("://")
-    val authority = rest.substringBefore('/')
+    val authority = authorityOf(rest)
     val path = rest.removePrefix(authority)
     val hostEnd = if (authority.startsWith('[')) authority.indexOf(']') + 1 else authority.indexOf(':').takeIf { it >= 0 } ?: authority.length
     val host = authority.substring(0, hostEnd)
@@ -84,7 +91,7 @@ fun plexServerAddress(typed: String): PlexAddressResult {
  * to a LAN address can't be told apart without a lookup, so it isn't counted either.
  */
 fun isLocalAddress(typedAddress: String): Boolean {
-    val authority = serverAddress(typedAddress)?.substringAfter("://")?.substringBefore('/') ?: return false
+    val authority = serverAddress(typedAddress)?.substringAfter("://")?.let(::authorityOf) ?: return false
     val host = (if (authority.startsWith('[')) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')).lowercase()
     if (':' in host) return isLocalIpv6(host)
     ipv4Octets(host)?.let { return isLocalIpv4(it) }
@@ -137,7 +144,7 @@ private fun serverIdentity(address: String): String? {
     val normalised = serverAddress(address) ?: return null
     val scheme = normalised.substringBefore("://").lowercase()
     val rest = normalised.substringAfter("://")
-    val authority = rest.substringBefore('/')
+    val authority = authorityOf(rest)
     val path = rest.removePrefix(authority)
     val host = if (authority.startsWith('[')) authority.substringBefore(']') + "]" else authority.substringBefore(':')
     val port = authority.removePrefix(host).removePrefix(":")

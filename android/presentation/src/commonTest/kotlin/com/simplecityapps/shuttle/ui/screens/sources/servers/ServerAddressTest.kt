@@ -105,6 +105,20 @@ class ServerAddressTest {
     }
 
     @Test
+    fun `a query - fragment or userinfo is invalid - never read as part of the host`() {
+        listOf("1.2.3.4#.local", "plex.example.com?x.local", "http://1.2.3.4/#.local", "x.local@1.2.3.4", "user:pw@192.168.1.2").forEach {
+            plex(it) shouldBe PlexAddressError.Invalid
+        }
+    }
+
+    @Test
+    fun `the host ends at a query or fragment`() {
+        isLocalAddress("http://1.2.3.4#.local") shouldBe false
+        isLocalAddress("plex.example.com?x.local") shouldBe false
+        isLocalAddress("http://192.168.1.2?x=1") shouldBe true
+    }
+
+    @Test
     fun `an unusable address is invalid`() {
         listOf("", "http://", "ftp://192.168.1.20", "192.168.1.20:", "192.168.1.20:abc", "192.168.1.20:70000", "my server").forEach {
             plex(it) shouldBe PlexAddressError.Invalid

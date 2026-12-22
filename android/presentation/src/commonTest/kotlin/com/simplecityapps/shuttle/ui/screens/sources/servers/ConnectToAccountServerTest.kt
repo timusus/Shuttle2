@@ -79,6 +79,24 @@ class ConnectToAccountServerTest {
     }
 
     @Test
+    fun `an address with a query - fragment or userinfo is refused before the server is asked`() = runTest {
+        listOf("http://1.2.3.4#.local", "http://plex.example.com?x.local", "http://1.2.3.4/#.local", "http://x.local@1.2.3.4", "http://user:pw@192.168.1.2").forEach {
+            connect.toAddress(MediaProviderType.Plex, listOf(home), it) shouldBe ConnectToAccountServer.Result.AddressFailed(PlexAddressError.Invalid)
+        }
+
+        plex.connectedAt shouldBe emptyList()
+    }
+
+    @Test
+    fun `a typed address that fails records no sign-in failure`() = runTest {
+        plex.connectAtFailure = PlexAddressError.NotOnAccount
+
+        connect.toAddress(MediaProviderType.Plex, listOf(home), "http://192.168.1.20:32400")
+
+        analytics.events shouldBe emptyList()
+    }
+
+    @Test
     fun `a server that can't be reached fails with its message`() = runTest {
         plex.connectFailure = IllegalStateException("Couldn't reach Home.")
 

@@ -56,6 +56,7 @@ class ConnectToAccountServer @Inject constructor(
      * non-local address is refused here too, before any request goes out.
      */
     suspend fun toAddress(type: MediaProviderType, servers: List<AccountServer>, address: String): Result {
+        if (hasUnsupportedParts(address)) return Result.AddressFailed(PlexAddressError.Invalid)
         if (address.startsWith("http://", ignoreCase = true) && !isLocalAddress(address)) return Result.AddressFailed(PlexAddressError.Unencrypted)
         val authentication = authentications.getValue(type)
         val signedInTo = servers.firstOrNull(authentication::isSignedInTo)
@@ -64,8 +65,8 @@ class ConnectToAccountServer @Inject constructor(
                 analytics.serverConnected(type, SignInMethod.Pin, connectionKind(address))
                 Result.Success(switchedServer = signedInTo?.id != server.id)
             },
+            // No sign_in_failed: every Connect tap would log one; the automatic probe already reports the failure once.
             onFailure = { error ->
-                analytics.signInFailed(type, SignInMethod.Pin, classifyFailure.classify(error), SignInStage.Discovery)
                 Result.AddressFailed((error as? ServerAddressFailure)?.error ?: PlexAddressError.NoAnswer)
             },
         )
