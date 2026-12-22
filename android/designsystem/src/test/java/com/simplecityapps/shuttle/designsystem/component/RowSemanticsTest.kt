@@ -70,7 +70,6 @@ class RowSemanticsTest {
                     kind = "Artist",
                     title = AnnotatedString("Nightjar"),
                     subtitle = null,
-                    playLabel = "Play",
                     playDescription = "Play Nightjar",
                     onClick = {},
                     onPlay = {},

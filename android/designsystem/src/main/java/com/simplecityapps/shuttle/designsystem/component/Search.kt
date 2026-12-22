@@ -2,11 +2,9 @@ package com.simplecityapps.shuttle.designsystem.component
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -35,18 +33,16 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.designsystem.R
 import com.simplecityapps.shuttle.designsystem.preview.S2Preview
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
-import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
-import com.simplecityapps.shuttle.designsystem.theme.heroTitle
 import com.simplecityapps.shuttle.designsystem.theme.rowSubtitle
+import com.simplecityapps.shuttle.designsystem.theme.sectionTitle
 
 /**
  * The Search destination's field (reached from the Home and Library top bars): the M3 search bar's input field on its
@@ -100,20 +96,20 @@ fun SearchRecentRow(query: String, onClick: () -> Unit, onRemove: () -> Unit, mo
 }
 
 /**
- * The best match of a search, lifted over the rows as a card: its [artwork] at feature size, what [kind] of thing it is,
- * its [title] and [subtitle], and a Play button ([playDescription] names the item for a screen reader). Tapping the card
- * opens it; [onLongClick] and [onMore] (the overflow icon) open its actions.
+ * The best match of a search, lifted over the rows as a card on one row: its [artwork], its [title], and a "[kind] ·
+ * [subtitle]" line. Tapping the card opens it; [onLongClick] and [onMore] (the overflow icon) open its actions. A Play
+ * icon button ends the row when [onPlay] is given ([playDescription] names the item for a screen reader); leave it out
+ * when tapping the card already plays.
  */
 @Composable
 fun SearchTopResult(
     kind: String,
     title: AnnotatedString,
     subtitle: AnnotatedString?,
-    playLabel: String,
-    playDescription: String,
     onClick: () -> Unit,
-    onPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    playDescription: String? = null,
+    onPlay: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     artwork: @Composable () -> Unit,
@@ -133,9 +129,9 @@ fun SearchTopResult(
                     onLongClick = onLongClick,
                 )
                 .padding(
-                    start = S2Spacing.large,
+                    start = S2Spacing.medium,
                     top = S2Spacing.medium,
-                    end = if (onMore != null) S2Spacing.small else S2Spacing.large,
+                    end = S2Spacing.small,
                     bottom = S2Spacing.medium,
                 ),
             horizontalArrangement = Arrangement.spacedBy(S2Spacing.medium),
@@ -143,27 +139,21 @@ fun SearchTopResult(
         ) {
             artwork()
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(S2Spacing.tiny)) {
-                Text(kind, style = MaterialTheme.typography.rowSubtitle, color = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.heroTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.rowSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.sectionTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val line = buildAnnotatedString {
+                    append(kind)
+                    if (subtitle != null) {
+                        append(" · ")
+                        append(subtitle)
+                    }
                 }
-                S2Button(
-                    text = playLabel,
-                    onClick = onPlay,
-                    style = S2ButtonStyle.Filled,
-                    icon = Icons.Rounded.PlayArrow,
-                    modifier = Modifier
-                        .padding(top = S2Spacing.small)
-                        .heightIn(min = S2TouchTarget.minimum)
-                        .semantics { contentDescription = playDescription },
-                )
+                Text(line, style = MaterialTheme.typography.rowSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (onMore != null) {
-                // The button's tooltip box hides a scope modifier from the Row, so align the box
-                Box(Modifier.align(Alignment.Top)) {
-                    S2IconButton(Icons.Rounded.MoreVert, stringResource(R.string.ds_more_options), onMore)
-                }
+                S2IconButton(Icons.Rounded.MoreVert, stringResource(R.string.ds_more_options), onMore)
+            }
+            if (onPlay != null) {
+                S2IconButton(Icons.Rounded.PlayArrow, playDescription, onPlay, style = S2IconButtonStyle.Filled)
             }
         }
     }
@@ -200,13 +190,12 @@ private fun SearchTopResultPreview() {
             kind = "Album",
             title = AnnotatedString("Night Bus"),
             subtitle = AnnotatedString("Nightjar"),
-            playLabel = "Play",
             playDescription = "Play Night Bus",
             onClick = {},
             onPlay = {},
             onLongClick = {},
             onMore = {},
-            artwork = { Artwork(ArtworkPlaceholder.Album, size = ArtworkSize.Feature) },
+            artwork = { Artwork(ArtworkPlaceholder.Album, size = ArtworkSize.Medium) },
         )
     }
 }

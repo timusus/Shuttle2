@@ -107,7 +107,7 @@ class SearchScreenTest {
         )
 
         // The plural keeps the count and its unit together with a no-break space.
-        robot.assertTextDisplayed("2 songs")
+        robot.assertTextDisplayed("Artist · 2 songs")
         robot.tapText("Chris Martin")
 
         robot.openedArtists shouldBe listOf(featured)
@@ -135,18 +135,39 @@ class SearchScreenTest {
     fun `the top result's play button plays it`() {
         robot.setContent(SearchScenarios.results)
 
-        robot.tapText("Play")
+        robot.tapPlay("Nightjar & the Loom")
 
         robot.playedSelections shouldBe listOf(MediaSelection.AlbumArtists(SearchScenarios.nightjar))
     }
 
     @Test
-    fun `the top song's play button plays from its place among the songs`() {
+    fun `a top song has no play button, since tapping the card plays it`() {
         robot.setContent(SearchScenarios.songsOnly)
 
-        robot.tapText("Play")
+        robot.assertNoPlay("Night Ferry Lights")
+        robot.tapFirst("Night Ferry Lights")
 
         robot.playedSongs shouldBe listOf(0)
+    }
+
+    @Test
+    fun `dragging the results hides the keyboard`() {
+        robot.setContent(SearchScenarios.results)
+        robot.focusField()
+
+        robot.dragList()
+
+        robot.assertFieldNotFocused()
+    }
+
+    @Test
+    fun `dragging the recent searches hides the keyboard`() {
+        robot.setContent(SearchScenarios.recent)
+        robot.focusField()
+
+        robot.dragList()
+
+        robot.assertFieldNotFocused()
     }
 
     @Test

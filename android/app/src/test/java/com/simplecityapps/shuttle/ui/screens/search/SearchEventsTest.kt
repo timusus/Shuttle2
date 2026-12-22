@@ -108,11 +108,6 @@ class SearchEventsTest {
     }
 
     @Test
-    fun `the top song's Play plays the songs from index 0`() {
-        results.topPlayEvent(SearchCategory.Songs) shouldBe SearchEvent.PlaySongs(0)
-    }
-
-    @Test
     fun `the top result's Play plays its selection`() {
         results.topPlayEvent(SearchCategory.Artists) shouldBe SearchEvent.Play(MediaSelection.AlbumArtists(artist))
         results.topPlayEvent(SearchCategory.Albums) shouldBe SearchEvent.Play(MediaSelection.Albums(album))

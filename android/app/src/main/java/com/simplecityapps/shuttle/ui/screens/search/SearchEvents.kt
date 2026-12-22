@@ -65,5 +65,5 @@ fun SearchResults.tapEvent(category: SearchCategory, index: Int): SearchEvent = 
     SearchCategory.Playlists -> SearchEvent.OpenPlaylist(playlists[index].item)
 }
 
-/** The top result's Play: the top song plays like a tap on it, from the head of the songs; anything else plays itself. */
-fun SearchResults.topPlayEvent(category: SearchCategory): SearchEvent = if (category == SearchCategory.Songs) SearchEvent.PlaySongs(0) else SearchEvent.Play(selection(category, 0))
+/** The top result's Play, for a result that opens on tap; a top song has none, since tapping it plays. */
+fun SearchResults.topPlayEvent(category: SearchCategory): SearchEvent = SearchEvent.Play(selection(category, 0))

@@ -31,6 +31,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -156,6 +159,21 @@ private fun Modifier.hidesWithScroll(state: TopAppBarState): Modifier = layout {
     layout(placeable.width, (placeable.height + offset).coerceAtLeast(0)) { placeable.place(0, offset) }
 }.clipToBounds()
 
+/** A user drag on the list clears the search field's focus, which hides the keyboard; programmatic scrolls don't. */
+@Composable
+private fun Modifier.dismissKeyboardOnDrag(): Modifier {
+    val focusManager = LocalFocusManager.current
+    val connection = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) focusManager.clearFocus()
+                return Offset.Zero
+            }
+        }
+    }
+    return nestedScroll(connection)
+}
+
 @Composable
 private fun StartSearching() {
     EmptyState(
@@ -173,7 +191,7 @@ private fun RecentSearches(
 ) {
     val listState = rememberLazyListState()
     ScrollToTopOnReselect(ShellTab.Search, listState)
-    LazyColumn(Modifier.fillMaxSize(), state = listState) {
+    LazyColumn(Modifier.fillMaxSize().dismissKeyboardOnDrag(), state = listState) {
         item(key = "header") { SectionHeader(stringResource(R.string.search_recent), style = SectionHeaderStyle.Title) }
         searches.forEach { query ->
             item(key = "recent:$query") { SearchRecentRow(query, onClick = { onEvent(SearchEvent.SelectRecent(query)) }, onRemove = { onEvent(SearchEvent.RemoveRecent(query)) }) }
@@ -190,7 +208,7 @@ private fun SearchResultList(
     var expanded by rememberSaveable(query) { mutableStateOf<SearchCategory?>(null) }
     val listState = rememberLazyListState()
     ScrollToTopOnReselect(ShellTab.Search, listState)
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = S2Spacing.medium)) {
+    LazyColumn(Modifier.fillMaxSize().dismissKeyboardOnDrag(), state = listState, contentPadding = PaddingValues(bottom = S2Spacing.medium)) {
         results.resultItems(expanded).forEach { entry ->
             when (entry) {
                 is SearchResultItem.TopResult -> {

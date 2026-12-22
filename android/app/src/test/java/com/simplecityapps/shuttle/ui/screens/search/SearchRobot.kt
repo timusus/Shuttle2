@@ -6,9 +6,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -17,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.font.FontWeight
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.AlbumArtist
@@ -77,6 +82,32 @@ class SearchRobot(private val rule: ComposeContentTestRule) {
 
     fun scrollTo(text: String) {
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+    }
+
+    fun tapFirst(text: String) {
+        rule.onAllNodesWithText(text)[0].performClick()
+    }
+
+    fun tapPlay(name: String) {
+        rule.onNodeWithContentDescription("Play $name").performClick()
+    }
+
+    fun assertNoPlay(name: String) {
+        rule.onNodeWithContentDescription("Play $name").assertDoesNotExist()
+    }
+
+    fun focusField() {
+        rule.onNode(hasSetTextAction()).performClick()
+        rule.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
+    fun dragList() {
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+    }
+
+    fun assertFieldNotFocused() {
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
     }
 
     fun tapMoreOn(index: Int) {

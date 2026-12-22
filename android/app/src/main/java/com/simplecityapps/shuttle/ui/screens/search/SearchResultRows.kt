@@ -130,13 +130,12 @@ internal fun ArtistTopResult(results: SearchResults, onEvent: (SearchEvent) -> U
         kind = stringResource(R.string.search_kind_artist),
         title = highlighted(hit, listOf(name)).single(),
         subtitle = AnnotatedString(artist.summary()),
-        playLabel = stringResource(R.string.menu_title_play),
         playDescription = stringResource(R.string.search_play_item, name),
         onClick = { onEvent(results.tapEvent(SearchCategory.Artists, 0)) },
         onPlay = { onEvent(results.topPlayEvent(SearchCategory.Artists)) },
         onLongClick = showActions,
         onMore = showActions,
-        artwork = { LibraryArtwork(artist, ArtworkPlaceholder.Artist, size = ArtworkSize.Feature, shape = ArtworkShape.Circle) },
+        artwork = { LibraryArtwork(artist, ArtworkPlaceholder.Artist, size = ArtworkSize.Medium, shape = ArtworkShape.Circle) },
     )
 }
 
@@ -153,13 +152,12 @@ internal fun AlbumTopResult(results: SearchResults, onEvent: (SearchEvent) -> Un
         kind = stringResource(R.string.search_kind_album),
         title = title,
         subtitle = artist,
-        playLabel = stringResource(R.string.menu_title_play),
         playDescription = stringResource(R.string.search_play_item, name),
         onClick = { onEvent(results.tapEvent(SearchCategory.Albums, 0)) },
         onPlay = { onEvent(results.topPlayEvent(SearchCategory.Albums)) },
         onLongClick = showActions,
         onMore = showActions,
-        artwork = { LibraryArtwork(album, ArtworkPlaceholder.Album, size = ArtworkSize.Feature) },
+        artwork = { LibraryArtwork(album, ArtworkPlaceholder.Album, size = ArtworkSize.Medium) },
     )
 }
 
@@ -176,13 +174,10 @@ internal fun SongTopResult(results: SearchResults, onEvent: (SearchEvent) -> Uni
         kind = stringResource(R.string.search_kind_song),
         title = title,
         subtitle = subtitle,
-        playLabel = stringResource(R.string.menu_title_play),
-        playDescription = stringResource(R.string.search_play_item, name),
         onClick = { onEvent(results.tapEvent(SearchCategory.Songs, 0)) },
-        onPlay = { onEvent(results.topPlayEvent(SearchCategory.Songs)) },
         onLongClick = showActions,
         onMore = showActions,
-        artwork = { LibraryArtwork(song, ArtworkPlaceholder.Song, size = ArtworkSize.Feature) },
+        artwork = { LibraryArtwork(song, ArtworkPlaceholder.Song, size = ArtworkSize.Medium) },
     )
 }
 
@@ -196,13 +191,12 @@ internal fun GenreTopResult(results: SearchResults, onEvent: (SearchEvent) -> Un
         kind = stringResource(R.string.search_kind_genre),
         title = highlighted(hit, listOf(genre.name)).single(),
         subtitle = AnnotatedString(songCount),
-        playLabel = stringResource(R.string.menu_title_play),
         playDescription = stringResource(R.string.search_play_item, genre.name),
         onClick = { onEvent(results.tapEvent(SearchCategory.Genres, 0)) },
         onPlay = { onEvent(results.topPlayEvent(SearchCategory.Genres)) },
         onLongClick = showActions,
         onMore = showActions,
-        artwork = { LibraryArtwork(null, ArtworkPlaceholder.Genre, size = ArtworkSize.Feature) },
+        artwork = { LibraryArtwork(null, ArtworkPlaceholder.Genre, size = ArtworkSize.Medium) },
     )
 }
 
@@ -216,13 +210,12 @@ internal fun PlaylistTopResult(results: SearchResults, onEvent: (SearchEvent) ->
         kind = stringResource(R.string.search_kind_playlist),
         title = highlighted(hit, listOf(playlist.name)).single(),
         subtitle = AnnotatedString(songCount),
-        playLabel = stringResource(R.string.menu_title_play),
         playDescription = stringResource(R.string.search_play_item, playlist.name),
         onClick = { onEvent(results.tapEvent(SearchCategory.Playlists, 0)) },
         onPlay = { onEvent(results.topPlayEvent(SearchCategory.Playlists)) },
         onLongClick = showActions,
         onMore = showActions,
-        artwork = { LibraryArtwork(null, ArtworkPlaceholder.Playlist, size = ArtworkSize.Feature) },
+        artwork = { LibraryArtwork(null, ArtworkPlaceholder.Playlist, size = ArtworkSize.Medium) },
     )
 }
 
