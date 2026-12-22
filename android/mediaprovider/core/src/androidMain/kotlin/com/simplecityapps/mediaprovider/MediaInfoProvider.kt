@@ -72,7 +72,7 @@ fun interface ServerStreamPolicy {
 }
 
 /** [ServerStreamPolicy] refused a song's stream. */
-class ServerStreamDeniedException(song: Song) : IllegalStateException("Streaming ${song.name} from its server isn't allowed")
+class ServerStreamDeniedException(song: Song) : IllegalStateException("Streaming song ${song.id} from its server isn't allowed")
 
 /**
  * Resolves a song through the provider that handles it, or as a local file if none does.

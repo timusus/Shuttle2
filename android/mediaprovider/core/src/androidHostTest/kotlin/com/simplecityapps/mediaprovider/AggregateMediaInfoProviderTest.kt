@@ -5,6 +5,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,8 +87,9 @@ class AggregateMediaInfoProviderTest {
             }
         )
 
-        shouldThrow<ServerStreamDeniedException> { refusing.getMediaInfo(createSong("jellyfin://item/107898")) }
+        val e = shouldThrow<ServerStreamDeniedException> { refusing.getMediaInfo(createSong("jellyfin://item/107898")) }
         asked shouldBe listOf("jellyfin://item/107898")
+        e.message!! shouldNotContain "Moonlit Sonata"
     }
 
     @Test
@@ -106,7 +108,7 @@ class AggregateMediaInfoProviderTest {
 
     private fun createSong(path: String) = Song(
         id = 0,
-        name = "Song",
+        name = "Moonlit Sonata",
         albumArtist = "Artist",
         artists = listOf("Artist"),
         album = "Album",

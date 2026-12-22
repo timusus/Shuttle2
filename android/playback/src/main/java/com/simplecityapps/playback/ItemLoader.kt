@@ -205,7 +205,7 @@ class ItemLoader(
         val failedEntry = player.currentTimeline.takeIf { failedIndex < it.windowCount }?.let { player.getMediaItemAt(failedIndex).queueEntryOrNull }
         val followsReopen = failedEntry != null && lastReopen?.uid == failedEntry.uid && error.notFound() != null
         if (failedEntry != null && reopensReplacedTranscode(error, failedIndex, failedEntry.uid)) return
-        Timber.e(error, "Playback failed for ${failedEntry?.song?.name}")
+        Timber.e(error, "Playback failed for song ${failedEntry?.song?.id}")
         if (failedEntry != null && fallsBackToCopy(error, failedIndex, failedEntry, marksMissing = !followsReopen)) return
 
         if (!error.isResolutionFailure()) {
@@ -277,7 +277,7 @@ class ItemLoader(
         // Counted now, so a replaceSong that leaves the entry unchanged ends in failure rather than retrying next forever
         triedCopies = failedEntry.uid to tried + next.id
         val positionMs = if (failedIndex == player.currentMediaItemIndex) player.currentPosition else 0
-        Timber.w("Playing ${song.name} from ${next.mediaProvider} instead")
+        Timber.w("Playing song ${song.id} from ${next.mediaProvider} instead")
         replaceSong(failedEntry.uid, next.copy(copies = song.copies))
         player.seekTo(failedIndex, positionMs)
         player.prepare()

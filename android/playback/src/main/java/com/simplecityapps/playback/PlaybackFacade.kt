@@ -222,7 +222,7 @@ class PlaybackFacade(
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 // An item played to its end and the player moved on (to the next item, or back to its start on repeat).
                 oldPosition.mediaItem?.queueEntryOrNull?.let { entry ->
-                    Timber.v("onTrackEnded(${entry.song.name})")
+                    Timber.v("onTrackEnded(${entry.song.id})")
                     _trackEndedFlow.tryEmit(TrackEnd(entry.uid, entry.song))
                 }
                 // A Cast receiver can't pause at the end of an item, so playback pauses as soon as it moves on.
@@ -320,7 +320,7 @@ class PlaybackFacade(
             Timber.w("load() failed: queue empty")
             completion(Result.failure(IllegalStateException("Queue empty")))
         } else {
-            Timber.v("load(seekPosition: $seekPosition) ${entry.song.name}")
+            Timber.v("load(seekPosition: $seekPosition) song ${entry.song.id}")
             callHold.cancel()
             player.playWhenReady = false
             loadCurrent(seekPosition ?: PlaybackPolicy.startOf(entry.song), skipUnloadable) { result ->

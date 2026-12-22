@@ -125,7 +125,7 @@ class SongUriResolver(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    throw MediaResolutionException("Failed to resolve ${song.name}", e)
+                    throw MediaResolutionException("Failed to resolve song ${song.id}", e)
                 }
             }
         // Another loader may have started resolving this URI meanwhile; share its resolution.

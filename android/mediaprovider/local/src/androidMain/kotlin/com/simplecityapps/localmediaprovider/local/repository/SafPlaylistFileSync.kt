@@ -49,20 +49,20 @@ class SafPlaylistFileSync(
                     val preservedEntries = readPreservedEntries(uri, songs)
                     val outputStream = context.contentResolver.openOutputStream(uri, "wt")
                     if (outputStream == null) {
-                        Timber.w("Could not open output stream to sync m3u file for playlist '${playlist.name}' at $uri")
+                        Timber.w("Could not open output stream to sync m3u file for playlist ${playlist.id}")
                         false
                     } else {
                         outputStream.use { it.write(m3uWriter.write(songs, preservedEntries).toByteArray(Charsets.UTF_8)) }
                         true
                     }
                 } catch (e: IOException) {
-                    Timber.e(e, "Failed to sync m3u file for playlist '${playlist.name}' at $uri")
+                    Timber.e(e, "Failed to sync m3u file for playlist ${playlist.id}")
                     false
                 } catch (e: SecurityException) {
-                    Timber.e(e, "Failed to sync m3u file for playlist '${playlist.name}' at $uri (permission denied)")
+                    Timber.e(e, "Failed to sync m3u file for playlist ${playlist.id} (permission denied)")
                     false
                 } catch (e: IllegalArgumentException) {
-                    Timber.e(e, "Failed to sync m3u file for playlist '${playlist.name}' at $uri")
+                    Timber.e(e, "Failed to sync m3u file for playlist ${playlist.id}")
                     false
                 }
             unwritten.edit().apply { if (written) remove(externalId) else putBoolean(externalId, true) }.apply()

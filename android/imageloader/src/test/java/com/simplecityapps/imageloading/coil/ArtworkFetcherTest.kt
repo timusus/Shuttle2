@@ -12,6 +12,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -87,6 +88,15 @@ class ArtworkFetcherTest {
         shouldThrow<ArtworkNotFoundException> {
             fetch(localSource { null }, remoteSource { null })
         }
+    }
+
+    @Test
+    fun `the not-found message holds no part of the key`() = runTest {
+        val e = shouldThrow<ArtworkNotFoundException> { fetch(localSource { null }) }
+
+        e.message!! shouldNotContain "Artist"
+        e.message!! shouldNotContain "Album"
+        e.message!! shouldNotContain "Song"
     }
 
     @Test

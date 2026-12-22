@@ -185,7 +185,7 @@ internal class IosEngineEvents(
         loads.triedCopies = null
         log.warn { "song ${feed.item.song.id} failed${if (feed.ready) " while playing" else ""}; stopped there" }
         feeder.giveUp()
-        loads.complete(Result.failure(IllegalStateException("Failed to load ${feed.item.song.name}")))
+        loads.complete(Result.failure(IllegalStateException("Failed to load song ${feed.item.song.id}")))
         feeder.publishState()
     }
 
