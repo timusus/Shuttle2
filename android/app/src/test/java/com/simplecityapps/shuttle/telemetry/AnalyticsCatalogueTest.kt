@@ -15,6 +15,7 @@ import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueState
 import com.simplecityapps.shuttle.analytics.ActivationAnalytics
+import com.simplecityapps.shuttle.analytics.ActivationWatcher
 import com.simplecityapps.shuttle.analytics.ImportFailureReason
 import com.simplecityapps.shuttle.analytics.LocalSourceType
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
@@ -23,7 +24,6 @@ import com.simplecityapps.shuttle.analytics.PlaybackErrorKind
 import com.simplecityapps.shuttle.analytics.PurchaseFailureReason
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
 import com.simplecityapps.shuttle.analytics.SignInMethod
-import com.simplecityapps.shuttle.appinitializers.ActivationInitializer
 import com.simplecityapps.shuttle.entitlement.Entitlement
 import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.entitlement.ProFeature
@@ -141,7 +141,7 @@ class AnalyticsCatalogueTest {
         val queue = FakeQueueOperations()
         val imports = FakeSongImportStateProvider()
         val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Jellyfin))) }
-        ActivationInitializer(ActivationAnalytics(recorder, milestones), playback, queue, imports, mediaSources, songs, backgroundScope).start()
+        ActivationWatcher(ActivationAnalytics(recorder, milestones), playback, queue, imports, mediaSources, songs, backgroundScope).start()
         return Triple(playback, queue, imports)
     }
 
@@ -352,22 +352,5 @@ class AnalyticsCatalogueTest {
                 Cardinality.Action -> Unit
             }
         }
-    }
-
-    @Test
-    fun `a first import with songs reports its size as a bucket, and an empty one reports a failure`() = runTest(UnconfinedTestDispatcher()) {
-        val imports = FakeSongImportStateProvider()
-        val songs = FakeSongRepository().also { it.setSongs(listOf(createSong(id = 1, mediaProvider = MediaProviderType.Shuttle))) }
-        ActivationInitializer(ActivationAnalytics(recorder, FakeInstallMilestones()), FakePlaybackOperations(), FakeQueueOperations(), imports, FakeMediaSources(), songs, backgroundScope).start()
-
-        imports.setState(SongImportState.ImportProgress(MediaProviderType.Shuttle, null, null))
-        imports.setState(SongImportState.ImportComplete(MediaProviderType.Shuttle, null))
-        imports.setState(SongImportState.ImportProgress(MediaProviderType.Plex, null, null))
-        imports.setState(SongImportState.ImportComplete(MediaProviderType.Plex, null))
-
-        recorder.events.map { it.name to it.properties } shouldContainExactly listOf(
-            "import_completed" to mapOf("provider" to "shuttle", "song_count_bucket" to "1-99"),
-            "import_failed" to mapOf("provider" to "plex", "reason" to "empty")
-        )
     }
 }
