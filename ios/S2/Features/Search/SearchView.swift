@@ -294,6 +294,7 @@ struct SearchResultList: View {
         }
         .listStyle(.plain)
         .listSectionSpacing(Spacing.small)
+        .scrollDismissesKeyboard(.immediately)
         .onChange(of: query) { expanded = nil }
         .songInfoSheet($songInfo)
         .accessibilityIdentifier("search.results")
