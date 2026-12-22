@@ -46,12 +46,12 @@ internal class ArtworkFetcher<T : Any>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.v("${source::class.simpleName} failed for key ${loggableKey(diskCacheKey)} (${e.message})")
+                    Timber.v("${source::class.simpleName} failed (${e.message})")
                     null
                 }
             if (result != null) return result
         }
-        throw ArtworkNotFoundException(diskCacheKey)
+        throw ArtworkNotFoundException()
     }
 
     private suspend fun fetchLocal(source: ArtworkSource.Local<T>): FetchResult? {
@@ -65,7 +65,7 @@ internal class ArtworkFetcher<T : Any>(
         }
         if (buffer.size == 0L) return null
         if (!buffer.isAtLeast(source.minimumSize)) {
-            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px for key ${loggableKey(diskCacheKey)}")
+            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px")
             return null
         }
         return SourceFetchResult(
@@ -81,7 +81,7 @@ internal class ArtworkFetcher<T : Any>(
         val result = fetcher.fetch()
         if (source.minimumSize > 0 && result is SourceFetchResult && !result.source.source().peek().isAtLeast(source.minimumSize)) {
             // The network fetcher has cached it under the model's key already; drop it, or the next load would read it back
-            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px for key ${loggableKey(diskCacheKey)}")
+            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px")
             result.source.close()
             imageLoader.diskCache?.remove(diskCacheKey)
             return null
@@ -113,7 +113,7 @@ internal class ArtworkFetcher<T : Any>(
             diskCache.fileSystem.write(editor.data) { writeAll(buffer.peek()) }
             editor.commitAndOpenSnapshot()?.toImageSource(diskCache)
         } catch (e: IOException) {
-            Timber.v("Failed to cache artwork for key ${loggableKey(diskCacheKey)} (${e.message})")
+            Timber.v("Failed to cache artwork (${e.message})")
             runCatching { editor.abort() }
             null
         }
@@ -143,7 +143,5 @@ internal class ArtworkFetcher<T : Any>(
     }
 }
 
-/** Keys are built from artist and album names, so only a hash of one reaches a message or a log. */
-internal fun loggableKey(key: String): String = key.hashCode().toUInt().toString(16)
-
-class ArtworkNotFoundException(key: String) : IOException("No artwork for key ${loggableKey(key)}")
+// Keys are built from artist and album names, and a hash of short public text is reversible, so no key goes in
+class ArtworkNotFoundException : IOException("No artwork found")

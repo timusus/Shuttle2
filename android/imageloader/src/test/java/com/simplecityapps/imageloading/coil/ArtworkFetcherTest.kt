@@ -12,7 +12,6 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldNotContain
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -91,12 +90,11 @@ class ArtworkFetcherTest {
     }
 
     @Test
-    fun `the not-found message holds no part of the key`() = runTest {
+    fun `the not-found message holds no part or hash of the key`() = runTest {
         val e = shouldThrow<ArtworkNotFoundException> { fetch(localSource { null }) }
 
-        e.message!! shouldNotContain "Artist"
-        e.message!! shouldNotContain "Album"
-        e.message!! shouldNotContain "Song"
+        // A hash of names is reversible from a public list, so the message carries nothing derived from the key
+        e.message shouldBe "No artwork found"
     }
 
     @Test
