@@ -555,9 +555,11 @@ def version_submit(a, c, app_id, v, label, build):
         return {"data": {"type": "reviewSubmissions", "id": sid, "attributes": {"submitted": True}}}
 
     if a.dry_run:
-        for m, p, b in (("POST", "/v1/reviewSubmissions", sub_body),
-                        ("POST", "/v1/reviewSubmissionItems", item_body("<submission id>")),
-                        ("PATCH", "/v1/reviewSubmissions/<submission id>", done_body("<submission id>"))):
+        sid = reuse or "<submission id>"
+        plan = [] if reuse else [("POST", "/v1/reviewSubmissions", sub_body)]
+        plan += [("POST", "/v1/reviewSubmissionItems", item_body(sid)),
+                 ("PATCH", f"/v1/reviewSubmissions/{sid}", done_body(sid))]
+        for m, p, b in plan:
             print(f"  {m} {p}\n  body: {json.dumps(b)}")
         print("(dry run: nothing sent)")
         return
@@ -568,7 +570,8 @@ def version_submit(a, c, app_id, v, label, build):
     try:
         attached = False
         if sid:
-            items, _ = paginate(c, f"/v1/reviewSubmissions/{sid}/items", {"limit": "50"})
+            items, _ = paginate(c, f"/v1/reviewSubmissions/{sid}/items",
+                                {"limit": "50", "include": "appStoreVersion"})
             attached = any(((i.get("relationships", {}).get("appStoreVersion", {}).get("data") or {}).get("id"))
                            == v["id"] for i in items)
         else:

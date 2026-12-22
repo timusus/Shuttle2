@@ -28,11 +28,13 @@ class Fake:
 
     def __init__(self, build_state="VALID"):
         self.calls = []
+        self.params = {}
         self.fail_on = None
         self.routes = self.default_routes(build_state)
 
     def call(self, method, path, params=None, body=None, missing_ok=False):
         self.calls.append((method, path, body))
+        self.params[path] = params
         if self.fail_on == (method, path):
             raise SystemExit(1)
         if method != "GET":
@@ -232,6 +234,15 @@ class HardeningTest(unittest.TestCase):
         f.routes["/v1/reviewSubmissions/s9/items"] = {"data": [{"relationships": {"appStoreVersion": {"data": {"id": "v1"}}}}]}
         run(asc.cmd_version, args(version_cmd="submit", yes=True), f)
         self.assertEqual([(m, p) for m, p, _ in f.writes()], [("PATCH", "/v1/reviewSubmissions/s9")])
+        # Without the include, Apple returns only relationship links and the item would look unattached.
+        self.assertEqual(f.params["/v1/reviewSubmissions/s9/items"].get("include"), "appStoreVersion")
+
+    def test_submit_dry_run_plans_reuse(self):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/reviewSubmissions"] = {"data": [{"id": "s9", "attributes": {"state": "READY_FOR_REVIEW"}}]}
+        text, _ = run(asc.cmd_version, args(version_cmd="submit", dry_run=True), f)
+        self.assertNotIn("POST /v1/reviewSubmissions\n", text)
+        self.assertIn("PATCH /v1/reviewSubmissions/s9", text)
 
     def test_submit_refuses_already_submitted(self):
         f = Fake()
