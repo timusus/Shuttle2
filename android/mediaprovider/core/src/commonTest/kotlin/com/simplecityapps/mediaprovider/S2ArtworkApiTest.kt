@@ -39,6 +39,16 @@ class S2ArtworkApiTest {
     }
 
     @Test
+    fun `unicode hyphens and dashes match the ascii hyphen url`() {
+        val albumExpected = "https://api.shuttlemusicplayer.app/v1/artwork?artist=Jay-Z&album=Half-Life+-+Live"
+        val artistExpected = "https://api.shuttlemusicplayer.app/v1/artwork?artist=Jay-Z"
+        for (dash in listOf('‐', '‑', '‒', '–', '—', '―', '−')) {
+            S2ArtworkApi.albumArtworkUrl("Jay${dash}Z", "Half-Life $dash Live") shouldBe albumExpected
+            S2ArtworkApi.artistArtworkUrl("Jay${dash}Z") shouldBe artistExpected
+        }
+    }
+
+    @Test
     fun `artist urls encode non-ascii names as UTF-8`() {
         S2ArtworkApi.artistArtworkUrl("Sigur Rós") shouldBe "https://api.shuttlemusicplayer.app/v1/artwork?artist=Sigur+R%C3%B3s"
     }

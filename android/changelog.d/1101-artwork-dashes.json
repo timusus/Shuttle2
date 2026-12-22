@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Artwork now loads for artists and albums whose names use curly quotes or special dashes.", "commits": [] }

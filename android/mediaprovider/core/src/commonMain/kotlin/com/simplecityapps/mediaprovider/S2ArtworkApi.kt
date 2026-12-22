@@ -18,16 +18,17 @@ object S2ArtworkApi {
     fun albumArtworkUrl(
         artist: String,
         album: String
-    ): String = "https://$HOST/v1/artwork?artist=${artist.straightQuotes().formUrlEncode()}&album=${album.straightQuotes().formUrlEncode()}"
+    ): String = "https://$HOST/v1/artwork?artist=${artist.asciiPunctuation().formUrlEncode()}&album=${album.asciiPunctuation().formUrlEncode()}"
 
-    fun artistArtworkUrl(artist: String): String = "https://$HOST/v1/artwork?artist=${artist.straightQuotes().formUrlEncode()}"
+    fun artistArtworkUrl(artist: String): String = "https://$HOST/v1/artwork?artist=${artist.asciiPunctuation().formUrlEncode()}"
 }
 
-// The API matches names literally, so tags with typographic quotes miss the straight-quote entries.
-private fun String.straightQuotes(): String = map {
+// The API matches names literally, so tags with typographic quotes or dashes miss the ASCII entries.
+private fun String.asciiPunctuation(): String = map {
     when (it) {
         '‘', '’', 'ʼ' -> '\''
         '“', '”' -> '"'
+        in '‐'..'―', '−' -> '-'
         else -> it
     }
 }.joinToString("")
