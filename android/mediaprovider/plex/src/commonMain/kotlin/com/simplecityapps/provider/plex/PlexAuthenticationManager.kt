@@ -102,10 +102,11 @@ class PlexAuthenticationManager(
      * when none of them answers or ([ServerRejectedToken]) the one that does rejects the token.
      */
     suspend fun connect(server: AccountServer): Result<ConnectionKind?> {
-        logger.debug { "connect(server: ${server.name})" }
+        // The user named the server, and these logs can reach crash reports
+        logger.debug { "connect(server: ${server.id})" }
         val uri = firstReachable(server.connections) { uri -> userService.isReachable(uri) }
             ?: run {
-                logger.debug { "connect: no connection to ${server.name} answered" }
+                logger.debug { "connect: no connection to ${server.id} answered" }
                 return Result.failure(ServerUnreachable(server.name, orderConnections(server.connections).map(::triedConnection).distinct()))
             }
         logger.debug { "connect: chose ${redactToken(uri)}" }

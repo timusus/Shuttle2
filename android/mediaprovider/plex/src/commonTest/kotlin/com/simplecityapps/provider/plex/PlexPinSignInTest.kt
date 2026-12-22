@@ -25,6 +25,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.ktor.client.engine.mock.MockEngine
 import kotlin.test.AfterTest
@@ -148,6 +149,7 @@ class PlexPinSignInTest {
             val failure = withContext(Dispatchers.Default) { authenticationManager.connect(home).exceptionOrNull() }
 
             (failure is ServerRejectedToken) shouldBe true
+            failure!!.message!! shouldNotContain home.name
             credentialStore.address.shouldBeNull()
             credentialStore.authenticatedCredentials.shouldBeNull()
         }
@@ -264,6 +266,15 @@ class PlexPinSignInTest {
     }
 
     private fun Result<AccountServer>.addressError() = (exceptionOrNull() as ServerAddressFailure).error
+
+    @Test
+    fun `a failure to reach a server holds no server name - which the user chose`() = runTest {
+        server.respond("/identity", code = 503)
+
+        val result = withContext(Dispatchers.Default) { authenticationManager.connect(home.copy(name = "Sams Basement Box")) }
+
+        result.exceptionOrNull()!!.message!! shouldNotContain "Sams Basement Box"
+    }
 
     @Test
     fun `the signed-in server is known by its id - or by the address the user typed for it`() {
