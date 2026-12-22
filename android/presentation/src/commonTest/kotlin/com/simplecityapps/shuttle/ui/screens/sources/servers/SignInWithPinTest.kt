@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -60,13 +61,39 @@ class SignInWithPinTest {
     }
 
     @Test
-    fun `a failed check stops the polling`() = runTest {
+    fun `an HTTP error from a check ends the sign-in at once`() = runTest {
+        plex.checkFailure = IllegalStateException("plex.tv said no.")
+        val httpSignIn = SignInWithPin(mapOf(MediaProviderType.Plex to plex), MonetisationAnalytics(analytics), SignInFailureClassifier { SignInFailureReason.ServerError })
+
+        val states = httpSignIn(MediaProviderType.Plex).toList()
+
+        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("plex.tv said no."))
+        currentTime shouldBe 2_000
+        analytics.events shouldBe listOf(signInFailed("server_error"))
+    }
+
+    @Test
+    fun `network errors from the checks are retried until the PIN is approved`() = runTest {
+        plex.failuresBeforeChecks += listOf(IllegalStateException("offline"), IllegalStateException("offline"))
+        plex.approveAfterChecks = 0
+
+        val states = signIn(MediaProviderType.Plex).toList()
+
+        states.last() shouldBe SignInWithPin.State.Approved(plex.servers)
+        currentTime shouldBe 6_000
+        analytics.events shouldBe emptyList()
+    }
+
+    @Test
+    fun `network errors until the PIN expires end as offline rather than expired`() = runTest {
         plex.checkFailure = IllegalStateException("Couldn't reach plex.tv.")
+        plex.pin = plex.pin.copy(expiresInSeconds = 10)
 
         val states = signIn(MediaProviderType.Plex).toList()
 
         states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("Couldn't reach plex.tv."))
-        plex.checkCount shouldBe 0
+        currentTime shouldBe 10_000
+        analytics.events shouldBe listOf(signInFailed("offline"))
     }
 
     @Test

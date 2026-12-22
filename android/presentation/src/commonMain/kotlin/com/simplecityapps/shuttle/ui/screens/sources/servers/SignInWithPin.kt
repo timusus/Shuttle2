@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
 import com.simplecityapps.shuttle.analytics.SignInMethod
+import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.delay
@@ -47,10 +48,18 @@ class SignInWithPin @Inject constructor(
         }
         emit(State.AwaitingApproval(pin))
 
+        var lastNetworkError: Throwable? = null
         val accountToken = withTimeoutOrNull(pin.expiresInSeconds * 1_000L) {
-            pollUntilApproved(authentication, pin)
+            pollUntilApproved(authentication, pin) { lastNetworkError = it }
         }
         when {
+            // Still unreachable at expiry: say so rather than that the user was too slow
+            accountToken == null && lastNetworkError != null -> {
+                val error = lastNetworkError!!
+                failed(type, classifyFailure.classify(error))
+                emit(State.Failed(error.message.orEmpty()))
+            }
+
             accountToken == null -> {
                 failed(type, SignInFailureReason.Expired)
                 emit(State.Expired)
@@ -79,11 +88,25 @@ class SignInWithPin @Inject constructor(
         }
     }
 
-    /** The account's token once [pin] is approved, or the failure that stopped the polling. */
-    private suspend fun pollUntilApproved(authentication: PinAuthentication, pin: SignInPin): Result<String> {
+    /**
+     * The account's token once [pin] is approved, or the failure that stopped the polling. A network failure doesn't stop
+     * it (the app is backgrounded for the browser, where the OS may cut its network); it goes to [onNetworkError] and
+     * polling carries on until the PIN expires.
+     */
+    private suspend fun pollUntilApproved(
+        authentication: PinAuthentication,
+        pin: SignInPin,
+        onNetworkError: (Throwable) -> Unit
+    ): Result<String> {
         while (true) {
             delay(POLL_INTERVAL_MILLIS)
-            val token = authentication.checkPin(pin).getOrElse { error -> return Result.failure(error) }
+            val token = authentication.checkPin(pin).getOrElse { error ->
+                val reason = classifyFailure.classify(error)
+                logger.debug { "checkPin failed: ${error::class.simpleName}, reason: $reason" }
+                if (reason !in NETWORK_REASONS) return Result.failure(error)
+                onNetworkError(error)
+                continue
+            }
             if (token != null) return Result.success(token)
         }
     }
@@ -91,6 +114,15 @@ class SignInWithPin @Inject constructor(
     private fun failed(type: MediaProviderType, reason: SignInFailureReason) = analytics.signInFailed(type, SignInMethod.Pin, reason)
 
     companion object {
+        private val logger = Logger.tagged("SignInWithPin")
+
+        // The classifier's buckets for a request that never got an HTTP answer
+        private val NETWORK_REASONS = setOf(
+            SignInFailureReason.Offline,
+            SignInFailureReason.Unreachable,
+            SignInFailureReason.Timeout,
+            SignInFailureReason.Tls,
+        )
         private const val POLL_INTERVAL_MILLIS = 2_000L
         private const val NO_SERVERS_MESSAGE = "There's no Plex Media Server on this account."
     }

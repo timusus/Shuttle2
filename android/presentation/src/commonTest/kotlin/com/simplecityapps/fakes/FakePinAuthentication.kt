@@ -13,6 +13,9 @@ class FakePinAuthentication : PinAuthentication {
     var pin = SignInPin(id = 1, code = "ABCD", authUrl = "https://app.plex.tv/auth#?code=ABCD", linkUrl = "https://plex.tv/link", expiresInSeconds = 900)
     var createFailure: Throwable? = null
     var checkFailure: Throwable? = null
+
+    /** Failures the next checks return, one each, before [checkFailure] or the approval logic apply. */
+    val failuresBeforeChecks = ArrayDeque<Throwable>()
     var serversFailure: Throwable? = null
     var connectFailure: Throwable? = null
     var approveAfterChecks: Int? = 0
@@ -25,6 +28,7 @@ class FakePinAuthentication : PinAuthentication {
     override suspend fun createPin(): Result<SignInPin> = createFailure?.let { Result.failure(it) } ?: Result.success(pin)
 
     override suspend fun checkPin(pin: SignInPin): Result<String?> {
+        failuresBeforeChecks.removeFirstOrNull()?.let { return Result.failure(it) }
         checkFailure?.let { return Result.failure(it) }
         val approved = approveAfterChecks?.let { checkCount >= it } ?: false
         checkCount++
