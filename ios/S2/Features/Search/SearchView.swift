@@ -243,6 +243,7 @@ struct SearchResultList: View {
     private let items: SearchResultItems
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.layoutTier) private var layoutTier
     /// Download and Remove Download in a song result's menu, sent through `onAction`.
     private var downloads: DetailDownloads { DetailDownloads(downloads: services.graph.offlineDownloads, send: onAction) }
     @Environment(\.appServices) private var appServices
@@ -278,7 +279,7 @@ struct SearchResultList: View {
                     topResultCard(top)
                         .rowSeparator(.none)
                 } header: {
-                    SectionHeader("Top Result").textCase(nil).pinnedHeader()
+                    SectionHeader("Top Result").textCase(nil).pinnedHeader().listRowInsets(headerInsets)
                 }
             }
             ForEach(results.sections(expanded: expanded), id: \.category) { section in
@@ -287,14 +288,20 @@ struct SearchResultList: View {
                         row(section.category, index: index).rowSeparator(.none)
                     }
                 } header: {
-                    header(section).textCase(nil).pinnedHeader()
+                    header(section).textCase(nil).pinnedHeader().listRowInsets(headerInsets)
                 }
             }
         }
         .listStyle(.plain)
+        .listSectionSpacing(Spacing.small)
         .onChange(of: query) { expanded = nil }
         .songInfoSheet($songInfo)
         .accessibilityIdentifier("search.results")
+    }
+
+    private var headerInsets: EdgeInsets {
+        let inset = AdaptiveLayout.contentInset(layoutTier)
+        return EdgeInsets(top: Spacing.small, leading: inset, bottom: Spacing.xsmall, trailing: inset)
     }
 
     /// The best match as a card: artwork, title and "Kind · detail", and a Play button that plays it without opening
