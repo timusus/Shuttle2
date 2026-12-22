@@ -114,7 +114,7 @@ class PlexAuthenticationManager(
         logger.debug { "connectAt(${redactToken(address)})" }
         val machineId = userService.identity(address) ?: return Result.failure(ServerAddressFailure(PlexAddressError.NoAnswer))
         val server = servers.firstOrNull { it.id == machineId } ?: return Result.failure(ServerAddressFailure(PlexAddressError.NotOnAccount))
-        if (!userService.acceptsToken(address, server.accessToken)) return Result.failure(ServerAddressFailure(PlexAddressError.NotAccepted))
+        userService.acceptsToken(address, server.accessToken)?.let { return Result.failure(ServerAddressFailure(it)) }
         save(server, address)
         return Result.success(server)
     }

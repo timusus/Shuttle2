@@ -1,5 +1,6 @@
 package com.simplecityapps.provider.plex.http
 
+import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.networking.networkResult
 import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.shuttle.logging.Logger
@@ -81,23 +82,32 @@ class UserService(private val client: HttpClient) {
         }
     }
 
-    /** Whether the server at [uri] takes [token]: false only when it answers 401. Anything else, a failed request included, is left for the connection to show. */
+    /**
+     * Why the server at [uri] won't take [token], or null when it does (only a 2xx answer counts): [PlexAddressError.NotAccepted]
+     * for a 401 or 403, [PlexAddressError.NoAnswer] for a timeout, a failed request or any other status.
+     */
     suspend fun acceptsToken(
         uri: String,
         token: String,
         timeoutMillis: Long = PROBE_TIMEOUT_MILLIS
-    ): Boolean = withTimeoutOrNull(timeoutMillis) {
-        try {
-            val status = client.get("${uri.trimEnd('/')}/") { header(PLEX_TOKEN, token) }.status
-            logger.debug { "token check ${redactToken(uri)}: HTTP ${status.value}" }
-            status != HttpStatusCode.Unauthorized
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.debug { "token check ${redactToken(uri)}: ${e::class.simpleName}" }
-            true
+    ): PlexAddressError? {
+        val status = withTimeoutOrNull(timeoutMillis) {
+            try {
+                client.get("${uri.trimEnd('/')}/") { header(PLEX_TOKEN, token) }.status
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.debug { "token check ${redactToken(uri)}: ${e::class.simpleName}" }
+                null
+            }
+        } ?: return PlexAddressError.NoAnswer
+        logger.debug { "token check ${redactToken(uri)}: HTTP ${status.value}" }
+        return when {
+            status.isSuccess() -> null
+            status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden -> PlexAddressError.NotAccepted
+            else -> PlexAddressError.NoAnswer
         }
-    } ?: true
+    }
 
     companion object {
         private val logger = Logger.tagged("PlexUserService")

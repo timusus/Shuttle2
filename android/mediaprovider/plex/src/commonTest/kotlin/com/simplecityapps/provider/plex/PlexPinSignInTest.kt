@@ -24,11 +24,13 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import io.ktor.client.engine.mock.MockEngine
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 
 /** Signing in with a plex.tv PIN, then to one of the account's servers, on a client configured as the app's. */
 class PlexPinSignInTest {
@@ -199,6 +201,33 @@ class PlexPinSignInTest {
 
         withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(home), "http://192.168.1.20:32400") }.addressError() shouldBe PlexAddressError.NotAccepted
         credentialStore.address.shouldBeNull()
+    }
+
+    @Test
+    fun `a 403 from the typed address fails with NotAccepted`() = runTest {
+        server.respond("/identity", "identity_server_home.json")
+        server.respond("/", code = 403)
+
+        withContext(Dispatchers.Default) { authenticationManager.connectAt(listOf(home), "http://192.168.1.20:32400") }.addressError() shouldBe PlexAddressError.NotAccepted
+        credentialStore.address.shouldBeNull()
+    }
+
+    @Test
+    fun `a token check that fails to connect is NoAnswer`() = runTest {
+        val failing = createHttpClient(MockEngine { throw IOException("refused") }) { sendPlexClientHeaders(clientIdentity) }
+
+        withContext(Dispatchers.Default) { UserService(failing).acceptsToken("http://192.168.1.20:32400", "t") } shouldBe PlexAddressError.NoAnswer
+    }
+
+    @Test
+    fun `a token check that times out is NoAnswer - and a 2xx is accepted`() = runTest {
+        server.respond("/", delayMs = 500, where = { it.url.host == "slow" })
+        server.respond("/", code = 204, where = { it.url.host == "fixture.server" })
+
+        withContext(Dispatchers.Default) {
+            UserService(client).acceptsToken("http://slow", "t", timeoutMillis = 50) shouldBe PlexAddressError.NoAnswer
+            UserService(client).acceptsToken(server.address, "t").shouldBeNull()
+        }
     }
 
     private fun Result<AccountServer>.addressError() = (exceptionOrNull() as ServerAddressFailure).error
