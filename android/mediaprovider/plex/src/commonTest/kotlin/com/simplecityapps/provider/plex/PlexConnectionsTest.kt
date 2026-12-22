@@ -22,7 +22,7 @@ class PlexConnectionsTest {
     }
 
     @Test
-    fun `each non-relay connection with an address is followed by its plain http twin - local first - the relay has none`() {
+    fun `only a local connection is followed by its plain http twin - remote and relay connections have none`() {
         val local = ServerConnection("https://192-168-1-20.aaaa.plex.direct:32400", local = true, address = "192.168.1.20", port = 32400)
         val remote = ServerConnection("https://198-51-100-4.aaaa.plex.direct:32400", address = "198.51.100.4", port = 32400)
         val relayWithAddress = ServerConnection("https://10-0-0-1.aaaa.plex.direct:8443", relay = true, address = "10.0.0.1", port = 8443)
@@ -31,9 +31,15 @@ class PlexConnectionsTest {
             "https://192-168-1-20.aaaa.plex.direct:32400",
             "http://192.168.1.20:32400",
             "https://198-51-100-4.aaaa.plex.direct:32400",
-            "http://198.51.100.4:32400",
             "https://10-0-0-1.aaaa.plex.direct:8443",
         )
+    }
+
+    @Test
+    fun `an IPv6 address is bracketed in its plain http twin`() {
+        val local = ServerConnection("https://fd00-0-0-0-0-0-0-20.aaaa.plex.direct:32400", local = true, address = "fd00::20", port = 32400)
+
+        probeUris(listOf(local)) shouldContainExactly listOf("https://fd00-0-0-0-0-0-0-20.aaaa.plex.direct:32400", "http://[fd00::20]:32400")
     }
 
     @Test

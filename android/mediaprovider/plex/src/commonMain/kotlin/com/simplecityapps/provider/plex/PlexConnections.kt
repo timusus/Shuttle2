@@ -16,13 +16,17 @@ internal fun orderConnections(connections: List<ServerConnection>): List<ServerC
 )
 
 /**
- * The uris to probe for [connections], in [orderConnections]' order, each non-relay connection's plain
+ * The uris to probe for [connections], in [orderConnections]' order, each local connection's plain
  * `http://address:port` straight after its own uri. A LAN-only server behind a router that won't resolve its
- * `plex.direct` name still answers on its IP. The relay is never given a twin.
+ * `plex.direct` name still answers on its IP. Remote and relay connections get no twin: the token would cross the
+ * internet unencrypted.
  */
 internal fun probeUris(connections: List<ServerConnection>): List<String> = orderConnections(connections)
     .flatMap { connection ->
-        val plain = connection.address?.takeIf { !connection.relay }?.let { "http://$it:${connection.port ?: PLEX_DEFAULT_PORT}" }
+        val plain = connection.address?.takeIf { connection.local && !connection.relay }?.let { address ->
+            val host = if (':' in address) "[$address]" else address
+            "http://$host:${connection.port ?: PLEX_DEFAULT_PORT}"
+        }
         listOfNotNull(connection.uri, plain)
     }
     .distinct()

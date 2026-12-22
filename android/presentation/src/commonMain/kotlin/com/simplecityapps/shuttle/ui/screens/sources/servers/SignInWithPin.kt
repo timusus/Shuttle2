@@ -91,12 +91,12 @@ class SignInWithPin @Inject constructor(
     /**
      * The account's token once [pin] is approved, or the failure that stopped the polling. A network failure doesn't stop
      * it (the app is backgrounded for the browser, where the OS may cut its network); it goes to [onNetworkError] and
-     * polling carries on until the PIN expires.
+     * polling carries on until the PIN expires. A check that gets through passes [onNetworkError] null.
      */
     private suspend fun pollUntilApproved(
         authentication: PinAuthentication,
         pin: SignInPin,
-        onNetworkError: (Throwable) -> Unit
+        onNetworkError: (Throwable?) -> Unit
     ): Result<String> {
         while (true) {
             delay(POLL_INTERVAL_MILLIS)
@@ -107,6 +107,7 @@ class SignInWithPin @Inject constructor(
                 onNetworkError(error)
                 continue
             }
+            onNetworkError(null)
             if (token != null) return Result.success(token)
         }
     }

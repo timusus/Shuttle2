@@ -53,6 +53,18 @@ class SignInWithPinTest {
     }
 
     @Test
+    fun `a network error the checks recovered from still ends as expired`() = runTest {
+        plex.failuresBeforeChecks += IllegalStateException("offline")
+        plex.approveAfterChecks = null
+        plex.pin = plex.pin.copy(expiresInSeconds = 10)
+
+        val states = signIn(MediaProviderType.Plex).toList()
+
+        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Expired)
+        analytics.events shouldBe listOf(signInFailed("expired"))
+    }
+
+    @Test
     fun `a PIN that can't be created fails with its message`() = runTest {
         plex.createFailure = IllegalStateException("Couldn't reach plex.tv.")
 
