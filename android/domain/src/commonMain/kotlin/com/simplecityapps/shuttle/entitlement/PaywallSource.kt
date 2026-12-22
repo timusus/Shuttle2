@@ -8,6 +8,5 @@ enum class PaywallSource(val value: String) {
     ServerPlayback("server_playback"),
     ServerDownload("server_download"),
     AndroidAuto("android_auto"),
-    BatchTagEdit("batch_tag_edit"),
-    AdvancedAudio("advanced_audio")
+    BatchTagEdit("batch_tag_edit")
 }

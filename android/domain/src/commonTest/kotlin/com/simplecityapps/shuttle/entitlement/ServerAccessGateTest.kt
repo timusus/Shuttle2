@@ -327,10 +327,9 @@ class ServerAccessGateTest {
             assertEquals(ServerAccess.Allowed, gate.use(ProFeature.AndroidAuto))
             entitlement.value = Entitlement.Free(trialUsed = true)
             assertEquals(ServerAccess.Refused, gate.use(ProFeature.BatchTagEdit))
-            assertEquals(ServerAccess.Refused, gate.use(ProFeature.AdvancedAudio))
             assertFalse(gate.tryStreamFromServer())
         }
-        assertEquals(listOf(PaywallSource.BatchTagEdit, PaywallSource.AdvancedAudio, PaywallSource.ServerPlayback), requests)
+        assertEquals(listOf(PaywallSource.BatchTagEdit, PaywallSource.ServerPlayback), requests)
         assertEquals(1, trialStarts)
     }
 
@@ -372,7 +371,7 @@ class ServerAccessGateTest {
     fun `while Play hasn't answered every feature but servers goes ahead - so a purchaser is never blocked`() {
         entitlement.value = Entitlement.Unknown
         val requests = requests {
-            listOf(ProFeature.AndroidAuto, ProFeature.BatchTagEdit, ProFeature.AdvancedAudio).forEach { assertTrue(gate.tryUse(it), "$it") }
+            listOf(ProFeature.AndroidAuto, ProFeature.BatchTagEdit).forEach { assertTrue(gate.tryUse(it), "$it") }
             assertFalse(gate.tryStreamFromServer())
         }
         assertEquals(emptyList<PaywallSource>(), requests)

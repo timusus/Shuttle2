@@ -41,52 +41,52 @@ class IosEntitlementModuleTest {
     private val expiredTrial = StorePurchase(AppStoreProducts.TRIAL, (Clock.System.now() - 30.days).toEpochMilliseconds(), revoked = false)
 
     @Test
-    fun turningReplayGainOnWithoutProOpensThePaywallWhetherOrNotTheTrialWasHad() = runTest(UnconfinedTestDispatcher()) {
+    fun usingAProFeatureWithoutProOpensThePaywallWhetherOrNotTheTrialWasHad() = runTest(UnconfinedTestDispatcher()) {
         val bindings = bindings()
         val tryUse = module.provideTryUseProFeature(bindings.gate)
         val requests = mutableListOf<PaywallSource>()
         backgroundScope.launch { bindings.gate.paywallRequests.collect { requests += it } }
 
         bindings.store.storeAnswered(emptyList())
-        tryUse(ProFeature.AdvancedAudio) shouldBe false
+        tryUse(ProFeature.BatchTagEdit) shouldBe false
         bindings.store.storeAnswered(listOf(expiredTrial))
-        tryUse(ProFeature.AdvancedAudio) shouldBe false
+        tryUse(ProFeature.BatchTagEdit) shouldBe false
 
-        requests shouldBe listOf(PaywallSource.AdvancedAudio, PaywallSource.AdvancedAudio)
+        requests shouldBe listOf(PaywallSource.BatchTagEdit, PaywallSource.BatchTagEdit)
     }
 
     @Test
-    fun proAndARunningTrialTurnReplayGainOnWithoutThePaywall() = runTest(UnconfinedTestDispatcher()) {
+    fun proAndARunningTrialUseAProFeatureWithoutThePaywall() = runTest(UnconfinedTestDispatcher()) {
         val bindings = bindings()
         val tryUse = module.provideTryUseProFeature(bindings.gate)
         val requests = mutableListOf<PaywallSource>()
         backgroundScope.launch { bindings.gate.paywallRequests.collect { requests += it } }
 
         bindings.store.storeAnswered(listOf(purchase(AppStoreProducts.LIFETIME)))
-        tryUse(ProFeature.AdvancedAudio) shouldBe true
+        tryUse(ProFeature.BatchTagEdit) shouldBe true
         bindings.store.storeAnswered(listOf(purchase(AppStoreProducts.TRIAL)))
-        tryUse(ProFeature.AdvancedAudio) shouldBe true
+        tryUse(ProFeature.BatchTagEdit) shouldBe true
 
         requests shouldBe emptyList()
     }
 
     @Test
-    fun aStoreThatNeverAnswersLetsReplayGainOnAfterTheWaitWithoutThePaywall() = runTest {
+    fun aStoreThatNeverAnswersLetsAProFeatureThroughAfterTheWaitWithoutThePaywall() = runTest {
         val bindings = bindings()
         val tryUse = module.provideTryUseProFeature(bindings.gate)
         val requests = mutableListOf<PaywallSource>()
         backgroundScope.launch { bindings.gate.paywallRequests.collect { requests += it } }
 
-        tryUse(ProFeature.AdvancedAudio) shouldBe true
+        tryUse(ProFeature.BatchTagEdit) shouldBe true
         requests shouldBe emptyList()
     }
 
     @Test
-    fun replayGainWaitsForTheStoresAnswerAtLaunch() = runTest {
+    fun aProFeatureWaitsForTheStoresAnswerAtLaunch() = runTest {
         val bindings = bindings()
         val tryUse = module.provideTryUseProFeature(bindings.gate)
         var allowed: Boolean? = null
-        backgroundScope.launch { allowed = tryUse(ProFeature.AdvancedAudio) }
+        backgroundScope.launch { allowed = tryUse(ProFeature.BatchTagEdit) }
         runCurrent()
         allowed shouldBe null
 

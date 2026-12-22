@@ -16,8 +16,5 @@ enum class ProFeature(
     AndroidAuto(PaywallSource.AndroidAuto),
 
     /** Editing the tags of more than one song at once. */
-    BatchTagEdit(PaywallSource.BatchTagEdit),
-
-    /** Replay gain, and the parametric/AutoEq equalizer once there is one. Turning replay gain off stays free. */
-    AdvancedAudio(PaywallSource.AdvancedAudio)
+    BatchTagEdit(PaywallSource.BatchTagEdit)
 }
