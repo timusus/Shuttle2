@@ -103,6 +103,12 @@ class OnboardingScreenshotTest {
     fun sources() = sourcesShot("sources", SourcesScenarios.configured)
 
     @Test
+    fun sourcesAddServerProBadge() = sourcesShot("sources-add-server-free", SourcesScenarios.configured.copy(serverNeedsPro = true))
+
+    @Test
+    fun sourcesAddServerPro() = sourcesShot("sources-add-server-pro", SourcesScenarios.configured.copy(serverNeedsPro = false))
+
+    @Test
     fun sourcesScanning() = sourcesShot("sources-scanning", SourcesScenarios.scanning)
 
     @Test
