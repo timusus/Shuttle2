@@ -90,15 +90,16 @@ object TelemetryScrubber {
 
     // The folders up to the last slash are taken atomically, so only the last name is searched for the extension and
     // a dotted folder (`com.foo.bar`, `Vol.10 Disc 1`) never ends the path
+    // A path starts with a name, so a run of bare slashes starts nothing: each start scans to the end of its text, and
+    // one that fails would otherwise be retried at every later slash
     private const val FOLDERS = """(?>$PATH_CHAR*/)"""
-    private const val TAIL_END = """(?=\s*(?:[\n"'<>:]|$))"""
     private val PATH = Regex(
-        """(?<![\w.<>])/(?:$FOLDERS$SEGMENT*$EXTENSION|[^\s/"'<>:]$SEGMENT*/$PATH_CHAR*?$TAIL_END)"""
+        """(?<![\w.<>])/(?=[^\s/"'<>:])(?:$FOLDERS$SEGMENT*$EXTENSION|$SEGMENT+/$PATH_CHAR*(?<!\s))"""
     )
 
     // A second document id (`... is child of primary:...`) also ends the first, and then goes on its own
     private val SAF_DOCUMENT = Regex(
-        """(?<![\w/<>.-])$VOLUME:(?![\s/])(?:(?>(?:$PATH_CHAR*/)?)$SEGMENT*$EXTENSION|$PATH_CHAR*?(?=\s*(?:$VOLUME:|[\n"'<>:]|$)))"""
+        """(?<![\w/<>.-])$VOLUME:(?![\s/])(?:(?>(?:$PATH_CHAR*/)?)$SEGMENT*$EXTENSION|$PATH_CHAR*?(?=\s?(?:$VOLUME:|[\n"'<>:]|$)))"""
     )
 
     private val CODE_PREFIXES = listOf(

@@ -144,6 +144,10 @@ class TelemetryScrubberTest {
             "/Music/" + "a.b ".repeat(5_000) + ":",
             "primary:" + "x y/".repeat(3_000) + "z.q",
             "/a" + " b.c/d".repeat(3_000),
+            " /a".repeat(5_000),
+            "/a/b.mp3 ".repeat(1_000),
+            "primary:x" + " ".repeat(10_000) + "y",
+            "/a/b" + " ".repeat(10_000) + "c",
         )
         inputs.forEachIndexed { index, input ->
             val elapsed = measureTime { scrub(input) }
