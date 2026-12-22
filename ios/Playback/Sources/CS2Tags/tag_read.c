@@ -75,6 +75,111 @@ static void report_tags(AVDictionary *dict, void *context, S2TagCallback on_tag)
     }
 }
 
+/* libavformat's mov demuxer drops the iTunes classical atoms, so a small bounded atom reader fills them in. */
+#define MAX_BOXES_PER_LEVEL 4096
+#define MAX_VALUE_BYTES 4096
+
+#define FOURCC(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
+
+typedef struct {
+    uint32_t type;
+    int64_t payload; /* first byte after the header */
+    int64_t end;     /* first byte after the box; never past the parent's end */
+} Box;
+
+/* Reads the box header at `pos` inside [pos, parent_end); 0 when it is well-formed and fits its parent. */
+static int read_box(FILE *file, int64_t pos, int64_t parent_end, Box *box) {
+    uint8_t h[16];
+    if (pos < 0 || parent_end - pos < 8) return -1;
+    if (fseeko(file, (off_t)pos, SEEK_SET) != 0 || fread(h, 1, 8, file) != 8) return -1;
+    uint64_t size = ((uint64_t)h[0] << 24) | ((uint64_t)h[1] << 16) | ((uint64_t)h[2] << 8) | h[3];
+    int64_t header = 8;
+    box->type = FOURCC(h[4], h[5], h[6], h[7]);
+    if (size == 1) {
+        if (parent_end - pos < 16 || fread(h + 8, 1, 8, file) != 8) return -1;
+        size = 0;
+        for (int i = 8; i < 16; i++) size = (size << 8) | h[i];
+        header = 16;
+    } else if (size == 0) {
+        size = (uint64_t)(parent_end - pos);
+    }
+    if (size < (uint64_t)header || size > (uint64_t)(parent_end - pos)) return -1;
+    box->payload = pos + header;
+    box->end = pos + (int64_t)size;
+    return 0;
+}
+
+static int find_child(FILE *file, int64_t start, int64_t end, uint32_t type, Box *out) {
+    int64_t pos = start;
+    for (int i = 0; i < MAX_BOXES_PER_LEVEL && pos < end; i++) {
+        Box box;
+        if (read_box(file, pos, end, &box) != 0) return -1;
+        if (box.type == type) { *out = box; return 0; }
+        pos = box.end;
+    }
+    return -1;
+}
+
+/* The value of an ilst item's `data` child as text, or an integer written in decimal; 0 when there is one. */
+static int read_item_value(FILE *file, const Box *item, char *out, size_t out_size) {
+    Box data;
+    if (find_child(file, item->payload, item->end, FOURCC('d', 'a', 't', 'a'), &data) != 0) return -1;
+    int64_t length = data.end - data.payload - 8; /* version/flags and locale */
+    if (length <= 0 || length > MAX_VALUE_BYTES) return -1;
+    uint8_t buf[MAX_VALUE_BYTES + 8];
+    if (fseeko(file, (off_t)data.payload, SEEK_SET) != 0 || fread(buf, 1, (size_t)length + 8, file) != (size_t)length + 8) return -1;
+    uint32_t kind = ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | buf[3];
+    const uint8_t *value = buf + 8;
+    if (kind == 1) {
+        if ((size_t)length >= out_size) return -1;
+        memcpy(out, value, (size_t)length);
+        out[length] = 0;
+        return strlen(out) == (size_t)length ? 0 : -1; /* an embedded NUL is not text */
+    }
+    if (kind == 21 && (length == 1 || length == 2 || length == 4 || length == 8)) {
+        uint64_t n = 0;
+        for (int64_t i = 0; i < length; i++) n = (n << 8) | value[i];
+        snprintf(out, out_size, "%llu", (unsigned long long)n);
+        return 0;
+    }
+    return -1;
+}
+
+static void report_classical_atoms(FILE *file, AVDictionary *existing, void *context, S2TagCallback on_tag) {
+    static const struct { uint32_t atom; const char *key; } items[] = {
+        { FOURCC(0xA9, 'w', 'r', 'k'), "work" },
+        { FOURCC(0xA9, 'm', 'v', 'n'), "movementname" },
+        { FOURCC(0xA9, 'm', 'v', 'i'), "movementnumber" },
+        { FOURCC(0xA9, 'm', 'v', 'c'), "movementtotal" },
+        { FOURCC('s', 'h', 'w', 'm'), "showmovement" },
+    };
+    if (fseeko(file, 0, SEEK_END) != 0) return;
+    off_t size = ftello(file);
+    if (size <= 0) return;
+
+    Box moov, udta, meta, ilst;
+    if (find_child(file, 0, size, FOURCC('m', 'o', 'o', 'v'), &moov) != 0) return;
+    if (find_child(file, moov.payload, moov.end, FOURCC('u', 'd', 't', 'a'), &udta) != 0) return;
+    if (find_child(file, udta.payload, udta.end, FOURCC('m', 'e', 't', 'a'), &meta) != 0) return;
+    /* meta is a full box: four bytes of version and flags precede its children. */
+    if (find_child(file, meta.payload + 4, meta.end, FOURCC('i', 'l', 's', 't'), &ilst) != 0) return;
+
+    int64_t pos = ilst.payload;
+    int seen = 0;
+    for (int i = 0; i < MAX_BOXES_PER_LEVEL && pos < ilst.end; i++) {
+        Box item;
+        if (read_box(file, pos, ilst.end, &item) != 0) return;
+        pos = item.end;
+        for (size_t k = 0; k < sizeof(items) / sizeof(items[0]); k++) {
+            if (items[k].atom != item.type || (seen & (1 << k))) continue;
+            seen |= 1 << k;
+            char value[MAX_VALUE_BYTES + 1];
+            if (av_dict_get(existing, items[k].key, NULL, 0)) break;
+            if (read_item_value(file, &item, value, sizeof(value)) == 0) on_tag(context, items[k].key, value);
+        }
+    }
+}
+
 int s2_read_tags(const char *path, void *context, S2TagCallback on_tag, S2AudioProperties *properties) {
     if (!path || !on_tag || !properties) return -1;
     memset(properties, 0, sizeof(*properties));
@@ -108,6 +213,9 @@ int s2_read_tags(const char *path, void *context, S2TagCallback on_tag, S2AudioP
     /* The container's tags first; Ogg and some Matroska files keep theirs on the stream. */
     report_tags(t.fmt->metadata, context, on_tag);
     report_tags(stream->metadata, context, on_tag);
+    if (t.fmt->iformat && strstr(t.fmt->iformat->name, "mp4")) {
+        report_classical_atoms(t.file, t.fmt->metadata, context, on_tag);
+    }
 
     tag_file_close(&t);
     return 0;
