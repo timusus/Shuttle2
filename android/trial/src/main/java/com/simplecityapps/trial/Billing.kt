@@ -14,6 +14,9 @@ interface Billing {
      */
     val pendingProductIds: StateFlow<Set<String>>
 
+    /** Whether [owned] holds a subscription, which still needs cancelling once lifetime has taken over as the Pro source. */
+    fun ownsSubscription(owned: Set<String>? = ownedProductIds.value): Boolean = owned?.any { it in ProductIds.subscriptions } == true
+
     /** What the paywall can sell. */
     val offers: StateFlow<PaywallOffers>
 

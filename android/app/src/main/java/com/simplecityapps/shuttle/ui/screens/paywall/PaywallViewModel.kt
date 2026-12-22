@@ -13,7 +13,6 @@ import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.trial.Billing
 import com.simplecityapps.trial.PaywallOffer
 import com.simplecityapps.trial.PaywallOffers
-import com.simplecityapps.trial.ProductIds
 import com.simplecityapps.trial.RestoreResult
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -142,7 +141,7 @@ class PaywallViewModel @AssistedInject constructor(
 
     private val status = combine(entitlement, billing.pendingProductIds) { entitlement, pending -> entitlement.toStatus(pending) }
 
-    private val ownsSubscription = billing.ownedProductIds.map { it.ownsSubscription() }
+    private val ownsSubscription = billing.ownedProductIds.map { billing.ownsSubscription(it) }
 
     val uiState: StateFlow<PaywallUiState> = combine(status, billing.offers, restoring, ownsSubscription, events.flow) { status, offers, restoring, ownsSubscription, events ->
         PaywallUiState(status, offers, restoring, ownsSubscription, events)
@@ -152,7 +151,7 @@ class PaywallViewModel @AssistedInject constructor(
         initialValue = PaywallUiState(
             entitlement.value.toStatus(billing.pendingProductIds.value),
             billing.offers.value,
-            ownsSubscription = billing.ownedProductIds.value.ownsSubscription()
+            ownsSubscription = billing.ownsSubscription()
         )
     )
 
@@ -250,8 +249,6 @@ class PaywallViewModel @AssistedInject constructor(
         analytics.paywallDismissed(source)
     }
 }
-
-private fun Set<String>?.ownsSubscription() = this?.any { it in ProductIds.subscriptions } == true
 
 private fun Entitlement.toStatus(pendingProductIds: Set<String>): PaywallStatus = when {
     this is Entitlement.Pro -> PaywallStatus.Pro(source)
