@@ -211,6 +211,17 @@ ios_class() {
     printf '%s\n' "$1" | sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)\..+$/\1/p'
 }
 
+# decode_name NAME: percent-decodes until stable; land re-encodes the %20 we print (as %2520), so one pass is not enough.
+decode_name() {
+    local s=$1 hex c
+    while [[ $s =~ %([0-9A-Fa-f]{2}) ]]; do
+        hex=${BASH_REMATCH[1]}
+        printf -v c '%b' "\\x$hex"
+        s=${s//"%$hex"/$c}
+    done
+    printf '%s\n' "$s"
+}
+
 # plan_confirm: from LAND_ONLY fill unit_plan/arch_plan ("module<TAB>Class.method" lines) and ios_plan
 # (classes); unit_ok/ios_ok go 0 when a name cannot be mapped, which makes those phases run whole.
 confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
@@ -225,7 +236,7 @@ plan_confirm() {
         case "$n" in
             test:*)
                 name=${n#test:}
-                name=${name//%20/ }
+                name=$(decode_name "$name")
                 class=$(test_class "$name")
                 module=""
                 [ -n "$class" ] && module=$(test_module "$class")

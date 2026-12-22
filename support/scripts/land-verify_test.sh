@@ -7,7 +7,7 @@ SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/land-verify"
 fails=0
 
 # Pull just the helper functions out of land-verify (the script itself runs a verify when sourced).
-eval "$(awk '/^(test_class|module_for_path|tracked_files|test_module|ios_class|plan_confirm)\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
+eval "$(awk '/^(test_class|module_for_path|tracked_files|test_module|ios_class|decode_name|plan_confirm)\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
 confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
 
 tracked_files() {
@@ -37,6 +37,16 @@ expect "plan_confirm: unit plan decodes spaces" "$(printf ':android:playback\tco
 expect "plan_confirm: architecture split out" "$(printf ':android:architecture-tests\tcom.x.LayerTest.noCycles')" "$(printf '%s' "$arch_plan")"
 expect "plan_confirm: ios class" "FooTests" "${ios_plan[*]}"
 expect "plan_confirm: all mapped" "1 1 1" "$confirm $unit_ok $ios_ok"
+
+name='com.x.queue.QueueTest.adds a song, then plays'
+for enc in 'com.x.queue.QueueTest.adds%20a%20song,%20then%20plays' \
+  'com.x.queue.QueueTest.adds%2520a%2520song,%2520then%2520plays' \
+  'com.x.queue.QueueTest.adds%2520a%2520song%252C%2520then%2520plays' \
+  'com.x.queue.QueueTest.adds%252520a%252520song,%252520then%252520plays'; do
+  confirm=0 unit_plan="" arch_plan=""
+  LAND_MODE=confirm LAND_ONLY="test:$enc" plan_confirm
+  expect "plan_confirm: decodes $enc" "$(printf ':android:playback\t%s' "$name")" "$(printf '%s' "$unit_plan")"
+done
 
 confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
 LAND_MODE=confirm LAND_ONLY='test:com.x.GhostTest.nope ios-test:???' plan_confirm
