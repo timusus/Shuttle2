@@ -14,6 +14,7 @@ import com.simplecityapps.provider.plex.http.PLEX_TOKEN
 import com.simplecityapps.provider.plex.http.UserService
 import com.simplecityapps.provider.plex.http.formUrlEncode
 import com.simplecityapps.provider.plex.http.plexClientHeaders
+import com.simplecityapps.provider.plex.http.redactToken
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.Song
 
@@ -43,6 +44,7 @@ class PlexAuthenticationManager(
 
     /** A new plex.tv sign-in PIN, with the web sign-in that approves it on this device. */
     suspend fun createPin(): Result<SignInPin> = userService.createPin().toResult().map { pin ->
+        logger.debug { "createPin: pin ${pin.id}, expires in ${pin.expiresIn}s" }
         SignInPin(
             id = pin.id,
             code = pin.code,
@@ -57,7 +59,9 @@ class PlexAuthenticationManager(
 
     /** The Plex Media Servers on the account signed in with [accountToken], owned or shared, that have a token and an address. */
     suspend fun servers(accountToken: String): Result<List<AccountServer>> = userService.resources(accountToken).toResult().map { resources ->
+        logger.debug { "servers: ${resources.size} resources" }
         resources.filter { it.isServer }.mapNotNull { resource ->
+            resource.connections.forEach { logger.debug { "${resource.name}: ${redactToken(it.uri)} local=${it.local} relay=${it.relay}" } }
             val token = resource.accessToken?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
             AccountServer(
                 id = resource.clientIdentifier,
@@ -85,7 +89,11 @@ class PlexAuthenticationManager(
     suspend fun connect(server: AccountServer): Result<Unit> {
         logger.debug { "connect(server: ${server.name})" }
         val uri = firstReachable(server.connections) { uri -> userService.isReachable(uri) }
-            ?: return Result.failure(Exception("Couldn't reach ${server.name}. Check it's running, then try again."))
+            ?: run {
+                logger.debug { "connect: no connection to ${server.name} answered" }
+                return Result.failure(Exception("Couldn't reach ${server.name}. Check it's running, then try again."))
+            }
+        logger.debug { "connect: chose ${redactToken(uri)}" }
         credentialStore.address = uri
         credentialStore.loginCredentials = null
         credentialStore.authenticatedCredentials = AuthenticatedCredentials(server.accessToken, server.id)

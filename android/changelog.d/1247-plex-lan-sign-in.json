@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Plex sign-in now works with servers that are only reachable on your home network, and keeps waiting if the connection drops while you approve it in the browser.", "commits": [] }

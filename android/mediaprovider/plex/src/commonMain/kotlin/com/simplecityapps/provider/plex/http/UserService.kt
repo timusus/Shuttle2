@@ -2,6 +2,7 @@ package com.simplecityapps.provider.plex.http
 
 import com.simplecityapps.networking.networkResult
 import com.simplecityapps.networking.retrofit.NetworkResult
+import com.simplecityapps.shuttle.logging.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -10,6 +11,9 @@ import io.ktor.client.request.post
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** [uri] without its query, which is where a token would be; for logs. */
+internal fun redactToken(uri: String): String = uri.substringBefore('?')
 
 /** plex.tv's account API: sign-in PINs and the account's servers, plus whether a server answers at an address. */
 class UserService(private val client: HttpClient) {
@@ -44,15 +48,22 @@ class UserService(private val client: HttpClient) {
         timeoutMillis: Long = PROBE_TIMEOUT_MILLIS
     ): Boolean = withTimeoutOrNull(timeoutMillis) {
         try {
-            client.get("${uri.trimEnd('/')}/identity").status.isSuccess()
+            val status = client.get("${uri.trimEnd('/')}/identity").status
+            logger.debug { "probe ${redactToken(uri)}: HTTP ${status.value}" }
+            status.isSuccess()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            logger.debug { "probe ${redactToken(uri)}: ${e::class.simpleName}" }
             false
         }
-    } ?: false
+    } ?: run {
+        logger.debug { "probe ${redactToken(uri)}: timed out after ${timeoutMillis}ms" }
+        false
+    }
 
     companion object {
+        private val logger = Logger.tagged("PlexUserService")
         const val PINS_URL = "https://plex.tv/api/v2/pins"
         const val RESOURCES_URL = "https://plex.tv/api/v2/resources"
         const val PROBE_TIMEOUT_MILLIS = 6_000L
