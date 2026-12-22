@@ -495,3 +495,9 @@ On a real phone, with a library that has long artist and album names.
 - [ ] Android: search with the keyboard up, drag the results (and the recent searches): the keyboard hides at once and the list does not jump.
 - [ ] Android: Top Result is a song: no Play button, a tap plays it. Artist, album, genre or playlist: the Play icon button plays without opening it, and the overflow button opens the actions.
 - [ ] Android: at the largest font size the Top Result card wraps its text and nothing is cut off.
+
+## Lost folder grant (#1235)
+
+Install 1.0.10 with a folder added through the system picker, scan, then upgrade to this build.
+- [ ] Android: after the upgrade the folder's songs are still in the library. Sources > This device lists the folder as "Access removed. Tap to fix", and tapping it offers "Grant access again", which reopens the folder picker.
+- [ ] Android: play one of those songs before re-granting: the player says it lost access to the folder and tapping the message opens Sources, not a generic "can't play" error. After re-granting the same folder, the song plays and a rescan keeps every song.

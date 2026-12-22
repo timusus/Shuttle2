@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "When Shuttle Music loses access to a folder you added, its songs now stay in your library and the player tells you to grant the folder again, instead of removing the songs or showing a generic error.", "commits": [] }
