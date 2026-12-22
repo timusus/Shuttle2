@@ -130,8 +130,8 @@ struct SourceSetupImportPage: View {
         switch state {
         case .starting: isThisDevice ? "Looking for music on this iPhone…" : "Connecting to \(serverName)…"
         case .running(_, let message, _): message ?? "Fetching your library…"
-        case .ready where isThisDevice: "Your songs on this iPhone are in. Copy more into Shuttle Music in Files, or add a folder in Sources."
-        case .ready: "Your songs from \(serverName) are in. Playlists follow in a moment."
+        case .ready where isThisDevice: "The songs on this iPhone are imported. To add more, copy them into Shuttle Music in the Files app, or add a folder in Sources."
+        case .ready: "Your songs from \(serverName) are imported. Playlists will appear shortly."
         case .failed(_, let error): error
         }
     }

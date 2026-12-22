@@ -33,16 +33,16 @@ struct SourceSetupWelcome: View {
                 }
                 VStack(alignment: .leading, spacing: Spacing.large) {
                     FeatureRow(
-                        symbol: "server.rack", color: .purple, title: "Your Music, Wherever It Lives",
-                        detail: "Play the music on this iPhone, or sign in to Jellyfin, Emby, Plex or Navidrome and play your own collection."
+                        symbol: "server.rack", color: .purple, title: "Local Files and Media Servers",
+                        detail: "Play the music on this iPhone, or sign in to Jellyfin, Emby, Plex or Navidrome."
                     )
                     FeatureRow(
-                        symbol: "square.stack", color: .orange, title: "Your Whole Library",
-                        detail: "Albums, artists, genres and playlists, imported so they browse instantly."
+                        symbol: "square.stack", color: .orange, title: "Fast Browsing",
+                        detail: "Albums, artists, genres and playlists are imported to this iPhone, so browsing doesn't wait on your server."
                     )
                     FeatureRow(
-                        symbol: "slider.vertical.3", color: .teal, title: "Tuned to You",
-                        detail: "Shape the sound with the built-in equalizer."
+                        symbol: "slider.vertical.3", color: .teal, title: "Built-In Equalizer",
+                        detail: "Adjust the sound for your headphones or speakers."
                     )
                 }
                 Text(Self.telemetryDisclosure)

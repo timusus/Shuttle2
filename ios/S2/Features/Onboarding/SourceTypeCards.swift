@@ -15,7 +15,7 @@ struct SourceTypeCards: View {
                     Text("Where's your music?")
                         .font(.s2Title)
                         .accessibilityAddTraits(.isHeader)
-                    Text(onUseThisDevice == nil ? "Choose the server your library lives on." : "Play the music on this iPhone, or choose the server your library lives on.")
+                    Text(onUseThisDevice == nil ? "Choose the server your library is on." : "Play the music on this iPhone, or choose the server your library is on.")
                         .foregroundStyle(.s2TextSecondary)
                 }
                 .padding(.bottom, Spacing.small)
@@ -88,7 +88,7 @@ extension MediaProviderType {
     /// A source's line on its setup card.
     var setupBlurb: String {
         switch self {
-        case .jellyfin: "The free, open-source media server. Sign in with Quick Connect or a password."
+        case .jellyfin: "Sign in with Quick Connect or a password."
         case .emby: "Sign in with your Emby server's address and account."
         case .plex: "Sign in with your Plex account."
         case .subsonic: "Navidrome, gonic, Airsonic and other Subsonic-compatible music servers."
