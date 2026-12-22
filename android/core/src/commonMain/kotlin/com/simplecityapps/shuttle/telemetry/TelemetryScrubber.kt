@@ -13,7 +13,7 @@ package com.simplecityapps.shuttle.telemetry
  *   and source files (`Queue.kt`) be; a single-label one (`homeserver`) where the text marks it as a host: after
  *   `connect to`, `resolve`, `host:` or `//`, or before `/<ip>` or a port
  * - absolute file paths (`/var/mobile/...`, `/storage/emulated/0/...`), spaces in names included, and SAF document ids
- *   (`primary:Music/...`)
+ *   (`primary:Music/...`); one without a known file extension takes the rest of the text up to a colon or quote
  */
 object TelemetryScrubber {
     fun scrub(text: String): String {
@@ -30,8 +30,9 @@ object TelemetryScrubber {
             if (match.groupValues[1].isOrdinaryWord()) match.value else "//<host>"
         }
         // Paths before host names, so a file name (song.flac) goes with its folder rather than as a host
-        result = PATH.replace(result, "<path>")
+        // Document ids first, so a path rule can't start inside one at a folder ending in a bracket
         result = SAF_DOCUMENT.replace(result, "<path>")
+        result = PATH.replace(result, "<path>")
         result = HOST.replace(result) { match -> if (match.value.isCodeName()) match.value else "<host>" }
         result = HOST_AFTER_KEYWORD.replace(result) { match ->
             if (match.groupValues[2].isOrdinaryWord()) match.value else "${match.groupValues[1]}<host>"
@@ -77,15 +78,27 @@ object TelemetryScrubber {
         """(?<![\w.<>/:-])([A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:(?=/<ip>)|:\d{2,5}(?![\d:]))"""
     )
 
-    // A name with spaces ends at its extension (`/Music/Some Artist/01 Track.flac`); without one, a path ends at the
-    // first space. A SAF document id (`primary:Music/...`) takes the same rules after its volume prefix.
+    // A path whose last name ends in a known file extension ends at the last one (`/Music/Op.27 No.2/01 Track.flac`).
+    // Any other runs through spaces to a colon, quote or line end: where a name stops can't be told from the prose
+    // after it, so that prose goes too. A SAF document id (`primary:Music/...`) takes the same rules after its volume.
+    // Only character classes repeat: a repeated group recurses once per pass on the JVM and overflows on a long path
+    private const val PATH_CHAR = """[^\n"'<>:]"""
     private const val SEGMENT = """[^/\n"'<>:]"""
-    private const val EXTENSION = """\.[A-Za-z0-9]{2,5}(?![\w/])"""
+    private const val VOLUME = """(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})"""
+    private const val EXTENSION =
+        """\.(?i:flac|mp3|m4a|m4b|mp4|aac|alac|ogg|oga|opus|wav|wma|aif|aiff|ape|wv|mka|dsf|dff|mpc|m3u|m3u8|pls|cue|lrc|jpg|jpeg|png|webp|gif|txt|nomedia|tmp)(?![\w/])"""
+
+    // The folders up to the last slash are taken atomically, so only the last name is searched for the extension and
+    // a dotted folder (`com.foo.bar`, `Vol.10 Disc 1`) never ends the path
+    private const val FOLDERS = """(?>$PATH_CHAR*/)"""
+    private const val TAIL_END = """(?=\s*(?:[\n"'<>:]|$))"""
     private val PATH = Regex(
-        """(?<![\w.<>])(?:/$SEGMENT+(?:/$SEGMENT+)*?/$SEGMENT*?$EXTENSION|(?:/[^\s/"'<>:]+){2,}/?)"""
+        """(?<![\w.<>])/(?:$FOLDERS$SEGMENT*$EXTENSION|[^\s/"'<>:]$SEGMENT*/$PATH_CHAR*?$TAIL_END)"""
     )
+
+    // A second document id (`... is child of primary:...`) also ends the first, and then goes on its own
     private val SAF_DOCUMENT = Regex(
-        """(?<![\w/<>.-])(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}):(?:$SEGMENT+?(?:/$SEGMENT+?)*?$EXTENSION|[^\s/"'<>:]+(?:/[^\s/"'<>:]+)*/?)"""
+        """(?<![\w/<>.-])$VOLUME:(?![\s/])(?:(?>(?:$PATH_CHAR*/)?)$SEGMENT*$EXTENSION|$PATH_CHAR*?(?=\s*(?:$VOLUME:|[\n"'<>:]|$)))"""
     )
 
     private val CODE_PREFIXES = listOf(
