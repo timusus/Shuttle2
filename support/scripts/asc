@@ -123,6 +123,20 @@ def make_jwt(cfg, ttl=1100):
     return signing + "." + b64(der_to_raw(r.stdout))
 
 
+def format_errors(errs):
+    """One line per error; ENTITY_STATE_INVALID hides the real reasons in meta.associatedErrors."""
+    lines = []
+    for x in errs:
+        lines.append(f"{x.get('title', '')}: {x.get('detail', '')}")
+        assoc = (x.get("meta") or {}).get("associatedErrors") or {}
+        groups = assoc.values() if isinstance(assoc, dict) else [assoc]
+        for group in groups:
+            for a in group if isinstance(group, list) else [group]:
+                if isinstance(a, dict):
+                    lines.append(f"  - {a.get('code', '')}: {a.get('detail') or a.get('title', '')}")
+    return "\n".join(lines)
+
+
 class Client:
     def __init__(self):
         self.cfg = load_env()
@@ -149,11 +163,7 @@ class Client:
                 errs = json.loads(e.read()).get("errors", [])
             except Exception:
                 errs = []
-            if errs:
-                msg = "; ".join(f"{x.get('title', '')}: {x.get('detail', '')}" for x in errs)
-            else:
-                msg = f"HTTP {e.code}"
-            die(f"{method} {path}: {msg}")
+            die(f"{method} {path}: {format_errors(errs) if errs else f'HTTP {e.code}'}")
         except urllib.error.URLError as e:
             die(f"{method} {path}: {e.reason}")
 

@@ -209,6 +209,20 @@ class HardeningTest(unittest.TestCase):
         self.assertEqual(asc.paginate(p, "/x", {"limit": "1"}), ([1, 2], ["a", "b"]))
         self.assertEqual(p.last, ("/x?page=2", None))
 
+    def test_format_errors_lists_associated_errors(self):
+        errs = [{"title": "The request entity is not valid", "code": "STATE_ERROR.ENTITY_STATE_INVALID",
+                 "detail": "This resource cannot be reviewed, please check associated errors",
+                 "meta": {"associatedErrors": {"/v1/appStoreVersions/v1": [
+                     {"code": "ENTITY_ERROR.ATTRIBUTE.REQUIRED", "detail": "China compliance form is incomplete"},
+                     {"code": "ENTITY_ERROR.RELATIONSHIP.REQUIRED", "title": "Encryption answer missing"}]}}}]
+        self.assertEqual(asc.format_errors(errs).splitlines(), [
+            "The request entity is not valid: This resource cannot be reviewed, please check associated errors",
+            "  - ENTITY_ERROR.ATTRIBUTE.REQUIRED: China compliance form is incomplete",
+            "  - ENTITY_ERROR.RELATIONSHIP.REQUIRED: Encryption answer missing"])
+
+    def test_format_errors_without_meta(self):
+        self.assertEqual(asc.format_errors([{"title": "Forbidden", "detail": "no"}]), "Forbidden: no")
+
     def test_duplicate_build_number_refused(self):
         f = Fake()
         f.routes["/v1/builds"] = {"data": [{"id": "b2", "attributes": {"processingState": "VALID"}},
