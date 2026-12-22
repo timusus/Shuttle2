@@ -22,6 +22,37 @@ class PlexConnectionsTest {
     }
 
     @Test
+    fun `each non-relay connection with an address is followed by its plain http twin - local first - the relay has none`() {
+        val local = ServerConnection("https://192-168-1-20.aaaa.plex.direct:32400", local = true, address = "192.168.1.20", port = 32400)
+        val remote = ServerConnection("https://198-51-100-4.aaaa.plex.direct:32400", address = "198.51.100.4", port = 32400)
+        val relayWithAddress = ServerConnection("https://10-0-0-1.aaaa.plex.direct:8443", relay = true, address = "10.0.0.1", port = 8443)
+
+        probeUris(listOf(relayWithAddress, remote, local)) shouldContainExactly listOf(
+            "https://192-168-1-20.aaaa.plex.direct:32400",
+            "http://192.168.1.20:32400",
+            "https://198-51-100-4.aaaa.plex.direct:32400",
+            "http://198.51.100.4:32400",
+            "https://10-0-0-1.aaaa.plex.direct:8443",
+        )
+    }
+
+    @Test
+    fun `a twin that duplicates a listed http connection is probed once`() {
+        val https = ServerConnection("https://192-168-1-20.aaaa.plex.direct:32400", local = true, address = "192.168.1.20", port = 32400)
+        val http = ServerConnection("http://192.168.1.20:32400", local = true, address = "192.168.1.20", port = 32400)
+
+        probeUris(listOf(https, http)) shouldContainExactly listOf("https://192-168-1-20.aaaa.plex.direct:32400", "http://192.168.1.20:32400")
+    }
+
+    @Test
+    fun `a server whose plex direct uri is unreachable connects on its LAN http address`() = runTest {
+        val local = ServerConnection("https://192-168-1-20.aaaa.plex.direct:32400", local = true, address = "192.168.1.20", port = 32400)
+        val relay = ServerConnection("https://10-0-0-1.aaaa.plex.direct:8443", relay = true, address = "10.0.0.1", port = 8443)
+
+        firstReachable(listOf(relay, local)) { uri -> uri == "http://192.168.1.20:32400" } shouldBe "http://192.168.1.20:32400"
+    }
+
+    @Test
     fun `the first connection in order that answers wins - even when a later one answers sooner`() = runTest {
         val reachable = firstReachable(listOf(relay, remoteHttps, localHttps)) { uri -> uri != localHttps.uri }
 

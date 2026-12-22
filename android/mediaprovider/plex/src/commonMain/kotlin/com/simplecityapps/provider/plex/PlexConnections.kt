@@ -16,15 +16,28 @@ internal fun orderConnections(connections: List<ServerConnection>): List<ServerC
 )
 
 /**
- * The uri of the first of [connections], in [orderConnections]' order, that [probe] says answers, or null when none
- * does. The probes run at once, so a dead address costs one timeout rather than one each; the rest are cancelled as
- * soon as the answer is known.
+ * The uris to probe for [connections], in [orderConnections]' order, each non-relay connection's plain
+ * `http://address:port` straight after its own uri. A LAN-only server behind a router that won't resolve its
+ * `plex.direct` name still answers on its IP. The relay is never given a twin.
+ */
+internal fun probeUris(connections: List<ServerConnection>): List<String> = orderConnections(connections)
+    .flatMap { connection ->
+        val plain = connection.address?.takeIf { !connection.relay }?.let { "http://$it:${connection.port ?: PLEX_DEFAULT_PORT}" }
+        listOfNotNull(connection.uri, plain)
+    }
+    .distinct()
+
+private const val PLEX_DEFAULT_PORT = 32400
+
+/**
+ * The first of [connections]' [probeUris] that [probe] says answers, or null when none does. The probes run at once,
+ * so a dead address costs one timeout rather than one each; the rest are cancelled as soon as the answer is known.
  */
 internal suspend fun firstReachable(
     connections: List<ServerConnection>,
     probe: suspend (uri: String) -> Boolean
 ): String? = coroutineScope {
-    val probes = orderConnections(connections).map { connection -> connection.uri to async { probe(connection.uri) } }
+    val probes = probeUris(connections).map { uri -> uri to async { probe(uri) } }
     try {
         probes.firstOrNull { (_, reachable) -> reachable.await() }?.first
     } finally {
