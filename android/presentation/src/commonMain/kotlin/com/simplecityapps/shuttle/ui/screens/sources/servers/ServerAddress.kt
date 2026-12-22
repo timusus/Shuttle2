@@ -75,6 +75,7 @@ fun plexServerAddress(typed: String): PlexAddressResult {
     val path = rest.removePrefix(authority)
     val hostEnd = if (authority.startsWith('[')) authority.indexOf(']') + 1 else authority.indexOf(':').takeIf { it >= 0 } ?: authority.length
     val host = authority.substring(0, hostEnd)
+    if (!isPlainHost(host.removePrefix("[").removeSuffix("]"))) return invalid
     val typedPort = authority.substring(hostEnd).removePrefix(":")
     if (authority.length > hostEnd && typedPort.toIntOrNull()?.takeIf { it in 1..65535 } == null) return invalid
     val withPort = if (typedPort.isNotEmpty() || (scheme == "https" && explicitScheme)) authority else "$host:$PLEX_DEFAULT_PORT"
@@ -93,6 +94,7 @@ fun plexServerAddress(typed: String): PlexAddressResult {
 fun isLocalAddress(typedAddress: String): Boolean {
     val authority = serverAddress(typedAddress)?.substringAfter("://")?.let(::authorityOf) ?: return false
     val host = (if (authority.startsWith('[')) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')).lowercase()
+    if (!isPlainHost(host)) return false
     if (':' in host) return isLocalIpv6(host)
     ipv4Octets(host)?.let { return isLocalIpv4(it) }
     val name = host.trimEnd('.')
@@ -101,6 +103,25 @@ fun isLocalAddress(typedAddress: String): Boolean {
 }
 
 private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
+
+// HTTP clients decode, IDN-map or split hosts differently from this parser (`\`, `%2e`, `。`, `0x7f.1`), so only a
+// host every parser reads the same way may be judged local or connected to.
+private val IPV6_HOST = Regex("[0-9a-f:.]+(%[0-9a-z]+)?", RegexOption.IGNORE_CASE)
+private val NAME_HOST = Regex("[a-z0-9.-]+", RegexOption.IGNORE_CASE)
+private val NUMERIC_LABEL = Regex("0x[0-9a-f]*|[0-9]+", RegexOption.IGNORE_CASE)
+
+private fun isPlainHost(host: String): Boolean {
+    if (':' in host) return IPV6_HOST.matches(host)
+    if (!NAME_HOST.matches(host)) return false
+    val labels = host.trimEnd('.').split('.')
+    // An all-numeric or hex host must be a canonical dotted quad; `2130706433`, `0x8.8.8.8` or `010.0.0.1` aren't
+    if (labels.any { NUMERIC_LABEL.matches(it) } && labels.all { NUMERIC_LABEL.matches(it) }) {
+        return canonicalIpv4(host.trimEnd('.')) != null
+    }
+    return labels.none { it.startsWith("0x", ignoreCase = true) && NUMERIC_LABEL.matches(it) }
+}
+
+private fun canonicalIpv4(host: String): List<Int>? = ipv4Octets(host)?.takeIf { host.split('.').none { it.length > 1 && it.startsWith('0') } }
 
 private fun ipv4Octets(host: String): List<Int>? {
     val parts = host.split('.')

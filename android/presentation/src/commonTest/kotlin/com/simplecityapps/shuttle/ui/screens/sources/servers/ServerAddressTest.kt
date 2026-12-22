@@ -119,6 +119,37 @@ class ServerAddressTest {
     }
 
     @Test
+    fun `a host an HTTP client would read differently is invalid and never local`() {
+        listOf(
+            "1.2.3.4\\.local",
+            "1.2.3.4\\@x.local",
+            "8%2e8%2e8%2e8",
+            "plex%2eexample%2ecom",
+            "plex。example。com",
+            "8．8．8．8",
+            "2130706433",
+            "0x08080808",
+            "0x8.8.8.8",
+            "010.0.0.1",
+            "172.016.0.1",
+        ).forEach {
+            plex(it) shouldBe PlexAddressError.Invalid
+            plex("http://$it") shouldBe PlexAddressError.Invalid
+            isLocalAddress(it) shouldBe false
+        }
+    }
+
+    @Test
+    fun `plain names and canonical addresses stay valid`() {
+        isLocalAddress("nas") shouldBe true
+        isLocalAddress("my-nas.local") shouldBe true
+        isLocalAddress("192.168.1.20") shouldBe true
+        isLocalAddress("[fe80::1%25eth0]") shouldBe true
+        plex("10.0.0.1") shouldBe "http://10.0.0.1:32400"
+        plex("plex.example.com") shouldBe "https://plex.example.com:32400"
+    }
+
+    @Test
     fun `an unusable address is invalid`() {
         listOf("", "http://", "ftp://192.168.1.20", "192.168.1.20:", "192.168.1.20:abc", "192.168.1.20:70000", "my server").forEach {
             plex(it) shouldBe PlexAddressError.Invalid
