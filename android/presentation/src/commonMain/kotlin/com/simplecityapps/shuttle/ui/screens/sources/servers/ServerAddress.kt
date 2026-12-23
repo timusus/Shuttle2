@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.shuttle.model.MediaProviderType
 
 /**
  * The server address [typed] as the sign-in uses it: trimmed, `http://` added when it has no scheme, and without
@@ -40,6 +41,47 @@ fun hasUnsupportedParts(address: String): Boolean = address.any { it == '?' || i
 
 /** Whether [typed] names a host the sign-in can connect to: a missing scheme is fine, a bare scheme isn't. */
 fun isValidServerAddress(typed: String): Boolean = serverAddress(typed) != null
+
+/**
+ * The URLs a [type] server might be at, given what was [typed], best first; empty when it names no usable server.
+ * A typed scheme or port is kept. Plex has [plexServerAddress] instead, so it gets the single [serverAddress].
+ */
+fun serverAddressCandidates(type: MediaProviderType, typed: String): List<String> {
+    val address = serverAddress(typed) ?: return emptyList()
+    if (type == MediaProviderType.Plex) return listOf(address)
+    if (hasUnsupportedParts(address)) return emptyList()
+    val rest = address.substringAfter("://")
+    val authority = authorityOf(rest)
+    val path = rest.removePrefix(authority)
+    val hasPort = authority.substringAfterLast(']').substringAfter(':', missingDelimiterValue = "").isNotEmpty()
+    val host = if (hasPort) authority else authority.removeSuffix(":")
+    val schemes = when {
+        "://" in typed -> listOf(address.substringBefore("://").lowercase())
+
+        // Unencrypted is only guessed for a host on the local network
+        isLocalAddress(address) -> listOf("https", "http")
+
+        else -> listOf("https")
+    }
+    // An explicit http:// to the internet is left exactly as typed
+    if ("://" in typed && schemes == listOf("http") && !isLocalAddress(address)) return listOf(address)
+    return schemes.flatMap { scheme ->
+        val ports = if (hasPort) listOf("") else listOfNotNull(defaultServerPort(type, scheme)?.let { ":$it" }, "")
+        ports.map { port -> "$scheme://$host$port$path" }
+    }.distinct()
+}
+
+private fun defaultServerPort(type: MediaProviderType, scheme: String): Int? = when (type) {
+    MediaProviderType.Jellyfin, MediaProviderType.Emby -> when (scheme) {
+        "https" -> 8920
+        "http" -> 8096
+        else -> null
+    }
+
+    MediaProviderType.Subsonic -> 4533
+
+    else -> null
+}
 
 /** What [plexServerAddress] made of what the user typed. */
 sealed interface PlexAddressResult {
