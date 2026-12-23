@@ -24,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Records the Plex sign-in's unreachable-server step (what was tried, a typed address, and its inline error) into
+ * Records the sign-in's failed state, the Plex PIN wait and the unreachable-server step into
  * `docs/design/onboarding/`. A no-op under plain `testDebugUnitTest`; record with
  * `./gradlew :android:app:recordRoborazziDebug --tests '*ServerSignInScreenshotTest*'`.
  */
@@ -54,6 +54,12 @@ class ServerSignInScreenshotTest {
             roborazziOptions = DocsDesignRoborazziOptions,
         )
     }
+
+    @Test
+    fun signInFailed() = shot("server-sign-in-failed", serverSignInFailed("An error occurred. (401)"))
+
+    @Test
+    fun plexPinWait() = shot("plex-pin-wait", serverSignInAwaitingPin())
 
     @Test
     fun plexServerUnreachable() = shot("plex-server-unreachable", serverSignInServerUnreachable(canChooseAnother = true))

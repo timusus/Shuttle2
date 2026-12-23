@@ -14,7 +14,7 @@ fun serverSignInForm(
     discoveredServers: List<DiscoveredServer> = emptyList(),
 ) = ServerSignInUiState(type, form, showProDisclosure = showProDisclosure, quickConnectEnabled = quickConnectEnabled, discoveredServers = discoveredServers)
 
-fun serverSignInAuthenticating(type: MediaProviderType = MediaProviderType.Jellyfin) = ServerSignInUiState(type, step = ServerSignInStep.Authenticating)
+fun serverSignInAuthenticating(type: MediaProviderType = MediaProviderType.Jellyfin) = ServerSignInUiState(type, form = ServerSignInForm(address = "http://jellyfin.local:8096/"), step = ServerSignInStep.Authenticating)
 
 fun serverSignInAwaitingCode(code: String, type: MediaProviderType = MediaProviderType.Jellyfin) = ServerSignInUiState(type, step = ServerSignInStep.AwaitingCode(code))
 

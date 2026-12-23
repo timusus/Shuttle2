@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="media_provider_button_authenticate">प्रमाणित</string>
-    <string name="media_provider_authenticating">प्रमाणीकरण हो रहा है ...</string>
     <string name="media_provider_authentication_success">प्रमाणीकरण सफल</string>
     <string name="media_provider_title_plex">प्लेक्स</string>
     <string name="media_provider_title_jellyfin">जेलीफिन</string>

@@ -61,6 +61,7 @@
     <string name="sources_server_syncing">Syncing…</string>
     <string name="sources_server_syncing_count">Syncing… %1$s of %2$s songs</string>
     <string name="sources_server_unreachable">Can\'t reach this server. Tap to check the address.</string>
+    <string name="sources_server_unreachable_plex">Can\'t reach this server. Tap to sign in again.</string>
     <string name="sources_add_server">Add a server</string>
     <string name="sources_server_sign_in">Sign in again</string>
     <string name="sources_remove_server_title">Remove %1$s?</string>

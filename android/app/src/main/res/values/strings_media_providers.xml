@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="media_provider_button_authenticate">Sign in</string>
-    <string name="media_provider_authenticating">Authenticating…</string>
-    <string name="media_provider_authentication_success">Authentication Successful</string>
+    <string name="media_provider_authentication_success">Authentication successful</string>
     <string name="media_provider_title_plex">Plex</string>
     <string name="media_provider_title_jellyfin">Jellyfin</string>
     <string name="media_provider_title_emby">Emby</string>
@@ -11,8 +10,8 @@
     <string name="media_provider_config_hint_username">Username</string>
     <string name="media_provider_config_hint_password">Password</string>
     <string name="media_provider_config_switch_remember_password">Remember password</string>
-    <string name="media_provider_config_helper_address">e.g. http://my.server.com:8080</string>
-    <string name="media_provider_config_helper_address_subsonic">e.g. http://my.server.com:4533</string>
+    <string name="media_provider_config_helper_address">e.g. 192.168.1.20:8096</string>
+    <string name="media_provider_config_helper_address_subsonic">e.g. 192.168.1.20:8096</string>
     <!-- Subsonic sign-in: helper under the username field. OpenSubsonic servers can sign in with an API key instead of a username and password -->
     <string name="media_provider_config_helper_username_api_key">Leave empty to sign in with an API key as the password</string>
     <string name="media_provider_config_show_password">Show password</string>
@@ -60,7 +59,7 @@
     <string name="media_provider_button_connect">Connect</string>
     <string name="media_provider_more_options">More options</string>
     <string name="media_provider_fewer_options">Fewer options</string>
-    <string name="media_provider_address_invalid">Enter a server address, like music.example.com or 192.168.1.10:8096</string>
+    <string name="media_provider_address_invalid">Enter a server address, like music.example.com or 192.168.1.20:8096</string>
     <string name="media_provider_custom_headers">Custom headers</string>
     <string name="media_provider_custom_headers_helper">Sent with every request to this server, for a reverse proxy such as Cloudflare Access or Authelia. Headers the app sets itself, such as Host, Authorization or the server\'s own token, are ignored.</string>
     <string name="media_provider_header_name">Header</string>

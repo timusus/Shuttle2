@@ -127,6 +127,9 @@ class ServerSignInViewModel @AssistedInject constructor(
     /** The account's servers, once its PIN has been approved: what [ServerSignInStep.ChoosingServer] lists. */
     private var accountServers: List<AccountServer> = emptyList()
 
+    /** Set before [step] turns to Authenticating, so that emission already names the server. */
+    private var connectingTo: String? = null
+
     val uiState: StateFlow<ServerSignInUiState> =
         combine(
             form,
@@ -144,6 +147,7 @@ class ServerSignInViewModel @AssistedInject constructor(
                 quickConnectEnabled = quickConnectEnabled,
                 discoveredServers = discoveredServers,
                 localNetworkRequested = localNetworkRequested,
+                connectingTo = connectingTo.takeIf { step == ServerSignInStep.Authenticating },
             )
         }.stateIn(
             viewModelScope,
@@ -346,6 +350,7 @@ class ServerSignInViewModel @AssistedInject constructor(
 
     /** Signs in to the account's [server]; switching from another server removes the downloads of the old one's songs. */
     private suspend fun connectTo(server: AccountServer) {
+        connectingTo = server.name
         step.value = ServerSignInStep.Authenticating
         // Connecting probes each of the server's addresses, the local ones among them. Plex's LAN URIs are plex.direct
         // hostnames, so the connection's own local flag and plain address count as well as the URI

@@ -90,7 +90,21 @@ data class ServerSignInUiState(
     val discoveredServers: List<DiscoveredServer> = emptyList(),
     /** True while the sign-in waits for the screen to ask the user for the local-network permission. */
     val localNetworkRequested: Boolean = false,
+    /** The name of the account's server being connected to, during [ServerSignInStep.Authenticating]. Plex only. */
+    val connectingTo: String? = null,
 ) {
+    /** For Swift, which sees no default arguments. */
+    constructor(
+        type: MediaProviderType,
+        form: ServerSignInForm,
+        step: ServerSignInStep,
+        events: List<PendingEvent<ServerSignInEvent>>,
+        showProDisclosure: Boolean,
+        quickConnectEnabled: Boolean,
+        discoveredServers: List<DiscoveredServer>,
+        localNetworkRequested: Boolean,
+    ) : this(type, form, step, events, showProDisclosure, quickConnectEnabled, discoveredServers, localNetworkRequested, null)
+
     /** The discovered servers to offer as addresses: all but the one already typed. */
     val addressSuggestions: List<DiscoveredServer>
         get() = discoveredServers.filterNot { it.address.equals(form.address.trim().trimEnd('/'), ignoreCase = true) }

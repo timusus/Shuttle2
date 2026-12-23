@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="media_provider_button_authenticate">Autenticar</string>
-    <string name="media_provider_authenticating">A autenticar...</string>
     <string name="media_provider_authentication_success">Autenticação bem sucedida</string>
     <string name="media_provider_title_plex">Plex</string>
     <string name="media_provider_title_jellyfin">Jellyfin</string>

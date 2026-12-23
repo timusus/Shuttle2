@@ -119,7 +119,10 @@ internal fun serverSyncLine(server: ServerSource, now: Instant): String? = when 
         stringResource(R.string.sources_server_syncing_count, progress.progress.formatted(), progress.total.formatted())
     } ?: stringResource(R.string.sources_server_syncing)
 
-    is SourceStatus.Failed -> stringResource(R.string.sources_server_unreachable)
+    // A Plex server's address comes from the account, so there is none to check
+    is SourceStatus.Failed -> stringResource(
+        if (server.type == MediaProviderType.Plex) R.string.sources_server_unreachable_plex else R.string.sources_server_unreachable,
+    )
 
     SourceStatus.Idle -> listOfNotNull(
         server.songs?.let { songsLabel(it) },

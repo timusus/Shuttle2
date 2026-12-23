@@ -7,6 +7,7 @@ import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.shuttle.analytics.ConnectionKind
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * A PIN sign-in whose PIN is approved once [approveAfterChecks] checks have seen it waiting (never, if null), and whose
@@ -46,7 +47,11 @@ class FakePinAuthentication : PinAuthentication {
 
     override fun isSignedInTo(server: AccountServer): Boolean = server.id == signedInTo
 
+    /** Holds [connect] open until completed, for a test to look at the sign-in while it connects. */
+    var connectPending: CompletableDeferred<Unit>? = null
+
     override suspend fun connect(server: AccountServer): Result<ConnectionKind?> {
+        connectPending?.await()
         connectFailure?.let { return Result.failure(it) }
         connected += server
         signedInTo = server.id

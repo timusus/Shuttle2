@@ -156,7 +156,13 @@ internal fun ServerSignInForm(
             ServerSignInStep.Form, is ServerSignInStep.Failed ->
                 if (uiState.signsInWithPin) PinSignInIntro(uiState) else SignInFields(uiState, actions, fromForm(actions.onUseQuickConnect))
 
-            ServerSignInStep.Authenticating -> Progress(stringResource(R.string.media_provider_authenticating), showSpinner = true)
+            ServerSignInStep.Authenticating -> Progress(
+                stringResource(
+                    R.string.media_provider_plex_connecting_to,
+                    uiState.connectingTo ?: uiState.form.address.substringAfter("://").trimEnd('/'),
+                ),
+                showSpinner = true,
+            )
 
             is ServerSignInStep.AwaitingCode -> QuickConnectCode(step.code, actions.onCancelQuickConnect)
 

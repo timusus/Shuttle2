@@ -24,7 +24,7 @@ class ServerSignInTest {
         robot.setContent(serverSignInForm(MediaProviderType.Jellyfin))
 
         robot.assertTextDisplayed("Add Jellyfin server")
-        robot.assertTextDisplayed("e.g. http://my.server.com:8080")
+        robot.assertTextDisplayed("e.g. 192.168.1.20:8096")
         robot.assertTextDisplayed("Remember password")
         robot.assertFieldCount(3)
     }
@@ -180,7 +180,7 @@ class ServerSignInTest {
         robot.setContent(serverSignInForm(MediaProviderType.Subsonic))
 
         robot.assertTextDisplayed("Add Navidrome / Subsonic server")
-        robot.assertTextDisplayed("e.g. http://my.server.com:4533")
+        robot.assertTextDisplayed("e.g. 192.168.1.20:8096")
         robot.assertTextDisplayed("Leave empty to sign in with an API key as the password")
         robot.assertFieldCount(3)
     }
@@ -201,7 +201,7 @@ class ServerSignInTest {
     fun `missing fields say they're required`() {
         robot.setContent(serverSignInForm(form = ServerSignInForm(missing = setOf(ServerSignInField.Address, ServerSignInField.Username))))
 
-        robot.assertTextNotDisplayed("e.g. http://my.server.com:8080")
+        robot.assertTextNotDisplayed("e.g. 192.168.1.20:8096")
         robot.assertTextCount("Required", 2)
     }
 
@@ -255,7 +255,7 @@ class ServerSignInTest {
     fun `while authenticating the form gives way to progress`() {
         robot.setContent(serverSignInAuthenticating())
 
-        robot.assertTextDisplayed("Authenticating…")
+        robot.assertTextDisplayed("Connecting to jellyfin.local:8096…")
         robot.assertFieldCount(0)
         robot.assertAuthenticateEnabled(false)
         robot.assertTextDisplayed("Cancel")
@@ -265,7 +265,7 @@ class ServerSignInTest {
     fun `a successful sign-in says so`() {
         robot.setContent(serverSignInConnected())
 
-        robot.assertTextDisplayed("Authentication Successful")
+        robot.assertTextDisplayed("Authentication successful")
         robot.assertAuthenticateEnabled(false)
     }
 

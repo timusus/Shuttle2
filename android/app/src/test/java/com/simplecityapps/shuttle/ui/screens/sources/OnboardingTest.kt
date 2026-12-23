@@ -133,7 +133,7 @@ class OnboardingTest {
         robot.assertTextDisplayed("tim@jellyfin.local")
         robot.assertTextDisplayed("1,842 songs · Updated 2 hours ago")
         robot.assertTextDisplayed("tim@plex.local")
-        robot.assertTextDisplayed("Can't reach this server. Tap to check the address.")
+        robot.assertTextDisplayed("Can't reach this server. Tap to sign in again.")
         robot.assertServerFailed(MediaProviderType.Plex)
         robot.assertServerNotFailed(MediaProviderType.Jellyfin)
         robot.assertTextNotDisplayed("Emby")
@@ -142,6 +142,16 @@ class OnboardingTest {
 
         robot.clickText("Add a server")
         robot.addServerClicks shouldBe 1
+    }
+
+    @Test
+    fun `an unreachable server with a typed address points at the address`() {
+        val state = SourcesScenarios.serverUnreachable
+        robot.setSources(
+            state.copy(servers = state.servers.filter { it.type == MediaProviderType.Plex }.map { it.copy(type = MediaProviderType.Emby) }),
+        )
+
+        robot.assertTextDisplayed("Can't reach this server. Tap to check the address.")
     }
 
     @Test

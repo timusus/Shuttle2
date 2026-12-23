@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="media_provider_button_authenticate">認証する</string>
-    <string name="media_provider_authenticating">認証中…</string>
     <string name="media_provider_authentication_success">認証に成功しました</string>
     <string name="media_provider_title_plex">Plexメディアサーバー</string>
     <string name="media_provider_title_jellyfin">Jellyfinメディアサーバー</string>

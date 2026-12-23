@@ -407,6 +407,22 @@ class ServerSignInViewModelTest {
     }
 
     @Test
+    fun `connecting to the chosen server names it`() = runTest {
+        plex.servers = listOf(FakePinAuthentication.server("home", "Home"), FakePinAuthentication.server("friend", "Friend's", owned = false))
+        plex.connectPending = CompletableDeferred()
+        val viewModel = viewModel(MediaProviderType.Plex)
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+
+        viewModel.onChooseServer("friend")
+        runCurrent()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Authenticating
+        viewModel.uiState.value.connectingTo shouldBe "Friend's"
+    }
+
+    @Test
     fun `with several servers the unreachable step goes back to the list`() = runTest {
         plex.servers = listOf(FakePinAuthentication.server("home", "Home"), FakePinAuthentication.server("friend", "Friend's", owned = false))
         plex.connectFailure = ServerUnreachable("Friend's", tried)
