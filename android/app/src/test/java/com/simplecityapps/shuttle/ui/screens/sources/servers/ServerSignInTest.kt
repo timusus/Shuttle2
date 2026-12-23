@@ -243,14 +243,33 @@ class ServerSignInTest {
     }
 
     @Test
-    fun `a failed sign-in shows why and offers a retry`() {
+    fun `a failed sign-in shows why above the form - and Sign in tries again`() {
         robot.setContent(serverSignInFailed("An error occurred. (401)"))
 
         robot.assertTextDisplayed("An error occurred. (401)")
-        robot.assertFieldCount(0)
+        robot.assertFieldCount(3)
+        robot.clickText("Sign in")
+
+        robot.retried shouldBe 1
+        robot.authenticated shouldBe 1
+    }
+
+    @Test
+    fun `a failed Plex sign-in offers a retry in place of Sign in with Plex`() {
+        robot.setContent(serverSignInFailed("Couldn't reach plex.tv", MediaProviderType.Plex))
+
+        robot.assertTextNotDisplayed("Sign in with Plex")
         robot.clickText("Retry")
 
         robot.retried shouldBe 1
+        robot.authenticated shouldBe 0
+    }
+
+    @Test
+    fun `waiting on the PIN or choosing a server has no Sign in with Plex button`() {
+        robot.setContent(serverSignInAwaitingPin())
+
+        robot.assertTextNotDisplayed("Sign in with Plex")
     }
 
     @Test

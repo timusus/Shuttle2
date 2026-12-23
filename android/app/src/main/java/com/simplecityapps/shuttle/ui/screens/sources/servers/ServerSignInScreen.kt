@@ -108,6 +108,14 @@ internal fun ServerSignInForm(
     actions: ServerSignInActions,
 ) {
     val unreachable = uiState.step as? ServerSignInStep.ServerUnreachable
+    val failed = uiState.step is ServerSignInStep.Failed
+    // The view model only signs in from the form, so acting on a failed one goes back to it first
+    val fromForm = { action: () -> Unit ->
+        {
+            if (failed) actions.onRetry()
+            action()
+        }
+    }
     S2DialogContent(
         title = if (unreachable != null) {
             stringResource(R.string.media_provider_plex_unreachable_title, unreachable.server.name)
@@ -115,24 +123,30 @@ internal fun ServerSignInForm(
             stringResource(uiState.type.longTitleRes)
         },
         onDismiss = actions.onDismiss,
-        confirmLabel = stringResource(
-            when {
-                unreachable != null -> R.string.media_provider_button_connect
-                uiState.signsInWithPin -> R.string.media_provider_button_sign_in_with_plex
-                else -> R.string.media_provider_button_authenticate
-            },
-        ),
-        onConfirm = if (unreachable != null) actions.onConnectToAddress else actions.onAuthenticate,
+        confirmLabel = when {
+            unreachable != null -> stringResource(R.string.media_provider_button_connect)
+            uiState.step is ServerSignInStep.AwaitingPin || uiState.step is ServerSignInStep.ChoosingServer -> null
+            !uiState.signsInWithPin -> stringResource(R.string.media_provider_button_authenticate)
+            failed -> stringResource(R.string.dialog_button_retry)
+            else -> stringResource(R.string.media_provider_button_sign_in_with_plex)
+        },
+        onConfirm = when {
+            unreachable != null -> actions.onConnectToAddress
+            failed && uiState.signsInWithPin -> actions.onRetry
+            else -> fromForm(actions.onAuthenticate)
+        },
         // These steps carry their own Cancel
         dismissLabel = when (uiState.step) {
             is ServerSignInStep.AwaitingCode, is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer -> null
             else -> stringResource(R.string.dialog_button_cancel)
         },
-        confirmEnabled = uiState.step == ServerSignInStep.Form || (unreachable != null && !unreachable.checking),
+        confirmEnabled = uiState.step == ServerSignInStep.Form || failed || (unreachable != null && !unreachable.checking),
         error = (uiState.step as? ServerSignInStep.Failed)?.error?.message(),
     ) {
         when (val step = uiState.step) {
-            ServerSignInStep.Form -> if (uiState.signsInWithPin) PinSignInIntro(uiState) else SignInFields(uiState, actions)
+            // One branch, so what's typed and focused survives the failure
+            ServerSignInStep.Form, is ServerSignInStep.Failed ->
+                if (uiState.signsInWithPin) PinSignInIntro(uiState) else SignInFields(uiState, actions, fromForm(actions.onUseQuickConnect))
 
             ServerSignInStep.Authenticating -> Progress(stringResource(R.string.media_provider_authenticating), showSpinner = true)
 
@@ -147,14 +161,6 @@ internal fun ServerSignInForm(
             ServerSignInStep.Connected -> Progress(stringResource(R.string.media_provider_authentication_success), showSpinner = false)
 
             is ServerSignInStep.UntrustedCertificate -> UntrustedCertificate(step, actions.onTrustCertificate, actions.onRetry)
-
-            is ServerSignInStep.Failed -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                S2Button(
-                    text = stringResource(R.string.dialog_button_retry),
-                    onClick = actions.onRetry,
-                    style = S2ButtonStyle.Outlined,
-                )
-            }
         }
     }
 }
@@ -163,6 +169,7 @@ internal fun ServerSignInForm(
 private fun SignInFields(
     uiState: ServerSignInUiState,
     actions: ServerSignInActions,
+    onUseQuickConnect: () -> Unit,
 ) {
     val form = uiState.form
     val required = stringResource(R.string.validation_field_required)
@@ -207,7 +214,7 @@ private fun SignInFields(
         if (uiState.quickConnectEnabled) {
             S2Button(
                 text = stringResource(R.string.media_provider_button_use_quick_connect),
-                onClick = actions.onUseQuickConnect,
+                onClick = onUseQuickConnect,
                 style = S2ButtonStyle.Filled,
                 modifier = Modifier.fillMaxWidth(),
             )

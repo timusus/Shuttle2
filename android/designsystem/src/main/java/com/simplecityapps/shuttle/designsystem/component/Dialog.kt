@@ -119,8 +119,11 @@ fun S2DialogContent(
                     .padding(bottom = S2Spacing.medium)
                     .align(if (icon != null) Alignment.CenterHorizontally else Alignment.Start),
             )
-            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content() }
+            // Weighted so tall content scrolls inside the dialog instead of pushing the error and buttons off it
+            Column(Modifier.weight(1f, fill = false)) {
+                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content() }
+                }
             }
             if (error != null) {
                 Text(
