@@ -28,20 +28,20 @@ Rejected alternatives:
 - `ObservableObject`/Combine: it invalidates the whole object, and iOS 17 superseded it.
 - TCA: it adds a second state system beside the shared Kotlin ViewModels.
 
-Enforced by codehealth (rule files `.claude/codehealth/rules/ios-*.yml`) in view code under `Features/` and `Components/`:
+View code under `Features/` and `Components/` follows these. codehealth (`.claude/codehealth/rules/ios-*.yml`) checks only `ObservableObject` conformance (`proj-ios-no-observableobject`) and TCA imports (`proj-ios-no-tca`); the rest is for review.
 
-| Rule | Check |
+| Rule | Convention |
 |---|---|
-| R1 `ios-no-data-layer-in-views` | no `*Repository`, `*Dao`, `appPreferences`, `UserDefaults`, `URLSession` |
-| R2 `ios-no-observableobject` | no `ObservableObject`, `@Published`, `@ObservedObject`, `@StateObject`, `@EnvironmentObject` |
-| R3 `ios-graph-viewmodels-only` | views take only `*ViewModel`/`*ViewModelFactory` from the graph |
-| R4 `ios-viewmodel-from-cache` | ViewModels come from `ViewModelCache`, never stored straight off `AppGraph` |
-| R5 `ios-no-for-await-in-views` | no `for await` outside allowlisted bindings |
-| R6 `ios-no-shared-singletons` | no `static let shared` |
-| R7 `ios-no-dispatch-notification-in-views` | no `DispatchQueue` or `NotificationCenter` |
-| R8 `ios-no-combine-in-views` | no `import Combine`, `.sink`, `AnyCancellable` |
-| R9 `ios-no-uistate-value-in-body` | no `.uiState.value` snapshot reads |
-| R10 `ios-classes-are-bindings` | classes in view code are `*Models` or allowlisted bindings |
+| R1 | no `*Repository`, `*Dao`, `appPreferences`, `UserDefaults`, `URLSession` |
+| R2 | no `ObservableObject`, `@Published`, `@ObservedObject`, `@StateObject`, `@EnvironmentObject` |
+| R3 | views take only `*ViewModel`/`*ViewModelFactory` from the graph |
+| R4 | ViewModels come from `ViewModelCache`, never stored straight off `AppGraph` |
+| R5 | no `for await` outside allowlisted bindings |
+| R6 | no `static let shared` |
+| R7 | no `DispatchQueue` or `NotificationCenter` |
+| R8 | no `import Combine`, `.sink`, `AnyCancellable` |
+| R9 | no `.uiState.value` snapshot reads |
+| R10 | classes in view code are `*Models` or allowlisted bindings |
 
 ## Commands
 
