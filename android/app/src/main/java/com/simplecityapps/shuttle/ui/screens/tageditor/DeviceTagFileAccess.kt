@@ -131,7 +131,7 @@ class DeviceTagFileAccess @Inject constructor(
             null,
         )?.use { cursor -> if (cursor.moveToFirst()) ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0)) else null }
     } catch (e: SecurityException) {
-        Timber.e(e, "Failed to find the MediaStore entry for $path")
+        Timber.e(e, "Failed to find a song's MediaStore entry")
         null
     }
 
@@ -147,7 +147,7 @@ class DeviceTagFileAccess @Inject constructor(
             throw e
         } catch (e: Exception) {
             // The native tag parse can throw anything for a corrupt file
-            Timber.e(e, "Failed to read tags: $uri (${song.path})")
+            Timber.e(e, "Failed to read the tags of song ${song.id}")
             null
         }
     }

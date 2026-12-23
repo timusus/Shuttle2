@@ -61,7 +61,7 @@ class IosItemResolver internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.warn(e) { "Failed to resolve the stream for ${item.song.path}" }
+                logger.warn(e) { "Failed to resolve the stream for song ${item.song.id}" }
                 Result.failure(e)
             }
         }
@@ -119,7 +119,7 @@ class IosItemResolver internal constructor(
             } catch (e: CancellationException) {
                 Result.failure(e)
             } catch (e: Exception) {
-                logger.warn(e) { "Failed to resolve the stream for ${item.song.path} at $startPositionMs ms" }
+                logger.warn(e) { "Failed to resolve the stream for song ${item.song.id} at $startPositionMs ms" }
                 Result.failure(e)
             }
             // Dropped while the server set it up: end the play this resolve may have restarted.

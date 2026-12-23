@@ -192,6 +192,21 @@ class SongStreamResolverTest {
     }
 
     @Test
+    fun aRefusalNamesTheSongByItsIdOnly() = runTest {
+        val messages = listOf(ServerAccess.Refused, ServerAccess.Undecided).map { access ->
+            serverAccess = access
+            shouldThrow<ServerStreamNotAllowedException> {
+                resolver.resolve(songAt(path = "jellyfin://item/abc", name = "Paper Lanterns"), 0, playRequested = true, playId = "play-1")
+            }.message
+        }
+
+        messages shouldBe listOf(
+            "Streaming song 1 from a server needs Shuttle Music Pro",
+            "Streaming song 1 waits on the App Store's answer"
+        )
+    }
+
+    @Test
     fun onlyServerSongsAskTheGate() = runTest {
         serverAccess = ServerAccess.Refused
 

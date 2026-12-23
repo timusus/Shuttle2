@@ -91,5 +91,5 @@ class ServerStreamNotAllowedException(
     song: Song,
     val undecided: Boolean
 ) : IllegalStateException(
-    if (undecided) "Streaming ${song.name} waits on the App Store's answer" else "Streaming ${song.name} from a server needs Shuttle Music Pro"
+    if (undecided) "Streaming song ${song.id} waits on the App Store's answer" else "Streaming song ${song.id} from a server needs Shuttle Music Pro"
 )

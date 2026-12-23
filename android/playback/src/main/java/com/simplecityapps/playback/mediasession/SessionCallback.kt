@@ -313,7 +313,7 @@ class SessionCallback(
                 resolve(mediaItems, startIndex)
             }
             if (playQueue == null || playQueue.songs.isEmpty()) {
-                throw UnsupportedOperationException("Nothing to play for ${mediaItems.map { it.mediaId }}")
+                throw UnsupportedOperationException("Nothing to play for the ${mediaItems.size} media items asked for")
             }
             playRequests.setQueue(playQueue.songs, playQueue.position.coerceAtLeast(0), source = "onSetMediaItems", shuffled = playQueue.shuffled)
             currentItems(mediaSession.player)

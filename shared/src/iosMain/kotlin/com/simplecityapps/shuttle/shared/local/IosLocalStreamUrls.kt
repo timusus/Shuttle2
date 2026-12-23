@@ -15,5 +15,5 @@ class IosLocalStreamUrls(
         song: Song,
         startPositionMs: Long,
         playId: String?
-    ): String = localFiles.fileUrl(song.path) ?: throw IllegalStateException("${song.path} is out of reach")
+    ): String = localFiles.fileUrl(song.path) ?: throw IllegalStateException("Song ${song.id} is out of reach")
 }

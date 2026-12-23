@@ -81,7 +81,7 @@ class RecordResumePoints(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logger.error(e) { "Failed to save the resume point of ${point.context}" }
+                    logger.error(e) { "Failed to save the resume point of a context of type ${point.context.type}" }
                 }
             }
         }

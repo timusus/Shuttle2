@@ -300,7 +300,7 @@ constructor(
                     // A search result: the song on its own.
                     null -> songRepository.loadSongs(SongQuery.SongIds(listOf(mediaIdWrapper.songId))).takeIf { it.isNotEmpty() }?.let { songs -> PlayQueue(songs, 0) }
 
-                    else -> throw IllegalStateException("Cannot retrieve play queue for songId: ${mediaIdWrapper.songId}, directory: $directory")
+                    else -> throw IllegalStateException("Cannot retrieve play queue for songId: ${mediaIdWrapper.songId}")
                 }
             }
 

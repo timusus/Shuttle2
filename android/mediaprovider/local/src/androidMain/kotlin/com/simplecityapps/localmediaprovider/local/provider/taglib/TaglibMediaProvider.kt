@@ -494,7 +494,7 @@ class TaglibMediaProvider(
                 throw e
             } catch (e: Exception) {
                 // The native tag parse can throw anything for a corrupt file; one bad file shouldn't fail the whole import
-                Timber.e(e, "Failed to read audio file: ${file.contentUri} (${file.path})")
+                Timber.e(e, "Failed to read audio file: ${file.contentUri}")
                 null
             }
         }

@@ -190,7 +190,7 @@ class PlexAuthenticationManager(
             return null
         }
         val ratingKey = plexRatingKey(song.path) ?: run {
-            logger.warn { "No plex ratingKey in ${song.path}" }
+            logger.warn { "No plex ratingKey for song ${song.id}" }
             return null
         }
         val query = linkedMapOf(
@@ -260,7 +260,7 @@ class PlexAuthenticationManager(
             return null
         }
         val ratingKey = plexRatingKey(song.path) ?: run {
-            logger.warn { "No plex ratingKey in ${song.path}" }
+            logger.warn { "No plex ratingKey for song ${song.id}" }
             return null
         }
         val query = linkedMapOf(

@@ -27,7 +27,7 @@ class SafSongFileDeleter @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e, "Failed to delete ${song.path}")
+            Timber.e(e, "Failed to delete song ${song.id}")
             false
         }
     }
