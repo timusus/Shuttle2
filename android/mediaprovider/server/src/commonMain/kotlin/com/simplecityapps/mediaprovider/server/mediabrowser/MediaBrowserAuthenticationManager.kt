@@ -172,7 +172,10 @@ open class MediaBrowserAuthenticationManager(
             },
             transcodingProfiles = listOf(TranscodingProfile(container = target.container, audioCodec = target.codec.codec, protocol = target.protocol))
         )
-        val result = userService.playbackInfo(address, authenticatedCredentials, itemId, profile.maxStreamingBitrate, PlaybackInfoRequest(profile))
+        val result = checkSession(
+            authenticatedCredentials,
+            userService.playbackInfo(address, authenticatedCredentials, itemId, profile.maxStreamingBitrate, PlaybackInfoRequest(profile))
+        )
         if (result is NetworkResult.Failure) {
             logger.warn(result.error) { "Failed to get $itemId's playback info" }
             val status = (result.error as? RemoteServiceHttpError)?.httpStatusCode?.value

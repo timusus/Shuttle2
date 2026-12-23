@@ -85,12 +85,19 @@ class MediaBrowserStreamUrlProviderTest {
     }
 
     @Test
-    fun `refused playback info opens no stream`() = eachServer {
-        listOf(401, 403).forEach { code ->
-            server.respond(path, code = code, method = "POST")
+    fun `playback info refused with a 401 opens no stream and signs out`() = eachServer {
+        server.respond(path, code = 401, method = "POST")
 
-            shouldThrow<StreamRefusedException> { provider.openStream(song) }.status shouldBe code
-        }
+        shouldThrow<StreamRefusedException> { provider.openStream(song) }.status shouldBe 401
+        credentialStore.authenticatedCredentials shouldBe null
+    }
+
+    @Test
+    fun `playback info refused with a 403 opens no stream and stays signed in`() = eachServer {
+        server.respond(path, code = 403, method = "POST")
+
+        shouldThrow<StreamRefusedException> { provider.openStream(song) }.status shouldBe 403
+        credentialStore.authenticatedCredentials?.accessToken shouldBe "token123"
     }
 
     @Test
