@@ -2,8 +2,7 @@ package com.simplecityapps.mediaprovider.repository.artists
 
 import com.simplecityapps.shuttle.model.AlbumArtist
 import com.simplecityapps.shuttle.sorting.AlbumArtistSortOrder
-import com.simplecityapps.shuttle.sorting.CollationStrength
-import com.simplecityapps.shuttle.sorting.localeCollator
+import com.simplecityapps.shuttle.sorting.librarySortCollator
 
 val AlbumArtistSortOrder.comparator: Comparator<AlbumArtist>
     get() {
@@ -15,7 +14,7 @@ val AlbumArtistSortOrder.comparator: Comparator<AlbumArtist>
     }
 
 object AlbumArtistComparator {
-    private val collator by lazy { localeCollator(CollationStrength.Tertiary) }
+    private val collator by lazy { librarySortCollator() }
 
     val defaultComparator: Comparator<AlbumArtist> by lazy {
         Comparator { a, b -> collator.compare(a.groupKey.key ?: "zzz", b.groupKey.key ?: "zzz") }

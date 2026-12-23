@@ -2,8 +2,7 @@ package com.simplecityapps.mediaprovider.repository.albums
 
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.sorting.AlbumSortOrder
-import com.simplecityapps.shuttle.sorting.CollationStrength
-import com.simplecityapps.shuttle.sorting.localeCollator
+import com.simplecityapps.shuttle.sorting.librarySortCollator
 import com.simplecityapps.shuttle.sorting.splitMix64
 
 // Takes a seed so Random can't be forgotten: every caller must supply one, even though only
@@ -21,7 +20,7 @@ fun AlbumSortOrder.comparator(seed: Long): Comparator<Album> = when (this) {
 }
 
 object AlbumComparator {
-    private val collator by lazy { localeCollator(CollationStrength.Tertiary) }
+    private val collator by lazy { librarySortCollator() }
 
     val defaultComparator: Comparator<Album> by lazy {
         Comparator<Album> { a, b -> collator.compare(a.groupKey?.key ?: "zzz", b.groupKey?.key ?: "zzz") }

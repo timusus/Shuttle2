@@ -1,9 +1,8 @@
 package com.simplecityapps.mediaprovider.repository.songs
 
 import com.simplecityapps.shuttle.model.Song
-import com.simplecityapps.shuttle.sorting.CollationStrength
 import com.simplecityapps.shuttle.sorting.SongSortOrder
-import com.simplecityapps.shuttle.sorting.localeCollator
+import com.simplecityapps.shuttle.sorting.librarySortCollator
 import kotlinx.datetime.LocalDate
 
 val SongSortOrder.comparator: Comparator<Song>
@@ -25,7 +24,7 @@ val SongSortOrder.comparator: Comparator<Song>
     }
 
 object SongComparator {
-    private val collator: Comparator<String> by lazy { localeCollator(CollationStrength.Tertiary) }
+    private val collator: Comparator<String> by lazy { librarySortCollator() }
 
     val defaultComparator: Comparator<Song> by lazy {
         Comparator<Song> { a, b -> collator.compare(a.albumGroupKey.key ?: "zzz", b.albumGroupKey.key ?: "zzz") }

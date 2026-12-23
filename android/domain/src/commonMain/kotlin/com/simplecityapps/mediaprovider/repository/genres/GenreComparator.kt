@@ -1,9 +1,8 @@
 package com.simplecityapps.mediaprovider.repository.genres
 
 import com.simplecityapps.shuttle.model.Genre
-import com.simplecityapps.shuttle.sorting.CollationStrength
 import com.simplecityapps.shuttle.sorting.GenreSortOrder
-import com.simplecityapps.shuttle.sorting.localeCollator
+import com.simplecityapps.shuttle.sorting.librarySortCollator
 
 val GenreSortOrder.comparator: Comparator<Genre>
     get() {
@@ -14,7 +13,7 @@ val GenreSortOrder.comparator: Comparator<Genre>
     }
 
 object GenreComparator {
-    private val collator by lazy { localeCollator(CollationStrength.Tertiary) }
+    private val collator by lazy { librarySortCollator() }
 
     // Collated like the other library lists, so "alpha" sorts before "Beta" and each letter's genres stay together.
     val defaultComparator: Comparator<Genre> by lazy { compareBy(collator) { genre -> genre.name } }

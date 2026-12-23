@@ -14,3 +14,8 @@ enum class CollationStrength {
  * comparison on iOS. Reads the locale when called, so callers create it lazily.
  */
 expect fun localeCollator(strength: CollationStrength): Comparator<String>
+
+/** The order of names in the library lists, which agrees with [letterLabel] on where each one starts. */
+fun librarySortCollator(): Comparator<String> = localeCollator(CollationStrength.Tertiary).ignoringLeadingWhitespace()
+
+internal fun Comparator<String>.ignoringLeadingWhitespace(): Comparator<String> = Comparator { a, b -> compare(a.trimStart(), b.trimStart()) }

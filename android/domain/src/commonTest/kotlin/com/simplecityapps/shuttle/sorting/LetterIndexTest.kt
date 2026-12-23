@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.sorting
 
 import com.simplecityapps.mediaprovider.repository.genres.GenreComparator
 import com.simplecityapps.mediaprovider.repository.songs.SongComparator
+import com.simplecityapps.mediaprovider.repository.songs.comparator
 import com.simplecityapps.shuttle.model.Genre
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
@@ -55,6 +56,26 @@ class LetterIndexTest {
     @Test
     fun leadingSpacesAreSkipped() {
         letterLabel("  moby") shouldBe "M"
+    }
+
+    @Test
+    fun aLeadingSpaceDoesNotMoveASongOutOfItsLettersRun() {
+        val songs = listOf("apple", "Beta", " cure", "air", "dune").map { song(name = it, album = it) }
+
+        listOf(SongSortOrder.SongName, SongSortOrder.AlbumGroupKey).forEach { sortOrder ->
+            val sorted = songs.sortedWith(sortOrder.comparator)
+
+            sorted.map { it.name } shouldBe listOf("air", "apple", "Beta", " cure", "dune")
+            letterSections(sorted, songLetterKey(sortOrder)!!).map { it.letter } shouldBe listOf("A", "B", "C", "D")
+        }
+    }
+
+    // The JDK's collator skips spaces by itself, unlike a device's, so this stands a plain code point order in for it.
+    @Test
+    fun theLibrarySortIgnoresLeadingWhitespace() {
+        val names = listOf("beta", " cure", "\u3000abba")
+
+        names.sortedWith(naturalOrder<String>().ignoringLeadingWhitespace()) shouldBe listOf("\u3000abba", "beta", " cure")
     }
 
     @Test

@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Names that start with a space now sort with their first letter instead of jumping to the top of the list.", "commits": [] }

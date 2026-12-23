@@ -30,7 +30,7 @@ enum class ArtistSongSortOrder(val sort: SongListSort) {
 }
 
 object ArtistSongComparator {
-    private val collator: Comparator<String> by lazy { localeCollator(CollationStrength.Tertiary) }
+    private val collator: Comparator<String> by lazy { librarySortCollator() }
 
     private val albumName: Comparator<Album> by lazy { compareBy(nullsLast(collator)) { album: Album -> album.name } }
 
