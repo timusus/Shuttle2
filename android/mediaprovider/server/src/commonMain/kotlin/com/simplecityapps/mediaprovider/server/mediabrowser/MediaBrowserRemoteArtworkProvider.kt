@@ -1,8 +1,11 @@
 package com.simplecityapps.mediaprovider.server.mediabrowser
 
 import com.simplecityapps.mediaprovider.RemoteArtworkProvider
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
+import com.simplecityapps.mediaprovider.server.checkSession
 import com.simplecityapps.networking.retrofit.NetworkResult
+import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import com.simplecityapps.shuttle.model.Song
 import io.ktor.http.parseUrl
 import kotlinx.coroutines.CompletableDeferred
@@ -32,9 +35,7 @@ open class MediaBrowserRemoteArtworkProvider(
         }
 
         val itemId = parseUrl(song.path)?.segments?.lastOrNull() ?: return null
-        val result = authenticationManager.checkSession(credentials, itemsService.item(address, credentials.accessToken, credentials.userId, itemId))
-        if (result !is NetworkResult.Success) return null
-        val item = result.body
+        val item = item(address, credentials, itemId) ?: return null
         val albumId = item.albumId
         val hasOwnImage = item.imageTags.containsKey("Primary")
         if (albumId == null) return if (hasOwnImage) primaryImageUrl(address, item.id) else null
@@ -43,48 +44,56 @@ open class MediaBrowserRemoteArtworkProvider(
         return primaryImageUrl(address, item.id)
     }
 
-    private data class AlbumKey(val address: String, val userId: String, val albumId: String)
+    // The token is part of the key so that signing in again asks again about what was refused
+    private data class ItemKey(val address: String, val credentials: AuthenticatedCredentials, val itemId: String)
 
-    private val albumImages = mutableMapOf<AlbumKey, CompletableDeferred<Boolean?>>()
+    private val items = mutableMapOf<ItemKey, CompletableDeferred<Item?>>()
 
-    private val albumImagesLock = Mutex()
+    private val itemsLock = Mutex()
 
-    /** Whether the album has an image: null when the lookup failed, so callers use an image known to exist. Concurrent callers for one album share a request. */
+    /** Whether the album has an image: null when the lookup failed, so callers use an image known to exist. */
     private suspend fun albumHasImage(
         address: String,
         credentials: AuthenticatedCredentials,
         albumId: String
-    ): Boolean? {
-        val key = AlbumKey(address, credentials.userId, albumId)
+    ): Boolean? = item(address, credentials, albumId)?.let { it.albumPrimaryImageTag != null || it.imageTags.containsKey("Primary") }
+
+    /** The server's item, asked for once however many callers want it: null when the lookup failed. */
+    private suspend fun item(
+        address: String,
+        credentials: AuthenticatedCredentials,
+        itemId: String
+    ): Item? {
+        val key = ItemKey(address, credentials, itemId)
         var owned = false
         val lookup =
-            albumImagesLock.withLock {
-                albumImages[key] ?: CompletableDeferred<Boolean?>().also {
-                    if (albumImages.size >= MAX_CACHED_ALBUMS) albumImages.clear()
-                    albumImages[key] = it
+            itemsLock.withLock {
+                items[key] ?: CompletableDeferred<Item?>().also {
+                    if (items.size >= MAX_CACHED_ITEMS) items.clear()
+                    items[key] = it
                     owned = true
                 }
             }
         if (!owned) return lookup.await()
 
-        var hasImage: Boolean? = null
+        var item: Item? = null
+        var refused = false
         try {
-            val result = authenticationManager.checkSession(credentials, itemsService.item(address, credentials.accessToken, credentials.userId, albumId))
-            if (result is NetworkResult.Success) {
-                hasImage = result.body.let { it.albumPrimaryImageTag != null || it.imageTags.containsKey("Primary") }
-            }
+            val result = authenticationManager.checkSession(credentials, itemsService.item(address, credentials.accessToken, credentials.userId, itemId))
+            if (result is NetworkResult.Success) item = result.body
+            refused = result is NetworkResult.Failure && (result.error as? RemoteServiceHttpError)?.let { StreamRefusedException.isRefusal(it.httpStatusCode.value) } == true
         } finally {
-            // Only answers are remembered; a failure or cancellation is retried by the next caller
+            // Answers and refusals are remembered; any other failure or a cancellation is retried by the next caller
             withContext(NonCancellable) {
-                if (hasImage == null) albumImagesLock.withLock { if (albumImages[key] === lookup) albumImages.remove(key) }
-                lookup.complete(hasImage)
+                if (item == null && !refused) itemsLock.withLock { if (items[key] === lookup) items.remove(key) }
+                lookup.complete(item)
             }
         }
-        return hasImage
+        return item
     }
 
     private companion object {
-        const val MAX_CACHED_ALBUMS = 2000
+        const val MAX_CACHED_ITEMS = 2000
     }
 
     /** The artist item's own primary image: the song's item needn't be asked, the artist's id being known already. */

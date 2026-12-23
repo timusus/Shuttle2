@@ -16,6 +16,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 
 /** Artwork urls for Emby songs, which have no image when the server doesn't know the song's album or artist (#525). */
@@ -121,6 +123,25 @@ class EmbyRemoteArtworkProviderTest {
         provider.getAlbumArtworkUrl(song("emby://item/108").copy(serverAlbumId = "202", artworkItemId = "105"))
 
         server.requestsTo("/Users/user-1/Items/202").size shouldBe 1
+    }
+
+    @Test
+    fun `one track asks for its item once however often its artwork is wanted`() = runTest {
+        server.respond("/Users/user-1/Items/102", "item.json")
+
+        List(8) { async { provider.getAlbumArtworkUrl(song("emby://item/102")) } }.awaitAll()
+        provider.getAlbumArtworkUrl(song("emby://item/102"))
+
+        server.requestsTo("/Users/user-1/Items/102").size shouldBe 1
+    }
+
+    @Test
+    fun `a refused item lookup is not asked again`() = runTest {
+        server.respond("/Users/user-1/Items/102", code = 403)
+
+        repeat(3) { provider.getAlbumArtworkUrl(song("emby://item/102")) shouldBe null }
+
+        server.requestsTo("/Users/user-1/Items/102").size shouldBe 1
     }
 
     @Test
