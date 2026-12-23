@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Plex sign-in now tells you when a server hasn't been shared with your account, instead of appearing to work and then signing you out, or saying there's no server.", "commits": [] }

@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Pressing back twice quickly from now playing closes it and then goes back, instead of replaying the closing animation.", "commits": [] }

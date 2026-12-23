@@ -1,5 +1,39 @@
 [
   {
+    "versionName": "2026.12.24",
+    "releaseDate": "24/12/2026",
+    "features": [
+      "Plex sign-in can now connect by typing the server's address when it can't be found automatically."
+    ],
+    "fixes": [
+      "The home screen widget's buttons work again: play, pause, next, previous, shuffle and repeat, even when the app is closed.",
+      "When Shuttle Music loses access to a folder you added, its songs now stay in your library and the player tells you to grant the folder again, instead of removing the songs or showing a generic error.",
+      "When your server refuses to play a song, playback now stops there and says so, instead of skipping through the queue with repeated requests that could get your device blocked. If Jellyfin or Emby has ended your session, you're asked to sign in again.",
+      "Plex sign-in now works with servers that are only reachable on your home network, and keeps waiting if the connection drops while you approve it in the browser.",
+      "Plex sign-in now tells you when a server hasn't been shared with your account, instead of appearing to work and then signing you out, or saying there's no server.",
+      "On Android 13 and newer, cover images in your music folders now show up for folders you pick under \"Scan only these folders\". If you already picked one, pick it again.",
+      "Genres separated by a slash show as separate genres again.",
+      "The Albums list and album menus show the album artist instead of every artist on the album.",
+      "Artwork now loads for artists and albums whose names use curly quotes or special dashes.",
+      "Names that start with a space now sort with their first letter instead of jumping to the top of the list.",
+      "Pressing back twice quickly from now playing closes it and then goes back, instead of replaying the closing animation.",
+      "Signing in to a server after declining local network access now uses the username and password you typed, instead of starting Quick Connect again.",
+      "Sharing debug logs from Settings no longer crashes the app.",
+      "The one-time notice after upgrading now says that crash reports are shared as well as anonymous usage data."
+    ],
+    "improvements": [
+      "Screen readers now announce which song is playing and what long-pressing a row does.",
+      "If you pay for Shuttle Music Pro with a subscription, you can now switch to the one-time lifetime purchase from the Pro screen. The Manage subscription button stays so you can cancel the subscription afterwards.",
+      "Lower memory use with very large queues, such as playing a whole library.",
+      "Server sign-in is easier to follow: a failed sign-in keeps what you typed, codes can be copied, and messages are clearer for Plex and screen readers.",
+      "Clearer messages when signing in to a music server fails, such as a wrong password or plex.tv being unreachable.",
+      "Adding a Jellyfin, Emby or Navidrome server now works out the full address from just the host name, and tells you if nothing is there or if it is a different kind of server.",
+      "The letter index now works for Japanese kana and Korean names, instead of listing them all under #. Kanji stays under #.",
+      "Search: a more compact top result, and scrolling the results hides the keyboard."
+    ],
+    "notes": []
+  },
+  {
     "versionName": "2026.12.20",
     "releaseDate": "20/12/2026",
     "features": [

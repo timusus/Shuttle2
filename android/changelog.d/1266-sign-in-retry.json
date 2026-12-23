@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Signing in to a server after declining local network access now uses the username and password you typed, instead of starting Quick Connect again.", "commits": [] }

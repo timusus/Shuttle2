@@ -1,1 +1,0 @@
-{ "type": "improvements", "text": "Adding a Jellyfin, Emby or Navidrome server now works out the full address from just the host name, and tells you if nothing is there or if it is a different kind of server." }
