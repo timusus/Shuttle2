@@ -61,6 +61,23 @@ confirm=0 unit_ok=1 ios_ok=1 unit_plan="" arch_plan="" ios_plan=()
 LAND_MODE=batch LAND_ONLY='test:com.x.queue.QueueTest.a' plan_confirm
 expect "plan_confirm: other modes do nothing" "0" "$confirm"
 
+# The confirm rerun's Gradle calls, seen through stub runners in a throwaway tree.
+eval "$(awk '/^(run_plan|unit_test|unit_tests)\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
+. "${SCRIPT%/*}/lib/has-roborazzi.sh"
+tree=$(mktemp -d)
+mkdir -p "$tree/support/scripts" "$tree/android/shots" "$tree/android/plain"
+echo 'plugins { alias(libs.plugins.roborazzi) }' >"$tree/android/shots/build.gradle.kts"
+echo 'plugins { }' >"$tree/android/plain/build.gradle.kts"
+for stub in unit-test remote-build.sh; do
+  printf '#!/bin/sh\necho "%s $*"\n' "$stub" >"$tree/support/scripts/$stub"
+  chmod +x "$tree/support/scripts/$stub"
+done
+confirm=1 unit_ok=1 unit_plan=$(printf ':android:plain\tcom.x.ATest.a\n:android:shots\tcom.x.ShotTest.board\n')$'\n'
+expect "unit_tests: a Roborazzi module reruns in verify mode" \
+  "$(printf 'unit-test :android:plain --tests com.x.ATest.a\nremote-build.sh -q :android:shots:verifyRoborazziDebug --tests com.x.ShotTest.board')" \
+  "$(cd "$tree" && unit_tests)"
+rm -rf "$tree"
+
 eval "$(awk '/^failures\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
 root=/nonexistent
 log=$(mktemp)

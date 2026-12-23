@@ -29,6 +29,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 2
 root=$(pwd -P)
+. support/scripts/lib/has-roborazzi.sh
 export PATH="/usr/sbin:/sbin:$PATH"
 
 # Bash cannot export a name with a dot, but passes one it inherited on to every Gradle call below.
@@ -272,9 +273,19 @@ run_plan() {
 
 arch_test() { support/scripts/remote-build.sh --local -q "$1:testDebugUnitTest" "${@:2}"; }
 
+# A screenshot test skips itself under testDebugUnitTest, so its rerun would pass without comparing.
+unit_test() {
+    local dir=${1#:}
+    if has_roborazzi "${dir//://}"; then
+        support/scripts/remote-build.sh -q "$1:verifyRoborazziDebug" "${@:2}"
+    else
+        support/scripts/unit-test "$@"
+    fi
+}
+
 unit_tests() {
     if [ "$confirm" = 1 ] && [ "$unit_ok" = 1 ] && [ -n "$unit_plan" ]; then
-        run_plan support/scripts/unit-test "$unit_plan"
+        run_plan unit_test "$unit_plan"
     else
         support/scripts/unit-test --changed
     fi

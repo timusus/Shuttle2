@@ -162,9 +162,7 @@ add_shot_module() {
   for e in ${shot_tasks[@]+"${shot_tasks[@]}"}; do [ "$e" = "$1" ] && return 0; done
   shot_tasks+=("$1")
 }
-has_roborazzi() {
-  grep -Eq 'libs\.plugins\.roborazzi|io\.github\.takahirom\.roborazzi' "$1"/build.gradle* 2>/dev/null
-}
+. support/scripts/lib/has-roborazzi.sh
 # Where a module's goldens live (the app's tests write to docs/design, designsystem's to its catalogue).
 snap_dir() {
   if [ "$1" = :android:designsystem ]; then
