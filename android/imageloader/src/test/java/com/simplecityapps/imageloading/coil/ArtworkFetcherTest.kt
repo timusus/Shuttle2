@@ -26,6 +26,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import timber.log.Timber
 
 @RunWith(RobolectricTestRunner::class)
 class ArtworkFetcherTest {
@@ -95,6 +96,58 @@ class ArtworkFetcherTest {
 
         // A hash of names is reversible from a public list, so the message carries nothing derived from the key
         e.message shouldBe "No artwork found"
+    }
+
+    @Test
+    fun `a failed load logs one line of what each source did`() = runTest {
+        images["https://example.com/thumb.jpg"] = png(250, 250)
+
+        val log = logged {
+            shouldThrow<ArtworkNotFoundException> {
+                fetch(
+                    localSource("Folder", handled = false) { null },
+                    localSource("Embedded") { null },
+                    localSource("Thumbnail") { throw IOException("no thumbnail\nfor this row") },
+                    remoteSource("Server", minimumSize = 500) { "https://example.com/thumb.jpg" }
+                )
+            }
+        }
+
+        log shouldBe listOf("No artwork: Folder=not handled, Embedded=null, Thumbnail=IOException: no thumbnail for this row, Server=under 500px")
+    }
+
+    @Test
+    fun `the miss line holds no key, name or path`() = runTest {
+        val log = logged {
+            shouldThrow<ArtworkNotFoundException> {
+                fetch(localSource("Folder") { throw IOException("/storage/emulated/0/Music/Artist/Album/Song.mp3: open failed: ENOENT (No such file or directory)") })
+            }
+        }
+
+        log shouldBe listOf("No artwork: Folder=IOException: <path>: open failed: ENOENT (No such file or directory)")
+    }
+
+    @Test
+    fun `a successful load logs nothing`() = runTest {
+        logged {
+            fetch(localSource { throw IOException("unreadable") }, localSource { "cover".byteInputStream() })
+        } shouldBe emptyList()
+    }
+
+    private suspend fun logged(block: suspend () -> Unit): List<String> {
+        val messages = mutableListOf<String>()
+        val tree = object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                messages += message
+            }
+        }
+        Timber.plant(tree)
+        try {
+            block()
+        } finally {
+            Timber.uproot(tree)
+        }
+        return messages
     }
 
     @Test
@@ -171,18 +224,27 @@ class ArtworkFetcherTest {
     ): ByteArray = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
 
     private fun localSource(
+        name: String = "Local",
         minimumSize: Int = 0,
+        handled: Boolean = true,
         open: () -> InputStream?
     ) = object : ArtworkSource.Local<String> {
+        override val name = name
+
         override val minimumSize = minimumSize
+
+        override fun handles(model: String): Boolean = handled
 
         override suspend fun open(model: String): InputStream? = open()
     }
 
     private fun remoteSource(
+        name: String = "Remote",
         minimumSize: Int = 0,
         url: () -> String?
     ) = object : ArtworkSource.Remote<String> {
+        override val name = name
+
         override val minimumSize = minimumSize
 
         override suspend fun url(model: String): String? = url()

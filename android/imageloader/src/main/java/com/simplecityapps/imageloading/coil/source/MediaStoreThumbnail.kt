@@ -9,9 +9,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
-import java.io.IOException
 import java.io.InputStream
-import timber.log.Timber
 
 /**
  * Whether the directory loaders can see the images next to songs from these providers. A SAF tree grant covers every file,
@@ -37,19 +35,8 @@ internal fun Song.mediaStoreId(): Long? = if (mediaProvider == MediaProviderType
 internal fun ContentResolver.openMediaStoreAudioThumbnail(mediaStoreId: Long): InputStream? {
     val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaStoreId)
     val options = Bundle().apply { putParcelable(ContentResolver.EXTRA_SIZE, Point(THUMBNAIL_SIZE, THUMBNAIL_SIZE)) }
-    return try {
-        openTypedAssetFile(uri, "image/*", options, null)?.createInputStream()
-    } catch (e: IOException) {
-        // MediaProvider reports "no embedded or folder art" as FileNotFoundException
-        Timber.v("No MediaStore thumbnail for $uri (${e.message})")
-        null
-    } catch (e: SecurityException) {
-        Timber.v("Failed to retrieve MediaStore thumbnail (permission denial)")
-        null
-    } catch (e: IllegalArgumentException) {
-        Timber.v("Failed to retrieve MediaStore thumbnail (${e.message})")
-        null
-    }
+    // Failures (no art is a FileNotFoundException) are left to throw, so the fetcher can log why
+    return openTypedAssetFile(uri, "image/*", options, null)?.createInputStream()
 }
 
 private const val THUMBNAIL_SIZE = 1024

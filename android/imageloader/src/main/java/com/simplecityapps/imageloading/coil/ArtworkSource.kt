@@ -10,6 +10,9 @@ sealed interface ArtworkSource<T : Any> {
     /** The smallest an image from here may be on its shorter side, in pixels; a smaller one counts as absent and the next source is tried. 0 takes any size. */
     val minimumSize: Int get() = 0
 
+    /** What the log calls this source. */
+    val name: String get() = this::class.simpleName.orEmpty()
+
     /** Artwork read from the device. A null stream means this source has nothing for the model. */
     interface Local<T : Any> : ArtworkSource<T> {
         suspend fun open(model: T): InputStream?
@@ -42,7 +45,7 @@ private class LocalPart<T : Any, R : Any>(
 
     override suspend fun open(model: R): InputStream? = part(model)?.let { source.open(it) }
 
-    override fun toString(): String = "${source::class.simpleName}"
+    override val name: String get() = source.name
 }
 
 private class RemotePart<T : Any, R : Any>(
@@ -54,5 +57,5 @@ private class RemotePart<T : Any, R : Any>(
 
     override suspend fun url(model: R): String? = part(model)?.let { source.url(it) }
 
-    override fun toString(): String = "${source::class.simpleName}"
+    override val name: String get() = source.name
 }

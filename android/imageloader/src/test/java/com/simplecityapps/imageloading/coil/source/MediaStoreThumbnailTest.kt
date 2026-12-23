@@ -4,6 +4,7 @@ import android.content.res.AssetFileDescriptor
 import android.os.ParcelFileDescriptor
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import java.io.FileNotFoundException
 import org.junit.Before
@@ -36,24 +37,24 @@ class MediaStoreThumbnailTest {
     }
 
     @Test
-    fun `maps no embedded or folder art to null`() {
+    fun `no embedded or folder art throws, carrying MediaProvider's reason`() {
         FakeMediaAudioProvider.behavior = { throw FileNotFoundException("no thumbnail") }
 
-        RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) shouldBe null
+        shouldThrow<FileNotFoundException> { RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) }.message shouldBe "no thumbnail"
     }
 
     @Test
-    fun `maps a permission denial to null`() {
+    fun `a permission denial throws`() {
         FakeMediaAudioProvider.behavior = { throw SecurityException("denied") }
 
-        RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) shouldBe null
+        shouldThrow<SecurityException> { RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) }
     }
 
     @Test
-    fun `maps a malformed request to null`() {
+    fun `a malformed request throws`() {
         FakeMediaAudioProvider.behavior = { throw IllegalArgumentException("bad size") }
 
-        RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) shouldBe null
+        shouldThrow<IllegalArgumentException> { RuntimeEnvironment.getApplication().contentResolver.openMediaStoreAudioThumbnail(42L) }
     }
 
     @Test

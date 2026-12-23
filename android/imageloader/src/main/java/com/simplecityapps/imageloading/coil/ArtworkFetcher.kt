@@ -10,6 +10,7 @@ import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import coil3.toUri
+import com.simplecityapps.shuttle.telemetry.TelemetryScrubber
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -36,57 +37,67 @@ internal class ArtworkFetcher<T : Any>(
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
         readDiskCache()?.let { return it }
+        val outcomes = mutableListOf<String>()
         for (source in sources) {
-            val result =
+            val outcome =
                 try {
-                    when (source) {
-                        is ArtworkSource.Local -> fetchLocal(source)
-                        is ArtworkSource.Remote -> fetchRemote(source)
+                    when {
+                        !source.handles(model) -> Outcome.Missed("not handled")
+                        source is ArtworkSource.Local -> fetchLocal(source)
+                        else -> fetchRemote(source as ArtworkSource.Remote)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.v("${source::class.simpleName} failed (${e.message})")
-                    null
+                    Outcome.Missed("${e.javaClass.simpleName}: ${TelemetryScrubber.scrub(e.message.orEmpty())}".replace('\n', ' '))
                 }
-            if (result != null) return result
+            when (outcome) {
+                is Outcome.Found -> return outcome.result
+                is Outcome.Missed -> outcomes += "${source.name}=${outcome.reason}"
+            }
         }
+        // Info, so it reaches the debug log users can share
+        Timber.i("No artwork: ${outcomes.joinToString()}")
         throw ArtworkNotFoundException()
     }
 
-    private suspend fun fetchLocal(source: ArtworkSource.Local<T>): FetchResult? {
+    private sealed interface Outcome {
+        class Found(val result: FetchResult) : Outcome
+
+        class Missed(val reason: String) : Outcome
+    }
+
+    private suspend fun fetchLocal(source: ArtworkSource.Local<T>): Outcome {
         val buffer = Buffer()
-        val stream = source.open(model) ?: return null
+        val stream = source.open(model) ?: return Outcome.Missed("null")
         stream.source().use { input ->
             // Read in chunks, so a cancelled load stops reading and closes the stream
             while (input.read(buffer, READ_CHUNK_BYTES) != -1L) {
                 currentCoroutineContext().ensureActive()
             }
         }
-        if (buffer.size == 0L) return null
-        if (!buffer.isAtLeast(source.minimumSize)) {
-            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px")
-            return null
-        }
-        return SourceFetchResult(
-            source = writeDiskCache(buffer) ?: ImageSource(buffer, options.fileSystem),
-            mimeType = null,
-            dataSource = DataSource.DISK
+        if (buffer.size == 0L) return Outcome.Missed("null")
+        if (!buffer.isAtLeast(source.minimumSize)) return Outcome.Missed("under ${source.minimumSize}px")
+        return Outcome.Found(
+            SourceFetchResult(
+                source = writeDiskCache(buffer) ?: ImageSource(buffer, options.fileSystem),
+                mimeType = null,
+                dataSource = DataSource.DISK
+            )
         )
     }
 
-    private suspend fun fetchRemote(source: ArtworkSource.Remote<T>): FetchResult? {
-        val url = source.url(model) ?: return null
-        val (fetcher, _) = imageLoader.components.newFetcher(url.toUri(), options.copy(diskCacheKey = diskCacheKey), imageLoader) ?: return null
-        val result = fetcher.fetch()
+    private suspend fun fetchRemote(source: ArtworkSource.Remote<T>): Outcome {
+        val url = source.url(model) ?: return Outcome.Missed("null")
+        val (fetcher, _) = imageLoader.components.newFetcher(url.toUri(), options.copy(diskCacheKey = diskCacheKey), imageLoader) ?: return Outcome.Missed("null")
+        val result = fetcher.fetch() ?: return Outcome.Missed("null")
         if (source.minimumSize > 0 && result is SourceFetchResult && !result.source.source().peek().isAtLeast(source.minimumSize)) {
             // The network fetcher has cached it under the model's key already; drop it, or the next load would read it back
-            Timber.v("${source::class.simpleName}'s image is under ${source.minimumSize}px")
             result.source.close()
             imageLoader.diskCache?.remove(diskCacheKey)
-            return null
+            return Outcome.Missed("under ${source.minimumSize}px")
         }
-        return result
+        return Outcome.Found(result)
     }
 
     /** Whether this image is at least [minimumSize] pixels on its shorter side; one whose size can't be read passes, for the decoder to judge. */
@@ -132,7 +143,7 @@ internal class ArtworkFetcher<T : Any>(
         ): Fetcher = ArtworkFetcher(
             model = data,
             diskCacheKey = options.diskCacheKey ?: cacheKey(data),
-            sources = sources.filter { source -> source.handles(data) },
+            sources = sources,
             options = options,
             imageLoader = imageLoader
         )
