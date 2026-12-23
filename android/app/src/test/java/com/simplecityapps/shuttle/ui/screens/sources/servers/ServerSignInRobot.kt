@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.simplecityapps.shuttle.model.MediaProviderType
 
 /** The server sign-in form, rendered without its dialog window (see [ServerSignInForm]). */
 class ServerSignInRobot(private val rule: ComposeContentTestRule) {
@@ -30,6 +31,7 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
     var connectedToAddress = 0
     var retriedConnect = 0
     var backToServers = 0
+    val switchedTo = mutableListOf<MediaProviderType>()
     val rememberPassword = mutableListOf<Boolean>()
     val showAdvanced = mutableListOf<Boolean>()
 
@@ -58,6 +60,7 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
                     onConnectToAddress = { connectedToAddress++ },
                     onRetryConnect = { retriedConnect++ },
                     onBackToServers = { backToServers++ },
+                    onSwitchType = { switchedTo += it },
                 ),
             )
         }

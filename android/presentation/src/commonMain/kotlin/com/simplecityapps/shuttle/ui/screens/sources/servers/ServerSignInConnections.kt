@@ -19,15 +19,14 @@ internal class SignInConnections(
     private val touchedOrigins = listOfNotNull(initial).toMutableSet()
 
     /**
-     * Saves the [headers] for the server at [address] before it's contacted, so the sign-in sends them, and forgets
-     * any certificate it refused before: a refusal recorded from here on is this attempt's.
+     * Saves the [headers] for the servers at [addresses] before they're contacted, so the sign-in sends them, and
+     * forgets any certificate they refused before: a refusal recorded from here on is this attempt's.
      */
-    fun prepare(address: String, headers: List<CustomHeader>): ServerOrigin? {
-        val origin = ServerOrigin.parse(address) ?: return null
-        forgetUnused(inUse = origin)
-        touchedOrigins += origin
-        prepareServerConnection(origin, headers)
-        return origin
+    fun prepare(addresses: List<String>, headers: List<CustomHeader>) {
+        val origins = addresses.mapNotNull(ServerOrigin::parse).distinct()
+        forgetUnused(inUse = origins)
+        touchedOrigins += origins
+        origins.forEach { prepareServerConnection(it, headers) }
     }
 
     /**
@@ -35,9 +34,9 @@ internal class SignInConnections(
      * (which removing the server forgets, [ForgetServer]) and [inUse]: an address the user tried and moved on from, or
      * the server another one replaced, keeps no proxy token or trusted certificate behind.
      */
-    fun forgetUnused(inUse: ServerOrigin? = null) {
+    fun forgetUnused(inUse: List<ServerOrigin> = emptyList()) {
         val saved = readServerLogin(type).address?.let(ServerOrigin::parse)
-        val unused = touchedOrigins.filter { it != saved && it != inUse }
+        val unused = touchedOrigins.filter { it != saved && it !in inUse }
         unused.forEach { serverConnections.forget(it) }
         touchedOrigins -= unused.toSet()
     }

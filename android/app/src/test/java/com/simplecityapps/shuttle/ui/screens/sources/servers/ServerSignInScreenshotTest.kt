@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.roborazziSystemPropertyTaskType
 import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.settings.ThemeMode
 import com.simplecityapps.shuttle.ui.DocsDesignRoborazziOptions
 import com.simplecityapps.shuttle.ui.screens.sources.OnboardingScreenshotTest
@@ -43,7 +44,7 @@ class ServerSignInScreenshotTest {
                 Surface(Modifier.fillMaxSize()) {
                     ServerSignInForm(
                         uiState,
-                        ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {}),
+                        ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {}, {}),
                     )
                 }
             }
@@ -57,6 +58,9 @@ class ServerSignInScreenshotTest {
 
     @Test
     fun signInFailed() = shot("server-sign-in-failed", serverSignInFailed("An error occurred. (401)"))
+
+    @Test
+    fun otherServerType() = shot("server-sign-in-other-type", serverSignInOtherType(MediaProviderType.Emby))
 
     @Test
     fun plexPinWait() = shot("plex-pin-wait", serverSignInAwaitingPin())

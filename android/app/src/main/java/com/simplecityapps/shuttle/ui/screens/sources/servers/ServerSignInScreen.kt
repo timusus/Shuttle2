@@ -85,6 +85,7 @@ class ServerSignInActions(
     val onConnectToAddress: () -> Unit,
     val onRetryConnect: () -> Unit,
     val onBackToServers: () -> Unit,
+    val onSwitchType: (MediaProviderType) -> Unit,
 )
 
 /** A Jellyfin, Emby, Plex or Subsonic server's sign-in dialog. */
@@ -149,12 +150,21 @@ internal fun ServerSignInForm(
             else -> stringResource(R.string.dialog_button_cancel)
         },
         confirmEnabled = uiState.step == ServerSignInStep.Form || failed || (unreachable != null && !unreachable.checking),
-        error = (uiState.step as? ServerSignInStep.Failed)?.error?.message(),
+        // The wrong-type question sits with its button instead, above
+        error = (uiState.step as? ServerSignInStep.Failed)?.error?.takeUnless { it is SignInError.OtherServerType }?.message(),
     ) {
         when (val step = uiState.step) {
             // One branch, so what's typed and focused survives the failure
             ServerSignInStep.Form, is ServerSignInStep.Failed ->
-                if (uiState.signsInWithPin) PinSignInIntro(uiState) else SignInFields(uiState, actions, fromForm(actions.onUseQuickConnect))
+                if (uiState.signsInWithPin) {
+                    PinSignInIntro(uiState)
+                } else {
+                    Column {
+                        SignInFields(uiState, actions, fromForm(actions.onUseQuickConnect), Modifier.weight(1f, fill = false))
+                        val otherType = (step as? ServerSignInStep.Failed)?.error as? SignInError.OtherServerType
+                        if (otherType != null) SwitchTypeOffer(otherType, actions.onSwitchType)
+                    }
+                }
 
             ServerSignInStep.Authenticating -> Progress(
                 stringResource(
@@ -184,11 +194,12 @@ private fun SignInFields(
     uiState: ServerSignInUiState,
     actions: ServerSignInActions,
     onUseQuickConnect: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val form = uiState.form
     val required = stringResource(R.string.validation_field_required)
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(S2Spacing.small),
     ) {
         if (uiState.showProDisclosure) {
@@ -255,6 +266,26 @@ private fun SignInFields(
         )
         SwitchRow(stringResource(R.string.media_provider_config_switch_remember_password), form.rememberPassword, actions.onRememberPasswordChange)
         AdvancedSection(form, actions)
+    }
+}
+
+/** Pinned under the fields, so it shows however far they're scrolled. */
+@Composable
+private fun SwitchTypeOffer(
+    error: SignInError.OtherServerType,
+    onSwitchType: (MediaProviderType) -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(top = S2Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(S2Spacing.small),
+    ) {
+        S2Text(error.message())
+        S2Button(
+            text = stringResource(R.string.media_provider_button_add_as, stringResource(error.serverType.nameRes)),
+            onClick = { onSwitchType(error.serverType) },
+            style = S2ButtonStyle.Filled,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -585,7 +616,7 @@ private val MediaProviderType.addressHelperRes: Int
         else -> R.string.media_provider_config_helper_address
     }
 
-private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {}, {})
 
 @Preview
 @Composable

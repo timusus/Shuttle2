@@ -256,6 +256,9 @@ enum class SignInFailureReason(
     /** A Quick Connect code was denied in the other client. */
     Denied("denied"),
 
+    /** The address is a different kind of server than the one being signed in to. */
+    WrongServerType("wrong_server_type"),
+
     Other("other"),
 }
 

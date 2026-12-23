@@ -5,11 +5,13 @@ import com.simplecityapps.fakes.FakePinAuthentication
 import com.simplecityapps.fakes.FakeQuickConnectAuthentication
 import com.simplecityapps.fakes.FakeServerAuthentication
 import com.simplecityapps.fakes.FakeServerDiscovery
+import com.simplecityapps.fakes.FakeServerProbe
 import com.simplecityapps.fakes.FakeSongDownloader
 import com.simplecityapps.fakes.RecordingAnalytics
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
 import com.simplecityapps.mediaprovider.server.PlexAddressError
+import com.simplecityapps.mediaprovider.server.ProbeVerdict
 import com.simplecityapps.mediaprovider.server.QuickConnectPollState
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerLogin
@@ -58,6 +60,7 @@ class ServerSignInViewModelTest {
     }
 
     private val server = FakeServerAuthentication()
+    private val probe = FakeServerProbe(MediaProviderType.Jellyfin)
     private val quickConnect = FakeQuickConnectAuthentication()
     private val plex = FakePinAuthentication()
     private val discovery = FakeServerDiscovery()
@@ -73,6 +76,7 @@ class ServerSignInViewModelTest {
         address: String? = "http://server:8096",
     ): ServerSignInViewModel {
         val servers = mapOf(type to server)
+        val probe = probe.also { it.type = type }
         val quickConnects = mapOf(MediaProviderType.Jellyfin to quickConnect)
         val pins = mapOf(MediaProviderType.Plex to plex)
         val monetisation = MonetisationAnalytics(analytics)
@@ -88,6 +92,7 @@ class ServerSignInViewModelTest {
             SignInWithPin(pins, monetisation, classifyFailure),
             ConnectToAccountServer(pins, monetisation, classifyFailure),
             ConnectToTypedAddress(pins, monetisation),
+            FindServerAddress(mapOf(type to probe), monetisation),
             songDownloader,
             discovery,
             localNetwork,
@@ -221,8 +226,59 @@ class ServerSignInViewModelTest {
     }
 
     @Test
-    fun `with nothing saved - the address starts as http and the password can be revealed`() = runTest {
-        viewModel(address = null).form shouldBe ServerSignInForm(address = "http://")
+    fun `with nothing saved - the address starts empty and the password can be revealed`() = runTest {
+        viewModel(address = null).form shouldBe ServerSignInForm(address = "")
+    }
+
+    @Test
+    fun `a bare host signs in at the URL found for it and shows it in the form`() = runTest {
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.answers["http://nas:8096"] = ProbeVerdict.Found(MediaProviderType.Jellyfin, "Home", "10.9")
+        val viewModel = viewModel(address = "nas")
+        viewModel.onUsernameChange("sam")
+
+        viewModel.onAuthenticate()
+
+        server.authenticated.single().address shouldBe "http://nas:8096"
+        server.saved.address shouldBe "http://nas:8096"
+        viewModel.form.address shouldBe "http://nas:8096"
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Connected
+    }
+
+    @Test
+    fun `another kind of server offers the switch and is sent no credentials`() = runTest {
+        probe.otherwise = ProbeVerdict.Found(MediaProviderType.Emby, "Home", "4.8")
+        val viewModel = viewModel(address = "nas")
+        viewModel.onUsernameChange("sam")
+
+        viewModel.onAuthenticate()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.OtherServerType(MediaProviderType.Emby))
+        viewModel.form.address shouldBe "nas"
+        server.authenticated shouldBe emptyList()
+    }
+
+    @Test
+    fun `nothing answering keeps the form with the error and sends no credentials`() = runTest {
+        probe.otherwise = ProbeVerdict.NoAnswer
+        val viewModel = viewModel(address = "nas")
+        viewModel.onUsernameChange("sam")
+
+        viewModel.onAuthenticate()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.NoAnswer)
+        viewModel.form.username shouldBe "sam"
+        server.authenticated shouldBe emptyList()
+    }
+
+    @Test
+    fun `Quick Connect asks for no code where no server was found`() = runTest {
+        probe.otherwise = ProbeVerdict.NotAMediaServer
+        val viewModel = viewModel(address = "nas")
+
+        viewModel.onUseQuickConnect()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.NotAMediaServer(MediaProviderType.Jellyfin))
     }
 
     @Test

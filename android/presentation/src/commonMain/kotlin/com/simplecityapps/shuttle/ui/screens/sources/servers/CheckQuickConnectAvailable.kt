@@ -3,13 +3,21 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 import com.simplecityapps.mediaprovider.server.QuickConnectAuthentication
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
-/** Whether [type]'s server at [address] supports Quick Connect sign-in. False, with no network call, for a type without one. */
+/** Whether [type]'s server at any URL [typed] might mean supports Quick Connect sign-in. False, with no network call, for a type without one. */
 class CheckQuickConnectAvailable @Inject constructor(
     private val authentications: Map<MediaProviderType, QuickConnectAuthentication>,
 ) {
-    suspend operator fun invoke(type: MediaProviderType, address: String): Boolean {
+    suspend operator fun invoke(type: MediaProviderType, typed: String): Boolean {
         val authentication = authentications[type] ?: return false
-        return runCatching { authentication.isEnabled(address) }.getOrDefault(false)
+        return coroutineScope {
+            serverAddressCandidates(type, typed)
+                .map { address -> async { runCatching { authentication.isEnabled(address) }.getOrDefault(false) } }
+                .awaitAll()
+                .any { it }
+        }
     }
 }

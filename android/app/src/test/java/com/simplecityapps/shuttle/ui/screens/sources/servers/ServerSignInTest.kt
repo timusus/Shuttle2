@@ -282,6 +282,17 @@ class ServerSignInTest {
     }
 
     @Test
+    fun `an address that is another kind of server offers to add it as that`() {
+        robot.setContent(serverSignInOtherType(MediaProviderType.Emby))
+
+        robot.assertTextDisplayed("This server looks like Emby. Add it as Emby?")
+        robot.assertFieldCount(3)
+        robot.clickText("Add as Emby")
+
+        robot.switchedTo shouldBe listOf(MediaProviderType.Emby)
+    }
+
+    @Test
     fun `a failed Plex sign-in offers a retry in place of Sign in with Plex`() {
         robot.setContent(serverSignInFailed("Couldn't reach plex.tv", MediaProviderType.Plex))
 

@@ -5,8 +5,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
@@ -17,7 +20,8 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 /**
  * Shows a [type] server's sign-in dialog. Its ViewModel lives only as long as the dialog, so each opening starts
  * from the saved login. [onConnected] runs as soon as the server is signed in; the dialog closes shortly after,
- * through [onDismiss].
+ * through [onDismiss]. An address that turns out to be another type of server can switch the dialog to that type, so
+ * [onConnected] reports the type signed in to.
  */
 @Composable
 fun ServerSignInRoute(
@@ -25,10 +29,19 @@ fun ServerSignInRoute(
     onConnected: (MediaProviderType) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var current by rememberSaveable(type) { mutableStateOf(type) }
+    var carriedAddress by rememberSaveable(type) { mutableStateOf<String?>(null) }
     val viewModel = assistedMetroViewModel<ServerSignInViewModel, ServerSignInViewModel.Factory>(
         viewModelStoreOwner = rememberViewModelStoreOwner(),
-        key = type.name,
-    ) { create(type) }
+        key = current.name,
+    ) { create(current) }
+    LaunchedEffect(viewModel) {
+        val address = carriedAddress ?: return@LaunchedEffect
+        // Clears a failure left from switching away
+        viewModel.onRetry()
+        viewModel.onAddressChange(address)
+        carriedAddress = null
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnConnected by rememberUpdatedState(onConnected)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -38,7 +51,7 @@ fun ServerSignInRoute(
 
     ConsumeEvents(uiState.events, viewModel::onEventHandled) { event ->
         when (event) {
-            ServerSignInEvent.Connected -> currentOnConnected(type)
+            ServerSignInEvent.Connected -> currentOnConnected(current)
             ServerSignInEvent.Finished -> currentOnDismiss()
             is ServerSignInEvent.OpenUrl -> openUrl(event.url)
         }
@@ -68,6 +81,11 @@ fun ServerSignInRoute(
             onConnectToAddress = viewModel::onConnectToAddress,
             onRetryConnect = viewModel::onRetryConnect,
             onBackToServers = viewModel::onBackToServers,
+            onSwitchType = { other ->
+                carriedAddress = viewModel.uiState.value.form.address
+                viewModel.onLeave()
+                current = other
+            },
         )
     }
     ServerSignInDialog(uiState, actions)

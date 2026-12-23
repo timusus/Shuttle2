@@ -52,3 +52,10 @@ fun serverSignInFailed(
     message: String,
     type: MediaProviderType = MediaProviderType.Jellyfin,
 ) = ServerSignInUiState(type, step = ServerSignInStep.Failed(SignInError.Other(message)))
+
+/** A Jellyfin sign-in whose address turned out to be a [found] server. */
+fun serverSignInOtherType(found: MediaProviderType) = ServerSignInUiState(
+    MediaProviderType.Jellyfin,
+    form = ServerSignInForm(address = "http://192.168.1.20:8096", username = "sam"),
+    step = ServerSignInStep.Failed(SignInError.OtherServerType(found)),
+)

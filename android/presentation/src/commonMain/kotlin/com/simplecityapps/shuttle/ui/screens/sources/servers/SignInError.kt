@@ -1,5 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
+import com.simplecityapps.shuttle.model.MediaProviderType
+
 /** Why a server sign-in failed, for each platform to put into words. */
 sealed interface SignInError {
     /** The server refused the username or password. */
@@ -16,6 +18,18 @@ sealed interface SignInError {
     data object PlexTvUnreachable : SignInError
 
     data object PinExpired : SignInError
+
+    /** The server at the address is a [serverType] one, which the sign-in can switch to. */
+    data class OtherServerType(val serverType: MediaProviderType) : SignInError
+
+    /** Something answered at the address, but not an [expected] server. */
+    data class NotAMediaServer(val expected: MediaProviderType) : SignInError
+
+    /** Nothing answered at the address. */
+    data object NoAnswer : SignInError
+
+    /** The connection couldn't be secured, with no certificate to offer to trust. */
+    data object InsecureConnection : SignInError
 
     /** The Plex account has no server. */
     data object NoServers : SignInError

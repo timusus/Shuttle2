@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
+import com.simplecityapps.mediaprovider.server.ProbeVerdict
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerDiscovery
 import com.simplecityapps.mediaprovider.server.ServerLogin
+import com.simplecityapps.shuttle.analytics.SignInMethod
 import com.simplecityapps.shuttle.entitlement.ObserveServerStreamingNeedsPro
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.server.CustomHeader
@@ -57,6 +59,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     private val signInWithPin: SignInWithPin,
     private val connectToAccountServer: ConnectToAccountServer,
     private val connectToTypedAddress: ConnectToTypedAddress,
+    private val findServerAddress: FindServerAddress,
     private val songDownloader: SongDownloader,
     private val serverDiscovery: ServerDiscovery,
     private val localNetworkAccess: LocalNetworkAccess,
@@ -80,7 +83,8 @@ class ServerSignInViewModel @AssistedInject constructor(
     private val form = MutableStateFlow(
         signedInServer.let { saved ->
             ServerSignInForm(
-                address = saved.address ?: DEFAULT_ADDRESS,
+                // No scheme prefilled: a typed scheme limits which URLs are tried
+                address = saved.address.orEmpty(),
                 username = saved.username.orEmpty(),
                 password = saved.password.orEmpty(),
                 passwordRevealable = saved.password == null,
@@ -105,7 +109,7 @@ class ServerSignInViewModel @AssistedInject constructor(
             serverAddress(address)?.let { url ->
                 // Only Jellyfin's probe reaches the server. A refusal leaves Quick Connect off, as an unreachable server does
                 val reachable = type != MediaProviderType.Jellyfin || gate.await(localNetworkAccess.needsRequest(url))
-                reachable && checkQuickConnectAvailable(type, url)
+                reachable && checkQuickConnectAvailable(type, address)
             } ?: false
         }
         .onStart { emit(false) }
@@ -218,18 +222,46 @@ class ServerSignInViewModel @AssistedInject constructor(
             return
         }
         step.value = ServerSignInStep.Authenticating
-        val login = ServerLogin(serverAddress(form.address)!!, form.username, form.password)
-        val origin = prepareConnection(login.address, ::onAuthenticate)
+        retryAfterTrust = ::onAuthenticate
         viewModelScope.launch {
-            if (!gate.await(localNetworkAccess.needsRequest(login.address))) return@launch localNetworkDenied(::onAuthenticate)
+            if (!gate.await(localNetworkAccess.needsRequest(serverAddress(form.address)!!))) return@launch localNetworkDenied(::onAuthenticate)
+            val address = findAddress(form.address, SignInMethod.Password) ?: return@launch
+            val login = ServerLogin(address, form.username, form.password)
+            val origin = ServerOrigin.parse(address)
             when (val result = signInToServer(type, login, form.rememberPassword)) {
                 SignInToServer.Result.Success -> {
                     onSignedIn(login.address, login.username)
-                    connections.forgetUnused(inUse = origin)
+                    connections.forgetUnused(inUse = listOfNotNull(origin))
                     finishSignIn()
                 }
 
                 is SignInToServer.Result.Failure -> step.value = connections.failedStep(origin, result.error)
+            }
+        }
+    }
+
+    /**
+     * The URL of the server [typed] means, put in the form too so the user sees it; null once the step says why there
+     * is none. Nothing secret is sent to find it.
+     */
+    private suspend fun findAddress(typed: String, method: SignInMethod): String? {
+        val headers = form.value.headers
+        return when (val result = findServerAddress(type, typed, method) { connections.prepare(it, headers) }) {
+            is FindServerAddress.Result.Found -> {
+                connections.prepare(listOf(result.address), headers)
+                form.update { it.copy(address = result.address) }
+                result.address
+            }
+
+            is FindServerAddress.Result.NotFound -> {
+                val error = when (val verdict = result.verdict) {
+                    is ProbeVerdict.Found -> SignInError.OtherServerType(verdict.type)
+                    is ProbeVerdict.TlsFailed -> SignInError.InsecureConnection
+                    ProbeVerdict.NotAMediaServer -> SignInError.NotAMediaServer(type)
+                    ProbeVerdict.NoAnswer -> SignInError.NoAnswer
+                }
+                step.value = connections.failedStep(ServerOrigin.parse(result.address), error)
+                null
             }
         }
     }
@@ -246,13 +278,17 @@ class ServerSignInViewModel @AssistedInject constructor(
     fun onUseQuickConnect() {
         if (step.value != ServerSignInStep.Form) return
         if (quickConnectJob?.isActive == true) return
-        val address = serverAddress(form.value.address) ?: run {
+        val typed = form.value.address
+        val url = serverAddress(typed) ?: run {
             form.update { it.copy(missing = it.missing + ServerSignInField.Address) }
             return
         }
-        val origin = prepareConnection(address, ::onUseQuickConnect)
+        step.value = ServerSignInStep.Authenticating
+        retryAfterTrust = ::onUseQuickConnect
         quickConnectJob = viewModelScope.launch {
-            if (!gate.await(localNetworkAccess.needsRequest(address))) return@launch localNetworkDenied(::onUseQuickConnect)
+            if (!gate.await(localNetworkAccess.needsRequest(url))) return@launch localNetworkDenied(::onUseQuickConnect)
+            val address = findAddress(typed, SignInMethod.QuickConnect) ?: return@launch
+            val origin = ServerOrigin.parse(address)
             signInWithQuickConnect(type, address).collect { state ->
                 when (state) {
                     is SignInWithQuickConnect.State.AwaitingApproval -> step.value = ServerSignInStep.AwaitingCode(state.code)
@@ -260,7 +296,7 @@ class ServerSignInViewModel @AssistedInject constructor(
                     SignInWithQuickConnect.State.Success -> {
                         // Quick Connect doesn't take a username, so only a different address tells it's another server
                         onSignedIn(address, username = null)
-                        connections.forgetUnused(inUse = origin)
+                        connections.forgetUnused(inUse = listOfNotNull(origin))
                         finishSignIn()
                     }
 
@@ -336,8 +372,14 @@ class ServerSignInViewModel @AssistedInject constructor(
     fun onLeave() {
         when (step.value) {
             is ServerSignInStep.AwaitingCode -> onCancelQuickConnect()
+
             is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer, is ServerSignInStep.ServerUnreachable -> onCancelPin()
+
             ServerSignInStep.Form, is ServerSignInStep.Failed, is ServerSignInStep.UntrustedCertificate -> connections.forgetUnused()
+
+            // Quick Connect still looking for the server
+            ServerSignInStep.Authenticating -> if (quickConnectJob?.isActive == true) onCancelQuickConnect()
+
             else -> Unit
         }
     }
@@ -446,13 +488,6 @@ class ServerSignInViewModel @AssistedInject constructor(
         signedInServer = SavedServerLogin(address, username ?: previous.username.takeUnless { otherAddress })
     }
 
-    /** Saves the typed headers for the server at [address] before it's contacted; [retry] repeats the attempt once its certificate is trusted. */
-    private fun prepareConnection(address: String, retry: () -> Unit): ServerOrigin? {
-        val origin = connections.prepare(address, form.value.headers) ?: return null
-        retryAfterTrust = retry
-        return origin
-    }
-
     private fun missingFields(form: ServerSignInForm): Set<ServerSignInField> = buildSet {
         if (serverAddress(form.address) == null) add(ServerSignInField.Address)
         // A Subsonic sign-in with no username is an API key's, in the password field
@@ -461,7 +496,6 @@ class ServerSignInViewModel @AssistedInject constructor(
     }
 
     private companion object {
-        const val DEFAULT_ADDRESS = "http://"
         const val SUCCESS_SHOWN_MILLIS = 1_000L
         const val QUICK_CONNECT_CHECK_DEBOUNCE_MILLIS = 500L
     }
