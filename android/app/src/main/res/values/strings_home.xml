@@ -130,8 +130,8 @@
     <string name="home_add_music">Add music</string>
     <!-- Home: content description for the top bar button that opens the shuffle menu -->
     <string name="home_more">More</string>
-    <!-- Home: one-time snackbar telling an upgrader analytics is now on, since it never was before (#481) -->
-    <string name="home_analytics_notice_message">Shuttle Music now shares anonymous usage data to help improve the app. You can turn this off in Settings.</string>
+    <!-- Home: one-time snackbar telling an upgrader usage data and crash reports are on, since neither was by default before -->
+    <string name="home_analytics_notice_message">Shuttle Music now shares anonymous usage data and crash reports to help improve the app. You can turn these off in Settings.</string>
     <!-- Home: action on the analytics notice snackbar, opens Settings > Privacy -->
     <string name="home_analytics_notice_action">Settings</string>
 </resources>
