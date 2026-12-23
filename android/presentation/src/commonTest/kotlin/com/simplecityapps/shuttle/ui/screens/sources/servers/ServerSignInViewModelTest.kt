@@ -151,6 +151,32 @@ class ServerSignInViewModelTest {
     }
 
     @Test
+    fun `a certificate refused during discovery can be trusted and the server is found again and signed in`() = runTest {
+        val origin = ServerOrigin.of("nas", 8920)
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.onProbe = { address ->
+            if (address == "https://nas:8920") {
+                val trusted = connections.acceptRefusedCertificate(origin, "ab:cd")
+                probe.answers[address] = if (trusted) ProbeVerdict.Found(MediaProviderType.Jellyfin, "Home", "10.9") else ProbeVerdict.TlsFailed("ab:cd")
+            }
+        }
+        val viewModel = viewModel(address = "nas")
+        viewModel.onUsernameChange("sam")
+
+        viewModel.onAuthenticate()
+
+        val step = uiStateStep(viewModel) as ServerSignInStep.UntrustedCertificate
+        step.displayedFingerprint shouldBe "AB:CD"
+        step.error shouldBe SignInError.InsecureConnection
+        server.authenticated shouldBe emptyList()
+
+        viewModel.onTrustCertificate()
+
+        server.authenticated.map { it.address } shouldBe listOf("https://nas:8920")
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Connected
+    }
+
+    @Test
     fun `a failure with no refused certificate is shown as it is`() = runTest {
         server.failure = IllegalStateException("Wrong password")
         val viewModel = viewModel()

@@ -42,6 +42,17 @@ class FindServerAddressTest {
     }
 
     @Test
+    fun `probes still waiting are cancelled once an earlier candidate wins`() = runTest {
+        probe.answers["https://nas"] = jellyfin
+        probe.delays["https://nas:8920"] = 1_000
+        probe.silent += listOf("http://nas:8096", "http://nas")
+
+        find() shouldBe FindServerAddress.Result.Found("https://nas")
+
+        probe.cancelled shouldBe listOf("http://nas:8096", "http://nas")
+    }
+
+    @Test
     fun `a matching server outranks an earlier answer of another kind`() = runTest {
         probe.answers["https://nas:8920"] = emby
         probe.answers["http://nas"] = jellyfin
