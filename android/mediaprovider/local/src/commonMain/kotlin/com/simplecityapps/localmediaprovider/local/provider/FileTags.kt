@@ -1,6 +1,7 @@
 package com.simplecityapps.localmediaprovider.local.provider
 
 import com.simplecityapps.mediaprovider.splitArtistTag
+import com.simplecityapps.mediaprovider.splitGenreTag
 import com.simplecityapps.shuttle.model.Performer
 import com.simplecityapps.shuttle.model.musicBrainzIds
 import com.simplecityapps.shuttle.model.toTagYearDate
@@ -90,11 +91,7 @@ private fun Map<String, List<String>>.toFileTagsAsRead(id3: Boolean): FileTags {
                 ?: first(TagLibProperty.Date)?.parseDate()
                 ?: first(TagLibProperty.Year)?.parseDate(),
         genres =
-            get(TagLibProperty.Genre.key).orEmpty().flatMap { genre ->
-                genre.split(*GENRE_SEPARATORS)
-                    .map { genre -> genre.trim() }
-                    .filterNot { genre -> genre.isEmpty() }
-            },
+            get(TagLibProperty.Genre.key).orEmpty().flatMap(::splitGenreTag),
         replayGainTrack = getCaseInsensitive(TagLibProperty.ReplayGainTrack.key)?.firstOrNull()?.parseReplayGain() ?: getCaseInsensitive(R128_TRACK_GAIN)?.firstOrNull()?.parseR128Gain(),
         replayGainAlbum = getCaseInsensitive(TagLibProperty.ReplayGainAlbum.key)?.firstOrNull()?.parseReplayGain() ?: getCaseInsensitive(R128_ALBUM_GAIN)?.firstOrNull()?.parseR128Gain(),
         lyrics = first(TagLibProperty.Lyrics),
@@ -218,9 +215,6 @@ internal fun String.decodeMisreadUtf8(): String {
 }
 
 private const val MATROSKA_ALBUM_ARTIST = "ALBUM_ARTIST"
-
-/** A genre tag splits on these; '/' is not one, so "R&B/Soul" stays whole. The tag editor's `Song.edited` repeats this list. */
-private val GENRE_SEPARATORS = charArrayOf(';', ',')
 
 internal const val R128_TRACK_GAIN = "R128_TRACK_GAIN"
 internal const val R128_ALBUM_GAIN = "R128_ALBUM_GAIN"

@@ -41,7 +41,7 @@ class FfmpegTagsTest {
         tags.disc shouldBe 1
         tags.discTotal shouldBe 2
         tags.year shouldBe "1997"
-        tags.genres shouldBe listOf("Rock/Pop")
+        tags.genres shouldBe listOf("Rock", "Pop")
         tags.replayGainTrack shouldBe -6.5
         tags.compilation shouldBe true
     }

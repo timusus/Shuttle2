@@ -248,9 +248,9 @@ class FileTagsTest {
     }
 
     @Test
-    fun `a genre is split on semicolons - commas and multi-value entries but keeps slashes`() {
-        mapOf("GENRE" to listOf("R&B/Soul", "Rock; Pop", "Folk, World")).toFileTags().genres shouldBe
-            listOf("R&B/Soul", "Rock", "Pop", "Folk", "World")
+    fun `a genre is split on separators and multi-value entries but known slash genres stay whole`() {
+        mapOf("GENRE" to listOf("R&B/Soul", "Rock/Pop; Jazz", "Folk, World")).toFileTags().genres shouldBe
+            listOf("R&B/Soul", "Rock", "Pop", "Jazz", "Folk", "World")
     }
 
     @Test

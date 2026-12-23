@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.screens.tageditor
 import com.simplecityapps.localmediaprovider.local.provider.TagLibProperty
 import com.simplecityapps.mediaprovider.model.AudioFile
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.splitGenreTag
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.toTagYearDate
 import dev.zacsweers.metro.Inject
@@ -97,8 +98,7 @@ internal fun Song.edited(edits: Map<TagField, String>): Song {
         date = if (TagField.Year in edits) edits.getValue(TagField.Year).trim().toIntOrNull().toTagYearDate() else date,
         track = number(TagField.Track, track),
         disc = number(TagField.Disc, disc),
-        // The same separators the library's tag reader splits a genre on (';' and ',', never '/').
-        genres = list(TagField.Genres, genres, ',', ';'),
+        genres = if (TagField.Genres in edits) splitGenreTag(edits.getValue(TagField.Genres)) else genres,
         lyrics = text(TagField.Lyrics, lyrics),
     )
 }
