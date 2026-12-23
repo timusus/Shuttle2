@@ -50,23 +50,37 @@ internal class GrantedFolderCovers(
     private val trees: DocumentTrees,
     private val primaryStoragePath: String
 ) {
-    fun hasGrants(): Boolean = trees.grantedTrees().isNotEmpty()
+    private data class Grant(
+        val tree: GrantedTree,
+        val path: String
+    )
 
-    fun covers(song: Song): Boolean = folderOf(song) != null
+    // Read when a request is checked and reused when it opens, so each request asks the system for its grants once
+    @Volatile
+    private var grants: List<Grant>? = null
+
+    fun hasGrants(): Boolean = readGrants().isNotEmpty()
+
+    fun covers(song: Song): Boolean = song.mediaStoreId() != null && folderOf(song, readGrants()) != null
 
     fun open(song: Song): InputStream? {
-        val (tree, folderDocumentId) = folderOf(song) ?: return null
+        val (tree, folderDocumentId) = folderOf(song, grants ?: readGrants()) ?: return null
         return trees.children(tree, folderDocumentId)
             .filter { document -> isUsableImage(document.mimeType, document.size) && matchesFolderCoverName(document.name) }
             .maxByOrNull { document -> document.size }
             ?.let { document -> trees.open(tree, document.documentId) }
     }
 
+    private fun readGrants(): List<Grant> = trees.grantedTrees()
+        .mapNotNull { tree -> externalStorageTreeFolder(tree.authority, tree.documentId, primaryStoragePath)?.let { path -> Grant(tree, path) } }
+        .also { grants = it }
+
     /** The first granted tree holding the song's folder, and that folder's document id. */
-    private fun folderOf(song: Song): Pair<GrantedTree, String>? {
-        if (song.mediaStoreId() == null) return null
-        return trees.grantedTrees().firstNotNullOfOrNull { tree ->
-            val treePath = externalStorageTreeFolder(tree.authority, tree.documentId, primaryStoragePath) ?: return@firstNotNullOfOrNull null
+    private fun folderOf(
+        song: Song,
+        grants: List<Grant>
+    ): Pair<GrantedTree, String>? {
+        return grants.firstNotNullOfOrNull { (tree, treePath) ->
             val documentId = documentIdForPath(song.path, tree.documentId, treePath) ?: return@firstNotNullOfOrNull null
             // A file at a volume's root has no '/' in its document id
             tree to documentId.substringBeforeLast('/', missingDelimiterValue = documentId.substringBefore(':') + ":")

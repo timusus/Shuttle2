@@ -138,6 +138,13 @@ class SafScannerFolderStoreTest {
     }
 
     @Test
+    fun `picking a folder outside external storage keeps cached artwork`() {
+        store.add(FolderKind.Include, "content://com.android.providers.downloads.documents/tree/downloads")
+
+        artworkCacheClears shouldBe 0
+    }
+
+    @Test
     fun `a user who removed every folder keeps an empty list across launches`() {
         grant(music)
         store.remove(FolderKind.Include, store.folders.value.includes.single())

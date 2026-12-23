@@ -82,8 +82,8 @@ class SafScannerFolderStore @Inject constructor(
                     val key = treeKey(treeUri)
                     settings.removedFolders.value = settings.removedFolders.value.filterNot { treeKey(it) == key }
                 }
-                // The grant can reveal folder art where a fallback image is already cached
-                appScope.launch { artworkImageLoader.value.clearCache() }
+                // The grant can reveal folder art where a fallback image is already cached; only trees with a path can
+                if (uri.folderPath() != null) appScope.launch { artworkImageLoader.value.clearCache() }
             }
 
             FolderKind.Exclude -> {

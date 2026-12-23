@@ -51,6 +51,22 @@ class GrantedFolderArtworkSourceTest {
     }
 
     @Test
+    fun `a grant does not serve a folder whose name it only starts`() {
+        val rock = music.copy(documentId = "primary:Music/Rock")
+        val rockSource = GrantedFolderSongArtworkSource(GrantedFolderCovers(FakeDocumentTrees(listOf(rock)), primaryStoragePath = "/storage/emulated/0"))
+
+        rockSource.handles(song("/storage/emulated/0/Music/Rock2/song.mp3")) shouldBe false
+    }
+
+    @Test
+    fun `an album is not handled when no grant is for external storage`() {
+        val downloads = GrantedTree(uri = "tree-downloads", authority = "com.android.providers.downloads.documents", documentId = "downloads")
+        val covers = GrantedFolderCovers(FakeDocumentTrees(listOf(downloads)), primaryStoragePath = "/storage/emulated/0")
+
+        GrantedFolderAlbumArtworkSource(covers, FakeSongRepository(listOf(song))).handles(createAlbum()) shouldBe false
+    }
+
+    @Test
     fun `a granted folder without a cover has no art, so the next source is tried`() = runTest {
         trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/back.jpg", "back.jpg"))
 

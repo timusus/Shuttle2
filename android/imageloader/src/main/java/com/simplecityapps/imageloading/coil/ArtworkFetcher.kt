@@ -12,6 +12,7 @@ import coil3.request.Options
 import coil3.toUri
 import com.simplecityapps.shuttle.telemetry.TelemetryScrubber
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -33,7 +34,8 @@ internal class ArtworkFetcher<T : Any>(
     private val diskCacheKey: String,
     private val sources: List<ArtworkSource<T>>,
     private val options: Options,
-    private val imageLoader: ImageLoader
+    private val imageLoader: ImageLoader,
+    private val loggedMisses: MutableSet<String>
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
         readDiskCache()?.let { return it }
@@ -56,8 +58,8 @@ internal class ArtworkFetcher<T : Any>(
                 is Outcome.Missed -> outcomes += "${source.name}=${outcome.reason}"
             }
         }
-        // Info, so it reaches the debug log users can share
-        Timber.i("No artwork: ${outcomes.joinToString()}")
+        // Info, so it reaches the debug log users can share; once, as every rebind asks again
+        if (loggedMisses.add(diskCacheKey)) Timber.i("No artwork: ${outcomes.joinToString()}")
         throw ArtworkNotFoundException()
     }
 
@@ -136,6 +138,9 @@ internal class ArtworkFetcher<T : Any>(
         private val cacheKey: (T) -> String,
         private val sources: List<ArtworkSource<T>>
     ) : Fetcher.Factory<T> {
+        // The image loader is a singleton, so this lasts as long as the process
+        private val loggedMisses: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
         override fun create(
             data: T,
             options: Options,
@@ -145,7 +150,8 @@ internal class ArtworkFetcher<T : Any>(
             diskCacheKey = options.diskCacheKey ?: cacheKey(data),
             sources = sources,
             options = options,
-            imageLoader = imageLoader
+            imageLoader = imageLoader,
+            loggedMisses = loggedMisses
         )
     }
 

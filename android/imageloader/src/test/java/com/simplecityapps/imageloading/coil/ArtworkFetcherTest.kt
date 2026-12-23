@@ -128,6 +128,19 @@ class ArtworkFetcherTest {
     }
 
     @Test
+    fun `repeated failures of one key are logged once, and another key logs its own`() = runTest {
+        val factory = ArtworkFetcher.Factory<String>(cacheKey = { "key:$it" }, sources = listOf(localSource { null }))
+
+        val log = logged {
+            listOf("first", "first", "second").forEach { model ->
+                shouldThrow<ArtworkNotFoundException> { factory.create(model, Options(context), imageLoader).fetch() }
+            }
+        }
+
+        log shouldBe listOf("No artwork: Local=null", "No artwork: Local=null")
+    }
+
+    @Test
     fun `a successful load logs nothing`() = runTest {
         logged {
             fetch(localSource { throw IOException("unreadable") }, localSource { "cover".byteInputStream() })

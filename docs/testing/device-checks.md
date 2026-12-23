@@ -529,4 +529,4 @@ Needs a real Plex server (with a second Plex account it is shared to, and a mana
 
 ## Folder art through a folder grant (#1262)
 
-- [ ] Samsung, Android 13+, "This device" library: add the music folder again under "Scan only these folders". Albums with a `cover.jpg` or `folder.jpg` show it. If not, share debug logs and keep the "No artwork for …" lines.
+- [ ] Samsung, Android 13+, "This device" library: add the music folder again under "Scan only these folders". Albums with a `cover.jpg` or `folder.jpg` show it. If not, share debug logs and keep the "No artwork: …" lines.
