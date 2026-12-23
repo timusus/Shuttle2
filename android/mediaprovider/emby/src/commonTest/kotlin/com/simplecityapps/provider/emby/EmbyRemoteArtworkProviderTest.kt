@@ -6,6 +6,7 @@ import com.simplecityapps.mediaprovider.server.FixtureServer
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.mediaprovider.server.mediabrowser.ItemsService
+import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserRemoteArtworkProvider
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserServer
 import com.simplecityapps.networking.createHttpClient
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -16,6 +17,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -142,6 +145,29 @@ class EmbyRemoteArtworkProviderTest {
         repeat(3) { provider.getAlbumArtworkUrl(song("emby://item/102")) shouldBe null }
 
         server.requestsTo("/Users/user-1/Items/102").size shouldBe 1
+    }
+
+    @Test
+    fun `a refused item lookup is asked again after five minutes`() = runTest {
+        val time = TestTimeSource()
+        val provider =
+            MediaBrowserRemoteArtworkProvider(
+                authenticationManager = EmbyAuthenticationManager(client, credentialStore, clientIdentity, StreamProfile.Android),
+                itemsService = ItemsService(client, MediaBrowserServer.Emby, clientIdentity),
+                timeSource = time
+            )
+        val song = song("emby://item/102")
+        server.respond("/Users/user-1/Items/102", code = 403)
+        provider.getAlbumArtworkUrl(song)
+        server.respond("/Users/user-1/Items/102", "item.json")
+
+        time += 4.minutes
+        provider.getAlbumArtworkUrl(song) shouldBe null
+        server.requestsTo("/Users/user-1/Items/102").size shouldBe 1
+
+        time += 1.minutes
+        provider.getAlbumArtworkUrl(song) shouldBe "${server.address}/Items/201/Images/Primary?maxWidth=1000&maxHeight=1000"
+        server.requestsTo("/Users/user-1/Items/102").size shouldBe 2
     }
 
     @Test

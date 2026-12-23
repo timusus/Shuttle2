@@ -8,6 +8,9 @@ import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import com.simplecityapps.shuttle.model.Song
 import io.ktor.http.parseUrl
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -17,7 +20,8 @@ import kotlinx.coroutines.withContext
 /** Artwork urls on the signed-in server; the album's image, else the song's own; null when the server doesn't know the song's album, or when signed out. */
 open class MediaBrowserRemoteArtworkProvider(
     private val authenticationManager: MediaBrowserAuthenticationManager,
-    private val itemsService: ItemsService
+    private val itemsService: ItemsService,
+    private val timeSource: TimeSource = TimeSource.Monotonic
 ) : RemoteArtworkProvider {
     private val scheme = authenticationManager.server.songPathPrefix.substringBefore("://")
 
@@ -49,6 +53,9 @@ open class MediaBrowserRemoteArtworkProvider(
 
     private val items = mutableMapOf<ItemKey, CompletableDeferred<Item?>>()
 
+    // A refusal can be a server or proxy turning everything away for a while, so it's only remembered for a time
+    private val refusals = mutableMapOf<ItemKey, TimeMark>()
+
     private val itemsLock = Mutex()
 
     /** Whether the album has an image: null when the lookup failed, so callers use an image known to exist. */
@@ -68,6 +75,7 @@ open class MediaBrowserRemoteArtworkProvider(
         var owned = false
         val lookup =
             itemsLock.withLock {
+                refusals[key]?.let { if (it.elapsedNow() < REFUSAL_MEMORY) return null }
                 items[key] ?: CompletableDeferred<Item?>().also {
                     if (items.size >= MAX_CACHED_ITEMS) items.clear()
                     items[key] = it
@@ -83,9 +91,17 @@ open class MediaBrowserRemoteArtworkProvider(
             if (result is NetworkResult.Success) item = result.body
             refused = result is NetworkResult.Failure && (result.error as? RemoteServiceHttpError)?.let { StreamRefusedException.isRefusal(it.httpStatusCode.value) } == true
         } finally {
-            // Answers and refusals are remembered; any other failure or a cancellation is retried by the next caller
+            // Answers are remembered; a failure or a cancellation is retried by the next caller, a refusal after a while
             withContext(NonCancellable) {
-                if (item == null && !refused) itemsLock.withLock { if (items[key] === lookup) items.remove(key) }
+                if (item == null) {
+                    itemsLock.withLock {
+                        if (items[key] === lookup) items.remove(key)
+                        if (refused) {
+                            if (refusals.size >= MAX_CACHED_ITEMS) refusals.clear()
+                            refusals[key] = timeSource.markNow()
+                        }
+                    }
+                }
                 lookup.complete(item)
             }
         }
@@ -94,6 +110,7 @@ open class MediaBrowserRemoteArtworkProvider(
 
     private companion object {
         const val MAX_CACHED_ITEMS = 2000
+        val REFUSAL_MEMORY = 5.minutes
     }
 
     /** The artist item's own primary image: the song's item needn't be asked, the artist's id being known already. */
