@@ -26,6 +26,8 @@ struct SourceSetupFlow: View {
     let onClose: () -> Void
 
     @State private var path: [SourceSetupStep] = []
+    /// A switch of type at a sign-in root replaces it here: pushing would leave the old type's failed form behind Back.
+    @State private var rootSignInType: MediaProviderType?
     @Environment(\.appServices) private var appServices
     private var services: AppServices { appServices.required }
 
@@ -49,7 +51,7 @@ struct SourceSetupFlow: View {
         case .chooseSource:
             cards(models).toolbar { cancel(models) }
         case .signIn(let type):
-            signIn(type, models).toolbar { cancel(models) }
+            signIn(rootSignInType ?? type, models).toolbar { cancel(models) }
         }
     }
 
@@ -100,15 +102,13 @@ struct SourceSetupFlow: View {
         .id(type)
     }
 
-    private func switchSignIn(to type: MediaProviderType, address: String) {
+    private func switchSignIn(to type: MediaProviderType, form: ServerSignInForm) {
         let signIn = services.viewModels.viewModel(Navigator.sourceSetupSignInCacheKey(type)) {
             services.graph.serverSignInViewModelFactory.create(type: type)
         }
-        // Clears a failure left from switching away
-        signIn.onRetry()
-        signIn.onAddressChange(address: address)
+        signIn.carryOver(from: form)
         if path.isEmpty {
-            path.append(.signIn(type))
+            rootSignInType = type
         } else {
             path[path.count - 1] = .signIn(type)
         }

@@ -179,6 +179,20 @@ class ServerSignInViewModel @AssistedInject constructor(
         step.value = ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
     }
 
+    /** Starts from what was entered in another type's sign-in, over this type's saved login, clearing any failure. */
+    fun carryOver(from: ServerSignInForm) {
+        form.update {
+            it.copy(
+                address = from.address,
+                username = from.username,
+                password = from.password,
+                passwordRevealable = from.passwordRevealable,
+                missing = emptySet(),
+            )
+        }
+        onRetry()
+    }
+
     fun onAddressChange(address: String) = form.update { it.copy(address = address, missing = it.missing - ServerSignInField.Address) }
 
     fun onUsernameChange(username: String) = form.update { it.copy(username = username, missing = it.missing - ServerSignInField.Username) }

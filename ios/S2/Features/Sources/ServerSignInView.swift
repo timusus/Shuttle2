@@ -11,8 +11,8 @@ struct ServerSignInView: View {
     let cacheKey: String
     let onConnected: () -> Void
     let onFinished: () -> Void
-    /// The address turned out to be another type of server: sign in as that type, keeping the address.
-    let onSwitchType: (MediaProviderType, String) -> Void
+    /// The address turned out to be another type of server: sign in as that type, keeping the address and login.
+    let onSwitchType: (MediaProviderType, ServerSignInForm) -> Void
 
     @Environment(\.openURL) private var openURL
     @Environment(\.appServices) private var appServices
@@ -25,7 +25,7 @@ struct ServerSignInView: View {
         Observing(signIn.uiState) { state in
             let shown = ServerSignInState(state)
             var actions = ServerSignInActions(signIn, openURL: open)
-            actions.onSwitchType = { onSwitchType($0, shown.address) }
+            actions.onSwitchType = { onSwitchType($0, state.form) }
             return ServerSignInContent(state: shown, actions: actions)
                 .consumeEvents(state.events, handled: { signIn.onEventHandled(id: $0) }) { event in
                     ServerSignInOutcome(onConnected: onConnected, onFinished: onFinished, onOpenUrl: open).handle(event)

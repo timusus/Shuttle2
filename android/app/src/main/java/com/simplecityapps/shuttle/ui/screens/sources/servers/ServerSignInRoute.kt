@@ -28,19 +28,19 @@ fun ServerSignInRoute(
     type: MediaProviderType,
     onConnected: (MediaProviderType) -> Unit,
     onDismiss: () -> Unit,
+    // Replaced by tests with the form alone: under Robolectric a text field in a dialog window never goes idle
+    screen: @Composable (ServerSignInUiState, ServerSignInActions) -> Unit = { uiState, actions -> ServerSignInDialog(uiState, actions) },
 ) {
     var current by rememberSaveable(type) { mutableStateOf(type) }
-    var carriedAddress by rememberSaveable(type) { mutableStateOf<String?>(null) }
+    // Not saveable: it holds the password
+    var carried by remember(type) { mutableStateOf<ServerSignInForm?>(null) }
     val viewModel = assistedMetroViewModel<ServerSignInViewModel, ServerSignInViewModel.Factory>(
         viewModelStoreOwner = rememberViewModelStoreOwner(),
         key = current.name,
     ) { create(current) }
     LaunchedEffect(viewModel) {
-        val address = carriedAddress ?: return@LaunchedEffect
-        // Clears a failure left from switching away
-        viewModel.onRetry()
-        viewModel.onAddressChange(address)
-        carriedAddress = null
+        viewModel.carryOver(carried ?: return@LaunchedEffect)
+        carried = null
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnConnected by rememberUpdatedState(onConnected)
@@ -82,13 +82,13 @@ fun ServerSignInRoute(
             onRetryConnect = viewModel::onRetryConnect,
             onBackToServers = viewModel::onBackToServers,
             onSwitchType = { other ->
-                carriedAddress = viewModel.uiState.value.form.address
+                carried = viewModel.uiState.value.form
                 viewModel.onLeave()
                 current = other
             },
         )
     }
-    ServerSignInDialog(uiState, actions)
+    screen(uiState, actions)
 }
 
 /**
