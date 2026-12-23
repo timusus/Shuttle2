@@ -134,7 +134,7 @@ internal fun ServerSignInForm(
         onDismiss = actions.onDismiss,
         confirmLabel = when {
             unreachable != null -> stringResource(R.string.media_provider_button_connect)
-            uiState.step is ServerSignInStep.AwaitingPin || uiState.step is ServerSignInStep.ChoosingServer -> null
+            uiState.step is ServerSignInStep.AwaitingCode || uiState.step is ServerSignInStep.AwaitingPin || uiState.step is ServerSignInStep.ChoosingServer -> null
             !uiState.signsInWithPin -> stringResource(R.string.media_provider_button_authenticate)
             failed -> stringResource(R.string.dialog_button_retry)
             else -> stringResource(R.string.media_provider_button_sign_in_with_plex)

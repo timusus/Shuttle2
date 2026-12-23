@@ -9,4 +9,5 @@
     <string name="media_provider_config_hint_username">Gebruikersnaam</string>
     <string name="media_provider_config_hint_password">Wachtwoord</string>
     <string name="media_provider_config_switch_remember_password">Onthoud wachtwoord</string>
+    <string name="media_provider_plex_connecting_to">Verbinden met %1$s…</string>
 </resources>

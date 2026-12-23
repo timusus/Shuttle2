@@ -97,7 +97,10 @@ class ServerSignInViewModel @AssistedInject constructor(
     private val needsPro = observeServerStreamingNeedsPro()
     private val gate = LocalNetworkGate(localNetworkAccess, ::discoverOnce)
 
-    /** What the failed sign-in does when the user taps Retry after refusing the local-network permission. */
+    /**
+     * Resumes a Plex connection refused the local-network permission. A form sign-in has none: after [onRetry] the
+     * screen runs whichever one the user tapped.
+     */
     private var retryAfterLocalNetworkDenied: (() -> Unit)? = null
     private val searchesNetwork = type == MediaProviderType.Jellyfin || type == MediaProviderType.Emby
     private var discoveryStarted = false
@@ -174,7 +177,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     /** The screen's answer to [ServerSignInUiState.localNetworkRequested]: whether the user allowed local-network access. */
     fun onLocalNetworkResult(granted: Boolean) = gate.onResult(granted)
 
-    private fun localNetworkDenied(retry: () -> Unit) {
+    private fun localNetworkDenied(retry: (() -> Unit)? = null) {
         retryAfterLocalNetworkDenied = retry
         step.value = ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
     }
@@ -237,7 +240,7 @@ class ServerSignInViewModel @AssistedInject constructor(
         step.value = ServerSignInStep.Authenticating
         retryAfterTrust = ::onAuthenticate
         viewModelScope.launch {
-            if (!gate.await(localNetworkAccess.needsRequest(serverAddress(form.address)!!))) return@launch localNetworkDenied(::onAuthenticate)
+            if (!gate.await(localNetworkAccess.needsRequest(serverAddress(form.address)!!))) return@launch localNetworkDenied()
             val address = findAddress(form.address, SignInMethod.Password) ?: return@launch
             val login = ServerLogin(address, form.username, form.password)
             val origin = ServerOrigin.parse(address)
@@ -301,7 +304,7 @@ class ServerSignInViewModel @AssistedInject constructor(
         step.value = ServerSignInStep.Authenticating
         retryAfterTrust = ::onUseQuickConnect
         quickConnectJob = viewModelScope.launch {
-            if (!gate.await(localNetworkAccess.needsRequest(url))) return@launch localNetworkDenied(::onUseQuickConnect)
+            if (!gate.await(localNetworkAccess.needsRequest(url))) return@launch localNetworkDenied()
             val address = findAddress(typed, SignInMethod.QuickConnect) ?: return@launch
             val origin = ServerOrigin.parse(address)
             signInWithQuickConnect(type, address).collect { state ->

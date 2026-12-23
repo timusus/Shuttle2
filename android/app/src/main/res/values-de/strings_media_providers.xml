@@ -9,4 +9,5 @@
     <string name="media_provider_config_hint_username">Benutzername</string>
     <string name="media_provider_config_hint_password">Kennwort</string>
     <string name="media_provider_config_switch_remember_password">Kennwort merken</string>
+    <string name="media_provider_plex_connecting_to">Verbindung zu %1$s wird hergestellt…</string>
 </resources>

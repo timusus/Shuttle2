@@ -1094,6 +1094,7 @@ class ServerSignInViewModelTest {
         server.authenticated shouldBe emptyList()
 
         viewModel.onRetry()
+        viewModel.onAuthenticate()
         runCurrent()
         viewModel.uiState.value.localNetworkRequested shouldBe true
 
@@ -1120,10 +1121,34 @@ class ServerSignInViewModelTest {
         viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
 
         viewModel.onRetry()
+        viewModel.onUseQuickConnect()
         runCurrent()
         viewModel.answerLocalNetwork(granted = true)
         runCurrent()
         quickConnect.initiateCallCount shouldBe 1
+    }
+
+    @Test
+    fun `signing in after Quick Connect was refused the permission uses the password`() = runTest {
+        localNetwork.enforced = true
+        val viewModel = viewModel(address = "http://192.168.1.10:8096")
+        viewModel.onLocalNetworkResult(granted = true) // the search for servers asked first
+        viewModel.onUseQuickConnect()
+        runCurrent()
+        viewModel.answerLocalNetwork(granted = false)
+        runCurrent()
+
+        viewModel.onUsernameChange("tim")
+        viewModel.onPasswordChange("pw")
+        // What the Sign in button does after a failure
+        viewModel.onRetry()
+        viewModel.onAuthenticate()
+        runCurrent()
+        viewModel.answerLocalNetwork(granted = true)
+        runCurrent()
+
+        server.authenticated.map { it.username } shouldBe listOf("tim")
+        quickConnect.initiateCallCount shouldBe 0
     }
 
     @Test
@@ -1218,6 +1243,7 @@ class ServerSignInViewModelTest {
         viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
 
         viewModel.onRetry()
+        viewModel.onAuthenticate()
         runCurrent()
         viewModel.uiState.value.localNetworkRequested shouldBe true
         viewModel.answerLocalNetwork(granted = true)

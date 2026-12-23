@@ -9,4 +9,5 @@
     <string name="media_provider_config_hint_username">ユーザー名</string>
     <string name="media_provider_config_hint_password">パスワード</string>
     <string name="media_provider_config_switch_remember_password">パスワードを記憶</string>
+    <string name="media_provider_plex_connecting_to">%1$sに接続しています…</string>
 </resources>

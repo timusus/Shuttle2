@@ -107,6 +107,7 @@ class ServerSignInTest {
 
         robot.assertDescribed("Waiting for approval")
         robot.assertTextDisplayed("Copy code")
+        robot.assertTextNotDisplayed("Sign in")
     }
 
     @Test
