@@ -18,6 +18,7 @@ import com.simplecityapps.imageloading.coil.ArtistHeroArtworkKeyer
 import com.simplecityapps.imageloading.coil.ArtistImageArtworkFetcher
 import com.simplecityapps.imageloading.coil.ArtistImageArtworkKeyer
 import com.simplecityapps.imageloading.coil.ArtworkFetcher
+import com.simplecityapps.imageloading.coil.ArtworkMemos
 import com.simplecityapps.imageloading.coil.ArtworkSource
 import com.simplecityapps.imageloading.coil.CoilArtworkImageLoader
 import com.simplecityapps.imageloading.coil.SongArtworkKeyer
@@ -92,6 +93,7 @@ object CoilModule {
         tagReadGuard: TagReadGuard,
         remoteArtworkProvider: AggregateRemoteArtworkProvider,
         loadArtistArtwork: LoadArtistArtwork,
+        memos: ArtworkMemos,
         @RemoteArtworkInterceptor remoteArtworkInterceptors: Set<@JvmSuppressWildcards Interceptor>,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): ImageLoader {
@@ -104,7 +106,7 @@ object CoilModule {
 
         // A folder grant still lists those images, so it's tried where listing the folder would have been
         @Suppress("DEPRECATION")
-        val grantedCovers = GrantedFolderCovers(ContentResolverDocumentTrees(context.contentResolver), Environment.getExternalStorageDirectory().path)
+        val grantedCovers = GrantedFolderCovers(ContentResolverDocumentTrees(context.contentResolver), Environment.getExternalStorageDirectory().path, memos.folderCovers)
 
         // Each model's sources, in the order they're tried
         val songSources =
@@ -135,8 +137,8 @@ object CoilModule {
                 onlineSource = S2AlbumArtistArtworkSource(artworkSettings),
                 albumSources = albumSources,
             )
-        val artistHeroFetcher = ArtworkFetcher.Factory(ArtistHeroArtwork::artworkCacheKey, artistHeroSources)
-        val songFetcher = ArtworkFetcher.Factory(Song::artworkCacheKey, songSources)
+        val artistHeroFetcher = ArtworkFetcher.Factory(ArtistHeroArtwork::artworkCacheKey, artistHeroSources, memos.loggedMisses)
+        val songFetcher = ArtworkFetcher.Factory(Song::artworkCacheKey, songSources, memos.loggedMisses)
 
         return ImageLoader.Builder(context)
             // Every component is registered here, so a stray library can't add fetchers or decoders behind our back
@@ -149,7 +151,7 @@ object CoilModule {
                 add(ArtistHeroArtworkKeyer)
                 add(ArtistImageArtworkKeyer)
                 add(songFetcher)
-                add(ArtworkFetcher.Factory(Album::artworkCacheKey, albumSources))
+                add(ArtworkFetcher.Factory(Album::artworkCacheKey, albumSources, memos.loggedMisses))
                 add(AlbumArtistArtworkFetcher.Factory(loadArtistArtwork::invoke, artistHeroFetcher))
                 add(ArtistImageArtworkFetcher.Factory(loadArtistArtwork::invoke, artistHeroFetcher, songFetcher))
                 add(artistHeroFetcher)

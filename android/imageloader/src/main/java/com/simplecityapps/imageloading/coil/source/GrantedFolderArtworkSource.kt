@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.simplecityapps.imageloading.coil.ArtworkSource
+import com.simplecityapps.imageloading.coil.FolderCoverMemo
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -48,7 +49,8 @@ internal interface DocumentTrees {
  */
 internal class GrantedFolderCovers(
     private val trees: DocumentTrees,
-    private val primaryStoragePath: String
+    private val primaryStoragePath: String,
+    private val memo: FolderCoverMemo
 ) {
     private data class Grant(
         val tree: GrantedTree,
@@ -65,15 +67,24 @@ internal class GrantedFolderCovers(
 
     fun open(song: Song): InputStream? {
         val (tree, folderDocumentId) = folderOf(song, grants ?: readGrants()) ?: return null
-        return trees.children(tree, folderDocumentId)
-            .filter { document -> isUsableImage(document.mimeType, document.size) && matchesFolderCoverName(document.name) }
-            .maxByOrNull { document -> document.size }
-            ?.let { document -> trees.open(tree, document.documentId) }
+        return memo.getOrFind(folderDocumentId) { findCover(tree, folderDocumentId) }
+            ?.let { documentId -> trees.open(tree, documentId) }
     }
+
+    private fun findCover(
+        tree: GrantedTree,
+        folderDocumentId: String
+    ): String? = trees.children(tree, folderDocumentId)
+        .filter { document -> isUsableImage(document.mimeType, document.size) && matchesFolderCoverName(document.name) }
+        .maxByOrNull { document -> document.size }
+        ?.documentId
 
     private fun readGrants(): List<Grant> = trees.grantedTrees()
         .mapNotNull { tree -> externalStorageTreeFolder(tree.authority, tree.documentId, primaryStoragePath)?.let { path -> Grant(tree, path) } }
-        .also { grants = it }
+        .also {
+            if (it != grants) memo.clear()
+            grants = it
+        }
 
     /** The first granted tree holding the song's folder, and that folder's document id. */
     private fun folderOf(

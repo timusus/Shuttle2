@@ -1,6 +1,8 @@
 package com.simplecityapps.imageloading.coil
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.LruCache
 import coil3.ImageLoader
 import coil3.Uri
 import coil3.decode.DataSource
@@ -9,6 +11,8 @@ import coil3.disk.DiskCache
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
+import coil3.network.HttpException
+import coil3.network.NetworkResponse
 import coil3.request.Options
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -17,6 +21,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import javax.imageio.ImageIO
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import okio.Path.Companion.toOkioPath
@@ -113,31 +118,60 @@ class ArtworkFetcherTest {
             }
         }
 
-        log shouldBe listOf("No artwork: Folder=not handled, Embedded=null, Thumbnail=IOException: no thumbnail for this row, Server=under 500px")
+        log shouldBe listOf("No artwork: Folder=not handled, Embedded=null, Thumbnail=IOException, Server=under 500px")
     }
 
     @Test
-    fun `the miss line holds no key, name or path`() = runTest {
+    fun `the miss line holds an exception's class and HTTP status, never its message`() = runTest {
         val log = logged {
             shouldThrow<ArtworkNotFoundException> {
-                fetch(localSource("Folder") { throw IOException("/storage/emulated/0/Music/Artist/Album/Song.mp3: open failed: ENOENT (No such file or directory)") })
+                fetch(
+                    localSource("Folder") { throw IOException("No item Song by Artist") },
+                    localSource("Server") { throw HttpException(NetworkResponse(code = 404)) }
+                )
             }
         }
 
-        log shouldBe listOf("No artwork: Folder=IOException: <path>: open failed: ENOENT (No such file or directory)")
+        log shouldBe listOf("No artwork: Folder=IOException, Server=HttpException 404")
     }
 
     @Test
     fun `repeated failures of one key are logged once, and another key logs its own`() = runTest {
-        val factory = ArtworkFetcher.Factory<String>(cacheKey = { "key:$it" }, sources = listOf(localSource { null }))
+        val factory = missingFactory(LoggedMisses())
+
+        val log = logged { factory.miss("first", "first", "second") }
+
+        log shouldBe listOf("No artwork: Local=null", "No artwork: Local=null")
+    }
+
+    @Test
+    fun `a miss is logged again after the artwork cache is cleared`() = runTest {
+        val memos = ArtworkMemos()
+        val factory = missingFactory(memos.loggedMisses)
+        val loader = CoilArtworkImageLoader(context, imageLoader, LruCache(1), memos, UnconfinedTestDispatcher(testScheduler), UnconfinedTestDispatcher(testScheduler))
 
         val log = logged {
-            listOf("first", "first", "second").forEach { model ->
-                shouldThrow<ArtworkNotFoundException> { factory.create(model, Options(context), imageLoader).fetch() }
-            }
+            factory.miss("first")
+            loader.clearCache()
+            factory.miss("first")
         }
 
         log shouldBe listOf("No artwork: Local=null", "No artwork: Local=null")
+    }
+
+    @Test
+    fun `no more misses are logged once the cap is reached`() = runTest {
+        val factory = missingFactory(LoggedMisses())
+
+        val log = logged { factory.miss(*Array(LoggedMisses.CAPACITY + 5) { "$it" }) }
+
+        log.size shouldBe 300
+    }
+
+    private fun missingFactory(loggedMisses: LoggedMisses) = ArtworkFetcher.Factory<String>(cacheKey = { "key:$it" }, sources = listOf(localSource { null }), loggedMisses = loggedMisses)
+
+    private suspend fun ArtworkFetcher.Factory<String>.miss(vararg models: String) = models.forEach { model ->
+        shouldThrow<ArtworkNotFoundException> { create(model, Options(context), imageLoader).fetch() }
     }
 
     @Test
@@ -220,7 +254,7 @@ class ArtworkFetcherTest {
         imageLoader.diskCache!!.openSnapshot(MODEL_KEY) shouldBe null
     }
 
-    private suspend fun fetch(vararg sources: ArtworkSource<String>): FetchResult = ArtworkFetcher.Factory<String>(cacheKey = { MODEL_KEY }, sources = sources.toList())
+    private suspend fun fetch(vararg sources: ArtworkSource<String>): FetchResult = ArtworkFetcher.Factory<String>(cacheKey = { MODEL_KEY }, sources = sources.toList(), loggedMisses = LoggedMisses())
         .create("model", Options(context), imageLoader)
         .fetch()!!
 

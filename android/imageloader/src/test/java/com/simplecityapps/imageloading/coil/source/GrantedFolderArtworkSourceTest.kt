@@ -1,5 +1,6 @@
 package com.simplecityapps.imageloading.coil.source
 
+import com.simplecityapps.imageloading.coil.FolderCoverMemo
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import io.kotest.matchers.shouldBe
@@ -12,7 +13,9 @@ class GrantedFolderArtworkSourceTest {
 
     private val trees = FakeDocumentTrees(listOf(music))
 
-    private val covers = GrantedFolderCovers(trees, primaryStoragePath = "/storage/emulated/0")
+    private val memo = FolderCoverMemo()
+
+    private val covers = GrantedFolderCovers(trees, primaryStoragePath = "/storage/emulated/0", memo)
 
     private val source = GrantedFolderSongArtworkSource(covers)
 
@@ -53,7 +56,7 @@ class GrantedFolderArtworkSourceTest {
     @Test
     fun `a grant does not serve a folder whose name it only starts`() {
         val rock = music.copy(documentId = "primary:Music/Rock")
-        val rockSource = GrantedFolderSongArtworkSource(GrantedFolderCovers(FakeDocumentTrees(listOf(rock)), primaryStoragePath = "/storage/emulated/0"))
+        val rockSource = GrantedFolderSongArtworkSource(GrantedFolderCovers(FakeDocumentTrees(listOf(rock)), primaryStoragePath = "/storage/emulated/0", FolderCoverMemo()))
 
         rockSource.handles(song("/storage/emulated/0/Music/Rock2/song.mp3")) shouldBe false
     }
@@ -61,7 +64,7 @@ class GrantedFolderArtworkSourceTest {
     @Test
     fun `an album is not handled when no grant is for external storage`() {
         val downloads = GrantedTree(uri = "tree-downloads", authority = "com.android.providers.downloads.documents", documentId = "downloads")
-        val covers = GrantedFolderCovers(FakeDocumentTrees(listOf(downloads)), primaryStoragePath = "/storage/emulated/0")
+        val covers = GrantedFolderCovers(FakeDocumentTrees(listOf(downloads)), primaryStoragePath = "/storage/emulated/0", FolderCoverMemo())
 
         GrantedFolderAlbumArtworkSource(covers, FakeSongRepository(listOf(song))).handles(createAlbum()) shouldBe false
     }
@@ -71,6 +74,37 @@ class GrantedFolderArtworkSourceTest {
         trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/back.jpg", "back.jpg"))
 
         source.open(song) shouldBe null
+    }
+
+    @Test
+    fun `two songs in the same folder list it once`() = runTest {
+        trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/cover.jpg", "cover.jpg"))
+
+        source.open(song)?.readText() shouldBe "primary:Music/Album/cover.jpg"
+        source.open(song("/storage/emulated/0/Music/Album/other.mp3"))?.readText() shouldBe "primary:Music/Album/cover.jpg"
+
+        trees.listings shouldBe 1
+    }
+
+    @Test
+    fun `a cover added later is found once the memo is cleared`() = runTest {
+        source.open(song) shouldBe null
+        trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/cover.jpg", "cover.jpg"))
+
+        memo.clear()
+
+        source.open(song)?.readText() shouldBe "primary:Music/Album/cover.jpg"
+    }
+
+    @Test
+    fun `a cover added later is found once the grants change`() = runTest {
+        source.open(song) shouldBe null
+        trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/cover.jpg", "cover.jpg"))
+
+        trees.grants = listOf(music, music.copy(uri = "tree-other", documentId = "primary:Other"))
+
+        source.handles(song) shouldBe true
+        source.open(song)?.readText() shouldBe "primary:Music/Album/cover.jpg"
     }
 
     private fun song(
@@ -88,15 +122,17 @@ class GrantedFolderArtworkSourceTest {
 }
 
 /** Each document's content is its id. */
-private class FakeDocumentTrees(private val grants: List<GrantedTree>) : DocumentTrees {
+private class FakeDocumentTrees(var grants: List<GrantedTree>) : DocumentTrees {
     val folders = mutableMapOf<String, List<TreeDocument>>()
+
+    var listings = 0
 
     override fun grantedTrees() = grants
 
     override fun children(
         tree: GrantedTree,
         folderDocumentId: String
-    ) = folders[folderDocumentId].orEmpty()
+    ) = folders[folderDocumentId].orEmpty().also { listings++ }
 
     override fun open(
         tree: GrantedTree,

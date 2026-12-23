@@ -8,11 +8,10 @@ import coil3.disk.DiskCache
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
+import coil3.network.HttpException
 import coil3.request.Options
 import coil3.toUri
-import com.simplecityapps.shuttle.telemetry.TelemetryScrubber
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -35,7 +34,7 @@ internal class ArtworkFetcher<T : Any>(
     private val sources: List<ArtworkSource<T>>,
     private val options: Options,
     private val imageLoader: ImageLoader,
-    private val loggedMisses: MutableSet<String>
+    private val loggedMisses: LoggedMisses
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
         readDiskCache()?.let { return it }
@@ -51,7 +50,9 @@ internal class ArtworkFetcher<T : Any>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Outcome.Missed("${e.javaClass.simpleName}: ${TelemetryScrubber.scrub(e.message.orEmpty())}".replace('\n', ' '))
+                    // Never the message: it can hold a title or artist name that nothing can recognise
+                    val status = (e as? HttpException)?.response?.code
+                    Outcome.Missed(listOfNotNull(e.javaClass.simpleName, status).joinToString(" "))
                 }
             when (outcome) {
                 is Outcome.Found -> return outcome.result
@@ -136,11 +137,9 @@ internal class ArtworkFetcher<T : Any>(
 
     class Factory<T : Any>(
         private val cacheKey: (T) -> String,
-        private val sources: List<ArtworkSource<T>>
+        private val sources: List<ArtworkSource<T>>,
+        private val loggedMisses: LoggedMisses
     ) : Fetcher.Factory<T> {
-        // The image loader is a singleton, so this lasts as long as the process
-        private val loggedMisses: MutableSet<String> = ConcurrentHashMap.newKeySet()
-
         override fun create(
             data: T,
             options: Options,

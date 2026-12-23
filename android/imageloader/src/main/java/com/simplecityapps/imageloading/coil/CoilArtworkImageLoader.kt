@@ -28,6 +28,7 @@ class CoilArtworkImageLoader @Inject constructor(
     @ApplicationContext private val context: Context,
     private val imageLoader: ImageLoader,
     private val sessionArtworkCache: LruCache<String, Bitmap>,
+    private val memos: ArtworkMemos,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ArtworkImageLoader {
@@ -70,7 +71,11 @@ class CoilArtworkImageLoader @Inject constructor(
         // The media session's bitmaps are kept apart from Coil's, and would otherwise outlive the clear
         synchronized(sessionArtworkCache) { sessionArtworkCache.evictAll() }
         imageLoader.memoryCache?.clear()
-        withContext(ioDispatcher) { imageLoader.diskCache?.clear() }
+        // Off the main thread, as the memos wait out a folder listing in progress
+        withContext(ioDispatcher) {
+            imageLoader.diskCache?.clear()
+            memos.clear()
+        }
     }
 
     // These bitmaps are drawn into notifications, widgets and Cast artwork, or compressed, none of which take a hardware bitmap
