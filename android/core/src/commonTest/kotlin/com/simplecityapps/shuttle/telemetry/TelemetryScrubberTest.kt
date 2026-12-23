@@ -191,6 +191,8 @@ class TelemetryScrubberTest {
             "primary:x" + " ".repeat(10_000) + "y",
             "/a/b" + " ".repeat(10_000) + "c",
             "a+".repeat(2_500),
+            "a.".repeat(2_500),
+            "a-".repeat(2_500),
             "0123-4567-".repeat(500),
             "/a/b" + ": open failed: EACCES (".repeat(3_000),
         )
@@ -198,6 +200,13 @@ class TelemetryScrubberTest {
             val elapsed = measureTime { scrub(input) }
             withClue("input $index took $elapsed") { (elapsed < 1.seconds) shouldBe true }
         }
+    }
+
+    // Long enough to overflow Kotlin/Native's stack if the host pattern recursed once per label
+    @Test
+    fun `a very long dotted run does not crash`() {
+        val text = "a.".repeat(10_000)
+        scrub(text) shouldBe text
     }
 
     @Test
@@ -209,6 +218,9 @@ class TelemetryScrubberTest {
     @Test
     fun `emails go`() {
         scrub("signed in as sam@example.com") shouldBe "signed in as <email>"
+        scrub("to sam.o+music@mail.example.co.uk.") shouldBe "to <email>."
+        scrub("a@b.co+x@d.com") shouldBe "<email><email>"
+        scrub("sam@@example.com @ 5") shouldBe "sam@@<host> @ 5"
     }
 
     @Test

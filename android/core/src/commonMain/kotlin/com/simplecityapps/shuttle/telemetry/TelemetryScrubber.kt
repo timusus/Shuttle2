@@ -21,7 +21,7 @@ object TelemetryScrubber {
         if (text.isEmpty()) return text
         // Server URLs and addresses before paths, which would take them and the rest of their line
         var result = SERVER_URL.replace(text, "<url>")
-        result = EMAIL.replace(result, "<email>")
+        result = result.withoutEmails()
         result = IPV4.replace(result, "<ip>")
         result = IPV6.replace(result, "<ip>")
         // Paths before the rest, which would otherwise take a piece from the start of one and hide it
@@ -47,11 +47,51 @@ object TelemetryScrubber {
         return substring(0, start.range.first) + placeholder + ERRNO_AT_END.find(this, start.range.last + 1)?.value.orEmpty()
     }
 
+    /**
+     * `local@domain.tld`. Scanned out from each `@`, since a regex retries the local part from every character of a long
+     * run without one, which takes seconds on Kotlin/Native.
+     */
+    private fun String.withoutEmails(): String {
+        val result = StringBuilder()
+        var copied = 0
+        var at = indexOf('@')
+        while (at >= 0) {
+            var start = at
+            while (start > copied && this[start - 1].isLocalPart()) start--
+            val end = if (start < at) domainEnd(at + 1) else null
+            if (end != null) {
+                result.append(this, copied, start).append("<email>")
+                copied = end
+            }
+            at = indexOf('@', at + 1)
+        }
+        return result.append(this, copied, length).toString()
+    }
+
+    /** Where the longest domain starting at [from] ends: after the letters that follow its last usable dot. */
+    private fun String.domainEnd(from: Int): Int? {
+        var runEnd = from
+        while (runEnd < length && this[runEnd].isDomainPart()) runEnd++
+        for (dot in runEnd - 3 downTo from + 1) {
+            if (this[dot] == '.' && this[dot + 1].isAsciiLetter() && this[dot + 2].isAsciiLetter()) {
+                var end = dot + 3
+                while (end < runEnd && this[end].isAsciiLetter()) end++
+                return end
+            }
+        }
+        return null
+    }
+
+    private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+
+    private fun Char.isDomainPart() = isAsciiLetter() || this in '0'..'9' || this == '.' || this == '-'
+
+    private fun Char.isLocalPart() = isDomainPart() || this == '_' || this == '%' || this == '+'
+
     private val CREDENTIAL = Regex(
         """(?i)\b(user(?:name|_?id)?|token|access_?token|api_?key|x-(?:plex|emby|mediabrowser)-token|password|pw|auth(?:orization)?|(?<=[?&])[utsp])=([^&\s"',;()\[\]{}<>]+)"""
     )
     private val SERVER_URL = Regex("""(?i)https?://\S+""")
-    private val EMAIL = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b""")
 
     // A "::" or three colons at least, so a time (12:30:45) stays
@@ -59,8 +99,10 @@ object TelemetryScrubber {
 
     // Labels of any case ending in a letters-only one written in one case (com, LOCAL): a member (Fragment.onCreate) is
     // camel case. Spelled out rather than (?i), which would let the last label be camel case too
+    // Labels are capped (an IPv6 reverse name has 34): Kotlin/Native recurses per repeated group, so an unbounded run
+    // overflows the stack, and the cap is the work done at each start
     private val HOST = Regex(
-        """\b(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?:[a-z]{2,24}|[A-Z]{2,24})(?::\d{1,5})?\b"""
+        """\b(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.){1,40}(?:[a-z]{2,24}|[A-Z]{2,24})(?::\d{1,5})?\b"""
     )
 
     // One label, port and all, where only the context says it's a host. Runs after HOST, so a dotted name is already
