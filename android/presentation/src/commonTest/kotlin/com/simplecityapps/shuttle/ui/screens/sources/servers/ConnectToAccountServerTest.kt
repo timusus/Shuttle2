@@ -66,7 +66,7 @@ class ConnectToAccountServerTest {
     fun `a server that can't be reached fails with its message`() = runTest {
         plex.connectFailure = IllegalStateException("Couldn't reach Home.")
 
-        connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.Failure("Couldn't reach Home.")
+        connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.Failure(SignInError.Other("Couldn't reach Home."))
         analytics.events shouldBe listOf(
             RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to "unreachable", "stage" to "discovery")),
         )

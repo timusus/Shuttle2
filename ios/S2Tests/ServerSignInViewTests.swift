@@ -78,7 +78,7 @@ struct ServerSignInViewTests {
         #expect(ServerSignInState(uiState(step: ServerSignInStepAuthenticating.shared)).step == .authenticating)
         #expect(ServerSignInState(uiState(step: ServerSignInStepAwaitingCode(code: "123456"))).step == .awaitingCode("123456"))
         #expect(ServerSignInState(uiState(step: ServerSignInStepConnected.shared)).step == .connected)
-        #expect(ServerSignInState(uiState(step: ServerSignInStepFailed(message: "HTTP 401"))).step == .failed("HTTP 401"))
+        #expect(ServerSignInState(uiState(step: ServerSignInStepFailed(error: SignInErrorOther(detail: "HTTP 401")))).step == .failed("HTTP 401"))
         let pin = ServerSignInStepAwaitingPin(code: "ABCD", authUrl: "https://app.plex.tv/auth#?code=x", linkUrl: "https://plex.tv/link")
         #expect(
             ServerSignInState(uiState(type: .plex, step: pin)).step
@@ -87,7 +87,7 @@ struct ServerSignInViewTests {
         let choosing = ServerSignInStepChoosingServer(servers: [ServerChoice(id: "a", name: "Den", owned: false)])
         #expect(ServerSignInState(uiState(type: .plex, step: choosing)).step == .choosingServer([.init(id: "a", name: "Den", owned: false)]))
         let untrusted = ServerSignInStepUntrustedCertificate(
-            origin: CoreServerOrigin(host: "music.local", port: 8920), fingerprint: "abcdef", message: "TLS"
+            origin: CoreServerOrigin(host: "music.local", port: 8920), fingerprint: "abcdef", error: SignInErrorOther(detail: "TLS")
         )
         #expect(ServerSignInState(uiState(step: untrusted)).step == .untrustedCertificate(host: "music.local:8920", fingerprint: "AB:CD:EF"))
     }

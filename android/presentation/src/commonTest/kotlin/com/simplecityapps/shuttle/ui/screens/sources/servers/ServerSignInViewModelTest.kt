@@ -136,7 +136,7 @@ class ServerSignInViewModelTest {
 
         val step = uiStateStep(viewModel) as ServerSignInStep.UntrustedCertificate
         step.displayedFingerprint shouldBe "AB:CD"
-        step.message shouldBe "Couldn't connect securely"
+        step.error shouldBe SignInError.Other("Couldn't connect securely")
 
         viewModel.onTrustCertificate()
 
@@ -153,7 +153,7 @@ class ServerSignInViewModelTest {
 
         viewModel.onAuthenticate()
 
-        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed("Wrong password")
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.Other("Wrong password"))
     }
 
     @Test
@@ -301,7 +301,7 @@ class ServerSignInViewModelTest {
         viewModel.onAuthenticate()
         advanceTimeBy(2_001)
         runCurrent()
-        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed("Couldn't reach Home.")
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.Other("Couldn't reach Home."))
 
         viewModel.onRetry()
         viewModel.uiState.value.step shouldBe ServerSignInStep.Form
@@ -315,9 +315,7 @@ class ServerSignInViewModelTest {
         advanceTimeBy(2_001)
         runCurrent()
 
-        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(
-            "Home didn't accept your Plex account. Ask the server's owner to share it with you.",
-        )
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.TokenRejected("Home"))
     }
 
     private val tried = listOf(TriedConnection(TriedKind.Local, "192.168.1.20"), TriedConnection(TriedKind.Relay, null))
@@ -670,7 +668,7 @@ class ServerSignInViewModelTest {
 
         viewModel.onAuthenticate()
         runCurrent()
-        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed("The server could not be reached.")
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.Other("The server could not be reached."))
         viewModel.events shouldBe emptyList()
 
         viewModel.onRetry()
@@ -932,7 +930,7 @@ class ServerSignInViewModelTest {
 
         viewModel.answerLocalNetwork(granted = false)
         runCurrent()
-        (viewModel.uiState.value.step as ServerSignInStep.Failed).message.contains("local network") shouldBe true
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
         server.authenticated shouldBe emptyList()
 
         viewModel.onRetry()
@@ -959,7 +957,7 @@ class ServerSignInViewModelTest {
 
         viewModel.answerLocalNetwork(granted = false)
         runCurrent()
-        (viewModel.uiState.value.step as ServerSignInStep.Failed).message.contains("local network") shouldBe true
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
 
         viewModel.onRetry()
         runCurrent()
@@ -984,7 +982,7 @@ class ServerSignInViewModelTest {
 
         viewModel.answerLocalNetwork(granted = false)
         runCurrent()
-        (viewModel.uiState.value.step as ServerSignInStep.Failed).message.contains("local network") shouldBe true
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
 
         viewModel.onRetry()
         runCurrent()
@@ -1057,7 +1055,7 @@ class ServerSignInViewModelTest {
         viewModel.onAuthenticate()
         runCurrent()
         viewModel.uiState.value.localNetworkRequested shouldBe false
-        (viewModel.uiState.value.step as ServerSignInStep.Failed).message.contains("local network") shouldBe true
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
 
         viewModel.onRetry()
         runCurrent()

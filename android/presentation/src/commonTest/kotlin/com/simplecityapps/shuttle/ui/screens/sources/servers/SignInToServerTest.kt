@@ -46,7 +46,7 @@ class SignInToServerTest {
     fun `a failed sign-in reports why - and doesn't remember the login - and is recorded by its bucket alone`() = runTest {
         plex.failure = Exception("The server could not be reached.")
 
-        signIn(MediaProviderType.Plex, login, rememberLogin = true) shouldBe SignInToServer.Result.Failure("The server could not be reached.")
+        signIn(MediaProviderType.Plex, login, rememberLogin = true) shouldBe SignInToServer.Result.Failure(SignInError.Other("The server could not be reached."))
 
         plex.remembered shouldBe null
         analytics.events shouldBe listOf(
@@ -58,6 +58,23 @@ class SignInToServerTest {
     fun `a failure without a message reports an unknown error`() = runTest {
         plex.failure = IllegalStateException()
 
-        signIn(MediaProviderType.Plex, login, rememberLogin = true) shouldBe SignInToServer.Result.Failure("An unknown error occurred.")
+        signIn(MediaProviderType.Plex, login, rememberLogin = true) shouldBe SignInToServer.Result.Failure(SignInError.Unknown)
+    }
+
+    @Test
+    fun `a refused password sign-in says the username or password is wrong`() = runTest {
+        // What a 401 reaches the use case as, once classified
+        val refused = SignInToServer(mapOf(MediaProviderType.Jellyfin to jellyfin), MonetisationAnalytics(analytics), SignInFailureClassifier { SignInFailureReason.Auth })
+        jellyfin.failure = Exception("An error occurred. (401)")
+
+        refused(MediaProviderType.Jellyfin, login, rememberLogin = false) shouldBe SignInToServer.Result.Failure(SignInError.WrongCredentials)
+    }
+
+    @Test
+    fun `a refused API key keeps the server's own words`() = runTest {
+        val refused = SignInToServer(mapOf(MediaProviderType.Jellyfin to jellyfin), MonetisationAnalytics(analytics), SignInFailureClassifier { SignInFailureReason.Auth })
+        jellyfin.failure = Exception("Invalid API key.")
+
+        refused(MediaProviderType.Jellyfin, login.copy(username = ""), rememberLogin = false) shouldBe SignInToServer.Result.Failure(SignInError.Other("Invalid API key."))
     }
 }

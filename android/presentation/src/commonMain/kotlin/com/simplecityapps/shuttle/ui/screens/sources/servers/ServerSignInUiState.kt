@@ -60,13 +60,13 @@ sealed interface ServerSignInStep {
 
     data object Connected : ServerSignInStep
 
-    data class Failed(val message: String) : ServerSignInStep
+    data class Failed(val error: SignInError) : ServerSignInStep
 
     /**
      * The server's certificate isn't one the device trusts (self-signed, say): the user can trust this exact one, by its
-     * SHA-256 [fingerprint], for [origin] alone, or go back with [message].
+     * SHA-256 [fingerprint], for [origin] alone, or go back from [error].
      */
-    data class UntrustedCertificate(val origin: ServerOrigin, val fingerprint: String, val message: String) : ServerSignInStep {
+    data class UntrustedCertificate(val origin: ServerOrigin, val fingerprint: String, val error: SignInError) : ServerSignInStep {
         val host: String get() = origin.toString()
 
         /** [fingerprint] as colon-separated pairs, for the user to compare with the server's. */

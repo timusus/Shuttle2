@@ -1,0 +1,1 @@
+{ "type": "improvements", "text": "Clearer messages when signing in to a music server fails, such as a wrong password or plex.tv being unreachable.", "commits": [] }

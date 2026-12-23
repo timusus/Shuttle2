@@ -51,4 +51,4 @@ fun serverSignInConnected(type: MediaProviderType = MediaProviderType.Jellyfin) 
 fun serverSignInFailed(
     message: String,
     type: MediaProviderType = MediaProviderType.Jellyfin,
-) = ServerSignInUiState(type, step = ServerSignInStep.Failed(message))
+) = ServerSignInUiState(type, step = ServerSignInStep.Failed(SignInError.Other(message)))

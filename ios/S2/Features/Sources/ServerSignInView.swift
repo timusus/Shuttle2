@@ -179,7 +179,7 @@ struct ServerSignInState: Equatable {
                 canChooseAnother: unreachable.canChooseAnother
             ))
         case .connected: .connected
-        case .failed(let failed): .failed(failed.message)
+        case .failed(let failed): .failed(ServerSignInContent.message(for: failed.error))
         case .untrustedCertificate(let untrusted):
             .untrustedCertificate(host: untrusted.host, fingerprint: untrusted.displayedFingerprint)
         }
@@ -418,6 +418,23 @@ struct ServerSignInContent: View {
         }
     }
 
+    static func message(for error: SignInError) -> String {
+        switch onEnum(of: error) {
+        case .wrongCredentials: "The username or password is wrong."
+        case .quickConnectExpired: "The code expired before it was approved."
+        case .quickConnectDenied: "Quick Connect sign-in was denied."
+        case .localNetworkDenied:
+            "Shuttle needs permission to reach devices on your local network to connect to a server at this address. Tap Try Again and allow it, or turn on Local Network for Shuttle in Settings."
+        case .plexTvUnreachable: "Couldn't reach plex.tv to finish signing in."
+        case .pinExpired: "The sign-in code expired before it was approved."
+        case .noServers: "There's no Plex Media Server on this account."
+        case .notShared: "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it."
+        case .tokenRejected(let rejected): "\(rejected.serverName) didn't accept your Plex account. Ask the server's owner to share it with you."
+        case .unknown: "An unknown error occurred."
+        case .other(let other): other.detail
+        }
+    }
+
     /// The address as the sign-in will use it (`serverAddress`: scheme added, trailing slashes dropped), or nil.
     private var resolvedAddress: String? {
         ServerAddressKt.serverAddress(typed: address)
@@ -462,7 +479,8 @@ struct ServerSignInContent: View {
     /// Plex: no address or password, just the button that opens plex.tv's sign-in.
     @ViewBuilder private var pinSignIn: some View {
         if case .failed(let message) = state.step {
-            SignInErrorSection(message: message)
+            // Plex has no address or password to check
+            SignInErrorSection(message: message, advice: nil)
         }
         submission
     }
@@ -478,7 +496,7 @@ struct ServerSignInContent: View {
         accountSection
         advancedSection
         if case .failed(let message) = state.step {
-            SignInErrorSection(message: message)
+            SignInErrorSection(message: message, advice: "Check the address and your account, and that the server is running, then try again.")
         }
         submission
     }
@@ -680,9 +698,10 @@ private struct RequiredNote: View {
     }
 }
 
-/// Why the sign-in failed, the server's own words under a plain heading, and what usually fixes it.
+/// Why the sign-in failed under a plain heading, and what usually fixes it where there's general advice.
 private struct SignInErrorSection: View {
     let message: String
+    let advice: String?
 
     var body: some View {
         Section {
@@ -691,9 +710,11 @@ private struct SignInErrorSection: View {
                     .font(.s2Headline)
                     .foregroundStyle(.s2Error)
                 Text(message)
-                Text("Check the address and your account, and that the server is running, then try again.")
-                    .font(.footnote)
-                    .foregroundStyle(.s2TextSecondary)
+                if let advice {
+                    Text(advice)
+                        .font(.footnote)
+                        .foregroundStyle(.s2TextSecondary)
+                }
             }
             .padding(.vertical, Spacing.xsmall)
             .accessibilityElement(children: .combine)

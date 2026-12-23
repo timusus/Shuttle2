@@ -66,10 +66,10 @@ class SignInWithPinTest {
     }
 
     @Test
-    fun `a PIN that can't be created fails with its message`() = runTest {
-        plex.createFailure = IllegalStateException("Couldn't reach plex.tv.")
+    fun `a PIN that can't be created for want of a network says plex tv wasn't reached`() = runTest {
+        plex.createFailure = IllegalStateException("The server could not be reached.")
 
-        signIn(MediaProviderType.Plex).toList() shouldBe listOf(SignInWithPin.State.Failed("Couldn't reach plex.tv."))
+        signIn(MediaProviderType.Plex).toList() shouldBe listOf(SignInWithPin.State.Failed(SignInError.PlexTvUnreachable))
         analytics.events shouldBe listOf(signInFailed("offline", "authorise_start"))
     }
 
@@ -80,7 +80,7 @@ class SignInWithPinTest {
 
         val states = httpSignIn(MediaProviderType.Plex).toList()
 
-        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("plex.tv said no."))
+        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed(SignInError.Other("plex.tv said no.")))
         currentTime shouldBe 2_000
         analytics.events shouldBe listOf(signInFailed("server_error", "authorise_wait"))
     }
@@ -98,13 +98,13 @@ class SignInWithPinTest {
     }
 
     @Test
-    fun `network errors until the PIN expires end as offline rather than expired`() = runTest {
-        plex.checkFailure = IllegalStateException("Couldn't reach plex.tv.")
+    fun `network errors until the PIN expires say plex tv wasn't reached rather than expired`() = runTest {
+        plex.checkFailure = IllegalStateException("The server could not be reached.")
         plex.pin = plex.pin.copy(expiresInSeconds = 10)
 
         val states = signIn(MediaProviderType.Plex).toList()
 
-        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed("Couldn't reach plex.tv."))
+        states shouldBe listOf(SignInWithPin.State.AwaitingApproval(plex.pin), SignInWithPin.State.Failed(SignInError.PlexTvUnreachable))
         currentTime shouldBe 10_000
         analytics.events shouldBe listOf(signInFailed("offline", "authorise_wait"))
     }
@@ -115,7 +115,7 @@ class SignInWithPinTest {
 
         val states = signIn(MediaProviderType.Plex).toList()
 
-        states.last() shouldBe SignInWithPin.State.Failed("There's no Plex Media Server on this account.")
+        states.last() shouldBe SignInWithPin.State.Failed(SignInError.NoServers)
         analytics.events shouldBe listOf(signInFailed("other", "discovery"))
     }
 
@@ -123,16 +123,14 @@ class SignInWithPinTest {
     fun `an account whose servers aren't shared with it says so`() = runTest {
         plex.serversFailure = ServersNotShared()
 
-        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed(
-            "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it.",
-        )
+        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed(SignInError.NotShared)
     }
 
     @Test
     fun `a failure listing the servers is a discovery failure`() = runTest {
         plex.serversFailure = IllegalStateException("Couldn't reach plex.tv.")
 
-        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed("Couldn't reach plex.tv.")
+        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed(SignInError.PlexTvUnreachable)
         analytics.events shouldBe listOf(signInFailed("offline", "discovery"))
     }
 

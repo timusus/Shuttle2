@@ -62,4 +62,14 @@
     <string name="media_provider_untrusted_certificate_title">Untrusted certificate</string>
     <string name="media_provider_untrusted_certificate_message">%1$s presented a certificate this device doesn\'t trust, such as a self-signed one. Trust it only if this SHA-256 fingerprint matches your server\'s certificate.</string>
     <string name="media_provider_trust_certificate">Trust certificate</string>
+    <string name="media_provider_error_wrong_credentials">The username or password is wrong.</string>
+    <string name="media_provider_error_quick_connect_expired">The code expired before it was approved.</string>
+    <string name="media_provider_error_quick_connect_denied">Quick Connect sign-in was denied.</string>
+    <string name="media_provider_error_local_network_denied">Shuttle needs permission to reach devices on your local network to connect to a server at this address. Tap Retry and allow it, or turn on Nearby devices for Shuttle in system settings.</string>
+    <string name="media_provider_error_plex_tv_unreachable">Couldn\'t reach plex.tv to finish signing in.</string>
+    <string name="media_provider_error_pin_expired">The sign-in code expired before it was approved.</string>
+    <string name="media_provider_error_plex_no_servers">There\'s no Plex Media Server on this account.</string>
+    <string name="media_provider_error_plex_not_shared">Your Plex account can see a server, but it hasn\'t been shared with you. Ask the server\'s owner to share it.</string>
+    <string name="media_provider_error_plex_token_rejected">%1$s didn\'t accept your Plex account. Ask the server\'s owner to share it with you.</string>
+    <string name="media_provider_error_unknown">An unknown error occurred.</string>
 </resources>

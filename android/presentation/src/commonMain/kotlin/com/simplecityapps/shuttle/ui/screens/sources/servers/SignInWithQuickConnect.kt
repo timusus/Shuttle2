@@ -33,14 +33,13 @@ class SignInWithQuickConnect @Inject constructor(
 
         data object Expired : State
 
-        /** [message] says what went wrong, for the user. */
-        data class Failed(val message: String) : State
+        data class Failed(val error: SignInError) : State
     }
 
     private sealed interface PollResult {
         data object Approved : PollResult
 
-        data class Failed(val message: String, val reason: SignInFailureReason) : PollResult
+        data class Failed(val error: SignInError, val reason: SignInFailureReason) : PollResult
     }
 
     operator fun invoke(type: MediaProviderType, address: String): Flow<State> = flow {
@@ -48,7 +47,7 @@ class SignInWithQuickConnect @Inject constructor(
 
         val code = authentication.initiate(address).getOrElse { error ->
             failed(type, address, classifyFailure.classify(error), SignInStage.AuthoriseStart)
-            emit(State.Failed(error.message.orEmpty()))
+            emit(State.Failed(SignInError.Other(error.message.orEmpty())))
             return@flow
         }
         emit(State.AwaitingApproval(code.code))
@@ -61,7 +60,7 @@ class SignInWithQuickConnect @Inject constructor(
 
             is PollResult.Failed -> {
                 failed(type, address, result.reason, SignInStage.AuthoriseWait)
-                emit(State.Failed(result.message))
+                emit(State.Failed(result.error))
             }
 
             PollResult.Approved -> {
@@ -72,7 +71,7 @@ class SignInWithQuickConnect @Inject constructor(
                     },
                     onFailure = { error ->
                         failed(type, address, classifyFailure.classify(error), SignInStage.Authenticate)
-                        emit(State.Failed(error.message.orEmpty()))
+                        emit(State.Failed(SignInError.Other(error.message.orEmpty())))
                     },
                 )
             }
@@ -84,11 +83,11 @@ class SignInWithQuickConnect @Inject constructor(
             delay(POLL_INTERVAL_MILLIS)
             when (
                 val poll = authentication.poll(address, secret).getOrElse { error ->
-                    return PollResult.Failed(error.message.orEmpty(), classifyFailure.classify(error))
+                    return PollResult.Failed(SignInError.Other(error.message.orEmpty()), classifyFailure.classify(error))
                 }
             ) {
                 QuickConnectPollState.Authenticated -> return PollResult.Approved
-                QuickConnectPollState.Denied -> return PollResult.Failed(DENIED_MESSAGE, SignInFailureReason.Denied)
+                QuickConnectPollState.Denied -> return PollResult.Failed(SignInError.QuickConnectDenied, SignInFailureReason.Denied)
                 QuickConnectPollState.Pending -> Unit
             }
         }
@@ -99,6 +98,5 @@ class SignInWithQuickConnect @Inject constructor(
     companion object {
         private const val POLL_INTERVAL_MILLIS = 5_000L
         private const val EXPIRY_MILLIS = 10 * 60 * 1_000L
-        private const val DENIED_MESSAGE = "Quick Connect sign-in was denied."
     }
 }

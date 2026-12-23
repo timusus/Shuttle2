@@ -169,7 +169,7 @@ class ServerSignInViewModel @AssistedInject constructor(
 
     private fun localNetworkDenied(retry: () -> Unit) {
         retryAfterLocalNetworkDenied = retry
-        step.value = ServerSignInStep.Failed(LOCAL_NETWORK_DENIED_MESSAGE)
+        step.value = ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
     }
 
     fun onAddressChange(address: String) = form.update { it.copy(address = address, missing = it.missing - ServerSignInField.Address) }
@@ -225,7 +225,7 @@ class ServerSignInViewModel @AssistedInject constructor(
                     finishSignIn()
                 }
 
-                is SignInToServer.Result.Failure -> step.value = connections.failedStep(origin, result.message)
+                is SignInToServer.Result.Failure -> step.value = connections.failedStep(origin, result.error)
             }
         }
     }
@@ -260,9 +260,9 @@ class ServerSignInViewModel @AssistedInject constructor(
                         finishSignIn()
                     }
 
-                    SignInWithQuickConnect.State.Expired -> step.value = ServerSignInStep.Failed(QUICK_CONNECT_EXPIRED_MESSAGE)
+                    SignInWithQuickConnect.State.Expired -> step.value = ServerSignInStep.Failed(SignInError.QuickConnectExpired)
 
-                    is SignInWithQuickConnect.State.Failed -> step.value = connections.failedStep(origin, state.message)
+                    is SignInWithQuickConnect.State.Failed -> step.value = connections.failedStep(origin, state.error)
                 }
             }
         }
@@ -301,9 +301,9 @@ class ServerSignInViewModel @AssistedInject constructor(
                         }
                     }
 
-                    SignInWithPin.State.Expired -> step.value = ServerSignInStep.Failed(PIN_EXPIRED_MESSAGE)
+                    SignInWithPin.State.Expired -> step.value = ServerSignInStep.Failed(SignInError.PinExpired)
 
-                    is SignInWithPin.State.Failed -> step.value = ServerSignInStep.Failed(state.message)
+                    is SignInWithPin.State.Failed -> step.value = ServerSignInStep.Failed(state.error)
                 }
             }
         }
@@ -361,11 +361,9 @@ class ServerSignInViewModel @AssistedInject constructor(
                 finishSignIn()
             }
 
-            is ConnectToAccountServer.Result.Failure -> step.value = ServerSignInStep.Failed(result.message)
+            is ConnectToAccountServer.Result.Failure -> step.value = ServerSignInStep.Failed(result.error)
 
-            ConnectToAccountServer.Result.RejectedToken -> step.value = ServerSignInStep.Failed(
-                "${server.name} didn't accept your Plex account. Ask the server's owner to share it with you.",
-            )
+            ConnectToAccountServer.Result.RejectedToken -> step.value = ServerSignInStep.Failed(SignInError.TokenRejected(server.name))
 
             is ConnectToAccountServer.Result.Unreachable -> {
                 form.update { it.copy(address = "", missing = it.missing - ServerSignInField.Address) }
@@ -461,10 +459,5 @@ class ServerSignInViewModel @AssistedInject constructor(
         const val DEFAULT_ADDRESS = "http://"
         const val SUCCESS_SHOWN_MILLIS = 1_000L
         const val QUICK_CONNECT_CHECK_DEBOUNCE_MILLIS = 500L
-        const val QUICK_CONNECT_EXPIRED_MESSAGE = "The code expired before it was approved."
-        const val LOCAL_NETWORK_DENIED_MESSAGE =
-            "Shuttle needs permission to reach devices on your local network to connect to a server at this address. " +
-                "Tap Retry and allow it, or turn on Nearby devices for Shuttle in system settings."
-        const val PIN_EXPIRED_MESSAGE = "The sign-in code expired before it was approved."
     }
 }

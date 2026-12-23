@@ -24,8 +24,7 @@ class ConnectToAccountServer @Inject constructor(
     sealed interface Result {
         data class Success(val switchedServer: Boolean) : Result
 
-        /** [message] says what went wrong, for the user. */
-        data class Failure(val message: String) : Result
+        data class Failure(val error: SignInError) : Result
 
         /** No connection to the server answered; [tried] is what was probed. */
         data class Unreachable(val tried: List<TriedConnection>) : Result
@@ -47,7 +46,7 @@ class ConnectToAccountServer @Inject constructor(
                 when (error) {
                     is ServerUnreachable -> Result.Unreachable(error.tried)
                     is ServerRejectedToken -> Result.RejectedToken
-                    else -> Result.Failure(error.message.orEmpty())
+                    else -> Result.Failure(SignInError.Other(error.message.orEmpty()))
                 }
             },
         )

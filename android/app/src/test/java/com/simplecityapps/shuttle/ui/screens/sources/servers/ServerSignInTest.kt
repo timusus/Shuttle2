@@ -50,7 +50,7 @@ class ServerSignInTest {
 
     @Test
     fun `an untrusted certificate shows its fingerprint and can be trusted`() {
-        val step = ServerSignInStep.UntrustedCertificate(ServerOrigin.of("192.168.1.10", 8920), "abcdef", "Couldn't connect")
+        val step = ServerSignInStep.UntrustedCertificate(ServerOrigin.of("192.168.1.10", 8920), "abcdef", SignInError.Other("Couldn't connect"))
         robot.setContent(ServerSignInUiState(MediaProviderType.Jellyfin, step = step))
 
         robot.assertTextDisplayed("AB:CD:EF")

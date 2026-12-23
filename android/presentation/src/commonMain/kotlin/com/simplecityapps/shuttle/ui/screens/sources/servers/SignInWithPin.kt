@@ -36,16 +36,14 @@ class SignInWithPin @Inject constructor(
 
         data object Expired : State
 
-        /** [message] says what went wrong, for the user. */
-        data class Failed(val message: String) : State
+        data class Failed(val error: SignInError) : State
     }
 
     operator fun invoke(type: MediaProviderType): Flow<State> = flow {
         val authentication = authentications.getValue(type)
 
         val pin = authentication.createPin().getOrElse { error ->
-            failed(type, classifyFailure.classify(error), SignInStage.AuthoriseStart)
-            emit(State.Failed(error.message.orEmpty()))
+            emit(State.Failed(requestFailed(type, error, SignInStage.AuthoriseStart)))
             return@flow
         }
         emit(State.AwaitingApproval(pin))
@@ -56,35 +54,27 @@ class SignInWithPin @Inject constructor(
         }
         when {
             // Still unreachable at expiry: say so rather than that the user was too slow
-            accountToken == null && lastNetworkError != null -> {
-                val error = lastNetworkError!!
-                failed(type, classifyFailure.classify(error), SignInStage.AuthoriseWait)
-                emit(State.Failed(error.message.orEmpty()))
-            }
+            accountToken == null && lastNetworkError != null -> emit(State.Failed(requestFailed(type, lastNetworkError!!, SignInStage.AuthoriseWait)))
 
             accountToken == null -> {
                 failed(type, SignInFailureReason.Expired, SignInStage.AuthoriseWait)
                 emit(State.Expired)
             }
 
-            accountToken.isFailure -> {
-                val error = accountToken.exceptionOrNull()!!
-                failed(type, classifyFailure.classify(error), SignInStage.AuthoriseWait)
-                emit(State.Failed(error.message.orEmpty()))
-            }
+            accountToken.isFailure -> emit(State.Failed(requestFailed(type, accountToken.exceptionOrNull()!!, SignInStage.AuthoriseWait)))
 
             else -> authentication.servers(accountToken.getOrThrow()).fold(
                 onSuccess = { servers ->
                     if (servers.isEmpty()) {
                         failed(type, SignInFailureReason.Other, SignInStage.Discovery)
-                        emit(State.Failed(NO_SERVERS_MESSAGE))
+                        emit(State.Failed(SignInError.NoServers))
                     } else {
                         emit(State.Approved(servers.sortedWith(compareByDescending<AccountServer> { it.owned }.thenBy { it.name.lowercase() })))
                     }
                 },
                 onFailure = { error ->
-                    failed(type, classifyFailure.classify(error), SignInStage.Discovery)
-                    emit(State.Failed(if (error is ServersNotShared) NOT_SHARED_MESSAGE else error.message.orEmpty()))
+                    val requestError = requestFailed(type, error, SignInStage.Discovery)
+                    emit(State.Failed(if (error is ServersNotShared) SignInError.NotShared else requestError))
                 },
             )
         }
@@ -116,6 +106,13 @@ class SignInWithPin @Inject constructor(
 
     private fun failed(type: MediaProviderType, reason: SignInFailureReason, stage: SignInStage) = analytics.signInFailed(type, SignInMethod.Pin, reason, stage)
 
+    /** Records a failed plex.tv request, and says what to tell the user about it. */
+    private fun requestFailed(type: MediaProviderType, error: Throwable, stage: SignInStage): SignInError {
+        val reason = classifyFailure.classify(error)
+        failed(type, reason, stage)
+        return if (reason in NETWORK_REASONS) SignInError.PlexTvUnreachable else SignInError.Other(error.message.orEmpty())
+    }
+
     companion object {
         private val logger = Logger.tagged("SignInWithPin")
 
@@ -127,8 +124,5 @@ class SignInWithPin @Inject constructor(
             SignInFailureReason.Tls,
         )
         private const val POLL_INTERVAL_MILLIS = 2_000L
-        private const val NO_SERVERS_MESSAGE = "There's no Plex Media Server on this account."
-        private const val NOT_SHARED_MESSAGE =
-            "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it."
     }
 }

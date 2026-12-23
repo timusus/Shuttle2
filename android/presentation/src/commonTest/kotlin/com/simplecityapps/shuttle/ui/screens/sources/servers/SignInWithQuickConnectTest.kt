@@ -50,7 +50,7 @@ class SignInWithQuickConnectTest {
 
         states shouldBe listOf(
             SignInWithQuickConnect.State.AwaitingApproval("123456"),
-            SignInWithQuickConnect.State.Failed("Quick Connect sign-in was denied."),
+            SignInWithQuickConnect.State.Failed(SignInError.QuickConnectDenied),
         )
         quickConnect.authenticated shouldBe emptyList()
         analytics.events shouldBe listOf(signInFailed("denied", "authorise_wait"))
@@ -73,7 +73,7 @@ class SignInWithQuickConnectTest {
 
         val states = signIn(MediaProviderType.Jellyfin, "http://server").toList()
 
-        states shouldBe listOf(SignInWithQuickConnect.State.Failed("boom"))
+        states shouldBe listOf(SignInWithQuickConnect.State.Failed(SignInError.Other("boom")))
         analytics.events shouldBe listOf(signInFailed("offline", "authorise_start"))
     }
 
@@ -82,7 +82,7 @@ class SignInWithQuickConnectTest {
         quickConnect.pollState = QuickConnectPollState.Authenticated
         quickConnect.authenticateFailure = IllegalStateException("boom")
 
-        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed("boom")
+        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed(SignInError.Other("boom"))
         analytics.events shouldBe listOf(signInFailed("offline", "authenticate"))
     }
 
@@ -90,7 +90,7 @@ class SignInWithQuickConnectTest {
     fun `a failure polling is an authorise_wait failure`() = runTest {
         quickConnect.pollFailure = IllegalStateException("boom")
 
-        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed("boom")
+        signIn(MediaProviderType.Jellyfin, "http://server").toList().last() shouldBe SignInWithQuickConnect.State.Failed(SignInError.Other("boom"))
         analytics.events shouldBe listOf(signInFailed("offline", "authorise_wait"))
     }
 

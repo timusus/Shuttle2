@@ -42,10 +42,10 @@ internal class SignInConnections(
         touchedOrigins -= unused.toSet()
     }
 
-    /** The step a failed sign-in to [origin] shows: the certificate to trust when it refused one, else [message]. */
-    fun failedStep(origin: ServerOrigin?, message: String): ServerSignInStep {
+    /** The step a failed sign-in to [origin] shows: the certificate to trust when it refused one, else [error]. */
+    fun failedStep(origin: ServerOrigin?, error: SignInError): ServerSignInStep {
         val fingerprint = origin?.let { serverConnections.rejectedCertificate(it) }
-        return if (fingerprint != null) ServerSignInStep.UntrustedCertificate(origin, fingerprint, message) else ServerSignInStep.Failed(message)
+        return if (fingerprint != null) ServerSignInStep.UntrustedCertificate(origin, fingerprint, error) else ServerSignInStep.Failed(error)
     }
 
     fun trust(untrusted: ServerSignInStep.UntrustedCertificate) {

@@ -129,7 +129,7 @@ internal fun ServerSignInForm(
             else -> stringResource(R.string.dialog_button_cancel)
         },
         confirmEnabled = uiState.step == ServerSignInStep.Form || (unreachable != null && !unreachable.checking),
-        error = (uiState.step as? ServerSignInStep.Failed)?.message,
+        error = (uiState.step as? ServerSignInStep.Failed)?.error?.message(),
     ) {
         when (val step = uiState.step) {
             ServerSignInStep.Form -> if (uiState.signsInWithPin) PinSignInIntro(uiState) else SignInFields(uiState, actions)
@@ -651,7 +651,7 @@ private fun EmbySignInConnected() {
 private fun JellyfinSignInFailed() {
     S2Preview(darkTheme = false) {
         ServerSignInForm(
-            ServerSignInUiState(MediaProviderType.Jellyfin, step = ServerSignInStep.Failed("An error occurred. (401)")),
+            ServerSignInUiState(MediaProviderType.Jellyfin, step = ServerSignInStep.Failed(SignInError.Other("An error occurred. (401)"))),
             previewActions,
         )
     }
