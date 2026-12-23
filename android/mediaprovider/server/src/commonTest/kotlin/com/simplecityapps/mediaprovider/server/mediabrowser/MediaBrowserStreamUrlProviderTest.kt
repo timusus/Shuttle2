@@ -1,6 +1,7 @@
 package com.simplecityapps.mediaprovider.server.mediabrowser
 
 import com.simplecityapps.mediaprovider.ClientIdentity
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.mediaprovider.StreamingPolicy
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.FixtureServer
@@ -16,6 +17,7 @@ import com.simplecityapps.shuttle.settings.StreamingQuality
 import com.simplecityapps.shuttle.settings.StreamingSettings
 import com.simplecityapps.shuttle.streaming.DeliveredFormat
 import com.simplecityapps.shuttle.streaming.DeliveredFormats
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlin.test.Test
@@ -80,6 +82,15 @@ class MediaBrowserStreamUrlProviderTest {
 
         provider.openStream(song).transcoded shouldBe true
         deliveredFormats.byPath.value[song.path] shouldBe DeliveredFormat("MP3", 320)
+    }
+
+    @Test
+    fun `refused playback info opens no stream`() = eachServer {
+        listOf(401, 403).forEach { code ->
+            server.respond(path, code = code, method = "POST")
+
+            shouldThrow<StreamRefusedException> { provider.openStream(song) }.status shouldBe code
+        }
     }
 
     @Test

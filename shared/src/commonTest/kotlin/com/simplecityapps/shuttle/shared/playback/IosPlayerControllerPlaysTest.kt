@@ -182,6 +182,47 @@ class IosPlayerControllerPlaysTest : IosPlayerControllerTestBase() {
         controller.playbackState() shouldBe PlaybackState.Playing
     }
 
+    // A server that refuses the account
+
+    @Test
+    fun `a stream the server refuses stops on that song - with no skip and no further load`() = test { controller ->
+        controller.start(listOf(a, b, c))
+
+        engine.failCurrent(IosFailureKind.Refused)
+
+        controller.currentSong shouldBe a
+        controller.playbackState() shouldBe PlaybackState.Paused
+        engine.calls shouldBe listOf("stop")
+        controller.loadFailure.value?.refused shouldBe true
+    }
+
+    @Test
+    fun `a song whose playback info is refused stops there - without asking again`() = test { controller ->
+        refusedByServer += listOf(a.id, b.id, c.id)
+        controller.queueOperations.setQueue(listOf(a, b, c), null, 0)
+
+        controller.play()
+        engine.settle()
+
+        controller.currentSong shouldBe a
+        controller.playbackState() shouldBe PlaybackState.Paused
+        resolved.count { it == a.id } shouldBe 1
+        controller.loadFailure.value?.refused shouldBe true
+    }
+
+    @Test
+    fun `a refused next song stops there when playback reaches it`() = test { controller ->
+        refusedByServer += b.id
+        controller.start(listOf(a, b, c))
+
+        engine.finishTrack()
+
+        controller.currentSong shouldBe b
+        controller.playbackState() shouldBe PlaybackState.Paused
+        engine.calls.last() shouldBe "stop"
+        resolved.count { it == b.id } shouldBe 1
+    }
+
     @Test
     fun `a next song that fails is skipped when playback reaches it`() = test { controller ->
         val failures = collect(controller.playbackFailureFlow)

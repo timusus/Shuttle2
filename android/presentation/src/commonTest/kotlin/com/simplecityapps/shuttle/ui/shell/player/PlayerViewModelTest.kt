@@ -937,6 +937,17 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `a song whose server refused it says so`() = runTest {
+        val viewModel = viewModel()
+        val song = remoteSong(1)
+        queueOperations.queueStateFlow.value = queueOf(listOf(song))
+
+        playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, refused = true)
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.Refused(MediaProviderType.Plex)
+    }
+
+    @Test
     fun `any other failure says the song can't be played`() = runTest {
         val viewModel = viewModel()
         val song = remoteSong(1)

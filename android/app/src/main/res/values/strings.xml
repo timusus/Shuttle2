@@ -27,6 +27,7 @@
 
     <!-- Shown in the player in place of the seek bar when the current song's server can't be reached; %1$s is the source's name -->
     <string name="player_cant_reach_source">Can\'t reach <xliff:g example="Plex" id="source">%1$s</xliff:g></string>
+    <string name="player_source_refused"><xliff:g example="Plex" id="source">%1$s</xliff:g> refused the request</string>
     <!-- Shown in the player in place of the seek bar when the current song fails to load -->
     <string name="player_cant_play_song">Couldn\'t play this song</string>
     <!-- Shown in the player when Android no longer lets the app open the song's folder; tapping it opens Sources to grant the folder again -->

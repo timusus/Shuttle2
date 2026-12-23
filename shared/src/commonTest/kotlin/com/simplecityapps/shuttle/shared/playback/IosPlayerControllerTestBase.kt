@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.shuttle.entitlement.ServerAccess
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
@@ -28,6 +29,9 @@ abstract class IosPlayerControllerTestBase {
 
     /** Songs the resolver can't find a stream for. */
     protected val unresolvable = mutableSetOf<Long>()
+
+    /** Songs whose server answers the resolver with a 403. */
+    protected val refusedByServer = mutableSetOf<Long>()
 
     protected val a = song(1)
     protected val b = song(2)
@@ -85,6 +89,7 @@ abstract class IosPlayerControllerTestBase {
                     resolved += song.id
                     plays += song.id to playId
                     resolveGate?.await()
+                    if (song.id in refusedByServer) throw StreamRefusedException(403)
                     if (song.id in server) {
                         when (serverAccess(song, playRequested)) {
                             ServerAccess.Allowed -> Unit

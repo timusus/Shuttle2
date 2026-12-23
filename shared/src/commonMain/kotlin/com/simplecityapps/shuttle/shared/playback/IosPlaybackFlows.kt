@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.shared.playback
 import com.simplecityapps.playback.Play
 import com.simplecityapps.playback.PlaybackProgress
 import com.simplecityapps.playback.PlaybackState
+import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.SongPosition
 import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.shuttle.model.Song
@@ -43,6 +44,9 @@ internal class IosPlaybackFlows {
     val pausePosition = eventFlow<SongPosition>()
 
     val playbackFailure = eventFlow<Song>()
+
+    /** The current item the server refused, until another load replaces it. */
+    val loadFailure = MutableStateFlow<SongLoadFailure?>(null)
 
     private companion object {
         /** How many events a flow of them buffers for a collector that hasn't caught up. */

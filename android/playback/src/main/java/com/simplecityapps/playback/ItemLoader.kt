@@ -10,6 +10,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.simplecityapps.playback.chromecast.isRemote
+import com.simplecityapps.playback.engine.isAuthRefusal
 import com.simplecityapps.playback.engine.isResolutionFailure
 import com.simplecityapps.playback.engine.notFound
 import com.simplecityapps.playback.queue.QueueEntry
@@ -198,7 +199,8 @@ class ItemLoader(
      * the queue, whether it was loaded directly or reached by playing on. A load that doesn't skip (a restore) leaves
      * it current, paused, unless it's played meanwhile: playing it tries it again, and skips it then. An item that
      * fails once it's playing stops playback. A transcode the server replaced is opened again rather than either (see
-     * [reopensReplacedTranscode]), and a song with another copy plays that copy instead (see [fallsBackToCopy]).
+     * [reopensReplacedTranscode]), and a song with another copy plays that copy instead (see [fallsBackToCopy]). An item
+     * the server refuses (401, 403) stops playback on it: no skip and no other copy.
      */
     override fun onPlayerError(error: PlaybackException) {
         val failedIndex = error.failedIndex() ?: player.currentMediaItemIndex
@@ -206,12 +208,15 @@ class ItemLoader(
         val followsReopen = failedEntry != null && lastReopen?.uid == failedEntry.uid && error.notFound() != null
         if (failedEntry != null && reopensReplacedTranscode(error, failedIndex, failedEntry.uid)) return
         Timber.e(error, "Playback failed for song ${failedEntry?.song?.id}")
-        if (failedEntry != null && fallsBackToCopy(error, failedIndex, failedEntry, marksMissing = !followsReopen)) return
+        val refused = error.isAuthRefusal()
+        if (!refused && failedEntry != null && fallsBackToCopy(error, failedIndex, failedEntry, marksMissing = !followsReopen)) return
 
         if (!error.isResolutionFailure()) {
             failedEntry?.song?.let(_failureFlow::tryEmit)
         }
-        val skips = player.playWhenReady || pendingLoad?.skipUnloadable != false
+        // A refused item the player had only got ahead to becomes current, so playback stops on it.
+        if (refused && failedIndex != player.currentMediaItemIndex) player.seekTo(failedIndex, 0)
+        val skips = !refused && (player.playWhenReady || pendingLoad?.skipUnloadable != false)
         if (failedEntry != null && failedEntry.uid != readyUid && skips) {
             loadFailures++
             val next = player.currentTimeline.getNextWindowIndex(failedIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
@@ -226,7 +231,7 @@ class ItemLoader(
         // Playback stops here, so whatever plays the entry again is the user's retry, of every copy.
         triedCopies = null
         if (failedEntry != null && failedIndex == player.currentMediaItemIndex) {
-            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost())
+            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost(), refused = refused)
         }
         complete(Result.failure(error))
         giveUp()

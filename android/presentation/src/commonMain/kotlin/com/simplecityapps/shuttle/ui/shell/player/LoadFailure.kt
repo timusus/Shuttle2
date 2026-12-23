@@ -11,10 +11,14 @@ sealed interface LoadFailure {
     /** Android no longer lets the app open the song's folder; the message opens Sources, where it can be granted again. */
     data object FolderAccessLost : LoadFailure
 
+    /** The song's server refused to stream it (401, 403); the message opens Sources, to sign in again. */
+    data class Refused(val provider: MediaProviderType) : LoadFailure
+
     data object CantPlay : LoadFailure
 }
 
 internal fun SongLoadFailure.toLoadFailure(): LoadFailure = when {
+    refused -> LoadFailure.Refused(song.mediaProvider)
     serverUnreachable && song.mediaProvider.remote -> LoadFailure.ServerUnreachable(song.mediaProvider)
     folderAccessLost -> LoadFailure.FolderAccessLost
     else -> LoadFailure.CantPlay

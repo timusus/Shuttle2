@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.playback.Play
 import com.simplecityapps.playback.PlaybackProgress
 import com.simplecityapps.playback.PlaybackState
@@ -29,6 +30,7 @@ internal class IosEngineFeeder(
     var current: IosFeed? = null
         set(value) {
             field = value
+            flows.loadFailure.value = null
             flows.play.value = value?.let { feed -> Play(feed.playId, feed.item.uid) }
         }
 
@@ -63,8 +65,9 @@ internal class IosEngineFeeder(
     /** [item] as the player reports it: its id is its uid, its play the one [items] resolves it for. */
     fun feed(
         item: QueueItem,
-        current: Boolean
-    ) = IosFeed("${item.uid}", item, items.playId(item, current && flows.playWhenReady, retryFailed = current))
+        current: Boolean,
+        retryFailed: Boolean = current
+    ) = IosFeed("${item.uid}", item, items.playId(item, current && flows.playWhenReady, retryFailed))
 
     /**
      * Makes [item] the player's current item at [startMs], then updates the next. Within the order the player has, it
@@ -176,7 +179,7 @@ internal class IosEngineFeeder(
         leave(arrived)
         val failedAhead = items.failure(arrived.uid)
         // Its pre-warm's failure was kept for now: asked again as the current item, a refusal opens the paywall.
-        current = feed(arrived, current = true).also { it.failedAhead = failedAhead }
+        current = feed(arrived, current = true, retryFailed = failedAhead !is StreamRefusedException).also { it.failedAhead = failedAhead }
         upcoming = null
     }
 

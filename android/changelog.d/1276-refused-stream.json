@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "When your server refuses to play a song, playback now stops there and says so, instead of skipping through the queue with repeated requests that could get your device blocked.", "commits": [] }

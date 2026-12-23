@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.shuttle.logging.Logger
 import kotlin.uuid.ExperimentalUuidApi
@@ -90,7 +91,8 @@ class IosItemResolver internal constructor(
         val item = order[uid] ?: return onResult(null, "song $uid is no longer queued")
         // A pre-warm's transient failure, or a refusal made before StoreKit answered, isn't the answer: ask again now the player wants the stream.
         val failure = failure(uid)
-        playId(item, retryFailed = failure != null && !(failure is ServerStreamNotAllowedException && !failure.undecided))
+        val decided = failure is StreamRefusedException || (failure is ServerStreamNotAllowedException && !failure.undecided)
+        playId(item, retryFailed = failure != null && !decided)
         val entry = entries.getValue(uid)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = try {

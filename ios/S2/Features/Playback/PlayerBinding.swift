@@ -306,9 +306,12 @@ final class PlayerBinding {
         }
         let work = lastWorkState
 
+        // Takes the artist's line: a song the server refused stays current, silent, until the user acts.
+        let refusal = (player.loadFailure as? LoadFailureRefused).map { "\($0.provider.title) refused the request" }
+
         let mini = MiniPlayerState(
             title: work?.miniTitle ?? current?.song.name,
-            artist: work?.miniSubtitle ?? current?.artist,
+            artist: refusal ?? work?.miniSubtitle ?? current?.artist,
             artwork: artwork,
             isPlaying: intent.isPlayIntended,
             isLoading: intent.isLoading
@@ -322,7 +325,7 @@ final class PlayerBinding {
             next.songID = current?.song.id
             next.currentSong = current?.song
             next.title = current?.song.name
-            next.artist = current?.artist
+            next.artist = refusal ?? current?.artist
             next.album = current?.album
             next.artwork = artwork
             // A transcode's badge is what the server sends, not the file it holds.

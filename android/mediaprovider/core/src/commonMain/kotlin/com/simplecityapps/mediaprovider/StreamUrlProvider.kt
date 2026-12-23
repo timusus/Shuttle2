@@ -66,6 +66,16 @@ interface StreamUrlProvider {
     }
 }
 
+/**
+ * The server refused the signed-in account with HTTP [status] (401 or 403). Asking again only repeats the refusal, and
+ * enough of them get a client banned, so playback stops rather than retrying or skipping on.
+ */
+class StreamRefusedException(val status: Int) : IllegalStateException("The server refused the request (HTTP $status)") {
+    companion object {
+        fun isRefusal(status: Int): Boolean = status == 401 || status == 403
+    }
+}
+
 /** A stream's URL; [transcoded] when it's a transcode started at the position it was asked for. */
 data class OpenedStream(
     val url: String,

@@ -266,10 +266,46 @@ class ItemLoaderTest {
         gaveUp shouldBe 1
     }
 
-    /** Fails the player as a 404 on a stream's segment does, from its playback thread. */
-    private fun failWithNotFound() {
-        val notFound = HttpDataSource.InvalidResponseCodeException(404, "Not Found", null, emptyMap(), DataSpec(Uri.parse("https://plex/segment.ts")), ByteArray(0))
-        player.createMessage { _, _ -> throw ExoPlaybackException.createForSource(notFound, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) }.send()
+    @Test
+    fun `a stream refused while loading stops on that item without skipping`() {
+        listOf(401, 403).forEach { status ->
+            gaveUp = 0
+            queue(transcode, playable)
+            player.seekTo(0, 0)
+            player.play()
+            var result: Result<Boolean>? = null
+            loader.load(0, skipUnloadable = true) { result = it }
+
+            failWithStatus(status)
+
+            result?.isFailure shouldBe true
+            player.currentMediaItemIndex shouldBe 0
+            player.playbackState shouldBe Player.STATE_IDLE
+            loader.loadFailure.value?.refused shouldBe true
+            gaveUp shouldBe 1
+        }
+    }
+
+    @Test
+    fun `a server error while loading still skips to the next item`() {
+        queue(transcode, playable)
+        player.play()
+        var result: Result<Boolean>? = null
+        loader.load(0, skipUnloadable = true) { result = it }
+
+        failWithStatus(500)
+        driver.runUntil { result != null }
+
+        player.currentMediaItemIndex shouldBe 1
+        gaveUp shouldBe 0
+    }
+
+    private fun failWithNotFound() = failWithStatus(404)
+
+    /** Fails the player as an HTTP error on a stream's segment does, from its playback thread. */
+    private fun failWithStatus(status: Int) {
+        val refused = HttpDataSource.InvalidResponseCodeException(status, null, null, emptyMap(), DataSpec(Uri.parse("https://plex/segment.ts")), ByteArray(0))
+        player.createMessage { _, _ -> throw ExoPlaybackException.createForSource(refused, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) }.send()
         driver.idle()
     }
 

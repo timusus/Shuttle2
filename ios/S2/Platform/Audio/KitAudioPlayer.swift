@@ -558,7 +558,7 @@ extension IosFailureKind {
         switch category {
         case .io: readerFault == .fileGone ? .missing : .other
         case .malformed, .unsupported: readerFault == nil ? .undecodable : .other
-        case let .http(status): status == 404 || status == 410 ? .httpNotFound : .other
+        case let .http(status): status == 404 || status == 410 ? .httpNotFound : status == 401 || status == 403 ? .refused : .other
         case .network: .connection
         case .cancelled, .internal: .other
         }

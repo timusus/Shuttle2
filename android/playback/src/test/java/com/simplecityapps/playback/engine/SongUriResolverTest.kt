@@ -256,6 +256,8 @@ class SongUriResolverTest {
         policy.retryDelayFor(httpError(404, Uri.parse("https://server/stream/1"))) shouldNotBe C.TIME_UNSET
         policy.retryDelayFor(httpError(404, Uri.parse("https://plex:32400/library/parts/5/file.mp3"))) shouldNotBe C.TIME_UNSET
         policy.retryDelayFor(MediaResolutionException("Server unreachable")) shouldBe C.TIME_UNSET
+        policy.retryDelayFor(httpError(401, PLEX_SEGMENT)) shouldBe C.TIME_UNSET
+        policy.retryDelayFor(httpError(403, PLEX_SEGMENT)) shouldBe C.TIME_UNSET
     }
 
     private fun S2LoadErrorHandlingPolicy.retryDelayFor(exception: IOException): Long = getRetryDelayMsFor(

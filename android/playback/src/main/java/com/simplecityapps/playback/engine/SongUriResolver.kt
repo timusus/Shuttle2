@@ -8,6 +8,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.mediaprovider.TimeSeekableStream
 import com.simplecityapps.playback.awaitBlocking
 import com.simplecityapps.playback.exoplayer.MediaResolver
@@ -225,8 +226,13 @@ class S2LoadErrorHandlingPolicy(private val isReplaceableTranscodeServer: (Uri) 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val exception = loadErrorInfo.exception
         val replacedTranscode = exception.notFound()?.let { notFound -> isReplaceableTranscodeServer(notFound.dataSpec.uri) } == true
-        return if (exception.isResolutionFailure() || replacedTranscode) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+        return if (exception.isResolutionFailure() || replacedTranscode || exception.isAuthRefusal()) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
     }
+}
+
+/** Whether the server refused this, or what caused it: asking again only gets refused again. */
+fun Throwable.isAuthRefusal(): Boolean = generateSequence(this) { it.cause }.any {
+    it is StreamRefusedException || (it is HttpDataSource.InvalidResponseCodeException && StreamRefusedException.isRefusal(it.responseCode))
 }
 
 /** Whether this, or anything that caused it, is a [MediaResolutionException]. */

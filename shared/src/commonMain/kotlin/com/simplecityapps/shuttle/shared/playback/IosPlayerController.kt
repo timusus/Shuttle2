@@ -7,6 +7,7 @@ import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.PlaybackProgress
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.PlaybackStateSource
+import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.SongPosition
 import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.playback.queue.QueueItem
@@ -96,6 +97,8 @@ class IosPlayerController(
     override val pausePositionFlow: SharedFlow<SongPosition> = flows.pausePosition.asSharedFlow()
 
     override val playbackFailureFlow: SharedFlow<Song> = flows.playbackFailure.asSharedFlow()
+
+    override val loadFailure: StateFlow<SongLoadFailure?> = flows.loadFailure.asStateFlow()
 
     init {
         player.setListener(events)

@@ -2,6 +2,7 @@ package com.simplecityapps.mediaprovider.server.mediabrowser
 
 import com.simplecityapps.mediaprovider.ClientIdentity
 import com.simplecityapps.mediaprovider.DownloadSource
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.LoginCredentials
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
@@ -172,7 +173,11 @@ open class MediaBrowserAuthenticationManager(
             transcodingProfiles = listOf(TranscodingProfile(container = target.container, audioCodec = target.codec.codec, protocol = target.protocol))
         )
         val result = userService.playbackInfo(address, authenticatedCredentials, itemId, profile.maxStreamingBitrate, PlaybackInfoRequest(profile))
-        if (result is NetworkResult.Failure) logger.warn(result.error) { "Failed to get $itemId's playback info" }
+        if (result is NetworkResult.Failure) {
+            logger.warn(result.error) { "Failed to get $itemId's playback info" }
+            val status = (result.error as? RemoteServiceHttpError)?.httpStatusCode?.value
+            if (status != null && StreamRefusedException.isRefusal(status)) throw StreamRefusedException(status)
+        }
         return (result as? NetworkResult.Success)?.body?.mediaSources?.firstOrNull()?.transcodes
     }
 

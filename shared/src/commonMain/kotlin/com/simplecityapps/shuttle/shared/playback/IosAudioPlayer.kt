@@ -107,6 +107,9 @@ enum class IosFailureKind {
     /** The server answered 404 or 410: it no longer has the item. */
     HttpNotFound,
 
+    /** The server answered 401 or 403. */
+    Refused,
+
     /** The connection failed or dropped; the copy itself may be fine. */
     Connection,
 

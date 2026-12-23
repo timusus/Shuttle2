@@ -404,6 +404,8 @@ struct IosFailureKindTests {
         #expect(IosFailureKind.of(.http(status: 404), readerFault: .other) == .httpNotFound)
         #expect(IosFailureKind.of(.http(status: 410), readerFault: .other) == .httpNotFound)
         #expect(IosFailureKind.of(.http(status: 500), readerFault: .other) == .other)
+        #expect(IosFailureKind.of(.http(status: 401), readerFault: .other) == .refused)
+        #expect(IosFailureKind.of(.http(status: 403), readerFault: .other) == .refused)
         #expect(IosFailureKind.of(.network, readerFault: .other) == .connection)
         #expect(IosFailureKind.of(.cancelled, readerFault: nil) == .other)
         #expect(IosFailureKind.of(.internal, readerFault: nil) == .other)

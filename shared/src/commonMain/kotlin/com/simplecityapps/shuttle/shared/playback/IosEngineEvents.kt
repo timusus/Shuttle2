@@ -1,6 +1,8 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.playback.PlaybackPolicy
+import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.RepeatMode
@@ -111,8 +113,8 @@ internal class IosEngineEvents(
         // a decided refusal stops there, anything else loads it again on that resolution.
         val ahead = currentFeed.failedAhead
         currentFeed.failedAhead = null
-        val refused = ahead is ServerStreamNotAllowedException && !ahead.undecided
-        if (ahead != null && !refused) {
+        val paywalled = ahead is ServerStreamNotAllowedException && !ahead.undecided
+        if (ahead != null && !paywalled && ahead !is StreamRefusedException && kind != IosFailureKind.Refused) {
             log.info { "song ${currentFeed.item.song.id} failed ahead of its turn; loading it again" }
             feeder.startLoad(currentFeed.item, 0)
             return
@@ -120,11 +122,13 @@ internal class IosEngineEvents(
         val unresolved = feeder.unresolved(currentFeed) ?: ahead
         // A stream that couldn't be resolved isn't reported, and a refusal stops there.
         if (unresolved != null) currentFeed.reportFailure = false
-        val refusal = unresolved is ServerStreamNotAllowedException
+        val refused = kind == IosFailureKind.Refused || unresolved is StreamRefusedException
+        val stops = refused || unresolved is ServerStreamNotAllowedException
         // A local song whose stream couldn't be resolved has no file to open, whatever the engine called it.
         val marks = kind.marksCopyMissing || (unresolved != null && !currentFeed.item.song.mediaProvider.remote)
-        if (!refusal && fallsBackToCopy(currentFeed, marks)) return
-        onCurrentFailed(currentFeed, skip = !refusal)
+        if (!stops && fallsBackToCopy(currentFeed, marks)) return
+        onCurrentFailed(currentFeed, skip = !stops)
+        if (refused) flows.loadFailure.value = SongLoadFailure(currentFeed.item.uid, currentFeed.item.song, serverUnreachable = false, refused = true)
     }
 
     /**
