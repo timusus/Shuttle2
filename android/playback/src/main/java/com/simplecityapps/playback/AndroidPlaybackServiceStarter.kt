@@ -18,9 +18,8 @@ constructor(
     @ApplicationContext private val context: Context
 ) : PlaybackServiceStarter {
     override fun start(action: PlaybackServiceAction) {
-        val intent = Intent(context, PlaybackService::class.java).setAction(intentAction(action))
         try {
-            ContextCompat.startForegroundService(context, intent)
+            ContextCompat.startForegroundService(context, intent(context, action))
         } catch (e: IllegalStateException) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
                 Timber.w(e, "Cannot start the playback service for $action - app may be in a restricted state")
@@ -30,8 +29,11 @@ constructor(
         }
     }
 
-    internal companion object {
-        fun intentAction(action: PlaybackServiceAction): String = when (action) {
+    companion object {
+        /** Asks the playback service to run [action]; it must be started as a foreground service. */
+        fun intent(context: Context, action: PlaybackServiceAction): Intent = Intent(context, PlaybackService::class.java).setAction(intentAction(action))
+
+        internal fun intentAction(action: PlaybackServiceAction): String = when (action) {
             PlaybackServiceAction.TogglePlayback -> PlaybackService.ACTION_TOGGLE_PLAYBACK
             PlaybackServiceAction.SkipPrevious -> PlaybackService.ACTION_SKIP_PREV
             PlaybackServiceAction.SkipNext -> PlaybackService.ACTION_SKIP_NEXT

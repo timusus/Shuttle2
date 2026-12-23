@@ -1,24 +1,19 @@
 package com.simplecityapps.shuttle.ui.widgets
 
-import android.content.Context
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartService
 import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.layout.Alignment
@@ -31,14 +26,11 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.unit.ColorProvider
 import com.simplecityapps.core.R as CoreR
+import com.simplecityapps.playback.AndroidPlaybackServiceStarter
 import com.simplecityapps.playback.PlaybackServiceAction
-import com.simplecityapps.playback.PlaybackServiceStarter
 import com.simplecityapps.playback.R as PlaybackR
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.theme.S2IconSize
-import com.simplecityapps.shuttle.di.appGraph
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesTo
 
 /** Colours for text and controls, which change when they're drawn over artwork. */
 internal data class ContentColors(
@@ -247,23 +239,9 @@ private fun ToggleButton(
     }
 }
 
-internal val playbackActionKey = ActionParameters.Key<String>("playbackServiceAction")
-
-private fun playbackAction(action: PlaybackServiceAction): Action = actionRunCallback<PlaybackActionCallback>(actionParametersOf(playbackActionKey to action.name))
-
-/** Runs on the widget tap, where a foreground start is allowed, and hands the command to the playback service. */
-class PlaybackActionCallback : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        val action = parameters[playbackActionKey]?.let(PlaybackServiceAction::valueOf) ?: return
-        context.appGraph<Injector>().playbackServiceStarter().start(action)
-    }
-
-    @ContributesTo(AppScope::class)
-    interface Injector {
-        fun playbackServiceStarter(): PlaybackServiceStarter
-    }
-}
+/**
+ * Starts the playback service straight from the tap, which works with the app's process dead. A Glance ActionCallback
+ * would not: Glance creates it by reflection, and R8 strips its constructor from release builds.
+ */
+@Composable
+private fun playbackAction(action: PlaybackServiceAction): Action = actionStartService(AndroidPlaybackServiceStarter.intent(LocalContext.current, action), isForegroundService = true)

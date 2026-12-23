@@ -1,11 +1,12 @@
 package com.simplecityapps.shuttle.ui.widgets
 
+import android.content.ComponentName
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceTheme
 import androidx.glance.action.ActionModifier
-import androidx.glance.appwidget.action.RunCallbackAction
+import androidx.glance.appwidget.action.StartServiceIntentAction
 import androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.GlanceNodeMatcher
@@ -60,7 +61,7 @@ class NowPlayingWidgetRenderTest {
     )
 
     /**
-     * The button labelled [description] sends [action] to the playback service through [PlaybackActionCallback].
+     * The button labelled [description] starts the playback service in the foreground with [action]'s intent.
      * `CircleIconButton` (row/split/hero buttons) puts the content description on the icon `Image` and the click
      * action on its parent `Box`, so this matches either the described node itself or an ancestor of it.
      */
@@ -72,12 +73,24 @@ class NowPlayingWidgetRenderTest {
         return describesButton.and(sendsToPlaybackService(action))
     }
 
-    private fun sendsToPlaybackService(action: PlaybackServiceAction): GlanceNodeMatcher<MappedNode> = GlanceNodeMatcher("runs PlaybackActionCallback for $action") { node ->
-        node.value.emittable.modifier.any { element ->
-            val callback = (element as? ActionModifier)?.action as? RunCallbackAction
-            callback != null &&
-                callback.callbackClass == PlaybackActionCallback::class.java &&
-                callback.parameters[playbackActionKey] == action.name
+    private fun sendsToPlaybackService(action: PlaybackServiceAction): GlanceNodeMatcher<MappedNode> {
+        val intentAction =
+            when (action) {
+                PlaybackServiceAction.TogglePlayback -> "com.simplecityapps.playback.toggle"
+                PlaybackServiceAction.SkipPrevious -> "com.simplecityapps.playback.prev"
+                PlaybackServiceAction.SkipNext -> "com.simplecityapps.playback.next"
+                PlaybackServiceAction.ToggleShuffle -> "com.simplecityapps.playback.shuffle"
+                PlaybackServiceAction.ToggleRepeat -> "com.simplecityapps.playback.repeat"
+                PlaybackServiceAction.ShuffleAll -> error("The widget has no shuffle all button")
+            }
+        return GlanceNodeMatcher("starts PlaybackService in the foreground with $intentAction") { node ->
+            node.value.emittable.modifier.any { element ->
+                val start = (element as? ActionModifier)?.action as? StartServiceIntentAction
+                start != null &&
+                    start.isForegroundService &&
+                    start.intent.component == ComponentName(context, "com.simplecityapps.playback.PlaybackService") &&
+                    start.intent.action == intentAction
+            }
         }
     }
 
