@@ -1,0 +1,1 @@
+{ "type": "improvements", "text": "The letter index now works for Japanese kana and Korean names, instead of listing them all under #. Kanji stays under #.", "commits": [] }

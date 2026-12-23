@@ -46,9 +46,56 @@ class LetterIndexTest {
     }
 
     @Test
+    fun kanaFilesUnderItsGojuonRow() {
+        val rows = mapOf(
+            "あ" to "ぁあぃいぅうぇえぉおゔァアィイゥウェエォオヴｧｨｩｪｫｱｲｳｴｵ",
+            "か" to "かがきぎくぐけげこごゕゖカガキギクグケゲコゴヵヶㇰｶｷｸｹｺ",
+            "さ" to "さざしじすずせぜそぞサザシジスズセゼソゾㇱㇲｻｼｽｾｿ",
+            "た" to "ただちぢっつづてでとどタダチヂッツヅテデトドㇳｯﾀﾁﾂﾃﾄ",
+            "な" to "なにぬねのナニヌネノㇴﾅﾆﾇﾈﾉ",
+            "は" to "はばぱひびぴふぶぷへべぺほぼぽハバパヒビピフブプヘベペホボポㇵㇶㇷㇸㇹﾊﾋﾌﾍﾎ",
+            "ま" to "まみむめもマミムメモㇺﾏﾐﾑﾒﾓ",
+            "や" to "ゃやゅゆょよャヤュユョヨｬｭｮﾔﾕﾖ",
+            "ら" to "らりるれろラリルレロㇻㇼㇽㇾㇿﾗﾘﾙﾚﾛ",
+            "わ" to "ゎわゐゑをんヮワヰヱヲンヷヸヹヺｦﾜﾝ",
+        )
+
+        rows.forEach { (row, kana) ->
+            kana.forEach { it to letterLabel("$it") shouldBe (it to row) }
+        }
+    }
+
+    @Test
+    fun aProlongedSoundOrIterationMarkIsNotARow() {
+        listOf("ーラ", "ｰﾗ", "ゝ", "・", "゛").forEach { letterLabel(it) shouldBe "#" }
+    }
+
+    @Test
+    fun hangulFilesUnderItsInitialConsonant() {
+        val syllables = "가까나다따라마바빠사싸아자짜차카타파하힣"
+
+        syllables.map { letterLabel("$it") }.joinToString("") shouldBe "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅎ"
+        letterLabel("방탄소년단") shouldBe "ㅂ"
+    }
+
+    @Test
+    fun aMixedListGivesEachScriptItsOwnSections() {
+        val keys = listOf("10cc", "abba", " きのこ", "コーネリアス", "サカナクション", "방탄소년단", "坂本龍一")
+
+        letterSections(keys) { it } shouldBe listOf(
+            LetterSection("#", 0),
+            LetterSection("A", 1),
+            LetterSection("か", 2),
+            LetterSection("さ", 4),
+            LetterSection("ㅂ", 5),
+            LetterSection("#", 6),
+        )
+    }
+
+    @Test
     fun scriptsWithoutAShortAlphabetGoUnderOther() {
         letterLabel("坂本龍一") shouldBe "#"
-        letterLabel("방탄소년단") shouldBe "#"
+        letterLabel("周杰倫") shouldBe "#"
         letterLabel("Россия") shouldBe "Р"
         letterLabel("Ωmega") shouldBe "Ω"
     }

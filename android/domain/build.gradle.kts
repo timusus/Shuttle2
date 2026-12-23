@@ -31,6 +31,11 @@ kotlin {
             implementation(libs.kotest)
             implementation(libs.kotlinx.coroutinesTest)
         }
+
+        // For Android's ICU collator, which the host JDK doesn't share.
+        named("androidHostTest").dependencies {
+            implementation(libs.robolectric)
+        }
     }
 }
 
