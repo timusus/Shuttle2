@@ -682,17 +682,34 @@ class ServerSignInViewModelTest {
     }
 
     @Test
-    fun `addresses name the same server whatever the host's case - the scheme - a default port or trailing slashes`() {
-        isSameServerAddress("http://Server:8096", "https://server:8096/") shouldBe true
-        isSameServerAddress("server:8096", "http://server:8096") shouldBe true
-        isSameServerAddress("http://server", "http://server:80") shouldBe true
-        isSameServerAddress("https://server:443/", "https://SERVER") shouldBe true
-        isSameServerAddress("http://[FE80::1]:8096", "http://[fe80::1]:8096") shouldBe true
+    fun `a bare host found on another port and scheme keeps the downloads and Quick Connect keeps the username`() = runTest {
+        server.saved = SavedServerLogin("http://server:8096", "sam", "secret")
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.answers["https://server:8920"] = ProbeVerdict.Found(MediaProviderType.Jellyfin, "Home", "10.9")
+        quickConnect.pollState = QuickConnectPollState.Authenticated
+        val viewModel = viewModel(address = "server")
 
-        isSameServerAddress("http://server:8096", "http://server:8920") shouldBe false
-        isSameServerAddress("http://server:8096", "http://other:8096") shouldBe false
-        isSameServerAddress("http://server/jellyfin", "http://server/emby") shouldBe false
-        isSameServerAddress("http://", "http://") shouldBe false
+        viewModel.onUseQuickConnect()
+        advanceTimeBy(5_001)
+        runCurrent()
+
+        songDownloader.removedAll shouldBe emptyList()
+        // Another user after it still counts, so the saved username survived
+        viewModel(address = "server").let {
+            it.onUsernameChange("alex")
+            it.onAuthenticate()
+        }
+        songDownloader.removedAll shouldBe listOf(MediaProviderType.Jellyfin)
+    }
+
+    @Test
+    fun `addresses name the same server when their hosts match whatever the case - scheme - port or path`() {
+        isSameServerHost("http://Server:8096", "https://server:8920/") shouldBe true
+        isSameServerHost("server", "http://server:8096/jellyfin") shouldBe true
+        isSameServerHost("http://[FE80::1]:8096", "https://[fe80::1]") shouldBe true
+
+        isSameServerHost("http://server:8096", "http://other:8096") shouldBe false
+        isSameServerHost("http://", "http://") shouldBe false
     }
 
     @Test

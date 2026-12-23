@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.shuttle.model.MediaProviderType
+import com.simplecityapps.shuttle.server.ServerOrigin
 
 /**
  * The server address [typed] as the sign-in uses it: trimmed, `http://` added when it has no scheme, and without
@@ -198,23 +199,9 @@ private fun mappedIpv4(host: String): List<Int>? {
 }
 
 /**
- * Whether two server addresses name the same server:the host compared case-insensitively, then the port and path.
- * The scheme (`http` → `https`), a default port and trailing slashes don't count.
+ * Whether two server addresses are on the same host, whatever its case. Scheme, port and path don't count: discovery
+ * may find a saved server at another of its URLs.
  */
-fun isSameServerAddress(a: String, b: String): Boolean = serverIdentity(a)?.let { it == serverIdentity(b) } ?: false
+fun isSameServerHost(a: String, b: String): Boolean = originHost(a)?.let { it == originHost(b) } ?: false
 
-private fun serverIdentity(address: String): String? {
-    val normalised = serverAddress(address) ?: return null
-    val scheme = normalised.substringBefore("://").lowercase()
-    val rest = normalised.substringAfter("://")
-    val authority = authorityOf(rest)
-    val path = rest.removePrefix(authority)
-    val host = if (authority.startsWith('[')) authority.substringBefore(']') + "]" else authority.substringBefore(':')
-    val port = authority.removePrefix(host).removePrefix(":")
-    val defaultPort = when (scheme) {
-        "http" -> "80"
-        "https" -> "443"
-        else -> null
-    }
-    return "${host.lowercase()}:${port.takeUnless { it == defaultPort }.orEmpty()}$path"
-}
+private fun originHost(address: String): String? = serverAddress(address)?.let { ServerOrigin.parse(it) }?.host

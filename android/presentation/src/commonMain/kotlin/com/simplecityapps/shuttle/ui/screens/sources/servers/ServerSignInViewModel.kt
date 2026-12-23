@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 /**
  * A Jellyfin, Emby or Subsonic server's sign-in: the address and login, starting from the saved ones, then the
  * authentication's progress and outcome. Plex's is a plex.tv PIN instead, then a choice of the account's servers.
- * Signing in to a different server (another address or user) than the one signed in when the sign-in opened removes the
+ * Signing in to a different server (another host or user) than the one signed in when the sign-in opened removes the
  * downloads of the old server's songs: their paths don't say which server they came from.
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -294,7 +294,7 @@ class ServerSignInViewModel @AssistedInject constructor(
                     is SignInWithQuickConnect.State.AwaitingApproval -> step.value = ServerSignInStep.AwaitingCode(state.code)
 
                     SignInWithQuickConnect.State.Success -> {
-                        // Quick Connect doesn't take a username, so only a different address tells it's another server
+                        // Quick Connect doesn't take a username, so only a different host tells it's another server
                         onSignedIn(address, username = null)
                         connections.forgetUnused(inUse = listOfNotNull(origin))
                         finishSignIn()
@@ -482,7 +482,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     /** Removes the downloads when [address] and [username] (if known) name another server than [signedInServer]. */
     private suspend fun onSignedIn(address: String, username: String?) {
         val previous = signedInServer
-        val otherAddress = previous.address?.let { !isSameServerAddress(it, address) } ?: true
+        val otherAddress = previous.address?.let { !isSameServerHost(it, address) } ?: true
         val otherUser = username != null && previous.username != null && !previous.username.equals(username, ignoreCase = true)
         if (otherAddress || otherUser) songDownloader.removeAll(type)
         signedInServer = SavedServerLogin(address, username ?: previous.username.takeUnless { otherAddress })
