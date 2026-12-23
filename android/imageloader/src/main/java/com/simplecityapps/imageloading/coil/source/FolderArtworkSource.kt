@@ -82,12 +82,17 @@ private fun Context.openFolderCover(song: Song): InputStream? {
 /** True for a folder image name S2 treats as cover art: any case, an optional leading dot, and a jpg, jpeg, png or webp extension. */
 internal fun matchesFolderCoverName(name: String): Boolean = coverPattern.matcher(name).matches()
 
-/** Opens the largest image over 1 KB in [folders] whose name matches, skipping tiny thumbnails and placeholders. */
+/** An image over 1 KB, which skips tiny thumbnails and placeholders. */
+internal fun isUsableImage(
+    mimeType: String?,
+    size: Long
+): Boolean = mimeType?.startsWith("image") == true && size > 1024
+
 private fun Context.openLargestImage(
     folders: List<DocumentFile>,
     nameMatches: (String) -> Boolean
 ): InputStream? = folders
     .flatMap { folder -> folder.listFiles().toList() }
-    .filter { file -> file.type?.startsWith("image") == true && file.length() > 1024 && nameMatches(file.name ?: "") }
+    .filter { file -> isUsableImage(file.type, file.length()) && nameMatches(file.name ?: "") }
     .maxByOrNull { file -> file.length() }
     ?.let { file -> contentResolver.openInputStream(file.uri) }

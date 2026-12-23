@@ -3,6 +3,7 @@ package com.simplecityapps.imageloading.di
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
+import android.os.Environment
 import androidx.core.content.getSystemService
 import coil3.ImageLoader
 import coil3.disk.DiskCache
@@ -23,11 +24,15 @@ import com.simplecityapps.imageloading.coil.SongArtworkKeyer
 import com.simplecityapps.imageloading.coil.artistHeroSources
 import com.simplecityapps.imageloading.coil.artworkCacheKey
 import com.simplecityapps.imageloading.coil.source.ArtworkTagReader
+import com.simplecityapps.imageloading.coil.source.ContentResolverDocumentTrees
 import com.simplecityapps.imageloading.coil.source.EmbeddedAlbumArtworkSource
 import com.simplecityapps.imageloading.coil.source.EmbeddedSongArtworkSource
 import com.simplecityapps.imageloading.coil.source.FolderAlbumArtistArtworkSource
 import com.simplecityapps.imageloading.coil.source.FolderAlbumArtworkSource
 import com.simplecityapps.imageloading.coil.source.FolderSongArtworkSource
+import com.simplecityapps.imageloading.coil.source.GrantedFolderAlbumArtworkSource
+import com.simplecityapps.imageloading.coil.source.GrantedFolderCovers
+import com.simplecityapps.imageloading.coil.source.GrantedFolderSongArtworkSource
 import com.simplecityapps.imageloading.coil.source.MediaServerAlbumArtistArtworkSource
 import com.simplecityapps.imageloading.coil.source.MediaServerAlbumArtworkSource
 import com.simplecityapps.imageloading.coil.source.MediaServerSongArtworkSource
@@ -97,10 +102,15 @@ object CoilModule {
         // image when the song has no embedded art.
         val sharedStorageListsImages = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
 
+        // A folder grant still lists those images, so it's tried where listing the folder would have been
+        @Suppress("DEPRECATION")
+        val grantedCovers = GrantedFolderCovers(ContentResolverDocumentTrees(context.contentResolver), Environment.getExternalStorageDirectory().path)
+
         // Each model's sources, in the order they're tried
         val songSources =
             buildList<ArtworkSource<Song>> {
                 add(FolderSongArtworkSource(context, sharedStorageListsImages))
+                if (!sharedStorageListsImages) add(GrantedFolderSongArtworkSource(grantedCovers))
                 add(EmbeddedSongArtworkSource(context, ArtworkTagReader(kTagLib::getArtwork), tagReadGuard, ioDispatcher))
                 if (!sharedStorageListsImages) add(MediaStoreSongArtworkSource(context))
                 add(MediaServerSongArtworkSource(artworkSettings, remoteArtworkProvider))
@@ -109,6 +119,7 @@ object CoilModule {
         val albumSources =
             buildList<ArtworkSource<Album>> {
                 add(FolderAlbumArtworkSource(context, songRepository, sharedStorageListsImages))
+                if (!sharedStorageListsImages) add(GrantedFolderAlbumArtworkSource(grantedCovers, songRepository))
                 add(EmbeddedAlbumArtworkSource(context, ArtworkTagReader(kTagLib::getArtwork), tagReadGuard, songRepository, ioDispatcher))
                 if (!sharedStorageListsImages) add(MediaStoreAlbumArtworkSource(context, songRepository))
                 add(MediaServerAlbumArtworkSource(artworkSettings, songRepository, remoteArtworkProvider))

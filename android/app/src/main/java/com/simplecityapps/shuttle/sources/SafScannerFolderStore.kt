@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import com.simplecityapps.imageloading.ArtworkImageLoader
 import com.simplecityapps.localmediaprovider.local.provider.taglib.FolderFilter
 import com.simplecityapps.localmediaprovider.local.provider.taglib.ScannerFolders
+import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 import com.simplecityapps.shuttle.ui.screens.sources.FolderKind
@@ -17,9 +19,11 @@ import com.simplecityapps.shuttle.ui.screens.sources.SourcesSettings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
@@ -36,7 +40,9 @@ import timber.log.Timber
 @SingleIn(AppScope::class)
 class SafScannerFolderStore @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val settings: SourcesSettings
+    private val settings: SourcesSettings,
+    private val artworkImageLoader: Lazy<ArtworkImageLoader>,
+    @AppCoroutineScope private val appScope: CoroutineScope
 ) : ScannerFolderStore {
     private val lock = Any()
 
@@ -76,6 +82,8 @@ class SafScannerFolderStore @Inject constructor(
                     val key = treeKey(treeUri)
                     settings.removedFolders.value = settings.removedFolders.value.filterNot { treeKey(it) == key }
                 }
+                // The grant can reveal folder art where a fallback image is already cached
+                appScope.launch { artworkImageLoader.value.clearCache() }
             }
 
             FolderKind.Exclude -> {

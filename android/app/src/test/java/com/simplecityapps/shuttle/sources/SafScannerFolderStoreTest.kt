@@ -2,13 +2,17 @@ package com.simplecityapps.shuttle.sources
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import com.simplecityapps.imageloading.ArtworkImageLoader
 import com.simplecityapps.shuttle.persistence.SharedPreferencesKeyValueStore
 import com.simplecityapps.shuttle.settings.SettingsStore
 import com.simplecityapps.shuttle.settings.defaultSharedPreferences
 import com.simplecityapps.shuttle.ui.screens.sources.FolderKind
 import com.simplecityapps.shuttle.ui.screens.sources.SourcesSettings
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,8 +27,28 @@ class SafScannerFolderStoreTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val settings = SourcesSettings(SettingsStore(SharedPreferencesKeyValueStore(context.defaultSharedPreferences().apply { edit().clear().commit() })))
 
+    private var artworkCacheClears = 0
+
+    private val artwork = object : ArtworkImageLoader {
+        override fun loadBitmap(
+            data: Any,
+            width: Int,
+            height: Int,
+            options: List<ArtworkImageLoader.Options>,
+            onCompletion: (Bitmap?) -> Unit
+        ): ArtworkImageLoader.Request = error("Not used")
+
+        override suspend fun loadBitmap(data: Any): ByteArray? = error("Not used")
+
+        override suspend fun clearCache() {
+            artworkCacheClears++
+        }
+    }
+
     // Lazy, so a test can hold a grant before the first store (the one that migrates) is created
-    private val store by lazy { SafScannerFolderStore(context, settings) }
+    private val store by lazy { createStore() }
+
+    private fun createStore() = SafScannerFolderStore(context, settings, lazyOf(artwork), CoroutineScope(Dispatchers.Unconfined))
 
     private val music = "content://com.android.externalstorage.documents/tree/primary%3AMusic"
     private val podcasts = "content://com.android.externalstorage.documents/tree/primary%3APodcasts"
@@ -76,7 +100,7 @@ class SafScannerFolderStoreTest {
     fun `a grant already held before the folder was tracked as an include is adopted on load`() {
         grant(music)
 
-        val migrated = SafScannerFolderStore(context, settings)
+        val migrated = createStore()
 
         migrated.folders.value.includes.map { it.uri to it.hasAccess } shouldBe listOf(music to true)
     }
@@ -100,7 +124,17 @@ class SafScannerFolderStoreTest {
 
         store.refresh()
         store.folders.value.includes shouldBe emptyList()
-        SafScannerFolderStore(context, settings).folders.value.includes shouldBe emptyList()
+        createStore().folders.value.includes shouldBe emptyList()
+    }
+
+    @Test
+    fun `picking a folder again reloads artwork that was cached without reading it`() {
+        store.add(FolderKind.Include, music)
+        artworkCacheClears = 0
+
+        store.add(FolderKind.Include, music)
+
+        artworkCacheClears shouldBe 1
     }
 
     @Test
@@ -109,7 +143,7 @@ class SafScannerFolderStoreTest {
         store.remove(FolderKind.Include, store.folders.value.includes.single())
         grant(podcasts)
 
-        SafScannerFolderStore(context, settings).folders.value.includes shouldBe emptyList()
+        createStore().folders.value.includes shouldBe emptyList()
     }
 
     @Test

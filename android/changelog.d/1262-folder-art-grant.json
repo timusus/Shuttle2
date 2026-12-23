@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "On Android 13 and newer, cover images in your music folders now show up for folders you pick under \"Scan only these folders\". If you already picked one, pick it again.", "commits": [] }
