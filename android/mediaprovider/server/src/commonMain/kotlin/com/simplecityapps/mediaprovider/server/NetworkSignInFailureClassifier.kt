@@ -19,6 +19,7 @@ import dev.zacsweers.metro.Inject
 class NetworkSignInFailureClassifier : SignInFailureClassifier {
     override fun classify(error: Throwable): SignInFailureReason {
         val chain = generateSequence(error) { it.cause.takeIf { cause -> cause !== it } }.take(MAX_CAUSES).toList()
+        if (chain.any { it is ServerRejectedToken }) return SignInFailureReason.Auth
         chain.firstNotNullOfOrNull { it as? RemoteServiceHttpError }?.let { http ->
             return when (http.httpStatusCode.value) {
                 401, 403 -> SignInFailureReason.Auth

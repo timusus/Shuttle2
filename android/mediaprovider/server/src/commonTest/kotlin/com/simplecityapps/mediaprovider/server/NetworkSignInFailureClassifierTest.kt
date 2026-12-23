@@ -53,6 +53,11 @@ class NetworkSignInFailureClassifierTest {
     }
 
     @Test
+    fun `a server that rejects the account's token is auth`() {
+        classifier.classify(ServerRejectedToken("Home")) shouldBe SignInFailureReason.Auth
+    }
+
+    @Test
     fun `anything else is other`() {
         classifier.classify(wrapped(UnexpectedError(IllegalStateException("bad json")))) shouldBe SignInFailureReason.Other
         classifier.classify(IllegalStateException()) shouldBe SignInFailureReason.Other

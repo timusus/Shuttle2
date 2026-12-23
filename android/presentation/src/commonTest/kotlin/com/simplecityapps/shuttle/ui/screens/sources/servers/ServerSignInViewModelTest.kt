@@ -13,6 +13,7 @@ import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.QuickConnectPollState
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerLogin
+import com.simplecityapps.mediaprovider.server.ServerRejectedToken
 import com.simplecityapps.mediaprovider.server.ServerUnreachable
 import com.simplecityapps.mediaprovider.server.TriedConnection
 import com.simplecityapps.mediaprovider.server.TriedKind
@@ -304,6 +305,19 @@ class ServerSignInViewModelTest {
 
         viewModel.onRetry()
         viewModel.uiState.value.step shouldBe ServerSignInStep.Form
+    }
+
+    @Test
+    fun `a Plex server that rejects the token says to ask its owner`() = runTest {
+        plex.connectFailure = ServerRejectedToken("Home")
+        val viewModel = viewModel(MediaProviderType.Plex)
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(
+            "Home didn't accept your Plex account. Ask the server's owner to share it with you.",
+        )
     }
 
     private val tried = listOf(TriedConnection(TriedKind.Local, "192.168.1.20"), TriedConnection(TriedKind.Relay, null))

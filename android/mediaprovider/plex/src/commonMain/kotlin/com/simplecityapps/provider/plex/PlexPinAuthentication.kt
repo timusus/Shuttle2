@@ -2,6 +2,7 @@ package com.simplecityapps.provider.plex
 
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
+import com.simplecityapps.mediaprovider.server.ServersNotShared
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.networking.userDescription
 import com.simplecityapps.shuttle.analytics.ConnectionKind
@@ -24,5 +25,8 @@ class PlexPinAuthentication @Inject constructor(
 
     override suspend fun connectAt(servers: List<AccountServer>, address: String): Result<AccountServer> = authenticationManager.connectAt(servers, address)
 
-    private fun <T> Result<T>.userFriendly(): Result<T> = recoverCatching { error -> throw Exception(error.userDescription(), error) }
+    // ServersNotShared keeps its type, for the caller to word
+    private fun <T> Result<T>.userFriendly(): Result<T> = recoverCatching { error ->
+        throw if (error is ServersNotShared) error else Exception(error.userDescription(), error)
+    }
 }

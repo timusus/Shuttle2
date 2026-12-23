@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.fakes.FakePinAuthentication
 import com.simplecityapps.fakes.RecordingAnalytics
+import com.simplecityapps.mediaprovider.server.ServersNotShared
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
 import com.simplecityapps.shuttle.analytics.SignInFailureReason
@@ -116,6 +117,15 @@ class SignInWithPinTest {
 
         states.last() shouldBe SignInWithPin.State.Failed("There's no Plex Media Server on this account.")
         analytics.events shouldBe listOf(signInFailed("other", "discovery"))
+    }
+
+    @Test
+    fun `an account whose servers aren't shared with it says so`() = runTest {
+        plex.serversFailure = ServersNotShared()
+
+        signIn(MediaProviderType.Plex).toList().last() shouldBe SignInWithPin.State.Failed(
+            "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it.",
+        )
     }
 
     @Test

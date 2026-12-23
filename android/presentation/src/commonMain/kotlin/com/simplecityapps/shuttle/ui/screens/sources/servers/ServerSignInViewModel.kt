@@ -363,6 +363,10 @@ class ServerSignInViewModel @AssistedInject constructor(
 
             is ConnectToAccountServer.Result.Failure -> step.value = ServerSignInStep.Failed(result.message)
 
+            ConnectToAccountServer.Result.RejectedToken -> step.value = ServerSignInStep.Failed(
+                "${server.name} didn't accept your Plex account. Ask the server's owner to share it with you.",
+            )
+
             is ConnectToAccountServer.Result.Unreachable -> {
                 form.update { it.copy(address = "", missing = it.missing - ServerSignInField.Address) }
                 step.value = ServerSignInStep.ServerUnreachable(

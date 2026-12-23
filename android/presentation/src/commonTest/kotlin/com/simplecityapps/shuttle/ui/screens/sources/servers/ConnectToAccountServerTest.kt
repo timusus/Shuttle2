@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.fakes.FakePinAuthentication
 import com.simplecityapps.fakes.RecordingAnalytics
+import com.simplecityapps.mediaprovider.server.ServerRejectedToken
 import com.simplecityapps.mediaprovider.server.ServerUnreachable
 import com.simplecityapps.mediaprovider.server.TriedConnection
 import com.simplecityapps.mediaprovider.server.TriedKind
@@ -46,6 +47,16 @@ class ConnectToAccountServerTest {
         plex.connectFailure = ServerUnreachable("Home", tried)
 
         connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.Unreachable(tried)
+        analytics.events shouldBe listOf(
+            RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to "unreachable", "stage" to "discovery")),
+        )
+    }
+
+    @Test
+    fun `a server that rejects the token is reported as such`() = runTest {
+        plex.connectFailure = ServerRejectedToken("Home")
+
+        connect(MediaProviderType.Plex, home) shouldBe ConnectToAccountServer.Result.RejectedToken
         analytics.events shouldBe listOf(
             RecordingAnalytics.Event("sign_in_failed", mapOf("type" to "plex", "method" to "pin", "reason" to "unreachable", "stage" to "discovery")),
         )

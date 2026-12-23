@@ -9,7 +9,9 @@ import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerRejectedToken
 import com.simplecityapps.mediaprovider.server.ServerUnreachable
+import com.simplecityapps.mediaprovider.server.ServersNotShared
 import com.simplecityapps.mediaprovider.server.TriedConnection
 import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.networking.createHttpClient
@@ -135,6 +137,37 @@ class PlexPinSignInTest {
 
         credentialStore.address shouldBe "http://old.server:32400"
         credentialStore.authenticatedCredentials shouldBe working
+    }
+
+    @Test
+    fun `connecting to a server that rejects its token fails - saving nothing`() = runTest {
+        server.respond("/identity", "empty.json")
+        for (code in listOf(401, 403)) {
+            server.respond("/", code = code, where = { it.url.host.startsWith("192-168") })
+
+            val failure = withContext(Dispatchers.Default) { authenticationManager.connect(home).exceptionOrNull() }
+
+            (failure is ServerRejectedToken) shouldBe true
+            credentialStore.address.shouldBeNull()
+            credentialStore.authenticatedCredentials.shouldBeNull()
+        }
+        server.requestsTo("/").first().headers["X-Plex-Token"] shouldBe "home-token"
+    }
+
+    @Test
+    fun `an account whose only server has no token fails as not shared`() = runTest {
+        server.respond(RESOURCES, "resources_unshared.json")
+
+        val failure = PlexPinAuthentication(authenticationManager).servers("account-token").exceptionOrNull()
+
+        (failure is ServersNotShared) shouldBe true
+    }
+
+    @Test
+    fun `an account with no resources has no servers`() = runTest {
+        server.respond(RESOURCES, "resources_none.json")
+
+        authenticationManager.servers("account-token").getOrThrow() shouldBe emptyList()
     }
 
     @Test

@@ -78,5 +78,11 @@ enum class PlexAddressError { Invalid, Unencrypted, NoAnswer, NotOnAccount, NotA
 /** [PinAuthentication.connect] found no connection to [serverName] that answers; [tried] is what it probed. */
 class ServerUnreachable(serverName: String, val tried: List<TriedConnection>) : Exception("Couldn't reach $serverName. Check it's running, then try again.")
 
+/** [PinAuthentication.connect] reached [serverName], which won't take the user's token for it. */
+class ServerRejectedToken(serverName: String) : Exception("$serverName rejected the token")
+
+/** [PinAuthentication.servers] found servers on the account, none of which it has a token for. */
+class ServersNotShared : Exception("No server on the account is shared with the user")
+
 /** [PinAuthentication.connectAt] failed for [error]. */
 class ServerAddressFailure(val error: PlexAddressError) : Exception(error.name)

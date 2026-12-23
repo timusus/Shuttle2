@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
+import com.simplecityapps.mediaprovider.server.ServerRejectedToken
 import com.simplecityapps.mediaprovider.server.ServerUnreachable
 import com.simplecityapps.mediaprovider.server.TriedConnection
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
@@ -13,7 +14,7 @@ import dev.zacsweers.metro.Inject
 
 /**
  * Signs in to [server], one of the servers [SignInWithPin] listed, and records the sign-in (or why it failed) for
- * analytics; the failure is always the probe for a connection that answers, so its stage is discovery. Its success says whether it switched servers: false when [server] was already the one signed in.
+ * analytics; a failure is in choosing a usable connection, so its stage is discovery. Its success says whether it switched servers: false when [server] was already the one signed in.
  */
 class ConnectToAccountServer @Inject constructor(
     private val authentications: Map<MediaProviderType, PinAuthentication>,
@@ -28,6 +29,9 @@ class ConnectToAccountServer @Inject constructor(
 
         /** No connection to the server answered; [tried] is what was probed. */
         data class Unreachable(val tried: List<TriedConnection>) : Result
+
+        /** The server answered but won't take the user's token: it isn't shared with them. */
+        data object RejectedToken : Result
     }
 
     suspend operator fun invoke(type: MediaProviderType, server: AccountServer): Result {
@@ -40,7 +44,11 @@ class ConnectToAccountServer @Inject constructor(
             },
             onFailure = { error ->
                 analytics.signInFailed(type, SignInMethod.Pin, classifyFailure.classify(error), SignInStage.Discovery)
-                if (error is ServerUnreachable) Result.Unreachable(error.tried) else Result.Failure(error.message.orEmpty())
+                when (error) {
+                    is ServerUnreachable -> Result.Unreachable(error.tried)
+                    is ServerRejectedToken -> Result.RejectedToken
+                    else -> Result.Failure(error.message.orEmpty())
+                }
             },
         )
     }

@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 import com.simplecityapps.mediaprovider.server.AccountServer
 import com.simplecityapps.mediaprovider.server.PinAuthentication
+import com.simplecityapps.mediaprovider.server.ServersNotShared
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.shuttle.analytics.MonetisationAnalytics
 import com.simplecityapps.shuttle.analytics.SignInFailureClassifier
@@ -83,7 +84,7 @@ class SignInWithPin @Inject constructor(
                 },
                 onFailure = { error ->
                     failed(type, classifyFailure.classify(error), SignInStage.Discovery)
-                    emit(State.Failed(error.message.orEmpty()))
+                    emit(State.Failed(if (error is ServersNotShared) NOT_SHARED_MESSAGE else error.message.orEmpty()))
                 },
             )
         }
@@ -127,5 +128,7 @@ class SignInWithPin @Inject constructor(
         )
         private const val POLL_INTERVAL_MILLIS = 2_000L
         private const val NO_SERVERS_MESSAGE = "There's no Plex Media Server on this account."
+        private const val NOT_SHARED_MESSAGE =
+            "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it."
     }
 }

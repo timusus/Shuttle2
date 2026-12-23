@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Friend's Server",
+    "product": "Plex Media Server",
+    "clientIdentifier": "server-shared",
+    "provides": "server",
+    "owned": false,
+    "accessToken": null,
+    "connections": [
+      {"protocol": "https", "address": "203.0.113.9", "port": 32400, "uri": "https://203-0-113-9.bbbb.plex.direct:32400", "local": false, "relay": false}
+    ]
+  }
+]

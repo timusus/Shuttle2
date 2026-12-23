@@ -7,7 +7,9 @@ import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.ServerAddressFailure
 import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerRejectedToken
 import com.simplecityapps.mediaprovider.server.ServerUnreachable
+import com.simplecityapps.mediaprovider.server.ServersNotShared
 import com.simplecityapps.mediaprovider.server.SignInPin
 import com.simplecityapps.mediaprovider.server.TranscodeCodec
 import com.simplecityapps.mediaprovider.server.TriedConnection
@@ -64,10 +66,15 @@ class PlexAuthenticationManager(
     /** The account's token once the user has approved [pin]; null while it's still waiting. */
     suspend fun checkPin(pin: SignInPin): Result<String?> = userService.pin(pin.id, pin.code).toResult().map { it.authToken?.takeIf(String::isNotEmpty) }
 
-    /** The Plex Media Servers on the account signed in with [accountToken], owned or shared, that have a token and an address. */
-    suspend fun servers(accountToken: String): Result<List<AccountServer>> = userService.resources(accountToken).toResult().map { resources ->
+    /**
+     * The Plex Media Servers on the account signed in with [accountToken], owned or shared, that have a token and an
+     * address. Fails with [ServersNotShared] when there are servers but none has a token.
+     */
+    suspend fun servers(accountToken: String): Result<List<AccountServer>> = userService.resources(accountToken).toResult().mapCatching { resources ->
         logger.debug { "servers: ${resources.size} resources" }
-        resources.filter { it.isServer }.mapNotNull { resource ->
+        val serverResources = resources.filter { it.isServer }
+        if (serverResources.isNotEmpty() && serverResources.all { it.accessToken.isNullOrEmpty() }) throw ServersNotShared()
+        serverResources.mapNotNull { resource ->
             resource.connections.forEach { logger.debug { "${resource.name}: ${redactToken(it.uri)} local=${it.local} relay=${it.relay}" } }
             val token = resource.accessToken?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
             AccountServer(
@@ -91,7 +98,8 @@ class PlexAuthenticationManager(
      * Saves the first of [server]'s connections to answer, in [orderConnections]' order, as the address, and the server's
      * own token as the session; a shared server rejects the account's. The session's user id is the server's id, so a
      * later sign-in can tell it's the same server whichever of its connections answers. Any password saved by the old
-     * plex.tv sign-in is forgotten. Succeeds with the kind of connection chosen. Fails, leaving the saved server alone, when none of them answers.
+     * plex.tv sign-in is forgotten. Succeeds with the kind of connection chosen. Fails, leaving the saved server alone,
+     * when none of them answers or ([ServerRejectedToken]) the one that does rejects the token.
      */
     suspend fun connect(server: AccountServer): Result<ConnectionKind?> {
         logger.debug { "connect(server: ${server.name})" }
@@ -101,6 +109,10 @@ class PlexAuthenticationManager(
                 return Result.failure(ServerUnreachable(server.name, orderConnections(server.connections).map(::triedConnection).distinct()))
             }
         logger.debug { "connect: chose ${redactToken(uri)}" }
+        // Only a refusal stops sign-in: a check that gets no usable answer says nothing about the token
+        if (userService.acceptsToken(uri, server.accessToken) == PlexAddressError.NotAccepted) {
+            return Result.failure(ServerRejectedToken(server.name))
+        }
         save(server, uri)
         return Result.success(connectionKindOf(server.connections, uri))
     }
