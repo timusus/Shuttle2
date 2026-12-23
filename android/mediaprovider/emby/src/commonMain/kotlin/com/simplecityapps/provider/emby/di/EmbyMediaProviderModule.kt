@@ -9,6 +9,7 @@ import com.simplecityapps.mediaprovider.ServerPlaylistWriter
 import com.simplecityapps.mediaprovider.SimilarSongsProvider
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerProbe
 import com.simplecityapps.mediaprovider.server.ServerStrings
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.mediaprovider.server.mediabrowser.ItemsService
@@ -17,6 +18,7 @@ import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserPlayback
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserPlaylistWriter
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserServer
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserServerAuthentication
+import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserServerProbe
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserSimilarSongsProvider
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserTranscodeService
 import com.simplecityapps.provider.emby.EmbyAuthenticationManager
@@ -24,6 +26,7 @@ import com.simplecityapps.provider.emby.EmbyMediaProvider
 import com.simplecityapps.provider.emby.EmbyRemoteArtworkProvider
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SourceStateStore
+import com.simplecityapps.shuttle.server.ServerConnectionStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -114,4 +117,12 @@ class EmbyMediaProviderModule {
     @IntoMap
     @MediaProviderTypeKey(MediaProviderType.Emby)
     fun provideServerAuthentication(authenticationManager: EmbyAuthenticationManager): ServerAuthentication = MediaBrowserServerAuthentication(authenticationManager)
+
+    @Provides
+    @IntoMap
+    @MediaProviderTypeKey(MediaProviderType.Emby)
+    fun provideServerProbe(
+        @Named("EmbyHttpClient") httpClient: HttpClient,
+        serverConnections: ServerConnectionStore
+    ): ServerProbe = MediaBrowserServerProbe(httpClient, serverConnections)
 }

@@ -8,6 +8,7 @@ import com.simplecityapps.mediaprovider.RemoteArtworkProvider
 import com.simplecityapps.mediaprovider.StreamingPolicy
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.ServerProbe
 import com.simplecityapps.mediaprovider.server.ServerStrings
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.provider.subsonic.SubsonicAuthenticationManager
@@ -16,6 +17,7 @@ import com.simplecityapps.provider.subsonic.SubsonicMediaProvider
 import com.simplecityapps.provider.subsonic.SubsonicPlaybackReporter
 import com.simplecityapps.provider.subsonic.SubsonicRemoteArtworkProvider
 import com.simplecityapps.provider.subsonic.SubsonicServerAuthentication
+import com.simplecityapps.provider.subsonic.SubsonicServerProbe
 import com.simplecityapps.provider.subsonic.SubsonicStreamUrlProvider
 import com.simplecityapps.provider.subsonic.SubsonicStreams
 import com.simplecityapps.provider.subsonic.http.SubsonicService
@@ -98,4 +100,9 @@ class SubsonicMediaProviderModule {
     @IntoMap
     @MediaProviderTypeKey(MediaProviderType.Subsonic)
     fun provideServerAuthentication(authentication: SubsonicServerAuthentication): ServerAuthentication = authentication
+
+    @Provides
+    @IntoMap
+    @MediaProviderTypeKey(MediaProviderType.Subsonic)
+    fun provideServerProbe(probe: SubsonicServerProbe): ServerProbe = probe
 }

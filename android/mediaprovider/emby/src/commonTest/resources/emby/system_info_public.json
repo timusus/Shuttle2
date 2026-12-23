@@ -1,0 +1,9 @@
+{
+  "LocalAddress": "http://192.168.1.20:8096",
+  "LocalAddresses": ["http://192.168.1.20:8096"],
+  "WanAddress": "http://203.0.113.5:8096",
+  "RemoteAddresses": [],
+  "ServerName": "cellar",
+  "Version": "4.8.11.0",
+  "Id": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+}

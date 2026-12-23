@@ -2,6 +2,7 @@ package com.simplecityapps.provider.subsonic.http
 
 import com.simplecityapps.networking.networkResult
 import com.simplecityapps.networking.retrofit.NetworkResult
+import com.simplecityapps.networking.retrofit.map as mapBody
 import com.simplecityapps.provider.subsonic.SubsonicAuth
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -23,6 +24,11 @@ class SubsonicService(
     private val secureRandom: Random
 ) {
     suspend fun ping(address: String, auth: SubsonicAuth): NetworkResult<SubsonicResponse> = get(address, "ping", auth)
+
+    /** `ping` with no credentials: the envelope as sent, a refusal included, since either one identifies the server. */
+    suspend fun identify(address: String): NetworkResult<SubsonicResponse> = client.networkResult<SubsonicEnvelope> {
+        get(unsignedUrl(address, "ping", "v" to API_VERSION, "c" to clientName, "f" to "json"))
+    }.mapBody { it.response }
 
     suspend fun openSubsonicExtensions(address: String, auth: SubsonicAuth): NetworkResult<List<ExtensionDto>> = get(address, "getOpenSubsonicExtensions", auth).map { it.openSubsonicExtensions.orEmpty() }
 
