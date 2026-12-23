@@ -246,6 +246,51 @@ class ServerSignInViewModelTest {
     }
 
     @Test
+    fun `custom headers are kept from unencrypted URLs that were not typed - on a retry too`() = runTest {
+        val sent = mutableMapOf<String, List<CustomHeader>>()
+        val record = { address: String -> sent[address] = connections.connection(ServerOrigin.parse(address)!!).headers }
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.answers["http://nas:8096"] = ProbeVerdict.Found(MediaProviderType.Jellyfin, "Home", "10.9")
+        probe.onProbe = record
+        quickConnect.onEnabledCheck = record
+        server.failure = IllegalStateException("Wrong password")
+        server.onAuthenticate = { record(it.address) }
+        val viewModel = viewModel(address = null)
+        viewModel.onUsernameChange("sam")
+        viewModel.onAddHeader()
+        viewModel.onHeaderChange(0, "X-Token", "t")
+        viewModel.onAddressChange("nas")
+        advanceTimeBy(501)
+        val token = listOf(CustomHeader("X-Token", "t"))
+        val expected = mapOf("https://nas:8920" to token, "https://nas" to token, "http://nas:8096" to emptyList(), "http://nas" to emptyList())
+        sent shouldBe expected
+
+        sent.clear()
+        viewModel.onAuthenticate()
+        sent shouldBe expected
+
+        sent.clear()
+        viewModel.onRetry()
+        viewModel.onAuthenticate()
+        sent shouldBe mapOf("http://nas:8096" to emptyList())
+    }
+
+    @Test
+    fun `custom headers go to the unencrypted origin that was typed`() = runTest {
+        val sent = mutableMapOf<String, List<CustomHeader>>()
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.onProbe = { sent[it] = connections.connection(ServerOrigin.parse(it)!!).headers }
+        val viewModel = viewModel(address = "http://nas")
+        viewModel.onUsernameChange("sam")
+        viewModel.onAddHeader()
+        viewModel.onHeaderChange(0, "X-Token", "t")
+
+        viewModel.onAuthenticate()
+
+        sent shouldBe mapOf("http://nas:8096" to emptyList(), "http://nas" to listOf(CustomHeader("X-Token", "t")))
+    }
+
+    @Test
     fun `another kind of server offers the switch and is sent no credentials`() = runTest {
         probe.otherwise = ProbeVerdict.Found(MediaProviderType.Emby, "Home", "4.8")
         val viewModel = viewModel(address = "nas")

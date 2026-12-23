@@ -109,7 +109,7 @@ class ServerSignInViewModel @AssistedInject constructor(
             serverAddress(address)?.let { url ->
                 // Only Jellyfin's probe reaches the server. A refusal leaves Quick Connect off, as an unreachable server does
                 val reachable = type != MediaProviderType.Jellyfin || gate.await(localNetworkAccess.needsRequest(url))
-                reachable && checkQuickConnectAvailable(type, address)
+                reachable && checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
             } ?: false
         }
         .onStart { emit(false) }
@@ -119,13 +119,12 @@ class ServerSignInViewModel @AssistedInject constructor(
     /** The sign-in to try again once the user trusts the certificate that failed it. */
     private var retryAfterTrust: (() -> Unit)? = null
 
-    private val connections = SignInConnections(
-        type,
-        readServerLogin,
-        prepareServerConnection,
-        serverConnections,
-        initial = signedInServer.address?.let(ServerOrigin::parse),
-    )
+    private val connections = SignInConnections(type, readServerLogin, prepareServerConnection, serverConnections) { signedInServer.address }
+
+    /** The URL discovery last put in the form, and what was typed for it: a URL filled in here isn't one the user typed. */
+    private var filledAddress: Pair<String, String>? = null
+
+    private fun typedFor(address: String) = filledAddress?.takeIf { it.first == address }?.second ?: address
     private var pinJob: Job? = null
 
     /** The account's servers, once its PIN has been approved: what [ServerSignInStep.ChoosingServer] lists. */
@@ -246,9 +245,11 @@ class ServerSignInViewModel @AssistedInject constructor(
      */
     private suspend fun findAddress(typed: String, method: SignInMethod): String? {
         val headers = form.value.headers
-        return when (val result = findServerAddress(type, typed, method) { connections.prepare(it, headers) }) {
+        val source = typedFor(typed)
+        return when (val result = findServerAddress(type, typed, method) { connections.prepare(it, headers, source) }) {
             is FindServerAddress.Result.Found -> {
-                connections.prepare(listOf(result.address), headers)
+                filledAddress = result.address to source
+                connections.prepare(listOf(result.address), headers, source)
                 form.update { it.copy(address = result.address) }
                 result.address
             }

@@ -10,24 +10,33 @@ internal class SignInConnections(
     private val readServerLogin: ReadServerLogin,
     private val prepareServerConnection: PrepareServerConnection,
     private val serverConnections: ServerConnectionStore,
-    initial: ServerOrigin?,
+    private val signedInAddress: () -> String?,
 ) {
     /**
      * The servers whose custom headers or trusted certificate this sign-in may have saved: the one it opened with and
      * each address it tried. Only the server's saved address keeps them (see [forgetUnused]).
      */
-    private val touchedOrigins = listOfNotNull(initial).toMutableSet()
+    private val touchedOrigins = listOfNotNull(signedInAddress()?.let { ServerOrigin.parse(it) }).toMutableSet()
 
     /**
      * Saves the [headers] for the servers at [addresses] before they're contacted, so the sign-in sends them, and
-     * forgets any certificate they refused before: a refusal recorded from here on is this attempt's.
+     * forgets any certificate they refused before: a refusal recorded from here on is this attempt's. Headers may
+     * carry a token, so an unencrypted URL gets them only if it's the origin [typed] or signed in to.
      */
-    fun prepare(addresses: List<String>, headers: List<CustomHeader>) {
-        val origins = addresses.mapNotNull(ServerOrigin::parse).distinct()
-        forgetUnused(inUse = origins)
-        touchedOrigins += origins
-        origins.forEach { prepareServerConnection(it, headers) }
+    fun prepare(addresses: List<String>, headers: List<CustomHeader>, typed: String) {
+        val trusted = listOfNotNull(serverAddress(typed).takeIf { "://" in typed }, signedInAddress()).map(::schemeAndOrigin)
+        // Headers are stored by origin, which an https and an http URL can share: one unencrypted URL withholds them
+        val origins = addresses.groupBy { ServerOrigin.parse(it) }
+        forgetUnused(inUse = origins.keys.filterNotNull())
+        origins.forEach { (origin, urls) ->
+            if (origin == null) return@forEach
+            touchedOrigins += origin
+            val allowed = urls.all { it.startsWith("https://", ignoreCase = true) || schemeAndOrigin(it) in trusted }
+            prepareServerConnection(origin, if (allowed) headers else emptyList())
+        }
     }
+
+    private fun schemeAndOrigin(url: String) = url.substringBefore("://").lowercase() to ServerOrigin.parse(url)
 
     /**
      * Forgets the headers and trusted certificate this sign-in saved for any server but the one whose address is saved

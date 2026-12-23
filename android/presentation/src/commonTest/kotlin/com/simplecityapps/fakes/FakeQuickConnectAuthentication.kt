@@ -24,8 +24,12 @@ class FakeQuickConnectAuthentication : QuickConnectAuthentication {
     var enabledChecks = 0
     val authenticated = mutableListOf<Pair<String, String>>()
 
+    /** Runs as each availability check reaches the server. */
+    var onEnabledCheck: (String) -> Unit = {}
+
     override suspend fun isEnabled(address: String): Boolean {
         enabledChecks++
+        onEnabledCheck(address)
         return enabledCheckThrows?.let { throw it } ?: enabled
     }
 
