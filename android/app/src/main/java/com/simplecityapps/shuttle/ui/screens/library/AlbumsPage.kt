@@ -66,7 +66,7 @@ fun AlbumsPage(
                     items(state.albums, key = { it.groupKey.toString() }) { album ->
                         GridTile(
                             title = album.name.orEmpty(),
-                            subtitle = album.friendlyArtistName,
+                            subtitle = album.displayArtistName,
                             onClick = { onAlbumClick(album) },
                             onLongClick = { onAlbumLongClick(album) },
                             selected = album in state.selectedAlbums,
@@ -84,7 +84,7 @@ fun AlbumsPage(
                     items(state.albums, key = { it.groupKey.toString() }) { album ->
                         AlbumRow(
                             title = album.name.orEmpty(),
-                            artist = album.friendlyArtistName.orEmpty(),
+                            artist = album.displayArtistName.orEmpty(),
                             meta = album.year?.toString(),
                             onClick = { onAlbumClick(album) },
                             onLongClick = { onAlbumLongClick(album) },

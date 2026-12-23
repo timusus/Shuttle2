@@ -186,7 +186,7 @@ private fun AlbumsTab(
         state = state,
         onAlbumClick = { album -> if (state.isSelecting) viewModel.onAlbumClick(album) else onOpen(album.route) },
         onAlbumLongClick = viewModel::onAlbumLongClick,
-        onAlbumMore = { album -> actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.friendlyArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album)) },
+        onAlbumMore = { album -> actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.displayArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album)) },
         controls = controls,
     )
 }

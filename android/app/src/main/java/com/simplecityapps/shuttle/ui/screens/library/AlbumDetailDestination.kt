@@ -89,7 +89,7 @@ fun AlbumDetailDestination(
                 } else {
                     emptyList()
                 }
-                actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.friendlyArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album, extraActions = extraActions))
+                actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.displayArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album, extraActions = extraActions))
             },
             onSongMore = { song -> actions.showActions(MediaActionsTarget(song.name.orEmpty(), song.rowSubtitle, MediaSelection.Songs(song), ArtworkPlaceholder.Song)) },
             onOpenAlbum = { album -> onOpen(album.route) },

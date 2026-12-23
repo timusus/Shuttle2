@@ -22,6 +22,10 @@ data class Album(
     /** The artists whose album it is ([AlbumIdentity.albumArtists]): it's among each one's own albums. */
     val albumArtistKeys: List<AlbumArtistGroupKey> = listOfNotNull(groupKey?.albumArtistGroupKey)
 ) {
+    /** The artist line shown for an album: whose album it is, else its track artists. */
+    val displayArtistName: String?
+        get() = albumArtist?.takeIf { it.isNotBlank() } ?: friendlyArtistName
+
     val friendlyArtistName: String?
         by lazy {
             if (artists.isNotEmpty()) {

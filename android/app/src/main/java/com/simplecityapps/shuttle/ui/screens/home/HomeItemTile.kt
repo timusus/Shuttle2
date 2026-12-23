@@ -124,7 +124,7 @@ fun HomeItem.title(): String = when (this) {
 /** The line under a shelf tile's title: an album's artist, an artist's album count, a playlist's or genre's song count. */
 @Composable
 private fun HomeItem.detail(): String? = when (this) {
-    is HomeItem.AlbumItem -> album.albumArtist ?: album.friendlyArtistName
+    is HomeItem.AlbumItem -> album.displayArtistName
     is HomeItem.ArtistItem -> pluralString(R.plurals.albumsPlural, albumArtist.albumCount)
     is HomeItem.PlaylistItem -> pluralString(R.plurals.songsPlural, playlist.songCount)
     is HomeItem.SmartPlaylistItem -> null

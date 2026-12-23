@@ -54,7 +54,7 @@ internal fun AlbumResult(results: SearchResults, index: Int, onEvent: (SearchEve
     val album = hit.item
     val unknown = stringResource(com.simplecityapps.core.R.string.unknown)
     val title = album.name ?: unknown
-    val artist = album.albumArtist ?: album.friendlyArtistName ?: unknown
+    val artist = album.displayArtistName ?: unknown
     val showActions = { onEvent(SearchEvent.ShowActions(MediaActionsTarget(title, artist, results.selection(SearchCategory.Albums, index), ArtworkPlaceholder.Album))) }
     val (titleText, artistText) = highlighted(hit, listOf(title), listOf(artist))
     AlbumRow(
@@ -145,7 +145,7 @@ internal fun AlbumTopResult(results: SearchResults, onEvent: (SearchEvent) -> Un
     val album = hit.item
     val unknown = stringResource(com.simplecityapps.core.R.string.unknown)
     val name = album.name ?: unknown
-    val artistName = album.albumArtist ?: album.friendlyArtistName ?: unknown
+    val artistName = album.displayArtistName ?: unknown
     val showActions = { onEvent(SearchEvent.ShowActions(MediaActionsTarget(name, artistName, results.selection(SearchCategory.Albums, 0), ArtworkPlaceholder.Album))) }
     val (title, artist) = highlighted(hit, listOf(name), listOf(artistName))
     SearchTopResult(

@@ -126,12 +126,12 @@ fun AlbumDetailScreen(
 }
 
 /** The song's artist when it isn't [album]'s own (a guest, a compilation's track), else null. */
-internal fun Song.artistUnlessAlbumArtist(album: Album?): String? = friendlyArtistName?.takeIf { it.isNotBlank() && it != (album?.albumArtist ?: album?.friendlyArtistName) }
+internal fun Song.artistUnlessAlbumArtist(album: Album?): String? = friendlyArtistName?.takeIf { it.isNotBlank() && it != album?.displayArtistName }
 
 /** The actions target for an album's overflow menu, with a "Go to album" action that runs [onOpen]. */
 internal fun albumMoreTarget(album: Album, goToAlbumLabel: String, onOpen: () -> Unit): MediaActionsTarget = MediaActionsTarget(
     title = album.name.orEmpty(),
-    subtitle = album.friendlyArtistName,
+    subtitle = album.displayArtistName,
     selection = MediaSelection.Albums(album),
     placeholder = ArtworkPlaceholder.Album,
     extraActions = listOf(S2Action(goToAlbumLabel, onOpen, Icons.Rounded.Album)),
@@ -150,7 +150,7 @@ private fun albumSubtitle(
     val minutes = (album.duration.toLong() / 60_000).toInt()
     return listOfNotNull(
         // The album artist, not every track artist: featured artists are on each row.
-        (album.albumArtist?.takeIf { it.isNotBlank() } ?: album.friendlyArtistName).takeIf { withArtist },
+        album.displayArtistName.takeIf { withArtist },
         performers,
         album.year?.toString(),
         pluralString(R.plurals.album_detail_tracks, album.songCount),

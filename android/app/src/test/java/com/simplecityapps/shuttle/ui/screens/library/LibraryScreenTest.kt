@@ -506,6 +506,15 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `an album row names the album artist, not its track artists`() {
+        val album = createAlbum(name = "Phase Garden", albumArtist = "Juniper Static", artists = listOf("Harbour Owl", "Tin Fox"))
+        robot.setContent(libraryState(currentTab = LibraryTab.Albums), pages = LibraryPageStates(albums = readyAlbumList(listOf(album), viewMode = ViewMode.List)))
+
+        robot.assertTextDisplayed("Juniper Static")
+        robot.assertTextNotDisplayed("Harbour Owl, Tin Fox")
+    }
+
+    @Test
     fun `the fast scroller sits at the page's end edge`() {
         val albums = listOf(createAlbum(name = "Phase Garden", albumArtist = "Juniper Static"))
         robot.setContent(libraryState(currentTab = LibraryTab.Albums), pages = LibraryPageStates(albums = readyAlbumList(albums, viewMode = ViewMode.List)))

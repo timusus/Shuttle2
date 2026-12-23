@@ -165,7 +165,7 @@ fun ComposerDetailDestination(
             uiState = uiState,
             onNavigateUp = onNavigateUp,
             onOpenAlbum = { key -> onOpen(AlbumRoute(key.key, key.albumArtistGroupKey?.key, key.identity)) },
-            onAlbumMore = { album -> actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.friendlyArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album)) },
+            onAlbumMore = { album -> actions.showActions(MediaActionsTarget(album.name.orEmpty(), album.displayArtistName, MediaSelection.Albums(album), ArtworkPlaceholder.Album)) },
         )
     }
 }

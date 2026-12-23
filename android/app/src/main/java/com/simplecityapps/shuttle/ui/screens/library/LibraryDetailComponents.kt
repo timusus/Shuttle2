@@ -160,8 +160,7 @@ fun LazyListScope.albumShelf(
     unknown: String,
     onClick: (Album) -> Unit,
     onLongClick: (Album) -> Unit,
-    // Whose album it is: the album artist, not the track artists friendlyArtistName joins
-    subtitle: (Album) -> String? = { it.albumArtist ?: it.friendlyArtistName },
+    subtitle: (Album) -> String? = { it.displayArtistName },
 ) {
     item(key = "$key-header", contentType = "header") { SectionHeader(title = title) }
     item(key = key, contentType = "album-shelf") {
