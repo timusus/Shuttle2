@@ -75,38 +75,86 @@ class TelemetryScrubberTest {
     }
 
     @Test
-    fun `file paths go`() {
+    fun `file paths take the rest of their line`() {
         scrub("No such file /storage/emulated/0/Music/Artist/Song.mp3") shouldBe "No such file <path>"
-        // Without an extension the end of a name can't be told from the prose after it, so the prose goes too
         scrub("open /var/mobile/Containers/Data/Application/ABC/Documents failed") shouldBe "open <path>"
-        scrub("open /var/mobile/Containers/Data/Application/ABC/Documents: failed") shouldBe "open <path>: failed"
+        scrub("open /var/mobile/Containers/Data/Application/ABC/Documents: failed") shouldBe "open <path>"
+        scrub("No such file /storage/emulated/0/Music/Some Artist/Some Album/01 Track One.flac here") shouldBe "No such file <path>"
+        scrub("first /storage/emulated/0/Music/Some Artist/01 Track One.flac gone\nthen stopped") shouldBe "first <path>\nthen stopped"
     }
 
     @Test
-    fun `a path with spaces goes to the end of its file name`() {
-        scrub("No such file /storage/emulated/0/Music/Some Artist/Some Album/01 Track One.flac here") shouldBe "No such file <path> here"
-        scrub("open /storage/emulated/0/Music/Some Artist/Some Album/01 Track One.flac") shouldBe "open <path>"
+    fun `quotes in a name do not end the path`() {
+        scrub("/storage/emulated/0/Music/Some Artist's Band/Some Album/01 Track Name.flac: open failed: EACCES") shouldBe
+            "<path>: open failed: EACCES"
+        scrub("open /storage/emulated/0/Music/Some \"Nickname\" Artist/01 Track Name.flac") shouldBe "open <path>"
+        scrub("bad primary:Music/Some Artist's Band/01 Track Name.flac") shouldBe "bad <path>"
+        scrub("bad primary:Music/Some \"Nickname\" Artist/01 Track Name.flac") shouldBe "bad <path>"
+        scrub("bad primary:'Bout Something/01 Track Name.flac") shouldBe "bad <path>"
     }
 
     @Test
-    fun `a saf document id goes after its volume prefix`() {
-        scrub("bad primary:Music/Some Artist/Some Album/01 Track One.flac end") shouldBe "bad <path> end"
-        scrub("Failed to determine if primary:Music/Some Artist/Some Album/01 Track One.flac is child of primary:Music") shouldBe
-            "Failed to determine if <path> is child of <path>"
+    fun `colons and angle brackets in a name do not end the path`() {
+        scrub("/storage/emulated/0/Music/Some Artist/Live: 1999/01 Track.flac: open failed") shouldBe "<path>"
+        scrub("bad primary:Music/Some Artist/Live: 1999/01 Track.flac") shouldBe "bad <path>"
+        scrub("open /storage/emulated/0/Music/Some <Artist> Name/01 Track.flac") shouldBe "open <path>"
     }
 
     @Test
-    fun `an EACCES message with a path tail loses the tail`() {
+    fun `a local url takes the rest of its line`() {
+        scrub("s2local://documents/Some Artist/03 Track One.flac is out of reach") shouldBe "<url>"
+        scrub("open file:///storage/emulated/0/Music/Some Artist/03 Track One.flac failed") shouldBe "open <url>"
+        scrub("open file:/storage/emulated/0/Music/Some Artist/03 Track One.flac failed") shouldBe "open file:<path>"
+        // Uri.encode leaves an apostrophe as it is
+        scrub("read content://com.android.externalstorage.documents/document/primary%3ASome%20Artist's%20Band%2F01.flac") shouldBe "read <url>"
+    }
+
+    @Test
+    fun `a saf document id goes whatever its volume`() {
+        scrub("bad primary:Music/Some Artist/Some Album/01 Track One.flac end") shouldBe "bad <path>"
+        scrub("bad 1A2B-3C4D:Music/Some Artist/01 Track One.flac") shouldBe "bad <path>"
+        scrub("bad 0123456789abcdef:Music/Some Artist/01 Track One.flac") shouldBe "bad <path>"
+        scrub("bad 01234567-89ab-cdef-0123-456789abcdef:Music/Some Artist/01 Track One.flac") shouldBe "bad <path>"
+        scrub("bad document/primary%3AMusic%2FSome%20Artist's%20Band") shouldBe "bad document/<path>"
+    }
+
+    @Test
+    fun `an is child of message loses both ids`() {
+        scrub("Failed to determine if primary:Music/Some Artist's Band/01 Track One.flac is child of primary:Music/Some Artist's Band") shouldBe
+            "Failed to determine if <path>"
+        scrub("Failed to determine if 0123456789abcdef:Some Artist/01 Track One.flac is child of 0123456789abcdef:Some Artist: missing") shouldBe
+            "Failed to determine if <path>"
+    }
+
+    @Test
+    fun `non-ASCII names go - and a path straight after a non-ASCII letter`() {
+        scrub("/storage/emulated/0/Music/Ünknown Ärtist/Ålbum Øne/01 Träck.flac: open failed: ENOENT") shouldBe "<path>: open failed: ENOENT"
+        scrub("bad primary:Music/未知の歌手/曲 一.flac") shouldBe "bad <path>"
+        scrub("é/storage/emulated/0/Music/Ünknown Ärtist/01.flac") shouldBe "é<path>"
+        scrub("歌primary:Music/未知の歌手/曲 一.flac") shouldBe "歌<path>"
+        scrub("歌s2local://documents/未知の歌手/曲 一.flac") shouldBe "歌<url>"
+    }
+
+    @Test
+    fun `a path after an address - a dot or a credential goes too`() {
+        scrub("mount 192.168.1.5/Music/Some Artist/01 Track One.flac") shouldBe "mount <ip><path>"
+        scrub("open ../Music/Some Artist/01 Track One.flac") shouldBe "open ..<path>"
+        scrub("token=/Music/Some Artist/01 Track One.flac") shouldBe "token=<path>"
+        scrub("open //Some Artist/01 Track One.flac") shouldBe "open /<path>"
+    }
+
+    @Test
+    fun `only an errno that ends the line outlives its path`() {
         scrub("/storage/emulated/0/Music/Some Artist/01 Track One.flac: open failed: EACCES (Permission denied)") shouldBe
             "<path>: open failed: EACCES (Permission denied)"
+        scrub("/storage/emulated/0/Music/Some Artist/01 Track One.flac: open failed: EACCES (Permission denied) in Some Album") shouldBe "<path>"
     }
 
     @Test
     fun `a dotted folder name does not end the path`() {
         scrub("/storage/emulated/0/Music/Some Composer/Sonata Op.27 No.2/01 Track Name.flac: open failed: EACCES") shouldBe
             "<path>: open failed: EACCES"
-        scrub("open /storage/emulated/0/Music/Some Artist/Vol.10 Disc 1/03 Other Track.mp3 now") shouldBe "open <path> now"
-        scrub("open /storage/emulated/0/Music/Some Artist/Mix.v2 Edit/04 Last Track.m4a now") shouldBe "open <path> now"
+        scrub("open /storage/emulated/0/Music/Some Artist/Vol.10 Disc 1/03 Other Track.mp3 now") shouldBe "open <path>"
     }
 
     @Test
@@ -118,12 +166,6 @@ class TelemetryScrubberTest {
     fun `a folder path with a space in its last name goes whole`() {
         scrub("/storage/emulated/0/Music/Some Artist") shouldBe "<path>"
         scrub("missing /storage/emulated/0/Music/Some Artist/Mix.v2 Edit") shouldBe "missing <path>"
-    }
-
-    @Test
-    fun `two saf document ids with spaces go - the words between stay`() {
-        scrub("Failed to determine if primary:My Music/Some Artist/Some Album/01 Track.flac is child of primary:My Music/Some Artist") shouldBe
-            "Failed to determine if <path> is child of <path>"
     }
 
     @Test
@@ -148,6 +190,9 @@ class TelemetryScrubberTest {
             "/a/b.mp3 ".repeat(1_000),
             "primary:x" + " ".repeat(10_000) + "y",
             "/a/b" + " ".repeat(10_000) + "c",
+            "a+".repeat(2_500),
+            "0123-4567-".repeat(500),
+            "/a/b" + ": open failed: EACCES (".repeat(3_000),
         )
         inputs.forEachIndexed { index, input ->
             val elapsed = measureTime { scrub(input) }

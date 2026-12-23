@@ -5,34 +5,31 @@ package com.simplecityapps.shuttle.telemetry
  * events and breadcrumbs, on Android (`SentryBreadcrumbTree`) and iOS (`beforeSend`, `beforeBreadcrumb`). Each match
  * becomes a placeholder saying what it was, so a report still reads.
  *
- * - URLs of any scheme (`https://`, `file://`, `content://`), whole
+ * - `http(s)://` URLs, up to the next space
+ * - absolute file paths (`/storage/emulated/0/...`), SAF document ids (`primary:Music/...`) and URLs of any other scheme
+ *   (`file://`, `content://`, `s2local://`), each with the rest of its line: a file name can hold any character, so
+ *   nothing marks where one ends. Only an `: open failed: <errno>` that ends the line is kept
  * - credentials outside a URL (`user=`, `token=`, `api_key=`, `X-Plex-Token=` and the like, and Subsonic's `u`, `t`,
  *   `s` and `p` query parameters)
  * - email addresses, IPv4 and IPv6 addresses
  * - host names of any case (`music.example.com`, `Tims-NAS.local`), leaving code names (`kotlin.`, `com.simplecityapps.`)
  *   and source files (`Queue.kt`) be; a single-label one (`homeserver`) where the text marks it as a host: after
  *   `connect to`, `resolve`, `host:` or `//`, or before `/<ip>` or a port
- * - absolute file paths (`/var/mobile/...`, `/storage/emulated/0/...`), spaces in names included, and SAF document ids
- *   (`primary:Music/...`); one without a known file extension takes the rest of the text up to a colon or quote
  */
 object TelemetryScrubber {
     fun scrub(text: String): String {
         if (text.isEmpty()) return text
-        // Whole URLs first, query and all, then any credential left in plain text
-        var result = URL.replace(text, "<url>")
-        result = CREDENTIAL.replace(result) { "${it.groupValues[1]}=<redacted>" }
+        // Server URLs and addresses before paths, which would take them and the rest of their line
+        var result = SERVER_URL.replace(text, "<url>")
         result = EMAIL.replace(result, "<email>")
         result = IPV4.replace(result, "<ip>")
         result = IPV6.replace(result, "<ip>")
-        // A bare `//homeserver:8096` before paths, which would take all but its last letter on Kotlin/Native; with a
-        // path after it (`//homeserver/music`), the path takes it whole
+        // Paths before the rest, which would otherwise take a piece from the start of one and hide it
+        result = result.split('\n').joinToString("\n") { it.withoutLocalName() }
+        result = CREDENTIAL.replace(result) { "${it.groupValues[1]}=<redacted>" }
         result = HOST_AFTER_SLASHES.replace(result) { match ->
             if (match.groupValues[1].isOrdinaryWord()) match.value else "//<host>"
         }
-        // Paths before host names, so a file name (song.flac) goes with its folder rather than as a host
-        // Document ids first, so a path rule can't start inside one at a folder ending in a bracket
-        result = SAF_DOCUMENT.replace(result, "<path>")
-        result = PATH.replace(result, "<path>")
         result = HOST.replace(result) { match -> if (match.value.isCodeName()) match.value else "<host>" }
         result = HOST_AFTER_KEYWORD.replace(result) { match ->
             if (match.groupValues[2].isOrdinaryWord()) match.value else "${match.groupValues[1]}<host>"
@@ -43,10 +40,17 @@ object TelemetryScrubber {
         return result
     }
 
+    /** This line up to where a path, document id or local URL starts, and a placeholder for the rest. */
+    private fun String.withoutLocalName(): String {
+        val start = LOCAL_START.find(this) ?: return this
+        val placeholder = if (start.value.endsWith("://")) "<url>" else "<path>"
+        return substring(0, start.range.first) + placeholder + ERRNO_AT_END.find(this, start.range.last + 1)?.value.orEmpty()
+    }
+
     private val CREDENTIAL = Regex(
         """(?i)\b(user(?:name|_?id)?|token|access_?token|api_?key|x-(?:plex|emby|mediabrowser)-token|password|pw|auth(?:orization)?|(?<=[?&])[utsp])=([^&\s"',;()\[\]{}<>]+)"""
     )
-    private val URL = Regex("""\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+""")
+    private val SERVER_URL = Regex("""(?i)https?://\S+""")
     private val EMAIL = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b""")
 
@@ -78,29 +82,20 @@ object TelemetryScrubber {
         """(?<![\w.<>/:-])([A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:(?=/<ip>)|:\d{2,5}(?![\d:]))"""
     )
 
-    // A path whose last name ends in a known file extension ends at the last one (`/Music/Op.27 No.2/01 Track.flac`).
-    // Any other runs through spaces to a colon, quote or line end: where a name stops can't be told from the prose
-    // after it, so that prose goes too. A SAF document id (`primary:Music/...`) takes the same rules after its volume.
-    // Only character classes repeat: a repeated group recurses once per pass on the JVM and overflows on a long path
-    private const val PATH_CHAR = """[^\n"'<>:]"""
-    private const val SEGMENT = """[^/\n"'<>:]"""
-    private const val VOLUME = """(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})"""
-    private const val EXTENSION =
-        """\.(?i:flac|mp3|m4a|m4b|mp4|aac|alac|ogg|oga|opus|wav|wma|aif|aiff|ape|wv|mka|dsf|dff|mpc|m3u|m3u8|pls|cue|lrc|jpg|jpeg|png|webp|gif|txt|nomedia|tmp)(?![\w/])"""
+    // The ASCII classes are spelled out: `\w` and `\b` count letters of any script on Android, not on the JVM, and would
+    // hide a start that follows one
+    private const val SCHEME = """(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*://"""
 
-    // The folders up to the last slash are taken atomically, so only the last name is searched for the extension and
-    // a dotted folder (`com.foo.bar`, `Vol.10 Disc 1`) never ends the path
-    // A path starts with a name, so a run of bare slashes starts nothing: each start scans to the end of its text, and
-    // one that fails would otherwise be retried at every later slash
-    private const val FOLDERS = """(?>$PATH_CHAR*/)"""
-    private val PATH = Regex(
-        """(?<![\w.<>])/(?=[^\s/"'<>:])(?:$FOLDERS$SEGMENT*$EXTENSION|$SEGMENT+/$PATH_CHAR*(?<!\s))"""
-    )
+    // A slash with a name after it and another slash later on, so `2/3`, `a / b` and `/<ip>` start nothing
+    private const val PATH_START = """(?<![A-Za-z0-9_])/(?=[^\s/<][^\n]*/)"""
 
-    // A second document id (`... is child of primary:...`) also ends the first, and then goes on its own
-    private val SAF_DOCUMENT = Regex(
-        """(?<![\w/<>.-])$VOLUME:(?![\s/])(?:(?>(?:$PATH_CHAR*/)?)$SEGMENT*$EXTENSION|$PATH_CHAR*?(?=\s?(?:$VOLUME:|[\n"'<>:]|$)))"""
-    )
+    // A volume is `primary`, `home`, or a FAT, NTFS or ext4 volume's id; the colon is escaped in a document URI's path
+    private const val DOCUMENT_START =
+        """(?<![A-Za-z0-9-])(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}|[0-9A-Fa-f]{16}|[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})(?::|%3[Aa])(?=\S)"""
+    private val LOCAL_START = Regex("$SCHEME|$PATH_START|$DOCUMENT_START")
+
+    // Anchored to the line's end and of a fixed shape, so it can't mistake part of a name for the end of a path
+    private val ERRNO_AT_END = Regex(""": open failed: E[A-Z0-9]{2,15}(?: \([A-Za-z ]{1,60}\))?$""")
 
     private val CODE_PREFIXES = listOf(
         "kotlin.", "kotlinx.", "java.", "javax.", "android.", "androidx.", "dalvik.", "com.simplecityapps.", "io.ktor.",
