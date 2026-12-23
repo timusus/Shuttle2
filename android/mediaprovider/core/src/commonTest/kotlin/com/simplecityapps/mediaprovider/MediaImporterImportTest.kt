@@ -243,7 +243,7 @@ class MediaImporterImportTest : MediaImporterTestBase() {
 
     @Test
     fun `songs imported under tags version 7 lack library ids so Jellyfin Emby and Plex are outdated`() {
-        for (type in listOf(MediaProviderType.Jellyfin, MediaProviderType.Emby, MediaProviderType.Plex, MediaProviderType.Subsonic, MediaProviderType.Shuttle)) {
+        for (type in listOf(MediaProviderType.Jellyfin, MediaProviderType.Emby, MediaProviderType.Plex, MediaProviderType.Subsonic)) {
             preferences.setSongTagsVersion(type.name, 7)
         }
 
@@ -251,7 +251,30 @@ class MediaImporterImportTest : MediaImporterTestBase() {
         preferences.songTagsOutdated(MediaProviderType.Emby) shouldBe true
         preferences.songTagsOutdated(MediaProviderType.Plex) shouldBe true
         preferences.songTagsOutdated(MediaProviderType.Subsonic) shouldBe false
-        preferences.songTagsOutdated(MediaProviderType.Shuttle) shouldBe false
+    }
+
+    @Test
+    fun `local files read under tags version 7 or 8 are read again while servers already current are not`() {
+        preferences.setSongTagsVersion(MediaProviderType.Shuttle.name, 7)
+        preferences.setSongTagsVersion(MediaProviderType.MediaStore.name, 8)
+        preferences.setSongTagsVersion(MediaProviderType.Jellyfin.name, 8)
+        preferences.setSongTagsVersion(MediaProviderType.Subsonic.name, 6)
+
+        preferences.songTagsOutdated(MediaProviderType.Shuttle) shouldBe true
+        preferences.songTagsOutdated(MediaProviderType.MediaStore) shouldBe true
+        preferences.songTagsOutdated(MediaProviderType.Jellyfin) shouldBe false
+        preferences.songTagsOutdated(MediaProviderType.Subsonic) shouldBe false
+    }
+
+    @Test
+    fun `each provider group requires its own tags version`() {
+        requiredSongTagsVersion(MediaProviderType.Shuttle) shouldBe 9
+        requiredSongTagsVersion(MediaProviderType.MediaStore) shouldBe 9
+        requiredSongTagsVersion(MediaProviderType.Subsonic) shouldBe 6
+        requiredSongTagsVersion(MediaProviderType.Jellyfin) shouldBe 8
+        requiredSongTagsVersion(MediaProviderType.Emby) shouldBe 8
+        requiredSongTagsVersion(MediaProviderType.Plex) shouldBe 8
+        SONG_TAGS_VERSION shouldBe 9
     }
 
     @Test
