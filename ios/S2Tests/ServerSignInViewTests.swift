@@ -142,6 +142,15 @@ struct ServerSignInViewTests {
         #expect(calls == ["retry", "authenticate"])
     }
 
+    @Test func anotherTypeOfServerOffersToAddItAsThat() throws {
+        var switched: MediaProviderType?
+        var state = state(.failed("This server looks like Emby. Add it as Emby?"))
+        state.offeredType = .emby
+        let sut = ServerSignInContent(state: state, actions: ServerSignInActions(onSwitchType: { switched = $0 }))
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.switchType").button().tap()
+        #expect(switched == .emby)
+    }
+
     @Test func connectedSaysSoAndCantSignInAgain() throws {
         let sut = ServerSignInContent(state: state(.connected))
         #expect((try? sut.inspect().find(text: "Signed In")) != nil)

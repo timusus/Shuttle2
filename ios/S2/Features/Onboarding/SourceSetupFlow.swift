@@ -93,8 +93,25 @@ struct SourceSetupFlow: View {
             type: type,
             cacheKey: Navigator.sourceSetupSignInCacheKey(type),
             onConnected: { models.setup.onServerConnected(type: type) },
-            onFinished: { path.append(.importing) }
+            onFinished: { path.append(.importing) },
+            onSwitchType: switchSignIn
         )
+        // A switch of type replaces the step in place: its fields must start over with it
+        .id(type)
+    }
+
+    private func switchSignIn(to type: MediaProviderType, address: String) {
+        let signIn = services.viewModels.viewModel(Navigator.sourceSetupSignInCacheKey(type)) {
+            services.graph.serverSignInViewModelFactory.create(type: type)
+        }
+        // Clears a failure left from switching away
+        signIn.onRetry()
+        signIn.onAddressChange(address: address)
+        if path.isEmpty {
+            path.append(.signIn(type))
+        } else {
+            path[path.count - 1] = .signIn(type)
+        }
     }
 
     private func cancel(_ models: SourceSetupModels) -> some ToolbarContent {

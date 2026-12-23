@@ -11,6 +11,8 @@ struct ServerSignInView: View {
     let cacheKey: String
     let onConnected: () -> Void
     let onFinished: () -> Void
+    /// The address turned out to be another type of server: sign in as that type, keeping the address.
+    let onSwitchType: (MediaProviderType, String) -> Void
 
     @Environment(\.openURL) private var openURL
     @Environment(\.appServices) private var appServices
@@ -21,7 +23,10 @@ struct ServerSignInView: View {
             services.graph.serverSignInViewModelFactory.create(type: type)
         }
         Observing(signIn.uiState) { state in
-            ServerSignInContent(state: ServerSignInState(state), actions: ServerSignInActions(signIn, openURL: open))
+            let shown = ServerSignInState(state)
+            var actions = ServerSignInActions(signIn, openURL: open)
+            actions.onSwitchType = { onSwitchType($0, shown.address) }
+            return ServerSignInContent(state: shown, actions: actions)
                 .consumeEvents(state.events, handled: { signIn.onEventHandled(id: $0) }) { event in
                     ServerSignInOutcome(onConnected: onConnected, onFinished: onFinished, onOpenUrl: open).handle(event)
                 }
@@ -119,6 +124,8 @@ struct ServerSignInState: Equatable {
     var showAdvanced = false
     var missing: Set<Field> = []
     var step: Step = .form
+    /// The type of server found at the address when it isn't `type`'s, to offer adding it as that.
+    var offeredType: MediaProviderType?
     var showProDisclosure = false
     var quickConnectEnabled = false
     /// Plex signs in with a plex.tv PIN and a choice of servers: no address or password.
@@ -183,6 +190,9 @@ struct ServerSignInState: Equatable {
         case .untrustedCertificate(let untrusted):
             .untrustedCertificate(host: untrusted.host, fingerprint: untrusted.displayedFingerprint)
         }
+        if case .failed(let failed) = onEnum(of: state.step), case .otherServerType(let other) = onEnum(of: failed.error) {
+            offeredType = other.serverType
+        }
         showProDisclosure = state.showProDisclosure
         quickConnectEnabled = state.quickConnectEnabled
         signsInWithPin = state.signsInWithPin
@@ -212,6 +222,7 @@ struct ServerSignInActions {
     var onConnectToAddress: () -> Void = {}
     var onRetryConnect: () -> Void = {}
     var onBackToServers: () -> Void = {}
+    var onSwitchType: (MediaProviderType) -> Void = { _ in }
 }
 
 extension ServerSignInActions {
@@ -430,6 +441,10 @@ struct ServerSignInContent: View {
         case .noServers: "There's no Plex Media Server on this account."
         case .notShared: "Your Plex account can see a server, but it hasn't been shared with you. Ask the server's owner to share it."
         case .tokenRejected(let rejected): "\(rejected.serverName) didn't accept your Plex account. Ask the server's owner to share it with you."
+        case .otherServerType(let other): "This server looks like \(other.serverType.title). Add it as \(other.serverType.title)?"
+        case .notAMediaServer(let wrong): "Something answered at that address, but it doesn't look like \(wrong.expected.title)."
+        case .noAnswer: "Nothing answered at that address. Check it, and that the server is running."
+        case .insecureConnection: "Couldn't connect securely to that address."
         case .unknown: "An unknown error occurred."
         case .other(let other): other.detail
         }
@@ -496,7 +511,16 @@ struct ServerSignInContent: View {
         accountSection
         advancedSection
         if case .failed(let message) = state.step {
-            SignInErrorSection(message: message, advice: "Check the address and your account, and that the server is running, then try again.")
+            SignInErrorSection(
+                message: message,
+                advice: state.offeredType == nil ? "Check the address and your account, and that the server is running, then try again." : nil
+            )
+            if let offered = state.offeredType {
+                Section {
+                    Button("Add as \(offered.title)") { actions.onSwitchType(offered) }
+                        .accessibilityIdentifier("serverSignIn.switchType")
+                }
+            }
         }
         submission
     }
