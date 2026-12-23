@@ -521,3 +521,6 @@ Needs a real Plex server (with a second Plex account it is shared to, and a mana
 - [ ] Emby: `curl http://<emby>:8096/System/Info/Public` and record the body. Does it have `ProductName`, and what does it say? Adding it as Emby works; adding it as Jellyfin says it looks like an Emby server and offers to add it as Emby.
 - [ ] Jellyfin: type the address without a scheme or port (just the host): sign-in finds the server and the saved address is the one that answered.
 - [ ] Jellyfin: type an address where nothing listens: "Nothing answered at that address". Type the address of another web server (a router page): "Something answered at that address, but it isn't a Jellyfin server."
+
+## Back twice from now playing (#1272)
+- [ ] Android: open an album, tap a song, open now playing and press back twice quickly, with the back button and with the back gesture: the player collapses, the album closes and nothing replays.

@@ -206,9 +206,12 @@ internal fun PlayerBackHandler(
     val to = from.stepDown()
     val sheet = state.mode != PlayerMode.Pane
     val closesPanel = panelOpen && from == PlayerLevel.Full
+    // The settled level lags a slow collapse, during which back belongs to the destinations. Not a key: a
+    // gesture dragging past halfway changes the level too, and re-keying would cancel it.
+    val headingAway = state.level != from
     key(from, closesPanel) {
         BackHandler(enabled = closesPanel, onBack = onClosePanel)
-        PredictiveBackHandler(enabled = sheet && !closesPanel && to != null) { progress ->
+        PredictiveBackHandler(enabled = sheet && !closesPanel && !headingAway && to != null) { progress ->
             val lower = to ?: return@PredictiveBackHandler
             val start = state.geometry.offsetOf(from)
             val end = state.geometry.offsetOf(lower)

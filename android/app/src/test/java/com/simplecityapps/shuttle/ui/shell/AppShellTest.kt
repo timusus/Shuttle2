@@ -284,6 +284,50 @@ class AppShellTest {
     }
 
     @Test
+    fun `back again while the player is still collapsing pops the destination`() {
+        robot.setContent()
+        robot.tapText("Phase Garden")
+        robot.tapMiniPlayer()
+        robot.assertLevel(PlayerLevel.Full)
+
+        val sheetTops = robot.backTwiceMidCollapse()
+
+        // The furthest the sheet climbs between two frames: the spring's few dp of overshoot, never a trip back up
+        (sheetTops.zipWithNext { before, after -> before - after }.maxOf { it.value } < 8f) shouldBe true
+        robot.assertLevel(PlayerLevel.Mini)
+        robot.assertTextDisplayed("Recently played")
+    }
+
+    @Test
+    fun `the back gesture drags the full player down, and cancelling returns it`() {
+        robot.setContent()
+        robot.tapMiniPlayer()
+        val fullTop = robot.sheetTop()
+
+        robot.startBackGesture()
+        robot.dragBackGesture(0.9f)
+        (robot.sheetTop() > fullTop) shouldBe true
+
+        robot.cancelBackGesture()
+        robot.assertLevel(PlayerLevel.Full)
+        robot.sheetTop() shouldBe fullTop
+    }
+
+    @Test
+    fun `committing the back gesture past halfway collapses the player and keeps the destination`() {
+        robot.setContent()
+        robot.tapText("Phase Garden")
+        robot.tapMiniPlayer()
+
+        robot.startBackGesture()
+        robot.dragBackGesture(0.9f)
+        robot.commitBackGesture()
+
+        robot.assertLevel(PlayerLevel.Mini)
+        robot.assertTextDisplayed("Chlorophyll Loop")
+    }
+
+    @Test
     @Config(qualifiers = "w840dp-h900dp")
     fun `at Medium width back collapses the full player to Mini`() {
         robot.setContent(window = MediumWindow)

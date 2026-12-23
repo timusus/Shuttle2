@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.shell
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.SnackbarDuration
@@ -615,6 +616,52 @@ class AppShellRobot(
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
     }
+
+    /**
+     * Presses back, then makes the back gesture while the sheet is still on its way down, and settles.
+     * Returns the sheet's top edge at each frame from the first press.
+     */
+    fun backTwiceMidCollapse(): List<Dp> {
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        val tops = sheetTopsOverFrames(8).toMutableList()
+        startBackGesture()
+        dragBackGesture(0.1f)
+        tops += sheetTopsOverFrames(2)
+        commitBackGesture()
+        tops += sheetTopsOverFrames(120)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        tops += sheetTop()
+        return tops
+    }
+
+    fun sheetTop(): Dp = rule.onNodeWithTag(PlayerTestTags.Sheet).getBoundsInRoot().top
+
+    private fun sheetTopsOverFrames(frames: Int): List<Dp> = List(frames) {
+        rule.mainClock.advanceTimeByFrame()
+        sheetTop()
+    }
+
+    fun startBackGesture() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.dispatchOnBackStarted(backEvent(0f)) }
+    }
+
+    fun dragBackGesture(progress: Float) {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.dispatchOnBackProgressed(backEvent(progress)) }
+        rule.waitForIdle()
+    }
+
+    fun commitBackGesture() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    fun cancelBackGesture() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        rule.waitForIdle()
+    }
+
+    private fun backEvent(progress: Float) = BackEventCompat(touchX = 0f, touchY = 0f, progress = progress, swipeEdge = BackEventCompat.EDGE_LEFT)
 
     fun tapDescription(description: String) {
         rule.onNodeWithContentDescription(description).performClick()
