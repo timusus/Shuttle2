@@ -9,17 +9,22 @@ import com.simplecityapps.shuttle.di.ApplicationContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
 import timber.log.Timber
 
-@ContributesBinding(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<PlaybackServiceStarter>())
+@ContributesBinding(AppScope::class, binding = binding<PlaybackServiceIntents>())
 class AndroidPlaybackServiceStarter
 @Inject
 constructor(
     @ApplicationContext private val context: Context
-) : PlaybackServiceStarter {
+) : PlaybackServiceStarter,
+    PlaybackServiceIntents {
+    override fun intent(action: PlaybackServiceAction): Intent = Intent(context, PlaybackService::class.java).setAction(intentAction(action))
+
     override fun start(action: PlaybackServiceAction) {
         try {
-            ContextCompat.startForegroundService(context, intent(context, action))
+            ContextCompat.startForegroundService(context, intent(action))
         } catch (e: IllegalStateException) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
                 Timber.w(e, "Cannot start the playback service for $action - app may be in a restricted state")
@@ -29,10 +34,7 @@ constructor(
         }
     }
 
-    companion object {
-        /** Asks the playback service to run [action]; it must be started as a foreground service. */
-        fun intent(context: Context, action: PlaybackServiceAction): Intent = Intent(context, PlaybackService::class.java).setAction(intentAction(action))
-
+    internal companion object {
         internal fun intentAction(action: PlaybackServiceAction): String = when (action) {
             PlaybackServiceAction.TogglePlayback -> PlaybackService.ACTION_TOGGLE_PLAYBACK
             PlaybackServiceAction.SkipPrevious -> PlaybackService.ACTION_SKIP_PREV

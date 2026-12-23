@@ -16,6 +16,7 @@ import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import com.simplecityapps.core.R as CoreR
+import com.simplecityapps.playback.AndroidPlaybackServiceStarter
 import com.simplecityapps.playback.PlaybackServiceAction
 import com.simplecityapps.shuttle.R
 import org.junit.Test
@@ -100,7 +101,7 @@ class NowPlayingWidgetRenderTest {
         layout: WidgetLayout
     ) {
         setContext(context)
-        provideComposable { GlanceTheme { NowPlayingContent(state, layout) } }
+        provideComposable { GlanceTheme { NowPlayingContent(state, layout, AndroidPlaybackServiceStarter(context)) } }
     }
 
     // region Track text

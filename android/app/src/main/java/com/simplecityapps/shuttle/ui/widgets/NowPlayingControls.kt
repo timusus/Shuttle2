@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.widgets
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
@@ -26,11 +27,14 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.unit.ColorProvider
 import com.simplecityapps.core.R as CoreR
-import com.simplecityapps.playback.AndroidPlaybackServiceStarter
 import com.simplecityapps.playback.PlaybackServiceAction
+import com.simplecityapps.playback.PlaybackServiceIntents
 import com.simplecityapps.playback.R as PlaybackR
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.theme.S2IconSize
+
+/** What the control buttons start the playback service with; [NowPlayingContent] provides it. */
+internal val LocalPlaybackServiceIntents = staticCompositionLocalOf<PlaybackServiceIntents> { error("No PlaybackServiceIntents provided") }
 
 /** Colours for text and controls, which change when they're drawn over artwork. */
 internal data class ContentColors(
@@ -244,4 +248,4 @@ private fun ToggleButton(
  * would not: Glance creates it by reflection, and R8 strips its constructor from release builds.
  */
 @Composable
-private fun playbackAction(action: PlaybackServiceAction): Action = actionStartService(AndroidPlaybackServiceStarter.intent(LocalContext.current, action), isForegroundService = true)
+private fun playbackAction(action: PlaybackServiceAction): Action = actionStartService(LocalPlaybackServiceIntents.current.intent(action), isForegroundService = true)

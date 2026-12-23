@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
@@ -33,10 +34,14 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import androidx.glance.material3.ColorProviders
 import androidx.glance.unit.ColorProvider
+import com.simplecityapps.playback.PlaybackServiceIntents
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.theme.S2Accent
 import com.simplecityapps.shuttle.designsystem.theme.accentColorScheme
+import com.simplecityapps.shuttle.di.appGraph
 import com.simplecityapps.shuttle.ui.shell.ShellRequest
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesTo
 
 /**
  * The now playing widget, shared by the small and large widget receivers. It only draws
@@ -49,15 +54,22 @@ class NowPlayingWidget : GlanceAppWidget() {
 
     override val stateDefinition = NowPlayingWidgetStateDefinition
 
+    @ContributesTo(AppScope::class)
+    interface Injector {
+        fun playbackServiceIntents(): PlaybackServiceIntents
+    }
+
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId
     ) {
+        val intents = context.appGraph<Injector>().playbackServiceIntents()
         provideContent {
             GlanceTheme(colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceTheme.colors else fallbackColors) {
                 NowPlayingContent(
                     state = currentState(),
-                    layout = widgetLayoutFor(LocalSize.current)
+                    layout = widgetLayoutFor(LocalSize.current),
+                    intents = intents
                 )
             }
         }
@@ -75,23 +87,26 @@ private val fallbackColors =
 @Composable
 internal fun NowPlayingContent(
     state: NowPlayingWidgetState,
-    layout: WidgetLayout
+    layout: WidgetLayout,
+    intents: PlaybackServiceIntents
 ) {
     // The hero's art fills the widget to its edges, so it insets its own text and buttons instead.
     val fullBleed = state.hasTrack && layout.mode == WidgetMode.Hero
-    WidgetContainer(
-        padding = if (fullBleed) 0.dp else layout.padding,
-        bottomPadding = if (fullBleed) 0.dp else layout.bottomPadding,
-        opacity = state.backgroundOpacity
-    ) {
-        if (!state.hasTrack) {
-            IdleContent(layout)
-        } else {
-            when (layout.mode) {
-                WidgetMode.Row -> RowContent(state, layout)
-                WidgetMode.Card -> CardContent(state, layout)
-                WidgetMode.Split -> SplitContent(state, layout)
-                WidgetMode.Hero -> HeroContent(state, layout)
+    CompositionLocalProvider(LocalPlaybackServiceIntents provides intents) {
+        WidgetContainer(
+            padding = if (fullBleed) 0.dp else layout.padding,
+            bottomPadding = if (fullBleed) 0.dp else layout.bottomPadding,
+            opacity = state.backgroundOpacity
+        ) {
+            if (!state.hasTrack) {
+                IdleContent(layout)
+            } else {
+                when (layout.mode) {
+                    WidgetMode.Row -> RowContent(state, layout)
+                    WidgetMode.Card -> CardContent(state, layout)
+                    WidgetMode.Split -> SplitContent(state, layout)
+                    WidgetMode.Hero -> HeroContent(state, layout)
+                }
             }
         }
     }
