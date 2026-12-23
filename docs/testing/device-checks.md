@@ -508,3 +508,16 @@ Install 1.0.10 with a folder added through the system picker, scan, then upgrade
 - [ ] Edit the tags of the playing song (merged across two sources): Now Playing, the notification and the queue show the new tags.
 - [ ] Cast handover with the whole-library queue: start casting mid-queue and stop again; position, queue and artwork carry over both ways.
 - [ ] Open an artist page on the large library: it appears without a visible delay compared with the previous build.
+
+## Server sign-in (#1248, #1251, #1252, #1253)
+
+Needs a real Plex server (with a second Plex account it is shared to, and a managed Home user), a Jellyfin server and an Emby server.
+- [ ] Android and iOS: Plex sign-in against a server reachable only on the LAN (remote access off): it connects at the LAN address and the library syncs.
+- [ ] Plex: does the server's `/identity` `machineIdentifier` equal the plex.tv resource's `clientIdentifier`? If not, connecting at a typed address reports the wrong server. Record both values.
+- [ ] Plex: does `https://<LAN IP>:32400` work, or only the `*.plex.direct` name? Record which, since the typed-address path builds both.
+- [ ] Plex: sign in as the managed Home user. Record what `/resources` returns (a token per server or none), and check the app shows a server or "not shared" accordingly.
+- [ ] Plex: revoke the share from the owner account while the second account is signed in, then sign in again: it says the server rejected the sign-in and saves nothing, with no endless spinner.
+- [ ] Android and iOS: stop the Plex server, then open Sources: the Plex row says the server is unreachable in Plex's own words, and a typed address shows "Connecting to <server>…" then the unreachable message with the form kept.
+- [ ] Emby: `curl http://<emby>:8096/System/Info/Public` and record the body. Does it have `ProductName`, and what does it say? Adding it as Emby works; adding it as Jellyfin says it looks like an Emby server and offers to add it as Emby.
+- [ ] Jellyfin: type the address without a scheme or port (just the host): sign-in finds the server and the saved address is the one that answered.
+- [ ] Jellyfin: type an address where nothing listens: "Nothing answered at that address". Type the address of another web server (a router page): "Something answered at that address, but it isn't a Jellyfin server."
