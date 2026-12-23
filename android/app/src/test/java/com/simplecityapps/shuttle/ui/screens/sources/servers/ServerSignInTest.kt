@@ -92,6 +92,33 @@ class ServerSignInTest {
     }
 
     @Test
+    fun `the PIN wait says what it's waiting for and how long the code lasts`() {
+        robot.setContent(serverSignInAwaitingPin())
+
+        robot.assertDescribed("Waiting for approval on plex.tv")
+        robot.assertDescribed("H 7 K Q")
+        robot.assertTextDisplayed("The code expires in 30 minutes.")
+        robot.assertTextDisplayed("Copy code")
+    }
+
+    @Test
+    fun `the Quick Connect wait can copy the code`() {
+        robot.setContent(serverSignInAwaitingCode("123456"))
+
+        robot.assertDescribed("Waiting for approval")
+        robot.assertTextDisplayed("Copy code")
+    }
+
+    @Test
+    fun `an outside tap only dismisses when no sign-in is under way`() {
+        ServerSignInStep.Form.dismissesOnOutsideTap shouldBe true
+        ServerSignInStep.Failed(SignInError.PinExpired).dismissesOnOutsideTap shouldBe true
+        ServerSignInStep.Authenticating.dismissesOnOutsideTap shouldBe false
+        serverSignInAwaitingPin().step.dismissesOnOutsideTap shouldBe false
+        serverSignInAwaitingCode("123456").step.dismissesOnOutsideTap shouldBe false
+    }
+
+    @Test
     fun `the account's servers are listed - a shared one says so - and tapping one chooses it`() {
         robot.setContent(serverSignInChoosingServer(ServerChoice("home", "Home", owned = true), ServerChoice("friend", "Sam's Server", owned = false)))
 

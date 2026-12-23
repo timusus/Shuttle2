@@ -27,6 +27,14 @@
     <!-- Plex sign-in: shown with the PIN while waiting for it to be approved in the browser -->
     <string name="media_provider_plex_pin_instructions">Approve the sign-in in your browser. On another device, go to %1$s and enter this code:</string>
     <string name="media_provider_button_open_browser">Open browser</string>
+    <!-- Server sign-in: under a one-time code the user enters elsewhere to approve the sign-in -->
+    <string name="media_provider_button_copy_code">Copy code</string>
+    <string name="media_provider_waiting_for_approval">Waiting for approval</string>
+    <string name="media_provider_plex_waiting_for_approval">Waiting for approval on plex.tv</string>
+    <plurals name="media_provider_code_expires">
+        <item quantity="one">The code expires in %1$d minute.</item>
+        <item quantity="other">The code expires in %1$d minutes.</item>
+    </plurals>
     <!-- Plex sign-in: the account has several servers; the user picks one -->
     <string name="media_provider_plex_choose_server">Choose a server</string>
     <!-- Plex sign-in: under a server that belongs to someone else and is shared with the user -->

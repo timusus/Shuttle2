@@ -67,6 +67,10 @@ class ServerSignInRobot(private val rule: ComposeContentTestRule) {
         rule.onNodeWithText(text).assertIsDisplayed()
     }
 
+    fun assertDescribed(description: String) {
+        rule.onNodeWithContentDescription(description).assertIsDisplayed()
+    }
+
     fun assertTextNotDisplayed(text: String) {
         rule.onNodeWithText(text).assertDoesNotExist()
     }

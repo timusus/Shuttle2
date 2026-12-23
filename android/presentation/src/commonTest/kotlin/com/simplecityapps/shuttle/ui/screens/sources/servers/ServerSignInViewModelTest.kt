@@ -257,7 +257,7 @@ class ServerSignInViewModelTest {
 
         viewModel.onAuthenticate()
 
-        viewModel.uiState.value.step shouldBe ServerSignInStep.AwaitingPin("ABCD", plex.pin.authUrl, "https://plex.tv/link")
+        viewModel.uiState.value.step shouldBe ServerSignInStep.AwaitingPin("ABCD", plex.pin.authUrl, "https://plex.tv/link", 900)
         viewModel.events shouldBe listOf(ServerSignInEvent.OpenUrl(plex.pin.authUrl))
         server.authenticated shouldBe emptyList()
 

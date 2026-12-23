@@ -40,7 +40,10 @@ sealed interface ServerSignInStep {
      * A sign-in PIN is up, waiting for the user to approve it on the web: at [authUrl] on this device, or by entering
      * [code] at [linkUrl] on another. Plex only.
      */
-    data class AwaitingPin(val code: String, val authUrl: String, val linkUrl: String) : ServerSignInStep
+    data class AwaitingPin(val code: String, val authUrl: String, val linkUrl: String, val expiresInSeconds: Int) : ServerSignInStep {
+        /** For Swift, which sees no default arguments. 0 is an unknown expiry. */
+        constructor(code: String, authUrl: String, linkUrl: String) : this(code, authUrl, linkUrl, 0)
+    }
 
     /** The PIN was approved, and the account has more than one server to choose from. */
     data class ChoosingServer(val servers: List<ServerChoice>) : ServerSignInStep

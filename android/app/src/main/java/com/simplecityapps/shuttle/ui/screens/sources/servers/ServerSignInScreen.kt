@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -44,12 +45,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.mediaprovider.server.DiscoveredServer
 import com.simplecityapps.mediaprovider.server.PlexAddressError
 import com.simplecityapps.mediaprovider.server.TriedKind
 import com.simplecityapps.shuttle.R
-import com.simplecityapps.shuttle.designsystem.component.InlineLoadingIndicator
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
 import com.simplecityapps.shuttle.designsystem.component.S2ActionChip
 import com.simplecityapps.shuttle.designsystem.component.S2Button
@@ -93,10 +94,17 @@ fun ServerSignInDialog(
     uiState: ServerSignInUiState,
     actions: ServerSignInActions,
 ) {
-    BasicAlertDialog(onDismissRequest = actions.onDismiss) {
+    BasicAlertDialog(
+        onDismissRequest = actions.onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = uiState.step.dismissesOnOutsideTap),
+    ) {
         ServerSignInForm(uiState, actions)
     }
 }
+
+/** False while a sign-in is under way, so a stray tap (back from the browser, say) can't cancel it. Back still does. */
+internal val ServerSignInStep.dismissesOnOutsideTap: Boolean
+    get() = this == ServerSignInStep.Form || this is ServerSignInStep.Failed || this == ServerSignInStep.Connected
 
 /**
  * The [ServerSignInDialog]'s surface, without its window. Under Robolectric a text field in a dialog window never
@@ -369,19 +377,13 @@ private fun SignInPinCode(
     onOpenBrowser: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = S2Spacing.medium),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(S2Spacing.medium),
+    val minutes = step.expiresInSeconds / 60
+    SignInCodeWait(
+        instructions = stringResource(R.string.media_provider_plex_pin_instructions, step.linkUrl.removePrefix("https://")),
+        code = step.code,
+        waiting = stringResource(R.string.media_provider_plex_waiting_for_approval),
+        expiry = if (minutes > 0) pluralStringResource(R.plurals.media_provider_code_expires, minutes, minutes) else null,
     ) {
-        S2Text(
-            stringResource(R.string.media_provider_plex_pin_instructions, step.linkUrl.removePrefix("https://")),
-            textAlign = TextAlign.Center,
-        )
-        S2Text(step.code, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        InlineLoadingIndicator()
         Row(horizontalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
             S2Button(
                 text = stringResource(R.string.dialog_button_cancel),
@@ -496,16 +498,11 @@ private fun QuickConnectCode(
     code: String,
     onCancel: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = S2Spacing.medium),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(S2Spacing.medium),
+    SignInCodeWait(
+        instructions = stringResource(R.string.media_provider_quick_connect_instructions),
+        code = code,
+        waiting = stringResource(R.string.media_provider_waiting_for_approval),
     ) {
-        S2Text(stringResource(R.string.media_provider_quick_connect_instructions), textAlign = TextAlign.Center)
-        S2Text(code, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        CircularProgressIndicator()
         S2Button(
             text = stringResource(R.string.dialog_button_cancel),
             onClick = onCancel,
@@ -600,7 +597,7 @@ private fun PlexSignIn() {
 private fun PlexSignInAwaitingPin() {
     S2Preview(darkTheme = false) {
         ServerSignInForm(
-            ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.AwaitingPin("H7KQ", "https://app.plex.tv/auth", "https://plex.tv/link")),
+            ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.AwaitingPin("H7KQ", "https://app.plex.tv/auth", "https://plex.tv/link", 1800)),
             previewActions,
         )
     }

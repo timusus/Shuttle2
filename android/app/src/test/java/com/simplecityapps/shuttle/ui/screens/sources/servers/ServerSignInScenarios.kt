@@ -21,7 +21,7 @@ fun serverSignInAwaitingCode(code: String, type: MediaProviderType = MediaProvid
 fun serverSignInAwaitingPin(
     code: String = "H7KQ",
     authUrl: String = "https://app.plex.tv/auth#?code=H7KQ",
-) = ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.AwaitingPin(code, authUrl, "https://plex.tv/link"))
+) = ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.AwaitingPin(code, authUrl, "https://plex.tv/link", 1800))
 
 fun serverSignInChoosingServer(vararg servers: ServerChoice) = ServerSignInUiState(MediaProviderType.Plex, step = ServerSignInStep.ChoosingServer(servers.toList()))
 

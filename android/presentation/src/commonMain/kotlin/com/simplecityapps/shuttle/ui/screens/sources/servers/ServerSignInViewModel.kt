@@ -287,7 +287,7 @@ class ServerSignInViewModel @AssistedInject constructor(
             signInWithPin(type).collect { state ->
                 when (state) {
                     is SignInWithPin.State.AwaitingApproval -> {
-                        step.value = ServerSignInStep.AwaitingPin(state.pin.code, state.pin.authUrl, state.pin.linkUrl)
+                        step.value = ServerSignInStep.AwaitingPin(state.pin.code, state.pin.authUrl, state.pin.linkUrl, state.pin.expiresInSeconds)
                         events.post(ServerSignInEvent.OpenUrl(state.pin.authUrl))
                     }
 
