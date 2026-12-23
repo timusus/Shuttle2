@@ -15,3 +15,31 @@ fun documentIdForPath(
     val relative = path.substring(folder.length + 1)
     return if (treeDocumentId.endsWith(':')) treeDocumentId + relative else "${treeDocumentId.trimEnd('/')}/$relative"
 }
+
+private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+/**
+ * The absolute folder path of a tree picked from the external storage document provider, or null for a tree from any
+ * other provider (Downloads, cloud storage), which has no path to filter MediaStore's rows by. A document id has the
+ * same form, so this also gives a document's file path.
+ *
+ * A tree document id is `<root>:<path>`: `primary` is [primaryStoragePath], `home` is its Documents folder, and any
+ * other root is a secondary volume's id, mounted at `/storage/<id>`.
+ */
+fun externalStorageTreeFolder(
+    authority: String?,
+    treeDocumentId: String,
+    primaryStoragePath: String
+): String? {
+    if (authority != EXTERNAL_STORAGE_AUTHORITY || ':' !in treeDocumentId) return null
+    val root = treeDocumentId.substringBefore(':')
+    val relativePath = treeDocumentId.substringAfter(':').trim('/')
+    val rootPath =
+        when (root) {
+            "primary" -> primaryStoragePath.trimEnd('/')
+            "home" -> "${primaryStoragePath.trimEnd('/')}/Documents"
+            "" -> return null
+            else -> "/storage/$root"
+        }
+    return if (relativePath.isEmpty()) rootPath else "$rootPath/$relativePath"
+}

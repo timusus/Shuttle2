@@ -7,7 +7,6 @@ import android.provider.DocumentsContract
 import com.simplecityapps.localmediaprovider.local.data.room.dao.SongDataDao
 import com.simplecityapps.localmediaprovider.local.data.room.dao.toSongs
 import com.simplecityapps.localmediaprovider.local.provider.taglib.currentPlaylistFileId
-import com.simplecityapps.localmediaprovider.local.provider.taglib.externalStorageTreeFolder
 import com.simplecityapps.mediaprovider.M3uEntryMatcher
 import com.simplecityapps.mediaprovider.M3uParser
 import com.simplecityapps.mediaprovider.M3uWriter
@@ -16,6 +15,7 @@ import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.PlaylistSong
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.storage.documentIdForPath
+import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext

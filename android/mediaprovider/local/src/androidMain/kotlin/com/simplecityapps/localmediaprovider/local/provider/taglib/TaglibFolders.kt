@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import com.simplecityapps.shuttle.model.Song
+import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 
 /**
  * The folders the S2 scanner covers, read at the start of each import: [filter] limits MediaStore's audio rows;

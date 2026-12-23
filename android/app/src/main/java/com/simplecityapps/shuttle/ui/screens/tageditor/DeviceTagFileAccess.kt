@@ -11,7 +11,6 @@ import android.provider.MediaStore
 import com.simplecityapps.ktaglib.KTagLib
 import com.simplecityapps.localmediaprovider.local.provider.getAudioFile
 import com.simplecityapps.localmediaprovider.local.provider.taglib.FileScanner
-import com.simplecityapps.localmediaprovider.local.provider.taglib.externalStorageTreeFolder
 import com.simplecityapps.mediaprovider.TagReadFile
 import com.simplecityapps.mediaprovider.TagReadGuard
 import com.simplecityapps.mediaprovider.model.AudioFile
@@ -19,6 +18,7 @@ import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.storage.documentIdForPath
+import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds

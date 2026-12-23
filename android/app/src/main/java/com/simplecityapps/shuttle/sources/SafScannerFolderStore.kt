@@ -7,8 +7,8 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import com.simplecityapps.localmediaprovider.local.provider.taglib.FolderFilter
 import com.simplecityapps.localmediaprovider.local.provider.taglib.ScannerFolders
-import com.simplecityapps.localmediaprovider.local.provider.taglib.externalStorageTreeFolder
 import com.simplecityapps.shuttle.di.ApplicationContext
+import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 import com.simplecityapps.shuttle.ui.screens.sources.FolderKind
 import com.simplecityapps.shuttle.ui.screens.sources.FolderLists
 import com.simplecityapps.shuttle.ui.screens.sources.ScannerFolderStore

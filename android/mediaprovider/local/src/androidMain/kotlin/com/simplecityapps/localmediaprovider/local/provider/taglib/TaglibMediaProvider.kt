@@ -33,6 +33,7 @@ import com.simplecityapps.shuttle.coroutines.concurrentMap
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.storage.documentIdForPath
+import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 import java.io.File
 import java.util.Collections
 import kotlin.coroutines.cancellation.CancellationException
