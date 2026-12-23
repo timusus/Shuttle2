@@ -25,10 +25,10 @@ class MediaBrowserServerProbe(
 
     private fun verdict(info: PublicSystemInfo): ProbeVerdict {
         if (info.id == null || info.version == null) return ProbeVerdict.NotAMediaServer
-        // Only Jellyfin names its product; Emby sends none
-        val type = when (info.productName) {
-            "Jellyfin Server" -> MediaProviderType.Jellyfin
-            null -> MediaProviderType.Emby
+        // Jellyfin names its product; Emby is seen to send none, but may name itself
+        val type = when {
+            info.productName == "Jellyfin Server" -> MediaProviderType.Jellyfin
+            info.productName == null || info.productName.contains("Emby", ignoreCase = true) -> MediaProviderType.Emby
             else -> return ProbeVerdict.NotAMediaServer
         }
         return ProbeVerdict.Found(type, info.serverName, info.version)

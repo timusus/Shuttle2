@@ -49,6 +49,11 @@ class JellyfinServerProbeTest {
     }
 
     @Test
+    fun `a server naming itself Emby is found as Emby`() {
+        answer("emby_named_system_info_public.json") shouldBe ProbeVerdict.Found(MediaProviderType.Emby, "cellar", "4.8.11.0")
+    }
+
+    @Test
     fun `an HTML page is not a media server`() {
         answer("login_page.html") shouldBe ProbeVerdict.NotAMediaServer
     }
