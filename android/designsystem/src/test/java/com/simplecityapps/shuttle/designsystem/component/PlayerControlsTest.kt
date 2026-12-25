@@ -1,7 +1,13 @@
 package com.simplecityapps.shuttle.designsystem.component
 
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -12,10 +18,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simplecityapps.shuttle.designsystem.theme.S2Theme
 import com.simplecityapps.shuttle.ui.shell.player.S2RepeatMode
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +66,47 @@ class PlayerControlsTest {
         setControls(200.dp)
         composeTestRule.onNodeWithContentDescription("Play").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Repeat off").assertIsDisplayed()
+    }
+
+    // At fractional densities each button and gap rounds to pixels on its own, which can total more than the row's width.
+    @Test
+    fun `every button stays in order as width, density and font scale change`() {
+        var width by mutableStateOf(360.dp)
+        var density by mutableStateOf(Density(1f))
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalDensity provides density) {
+                S2Theme {
+                    S2PlayerControls(
+                        playing = false,
+                        onPlayPause = {},
+                        onPrevious = {},
+                        onNext = {},
+                        shuffle = false,
+                        onShuffleChange = {},
+                        repeatMode = S2RepeatMode.Off,
+                        onRepeatClick = {},
+                        modifier = Modifier.requiredWidth(width),
+                    )
+                }
+            }
+        }
+        val labels = listOf("Shuffle", "Previous", "Play", "Next", "Repeat off")
+        for (scale in listOf(1f, 1.5f, 1.75f, 2f, 2.625f, 2.75f, 3.5f)) {
+            for (fontScale in listOf(1f, 2f)) {
+                for (next in listOf(0, 1, 5, 50, 200, 280, 311, 312, 313, 320, 360, 400, 420)) {
+                    density = Density(scale, fontScale)
+                    width = next.dp
+                    composeTestRule.waitForIdle()
+                    // Too thin to hit, so only measuring matters.
+                    if (next < 50) continue
+                    val lefts = labels.map { composeTestRule.onNodeWithContentDescription(it).fetchSemanticsNode().positionInRoot.x }
+                    withClue("density $scale, font scale $fontScale, width $next dp") {
+                        lefts shouldBe lefts.sorted()
+                        lefts.distinct().size shouldBe labels.size
+                    }
+                }
+            }
+        }
     }
 
     private fun setToggles(shuffle: Boolean, repeatMode: S2RepeatMode) {

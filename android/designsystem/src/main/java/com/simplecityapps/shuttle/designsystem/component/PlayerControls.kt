@@ -135,12 +135,10 @@ fun S2PlayerControls(
     val sources = remember { List(5) { MutableInteractionSource() } }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // Extra width up to MaxWidth goes into the gaps, so the toggles sit near the seek bar's ends.
-        val buttons = ButtonsWidth
-        // Whole dp, rounded down: a gap that rounds up in pixels overflows the group, and it drops Repeat.
-        val gap = ((maxWidth.coerceAtMost(MaxWidth) - buttons) / 4).value.toInt().dp.coerceAtLeast(ButtonGap)
+        val gap = ((maxWidth.coerceAtMost(MaxWidth) - ButtonsWidth) / 4).value.toInt().dp.coerceAtLeast(ButtonGap)
         ButtonGroup(
             overflowIndicator = {},
-            modifier = Modifier.scaleDownToFit(buttons + gap * 4),
+            modifier = Modifier.scaleDownToFit(gap),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -240,12 +238,13 @@ private fun ToggleIcon(
 }
 
 /**
- * Below [natural] width, lays the content out at [natural] and scales it down to fit. `ButtonGroup`
- * otherwise drops the buttons that don't fit (clipping Repeat), and throws once it can't fit its
- * first three; a narrow pane or split screen can get there.
+ * Below the transport's natural width with [gap] between buttons, lays it out at that width and
+ * scales it down to fit. `ButtonGroup` otherwise drops the buttons that don't fit, and throws when
+ * that happens at a fixed width; a narrow pane or split screen can get there.
  */
-private fun Modifier.scaleDownToFit(natural: Dp): Modifier = layout { measurable, constraints ->
-    val naturalPx = natural.roundToPx()
+private fun Modifier.scaleDownToFit(gap: Dp): Modifier = layout { measurable, constraints ->
+    // Each part rounds on its own, as the group measures it: rounding the summed dp can come up short.
+    val naturalPx = ToggleSize.roundToPx() * 2 + SkipTargetSize.roundToPx() * 2 + PlayPauseSize.roundToPx() + gap.roundToPx() * 4
     if (constraints.maxWidth >= naturalPx) {
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }

@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Fixed a crash on Now Playing when the screen is narrow, for example after rotating, folding or resizing.", "commits": [] }
