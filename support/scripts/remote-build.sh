@@ -19,8 +19,9 @@ cd "$ROOT" || exit 1
 # Box runs only: two test forks per module is ~35% faster on the 16-core box.
 export REMOTE_GRADLE_BOX_ARGS="${REMOTE_GRADLE_BOX_ARGS:--Ps2.testForks=2}"
 
-# Goldens verify on Linux within the changeThreshold; record stays on the Mac.
-export REMOTE_GRADLE_MAC_ONLY="${REMOTE_GRADLE_MAC_ONLY:-record* *Record* connected* *Ios* *Xcode* linkDebugFramework* install*}"
+# remote-gradle's default minus verifyRoborazzi*: goldens verify on Linux within the changeThreshold,
+# but record and compare stay on the Mac. Globs are case-sensitive, so ios* and *Ios* are both needed.
+export REMOTE_GRADLE_MAC_ONLY="${REMOTE_GRADLE_MAC_ONLY:-record* *Record* compareRoborazzi* connected* ios* *Ios* *Xcode* linkDebugFramework* install*}"
 
 flags=()
 case "${1:-}" in
