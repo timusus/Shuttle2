@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Fixed the app running out of memory and crashing with very large queues. Android Auto and other connected devices now list the songs around the one playing when the queue has more than 400 songs. The whole queue still plays, and the app still shows all of it.", "commits": [] }

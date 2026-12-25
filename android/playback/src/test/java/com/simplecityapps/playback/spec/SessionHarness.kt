@@ -68,6 +68,9 @@ class SessionHarness(
         private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** On the main looper, as the player's simulated clock doesn't wait for work on real IO threads. */
+    private val ioDispatcher = Dispatchers.Main
+
     /** The playback service's own scope, which the session's callback and player run in; it ends as the service does. */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -129,7 +132,7 @@ class SessionHarness(
         val albumRepository = FakeAlbumRepository(albums)
         val artistRepository = FakeAlbumArtistRepository()
         val playlistRepository = FakePlaylistRepository(playlists)
-        val mediaIdHelper = MediaIdHelper(context, playlistRepository, artistRepository, albumRepository, songRepository, { AlbumIndex(emptyList()) }, Dispatchers.IO)
+        val mediaIdHelper = MediaIdHelper(context, playlistRepository, artistRepository, albumRepository, songRepository, { AlbumIndex(emptyList()) }, ioDispatcher)
         playRequests =
             PlayRequests(
                 context = context,
@@ -138,10 +141,10 @@ class SessionHarness(
                 playbackStateSource = playback.playbackOperations,
                 queueOperations = playback.queueOperations,
                 mediaIdHelper = mediaIdHelper,
-                uriSongResolver = UriSongResolver(context, songRepository, Dispatchers.IO),
-                voiceSearchResolver = VoiceSearchResolver(songRepository, playlistRepository, Dispatchers.IO),
+                uriSongResolver = UriSongResolver(context, songRepository, ioDispatcher),
+                voiceSearchResolver = VoiceSearchResolver(songRepository, playlistRepository, ioDispatcher),
                 songRepository = songRepository,
-                ioDispatcher = Dispatchers.IO,
+                ioDispatcher = ioDispatcher,
                 mainImmediateDispatcher = Dispatchers.Main.immediate,
                 shuffleAllLoadWaitMs = shuffleAllLoadWaitMs
             )

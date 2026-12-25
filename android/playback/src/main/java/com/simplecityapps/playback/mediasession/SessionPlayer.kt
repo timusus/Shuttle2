@@ -3,6 +3,7 @@ package com.simplecityapps.playback.mediasession
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -35,7 +36,8 @@ import timber.log.Timber
 /**
  * The player the media session publishes: the app's own [Player], with every command a controller (the notification,
  * Android Auto, a Bluetooth headset, Assistant) sends routed through [PlaybackOperations] and [QueueOperations], the
- * way the app's own screens send them. State passes straight through; nothing is copied.
+ * way the app's own screens send them. State passes straight through, except that a queue too large
+ * to publish whole is shown as the songs around the current one (see [QueueWindow]).
  *
  * The commands can't go to the player directly: playing takes audio focus and restores the saved position, skipping
  * honours S2's own repeat and restart-the-song rules, shuffling reorders the queue through S2's shuffle order, and a
@@ -58,8 +60,36 @@ class SessionPlayer(
     private var cachedUid: Long? = null
     private var cachedText: ClassicalText? = null
 
-    // ForwardingPlayer hands listeners the inner player's metadata; these hand them ours.
+    // ForwardingPlayer hands listeners the inner player's metadata and queue; these hand them ours.
     private val listeners = IdentityHashMap<Player.Listener, Player.Listener>()
+
+    // Every index and timeline the session reads or sends is in this window, never in the player's whole queue.
+    private val windows = QueueWindows(player)
+
+    override fun getCurrentTimeline(): Timeline = windows.current.timeline
+
+    override fun getMediaItemCount(): Int = windows.current.timeline.windowCount
+
+    override fun getMediaItemAt(index: Int): MediaItem = super.getMediaItemAt(windows.current.queueIndexOf(index))
+
+    override fun getCurrentMediaItemIndex(): Int = windows.current.indexOf(super.getCurrentMediaItemIndex())
+
+    override fun getCurrentPeriodIndex(): Int = windows.current.periodIndexOf(currentMediaItemIndex, super.getCurrentPeriodIndex())
+
+    /** [C.INDEX_UNSET] if there is no next song, or it isn't shown: the queue's first, after its last under repeat-all. */
+    override fun getNextMediaItemIndex(): Int = windows.current.indexOf(super.getNextMediaItemIndex())
+
+    /** [C.INDEX_UNSET] if there is no previous song, or it isn't shown: the queue's last, before its first under repeat-all. */
+    override fun getPreviousMediaItemIndex(): Int = windows.current.indexOf(super.getPreviousMediaItemIndex())
+
+    @Deprecated("Deprecated in Java")
+    override fun getCurrentWindowIndex(): Int = currentMediaItemIndex
+
+    @Deprecated("Deprecated in Java")
+    override fun getNextWindowIndex(): Int = nextMediaItemIndex
+
+    @Deprecated("Deprecated in Java")
+    override fun getPreviousWindowIndex(): Int = previousMediaItemIndex
 
     /** Reworded for a movement of a work while Classical display is on. */
     override fun getMediaMetadata(): MediaMetadata {
@@ -109,7 +139,7 @@ class SessionPlayer(
     }
 
     override fun addListener(listener: Player.Listener) {
-        val wrapper = synchronized(listeners) { listeners.getOrPut(listener) { MetadataListener(listener) } }
+        val wrapper = synchronized(listeners) { listeners.getOrPut(listener) { SessionListener(listener) } }
         super.addListener(wrapper)
     }
 
@@ -119,14 +149,49 @@ class SessionPlayer(
     }
 
     // Written out because Kotlin's `by` skips the Java default methods of Player.Listener, which is every one of them.
-    // Modelled on ForwardingPlayer.ForwardingListener, except that metadata is ours.
+    // Modelled on ForwardingPlayer.ForwardingListener, except that metadata, the timeline and indices are ours.
     @Suppress("DEPRECATION")
-    private inner class MetadataListener(private val delegate: Player.Listener) : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = delegate.onEvents(player, events)
+    private inner class SessionListener(private val delegate: Player.Listener) : Player.Listener {
+        /** The window the listener was last told of, and the one before it, which a position left is counted in. */
+        private var shown = windows.current
+        private var shownBefore = shown
 
-        override fun onTimelineChanged(timeline: Timeline, reason: Int) = delegate.onTimelineChanged(timeline, reason)
+        /** Whether the listener has been told of a timeline change the player's own events don't include. */
+        private var toldOfMove = false
 
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = delegate.onMediaItemTransition(mediaItem, reason)
+        /**
+         * Tells the listener of a window that has moved with no change to the queue. Called ahead of each event that can
+         * come with a move, as a player reports a new timeline before the position in it.
+         */
+        private fun showCurrentWindow() {
+            val window = windows.current
+            if (window === shown) return
+            shownBefore = shown
+            shown = window
+            if (window.uids != shownBefore.uids) {
+                toldOfMove = true
+                delegate.onTimelineChanged(window.timeline, Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+            }
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            showCurrentWindow()
+            shownBefore = shown
+            delegate.onEvents(player, if (toldOfMove) events.withTimelineChanged() else events)
+            toldOfMove = false
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            val window = windows.current
+            if (window !== shown) shownBefore = shown
+            shown = window
+            delegate.onTimelineChanged(window.timeline, reason)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            showCurrentWindow()
+            delegate.onMediaItemTransition(mediaItem, reason)
+        }
 
         override fun onTracksChanged(tracks: Tracks) = delegate.onTracksChanged(tracks)
 
@@ -154,7 +219,10 @@ class SessionPlayer(
 
         override fun onRepeatModeChanged(repeatMode: Int) = delegate.onRepeatModeChanged(repeatMode)
 
-        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = delegate.onShuffleModeEnabledChanged(shuffleModeEnabled)
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            showCurrentWindow()
+            delegate.onShuffleModeEnabledChanged(shuffleModeEnabled)
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             if (error !== restoreError) delegate.onPlayerError(error)
@@ -166,7 +234,11 @@ class SessionPlayer(
 
         override fun onPositionDiscontinuity(reason: Int) = delegate.onPositionDiscontinuity(reason)
 
-        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = delegate.onPositionDiscontinuity(oldPosition, newPosition, reason)
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            showCurrentWindow()
+            delegate.onPositionDiscontinuity(oldPosition.shownIn(shownBefore), newPosition.shownIn(shown), reason)
+            shownBefore = shown
+        }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = delegate.onPlaybackParametersChanged(playbackParameters)
 
@@ -200,7 +272,7 @@ class SessionPlayer(
 
         override fun onMetadata(metadata: Metadata) = delegate.onMetadata(metadata)
 
-        override fun equals(other: Any?): Boolean = this === other || (other is MetadataListener && delegate == other.delegate)
+        override fun equals(other: Any?): Boolean = this === other || (other is SessionListener && delegate == other.delegate)
 
         override fun hashCode(): Int = delegate.hashCode()
     }
@@ -245,12 +317,21 @@ class SessionPlayer(
         playbackOperations.seekTo(positionMs.toInt())
     }
 
+    /** Does nothing if the controller may have meant another song by [mediaItemIndex] (see [QueueWindows.isSettled]). */
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+        if (!windows.isSettled(mediaItemIndex)) {
+            Timber.w("Ignoring a controller's pick of item $mediaItemIndex: the queue it's shown has just changed")
+            return
+        }
+        seekToShown(mediaItemIndex, positionMs)
+    }
+
+    private fun seekToShown(mediaItemIndex: Int, positionMs: Long) {
         if (mediaItemIndex == currentMediaItemIndex) {
             if (positionMs != C.TIME_UNSET) playbackOperations.seekTo(positionMs.toInt())
             return
         }
-        // The session counts in playlist order; the queue counts in the order it's presented, which shuffle changes.
+        // The session counts in the order shown; the queue counts in the order it's presented, which shuffle changes.
         val uid = getMediaItemAt(mediaItemIndex).queueUid ?: return
         val position = queueOperations.getQueue().indexOfFirst { item -> item.uid == uid }
         if (position != -1) playbackOperations.skipTo(position)
@@ -300,7 +381,7 @@ class SessionPlayer(
      */
     override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) {
         if (mediaItems.uids() == currentMediaItems().uids()) {
-            if (startIndex != C.INDEX_UNSET && startIndex != currentMediaItemIndex) seekTo(startIndex, startPositionMs)
+            if (startIndex != C.INDEX_UNSET && startIndex != currentMediaItemIndex) seekToShown(startIndex, startPositionMs)
             return
         }
         val songs = mediaItems.mapNotNull { item -> item.requestedSong }
@@ -349,7 +430,12 @@ class SessionPlayer(
     }
 
     override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
-        val uids = (fromIndex until toIndex.coerceAtMost(mediaItemCount)).mapNotNull { index -> getMediaItemAt(index).queueUid }.toSet()
+        val indices = fromIndex until toIndex.coerceAtMost(mediaItemCount)
+        if (!indices.all(windows::isSettled)) {
+            Timber.w("Ignoring a controller's removal of items $fromIndex until $toIndex: the queue it's shown has just changed")
+            return
+        }
+        val uids = indices.mapNotNull { index -> getMediaItemAt(index).queueUid }.toSet()
         val items = queueOperations.getQueue().filter { item -> item.uid in uids }
         items.forEach(playbackOperations::removeQueueItem)
     }
@@ -360,7 +446,13 @@ class SessionPlayer(
             Timber.w("Ignoring a controller's move while shuffle is on")
             return
         }
-        playbackOperations.moveQueueItem(currentIndex, newIndex)
+        val lastIndex = mediaItemCount - 1
+        if (!windows.isSettled(currentIndex) || !windows.isSettled(newIndex.coerceAtMost(lastIndex))) {
+            Timber.w("Ignoring a controller's move of item $currentIndex: the queue it's shown has just changed")
+            return
+        }
+        val window = windows.current
+        playbackOperations.moveQueueItem(window.queueIndexOf(currentIndex), window.queueIndexOf(newIndex.coerceAtMost(lastIndex)))
     }
 
     override fun moveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int) {
@@ -382,4 +474,19 @@ class SessionPlayer(
     private fun currentMediaItems(): List<MediaItem> = List(mediaItemCount, ::getMediaItemAt)
 
     private fun List<MediaItem>.uids(): List<Long?> = map { item -> item.queueUid }
+}
+
+/** This position in the player's queue, as one in [window]. */
+private fun Player.PositionInfo.shownIn(window: QueueWindow): Player.PositionInfo {
+    if (!window.isPart) return this
+    // A position can't be without an index, so one that isn't shown (a song already gone from the queue) is at the start.
+    val index = window.indexOf(mediaItemIndex).coerceAtLeast(0)
+    val period = window.periodIndexOf(index, periodIndex).coerceAtLeast(0)
+    return Player.PositionInfo(windowUid, index, mediaItem, periodUid, period, positionMs, contentPositionMs, adGroupIndex, adIndexInAdGroup)
+}
+
+private fun Player.Events.withTimelineChanged(): Player.Events {
+    val flags = FlagSet.Builder().add(Player.EVENT_TIMELINE_CHANGED)
+    repeat(size()) { index -> flags.add(get(index)) }
+    return Player.Events(flags.build())
 }
