@@ -27,7 +27,7 @@ open class MediaBrowserAuthenticationManager(
 ) {
     private val logger = Logger.tagged("${server.name}AuthenticationManager")
 
-    val sessionCheck = SessionCheck(credentialStore) { address, credentials -> userService.me(address, credentials.accessToken) }
+    val sessionCheck = SessionCheck(credentialStore) { address, credentials -> userService.me(address, credentials) }
 
     fun getLoginCredentials(): LoginCredentials? = credentialStore.loginCredentials
 

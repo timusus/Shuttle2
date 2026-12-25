@@ -76,7 +76,8 @@ class StreamSniffingMediaSourceFactory(
 /**
  * Probes [createdItem]'s stream once prepared, off the playback thread, then prepares the matching
  * child source and forwards its timeline and periods. A failed probe falls back to the
- * progressive source, so the player reports the same error it would have without probing.
+ * progressive source, so the player reports the same error it would have without probing, and the
+ * next prepare probes again.
  *
  * It takes updates to its item in place when they keep the stream (see [canUpdateMediaItem]), so a wrapping
  * [androidx.media3.exoplayer.source.ClippingMediaSource] can re-clip it; the child is always built from the item as
@@ -125,7 +126,9 @@ class StreamSniffingMediaSource(
                     elapsedRealtimeMs: Long,
                     loadDurationMs: Long
                 ) {
-                    resolve(checkNotNull(loadable.result), "probed in ${loadDurationMs}ms")
+                    val type = checkNotNull(loadable.result)
+                    streamType = type
+                    playAs(type, "probed in ${loadDurationMs}ms")
                 }
 
                 override fun onLoadCanceled(
@@ -143,7 +146,8 @@ class StreamSniffingMediaSource(
                     error: IOException,
                     errorCount: Int
                 ): Loader.LoadErrorAction {
-                    resolve(StreamType.Progressive, "probe failed: ${error.javaClass.simpleName}")
+                    // Not kept as the stream's type: after a new sign-in the server may answer with HLS.
+                    playAs(StreamType.Progressive, "probe failed: ${error.javaClass.simpleName}")
                     return Loader.DONT_RETRY
                 }
             },
@@ -151,11 +155,10 @@ class StreamSniffingMediaSource(
         )
     }
 
-    private fun resolve(
+    private fun playAs(
         type: StreamType,
         reason: String
     ) {
-        streamType = type
         val source = prepareChild(type)
         // Never log the URL: remote stream URLs carry the server's access token.
         Timber.i("Stream type $type ($reason), playing with ${source.javaClass.simpleName}")

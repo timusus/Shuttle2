@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.PlaceholderDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadataMutations
@@ -36,11 +37,12 @@ class StreamSniffingMediaSourceFactoryTest {
     private val cache = emptyDownloadCache(ApplicationProvider.getApplicationContext())
     private val dataSourceFactory = downloadCacheDataSourceFactory(cache, DefaultHttpDataSource.Factory())
 
-    // The probe loads on the test thread, so preparing a source makes its request before it returns.
+    // The probe loads on the test thread, so preparing a source makes its request before it returns. An HLS source
+    // fetches its playlist as soon as it is prepared, so it gets no way to the server: only probes are counted.
     private val factory = StreamSniffingMediaSourceFactory(
         dataSourceFactory,
         DefaultMediaSourceFactory(dataSourceFactory),
-        HlsMediaSource.Factory(dataSourceFactory),
+        HlsMediaSource.Factory(PlaceholderDataSource.FACTORY),
         newProbeLoader = { Loader(ReleasableExecutor.from(Executor(Runnable::run)) {}) }
     )
     private val caller = MediaSource.MediaSourceCaller { _, _ -> }
@@ -142,6 +144,26 @@ class StreamSniffingMediaSourceFactoryTest {
         val source = factory.createMediaSource(item("${server.baseUrl}/Audio/1/rejected")) as StreamSniffingMediaSource
 
         resolve(source).shouldBeInstanceOf<ProgressiveMediaSource>()
+    }
+
+    @Test
+    fun `a stream whose probe failed is probed again when it is next prepared`() {
+        val source = factory.createMediaSource(item("${server.baseUrl}/Audio/1/hls")) as StreamSniffingMediaSource
+        server.refusesToken = true
+        resolve(source).shouldBeInstanceOf<ProgressiveMediaSource>()
+
+        server.refusesToken = false
+
+        resolve(source).shouldBeInstanceOf<HlsMediaSource>()
+    }
+
+    @Test
+    fun `a stream whose probe answered is not probed again when it is next prepared`() {
+        val source = factory.createMediaSource(item("${server.baseUrl}/Audio/1/hls")) as StreamSniffingMediaSource
+        resolve(source)
+
+        resolve(source).shouldBeInstanceOf<HlsMediaSource>()
+        server.requestCount.get() shouldBe 1
     }
 
     @Test
