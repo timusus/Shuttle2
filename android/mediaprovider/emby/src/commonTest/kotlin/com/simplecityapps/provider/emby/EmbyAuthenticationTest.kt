@@ -68,7 +68,7 @@ class EmbyAuthenticationTest {
     @Test
     fun `refreshDownloadPermission picks up a permission the server granted after login`() = runTest {
         credentialStore.authenticatedCredentials = credentials
-        server.respond("/emby/Users/Me", "me.json")
+        server.respond("/emby/Users/user456", "user.json")
 
         val refreshed = authenticationManager.refreshDownloadPermission(server.address, credentials)
 
@@ -79,17 +79,27 @@ class EmbyAuthenticationTest {
     @Test
     fun `refreshDownloadPermission sends the session's token`() = runTest {
         credentialStore.authenticatedCredentials = credentials
-        server.respond("/emby/Users/Me", "me.json")
+        server.respond("/emby/Users/user456", "user.json")
 
         authenticationManager.refreshDownloadPermission(server.address, credentials)
 
-        server.requestsTo("/emby/Users/Me").single().headers["X-Emby-Token"] shouldBe "token123"
+        server.requestsTo("/emby/Users/user456").single().headers["X-Emby-Token"] shouldBe "token123"
+    }
+
+    @Test
+    fun `refreshDownloadPermission reads the session's own user and never Users Me`() = runTest {
+        credentialStore.authenticatedCredentials = credentials
+        server.respond("/emby/Users/user456", "user.json")
+
+        authenticationManager.refreshDownloadPermission(server.address, credentials)
+
+        server.requests.map { it.url.encodedPath } shouldBe listOf("/emby/Users/user456")
     }
 
     @Test
     fun `refreshDownloadPermission keeps the cached permission when the request fails`() = runTest {
         credentialStore.authenticatedCredentials = downloadableCredentials
-        server.respond("/emby/Users/Me", code = 500)
+        server.respond("/emby/Users/user456", code = 500)
 
         val refreshed = authenticationManager.refreshDownloadPermission(server.address, downloadableCredentials)
 
@@ -100,7 +110,7 @@ class EmbyAuthenticationTest {
     @Test
     fun `refreshDownloadPermission signs out when the server rejects the session`() = runTest {
         credentialStore.authenticatedCredentials = downloadableCredentials
-        server.respond("/emby/Users/Me", code = 401)
+        server.respond("/emby/Users/user456", code = 401)
 
         val refreshed = authenticationManager.refreshDownloadPermission(server.address, downloadableCredentials)
 
@@ -131,7 +141,7 @@ class EmbyAuthenticationTest {
     @Test
     fun `refreshDownloadPermission never brings back a session cleared while it ran`() = runTest {
         credentialStore.authenticatedCredentials = null
-        server.respond("/emby/Users/Me", "me.json")
+        server.respond("/emby/Users/user456", "user.json")
 
         val refreshed = authenticationManager.refreshDownloadPermission(server.address, credentials)
 
@@ -143,7 +153,7 @@ class EmbyAuthenticationTest {
     fun `refreshDownloadPermission never overwrites a newer sign-in`() = runTest {
         val newer = AuthenticatedCredentials(accessToken = "token-2", userId = "user456")
         credentialStore.authenticatedCredentials = newer
-        server.respond("/emby/Users/Me", "me.json")
+        server.respond("/emby/Users/user456", "user.json")
 
         authenticationManager.refreshDownloadPermission(server.address, credentials)
 

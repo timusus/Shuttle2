@@ -77,7 +77,7 @@ open class MediaBrowserAuthenticationManager(
     suspend fun refreshDownloadPermission(
         address: String,
         authenticatedCredentials: AuthenticatedCredentials
-    ): AuthenticatedCredentials? = when (val result = userService.me(address, authenticatedCredentials.accessToken)) {
+    ): AuthenticatedCredentials? = when (val result = userService.me(address, authenticatedCredentials)) {
         is NetworkResult.Success -> {
             val refreshed = authenticatedCredentials.copy(canDownload = result.body.policy?.enableContentDownloading ?: false)
             // A request in flight must not revive a cleared session or overwrite a newer sign-in.

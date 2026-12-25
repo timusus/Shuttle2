@@ -1,0 +1,9 @@
+{
+  "Name": "shuttle-test",
+  "ServerId": "server-1",
+  "Id": "user-1",
+  "HasPassword": true,
+  "HasConfiguredPassword": true,
+  "Configuration": { "PlayDefaultAudioTrack": true },
+  "Policy": { "IsAdministrator": false, "IsDisabled": false, "EnableContentDownloading": true }
+}

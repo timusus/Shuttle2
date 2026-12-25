@@ -370,7 +370,7 @@ class EmbyMediaProviderTest {
     @Test
     fun `a session the server rejects signs out and fails the sync when there's no saved login`() {
         signedIn()
-        server.respond("/emby/Users/Me", code = 401)
+        server.respond("/emby/Users/user-1", code = 401)
 
         val events = provider.findSongs(emptyList()).events()
 
@@ -383,7 +383,7 @@ class EmbyMediaProviderTest {
     fun `a session the server rejects signs in again with the saved login and syncs`() {
         signedIn()
         credentialStore.loginCredentials = LoginCredentials("shuttle-test", "secret")
-        server.respond("/emby/Users/Me", code = 401)
+        server.respond("/emby/Users/user-1", code = 401)
         server.respond("/Users/AuthenticateByName", "authenticate.json", method = "POST")
         server.respond(ITEMS, "songs.json", query = mapOf("IncludeItemTypes" to "Audio"))
 
@@ -535,7 +535,7 @@ class EmbyMediaProviderTest {
     private fun signedIn() {
         credentialStore.address = server.address
         credentialStore.authenticatedCredentials = AuthenticatedCredentials(accessToken = "token-1", userId = "user-1")
-        server.respond("/emby/Users/Me", "me.json")
+        server.respond("/emby/Users/user-1", "user.json")
         server.respond(VIEWS, "views.json")
     }
 

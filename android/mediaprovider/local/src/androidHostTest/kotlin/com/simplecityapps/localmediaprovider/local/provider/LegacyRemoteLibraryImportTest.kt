@@ -293,7 +293,7 @@ class LegacyRemoteLibraryImportTest {
 
     private fun jellyfinServer(listed: Int = 3) = mediaBrowserServer(listOf("song-1", "song-2", "song-3").take(listed), "/Users/Me")
 
-    private fun embyServer(listed: Int = 3) = mediaBrowserServer(listOf("101", "102", "103").take(listed), "/emby/Users/Me")
+    private fun embyServer(listed: Int = 3) = mediaBrowserServer(listOf("101", "102", "103").take(listed), "/emby/Users/user-1")
 
     private fun jellyfinProvider(server: FixtureServer): MediaProvider {
         val client = createHttpClient(server.engine)

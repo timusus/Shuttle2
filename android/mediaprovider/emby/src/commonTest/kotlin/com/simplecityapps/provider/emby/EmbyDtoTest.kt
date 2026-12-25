@@ -34,7 +34,7 @@ class EmbyDtoTest {
     @Test
     fun `sign-in results decode - ignoring the session and server ids`() {
         S2Json.decodeFromString<AuthenticationResult>(fixture("authenticate.json")).accessToken shouldBe "token-2"
-        S2Json.decodeFromString<User>(fixture("me.json")).policy?.enableContentDownloading shouldBe true
+        S2Json.decodeFromString<User>(fixture("user.json")).policy?.enableContentDownloading shouldBe true
     }
 
     @Test

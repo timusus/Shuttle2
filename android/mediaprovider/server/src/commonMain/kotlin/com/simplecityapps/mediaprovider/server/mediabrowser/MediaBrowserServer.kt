@@ -70,6 +70,12 @@ enum class MediaBrowserServer(
         Emby -> name
     }
 
+    /** The route of the signed-in user [userId]: Emby has no `/Users/Me`. */
+    internal fun userPath(userId: String): String = when (this) {
+        Jellyfin -> "/Users/Me"
+        Emby -> "/Users/$userId"
+    }
+
     fun songPath(item: Item): String = "$songPathPrefix${item.id}"
 }
 

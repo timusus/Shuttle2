@@ -36,10 +36,10 @@ class UserService(
     /** The signed-in user, including their current `Policy` — used to refresh permissions that may have changed server-side. */
     suspend fun me(
         url: String,
-        token: String
+        credentials: AuthenticatedCredentials
     ): NetworkResult<User> = client.networkResult {
-        get("$url${server.apiPrefix}/Users/Me") {
-            server.authorize(this, token, clientIdentity)
+        get("$url${server.apiPrefix}${server.userPath(credentials.userId)}") {
+            server.authorize(this, credentials.accessToken, clientIdentity)
         }
     }
 
