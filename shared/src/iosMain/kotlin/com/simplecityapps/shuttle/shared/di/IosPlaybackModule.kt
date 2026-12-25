@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.di
 
+import com.simplecityapps.mediaprovider.StreamRefusalListener
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.playback.PlaybackOperations
@@ -122,7 +123,8 @@ class IosPlaybackModule {
         plex: PlexStreamUrlProvider,
         @MainImmediateDispatcher mainImmediateDispatcher: CoroutineDispatcher,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
-        sourceState: SourceStateStore
+        sourceState: SourceStateStore,
+        streamRefusals: StreamRefusalListener
     ): IosPlayerController {
         // The saved ReplayGain reaches the engine before anything plays; IosSettingsEffects sends each change
         player.setReplayGain(playbackSettings.replayGainMode.value, playbackSettings.preAmpGain.value)
@@ -136,7 +138,8 @@ class IosPlaybackModule {
             random = random,
             resumePosition = playbackPreferenceManager::resumePosition,
             classicalDisplay = { appearanceSettings.classicalDisplay.value },
-            sourceState = sourceState
+            sourceState = sourceState,
+            streamRefusals = streamRefusals
         )
         scope.launch { appearanceSettings.classicalDisplay.flow.collect { controller.refreshWorkGain() } }
         IosPlaybackStore(controller, playbackPreferenceManager, playbackSettings.playbackSpeed, songRepository, scope, defaultDispatcher).start()

@@ -197,6 +197,24 @@ class IosPlayerControllerPlaysTest : IosPlayerControllerTestBase() {
     }
 
     @Test
+    fun `a refused stream has its server check the session`() = test { controller ->
+        controller.start(listOf(a, b, c))
+
+        engine.failCurrent(IosFailureKind.Refused)
+
+        refusals shouldBe listOf(a.mediaProvider)
+    }
+
+    @Test
+    fun `any other failure leaves the session alone`() = test { controller ->
+        controller.start(listOf(a, b, c))
+
+        engine.failCurrent(IosFailureKind.Connection)
+
+        refusals shouldBe emptyList()
+    }
+
+    @Test
     fun `a song whose playback info is refused stops there - without asking again`() = test { controller ->
         refusedByServer += listOf(a.id, b.id, c.id)
         controller.queueOperations.setQueue(listOf(a, b, c), null, 0)

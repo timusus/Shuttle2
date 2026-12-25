@@ -50,7 +50,13 @@ constructor(
 
         scope.launch {
             playbackState.loadFailure.filterNotNull().collect { failure ->
-                activation.playbackError(if (failure.serverUnreachable) PlaybackErrorKind.Connection else PlaybackErrorKind.Song, failure.serverUnreachable, failure.song.mediaProvider)
+                val kind =
+                    when {
+                        failure.refused -> PlaybackErrorKind.Refused
+                        failure.serverUnreachable -> PlaybackErrorKind.Connection
+                        else -> PlaybackErrorKind.Song
+                    }
+                activation.playbackError(kind, failure.serverUnreachable, failure.song.mediaProvider)
             }
         }
 

@@ -13,6 +13,7 @@ import com.simplecityapps.playback.chromecast.isRemote
 import com.simplecityapps.playback.engine.isAuthRefusal
 import com.simplecityapps.playback.engine.isMusicAccessFailure
 import com.simplecityapps.playback.engine.isResolutionFailure
+import com.simplecityapps.playback.engine.isUnauthorized
 import com.simplecityapps.playback.engine.notFound
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.queueEntryOrNull
@@ -54,7 +55,9 @@ class ItemLoader(
     /** Where a copy that fails for something in itself is marked missing, and unmarked once it plays. */
     private val sourceState: SourceStateStore? = null,
     /** Plays another copy in place of an entry's song, keeping the entry's uid and place (see [com.simplecityapps.playback.queue.QueueFacade.replaceSong]). */
-    private val replaceSong: (uid: Long, song: Song) -> Unit = { _, _ -> }
+    private val replaceSong: (uid: Long, song: Song) -> Unit = { _, _ -> },
+    /** Told of a song whose server answered 401, so its session can be checked. */
+    private val onStreamUnauthorized: (Song) -> Unit = {}
 ) : Player.Listener {
     /**
      * The uid of the entry that last became ready to play, or that playback moved on to by playing out the one
@@ -210,6 +213,7 @@ class ItemLoader(
         if (failedEntry != null && reopensReplacedTranscode(error, failedIndex, failedEntry.uid)) return
         Timber.e(error, "Playback failed for song ${failedEntry?.song?.id}")
         val refused = error.isAuthRefusal()
+        if (failedEntry != null && error.isUnauthorized()) onStreamUnauthorized(failedEntry.song)
         if (!refused && failedEntry != null && fallsBackToCopy(error, failedIndex, failedEntry, marksMissing = !followsReopen)) return
 
         if (!error.isResolutionFailure()) {

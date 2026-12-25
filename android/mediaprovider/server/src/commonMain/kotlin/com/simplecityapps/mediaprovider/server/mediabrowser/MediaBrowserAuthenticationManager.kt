@@ -6,6 +6,7 @@ import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.LoginCredentials
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
+import com.simplecityapps.mediaprovider.server.SessionCheck
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.mediaprovider.server.TranscodeTarget
 import com.simplecityapps.mediaprovider.server.checkSession
@@ -25,6 +26,8 @@ open class MediaBrowserAuthenticationManager(
     private val streamProfile: StreamProfile
 ) {
     private val logger = Logger.tagged("${server.name}AuthenticationManager")
+
+    val sessionCheck = SessionCheck(credentialStore) { address, credentials -> userService.me(address, credentials.accessToken) }
 
     fun getLoginCredentials(): LoginCredentials? = credentialStore.loginCredentials
 

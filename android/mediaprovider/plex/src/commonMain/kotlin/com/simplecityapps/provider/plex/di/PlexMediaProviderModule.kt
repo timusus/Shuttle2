@@ -10,6 +10,7 @@ import com.simplecityapps.mediaprovider.server.PinAuthentication
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
 import com.simplecityapps.mediaprovider.server.ServerStrings
+import com.simplecityapps.mediaprovider.server.SessionCheck
 import com.simplecityapps.provider.plex.PlexAuthenticationManager
 import com.simplecityapps.provider.plex.PlexFavouriteWriter
 import com.simplecityapps.provider.plex.PlexMediaProvider
@@ -119,4 +120,12 @@ class PlexMediaProviderModule {
     @IntoMap
     @MediaProviderTypeKey(MediaProviderType.Plex)
     fun providePinAuthentication(authentication: PlexPinAuthentication): PinAuthentication = authentication
+
+    @Provides
+    @IntoMap
+    @MediaProviderTypeKey(MediaProviderType.Plex)
+    fun provideSessionCheck(
+        authenticationManager: PlexAuthenticationManager,
+        itemsService: ItemsService
+    ): SessionCheck = SessionCheck(authenticationManager.credentialStore) { address, credentials -> itemsService.sections(address, credentials.accessToken) }
 }

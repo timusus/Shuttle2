@@ -11,6 +11,7 @@ import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
 import com.simplecityapps.mediaprovider.server.ServerProbe
 import com.simplecityapps.mediaprovider.server.ServerStrings
+import com.simplecityapps.mediaprovider.server.SessionCheck
 import com.simplecityapps.mediaprovider.server.StreamProfile
 import com.simplecityapps.mediaprovider.server.mediabrowser.ItemsService
 import com.simplecityapps.mediaprovider.server.mediabrowser.MediaBrowserFavouriteWriter
@@ -117,6 +118,11 @@ class JellyfinMediaProviderModule {
     @IntoMap
     @MediaProviderTypeKey(MediaProviderType.Jellyfin)
     fun provideServerAuthentication(authenticationManager: JellyfinAuthenticationManager): ServerAuthentication = MediaBrowserServerAuthentication(authenticationManager)
+
+    @Provides
+    @IntoMap
+    @MediaProviderTypeKey(MediaProviderType.Jellyfin)
+    fun provideSessionCheck(authenticationManager: JellyfinAuthenticationManager): SessionCheck = authenticationManager.sessionCheck
 
     @Provides
     @IntoMap

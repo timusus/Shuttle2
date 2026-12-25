@@ -75,14 +75,17 @@ class PlaybackFacade(
     /** Where songs that fail to play are marked missing, so another copy ranks first (see [ItemLoader]). */
     sourceState: SourceStateStore? = null,
     /** Plays another copy of an entry's song in its place (see [ItemLoader]). */
-    replaceSong: (uid: Long, song: Song) -> Unit = { _, _ -> }
+    replaceSong: (uid: Long, song: Song) -> Unit = { _, _ -> },
+    /** Told of a song whose server answered 401 (see [ItemLoader]). */
+    onStreamUnauthorized: (Song) -> Unit = {}
 ) : PlaybackOperations,
     PlaybackStateSource {
     private val playerThread = PlayerThread(player, fatalErrors)
 
     private val handover: CastHandover = CastHandover(player, castDeviceName) { remote -> if (!remote) queueStore.saveHandedBack() }
 
-    private val loader = ItemLoader(player, localPlayer, giveUp = ::pause, isReplaceableTranscode = isReplaceableTranscode, sourceState = sourceState, replaceSong = replaceSong)
+    private val loader =
+        ItemLoader(player, localPlayer, giveUp = ::pause, isReplaceableTranscode = isReplaceableTranscode, sourceState = sourceState, replaceSong = replaceSong, onStreamUnauthorized = onStreamUnauthorized)
 
     private val speedStore = PlaybackSpeedStore(player, playbackSpeed)
 

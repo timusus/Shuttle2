@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.shared.playback
 
 import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.shuttle.entitlement.ServerAccess
+import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SourceStateStore
@@ -56,6 +57,9 @@ abstract class IosPlayerControllerTestBase {
 
     /** Whether a [server] song may stream, given whether the user asked to play it; the real gate in the gate tests. */
     protected var serverAccess: suspend (Song, Boolean) -> ServerAccess = { _, _ -> ServerAccess.Allowed }
+
+    /** The providers whose refused streams the controller asked to have checked, in order. */
+    protected val refusals = mutableListOf<MediaProviderType>()
 
     /** Whether Classical display is on. */
     protected var classicalDisplay = false
@@ -115,7 +119,8 @@ abstract class IosPlayerControllerTestBase {
             scope = CoroutineScope(dispatcher),
             random = Random(1),
             classicalDisplay = { classicalDisplay },
-            sourceState = sourceState
+            sourceState = sourceState,
+            streamRefusals = { refusals += it }
         )
         engine.open = controller.itemResolver::resolve
         block(controller)

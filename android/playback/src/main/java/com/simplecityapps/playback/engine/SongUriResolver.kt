@@ -271,6 +271,11 @@ fun Throwable.isAuthRefusal(): Boolean = generateSequence(this) { it.cause }.any
     it is StreamRefusedException || (it is HttpDataSource.InvalidResponseCodeException && StreamRefusedException.isRefusal(it.responseCode))
 }
 
+/** Whether the server didn't accept the sign-in (401, not a 403), so the session may be dead. */
+fun Throwable.isUnauthorized(): Boolean = generateSequence(this) { it.cause }.any {
+    (it is StreamRefusedException && it.status == HTTP_UNAUTHORIZED) || (it is HttpDataSource.InvalidResponseCodeException && it.responseCode == HTTP_UNAUTHORIZED)
+}
+
 /** Whether this, or anything that caused it, is a [MediaResolutionException]. */
 fun Throwable.isResolutionFailure(): Boolean = generateSequence(this) { it.cause }.any { it is MediaResolutionException }
 
@@ -279,4 +284,5 @@ fun Throwable.notFound(): HttpDataSource.InvalidResponseCodeException? = generat
     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
     .firstOrNull { it.responseCode == HTTP_NOT_FOUND }
 
+private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_NOT_FOUND = 404

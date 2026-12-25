@@ -195,4 +195,7 @@ enum class PlaybackErrorKind(
 
     /** The song itself couldn't be loaded or decoded. */
     Song("song"),
+
+    /** The server refused the request for the song. */
+    Refused("refused"),
 }

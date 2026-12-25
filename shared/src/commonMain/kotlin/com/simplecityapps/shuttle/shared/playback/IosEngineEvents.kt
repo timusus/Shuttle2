@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.mediaprovider.StreamRefusalListener
 import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.SongLoadFailure
@@ -18,7 +19,8 @@ internal class IosEngineEvents(
     private val queue: QueueModel,
     private val flows: IosPlaybackFlows,
     private val loads: IosPendingLoads,
-    private val sourceState: SourceStateStore? = null
+    private val sourceState: SourceStateStore? = null,
+    private val streamRefusals: StreamRefusalListener = StreamRefusalListener {}
 ) : IosAudioPlayerListener {
     private val log = Logger.tagged("playback")
 
@@ -128,7 +130,11 @@ internal class IosEngineEvents(
         val marks = kind.marksCopyMissing || (unresolved != null && !currentFeed.item.song.mediaProvider.remote)
         if (!stops && fallsBackToCopy(currentFeed, marks)) return
         onCurrentFailed(currentFeed, skip = !stops)
-        if (refused) flows.loadFailure.value = SongLoadFailure(currentFeed.item.uid, currentFeed.item.song, serverUnreachable = false, refused = true)
+        if (refused) {
+            // The engine doesn't tell a 401 from a 403, so the server is asked either way and its answer decides
+            streamRefusals.onStreamRefused(currentFeed.item.song.mediaProvider)
+            flows.loadFailure.value = SongLoadFailure(currentFeed.item.uid, currentFeed.item.song, serverUnreachable = false, refused = true)
+        }
     }
 
     /**

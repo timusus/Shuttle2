@@ -1,0 +1,5 @@
+{
+  "type": "fixes",
+  "text": "When a media server won't play a song because your sign-in has expired, Sources now asks you to sign in again.",
+  "commits": []
+}

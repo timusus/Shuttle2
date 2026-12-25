@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.getSystemService
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.simplecityapps.mediaprovider.StreamRefusalListener
 import com.simplecityapps.playback.CallMonitor
 import com.simplecityapps.playback.ForegroundHold
 import com.simplecityapps.playback.PlaybackFacade
@@ -56,7 +57,8 @@ class PlaybackOperationsModule {
         foregroundHold: ForegroundHold,
         sourceState: SourceStateStore,
         queueFacade: QueueFacade,
-        fatalErrors: FatalErrors
+        fatalErrors: FatalErrors,
+        streamRefusals: StreamRefusalListener
     ): PlaybackFacade = PlaybackFacade(
         queueOperations,
         player,
@@ -72,7 +74,8 @@ class PlaybackOperationsModule {
         isReplaceableTranscode = songUriResolver::isReplaceableTranscode,
         foregroundHold = foregroundHold,
         sourceState = sourceState,
-        replaceSong = queueFacade::replaceSong
+        replaceSong = queueFacade::replaceSong,
+        onStreamUnauthorized = { streamRefusals.onStreamRefused(it.mediaProvider) }
     )
 
     @Provides

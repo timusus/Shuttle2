@@ -60,6 +60,8 @@ class ItemLoaderTest {
 
     private var gaveUp = 0
 
+    private val unauthorized = mutableListOf<Song>()
+
     /** A song streamed from a transcode the server drops when another starts (as Plex does): its own file, as that's what tells it apart. */
     private val transcode = PlaybackHarness.song(3, file = PlaybackHarness.TONE_3S)
 
@@ -82,7 +84,8 @@ class ItemLoaderTest {
             giveUp = { gaveUp++ },
             isReplaceableTranscode = { uri -> uri == transcode.uri() },
             sourceState = sourceState,
-            replaceSong = queueFacade::replaceSong
+            replaceSong = queueFacade::replaceSong,
+            onStreamUnauthorized = { unauthorized += it }
         ).also(player::addListener)
 
     private val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -284,6 +287,21 @@ class ItemLoaderTest {
             player.playbackState shouldBe Player.STATE_IDLE
             loader.loadFailure.value?.refused shouldBe true
             gaveUp shouldBe 1
+        }
+    }
+
+    @Test
+    fun `only a 401 on a stream asks about the session`() {
+        listOf(403 to emptyList(), 401 to listOf(transcode)).forEach { (status, expected) ->
+            unauthorized.clear()
+            queue(transcode, playable)
+            player.seekTo(0, 0)
+            player.play()
+            loader.load(0, skipUnloadable = true) {}
+
+            failWithStatus(status)
+
+            unauthorized.map { it.id } shouldBe expected.map { it.id }
         }
     }
 
