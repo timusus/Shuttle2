@@ -22,6 +22,7 @@ struct SourcesViewTests {
     ) -> SourcesUiState {
         SourcesUiState(
             thisDevice: thisDevice,
+            musicAccess: nil,
             usesAndroidProvider: false,
             folders: FolderLists(includes: [], excludes: [], extras: extras),
             scan: scan,
@@ -101,7 +102,7 @@ struct SourcesViewTests {
     // MARK: On This iPhone
 
     @Test func thisDevicesFoldersAndSongsAreMapped() {
-        let folder = SourceFolder(uri: "f1", path: "/Music", name: "Music", hasAccess: false)
+        let folder = SourceFolder(uri: "f1", path: "/Music", name: "Music", hasAccess: false, missing: false)
         let state = SourcesState(uiState(thisDevice: true, extras: [folder], deviceSongs: 12))
         #expect(state.thisDevice)
         #expect(state.folders == [SourcesState.DeviceFolder(id: "f1", name: "Music", path: "/Music", hasAccess: false)])

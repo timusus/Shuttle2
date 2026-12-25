@@ -27,7 +27,7 @@ struct SourcesView: View {
                 onRemoveFolder: { folder in
                     models.folderRules.onRemoveFolder(
                         kind: .extra,
-                        folder: SourceFolder(uri: folder.id, path: folder.path, name: folder.name, hasAccess: folder.hasAccess)
+                        folder: SourceFolder(uri: folder.id, path: folder.path, name: folder.name, hasAccess: folder.hasAccess, missing: false)
                     )
                 },
                 onAddServer: { setup = .chooseSource },

@@ -40,9 +40,19 @@ class FolderRulesViewModel @Inject constructor(
     fun onResume() = folderStore.refresh()
 
     /** The folder picker's result: null when it was cancelled. */
-    fun onFolderPicked(kind: FolderKind, treeUri: String?) {
+    fun onFolderPicked(kind: FolderKind, treeUri: String?) = addFolder(kind, treeUri, missingUri = null)
+
+    /** The folder picker's result for the folder at [missingUri], which can't be found: the picked one takes its place. */
+    fun onMissingFolderPicked(kind: FolderKind, treeUri: String?, missingUri: String) = addFolder(kind, treeUri, missingUri)
+
+    private fun addFolder(kind: FolderKind, treeUri: String?, missingUri: String?) {
         if (treeUri == null) return
         if (folderStore.add(kind, treeUri)) {
+            if (missingUri != null && missingUri != treeUri) {
+                val folders = folderStore.folders.value
+                val listed = if (kind == FolderKind.Extra) folders.extras else folders.includes
+                listed.firstOrNull { it.uri == missingUri }?.let { folderStore.remove(kind, it) }
+            }
             mediaSources.scan(foldersChanged = true)
         } else {
             events.post(FolderRulesEvent.FolderNotOnDevice)

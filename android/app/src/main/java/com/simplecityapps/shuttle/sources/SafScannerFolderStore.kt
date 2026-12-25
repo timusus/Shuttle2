@@ -9,6 +9,7 @@ import com.simplecityapps.imageloading.ArtworkImageLoader
 import com.simplecityapps.localmediaprovider.local.provider.mountedVolumeRoots
 import com.simplecityapps.localmediaprovider.local.provider.taglib.FolderFilter
 import com.simplecityapps.localmediaprovider.local.provider.taglib.ScannerFolders
+import com.simplecityapps.localmediaprovider.local.provider.taglib.isDeleted
 import com.simplecityapps.localmediaprovider.local.provider.taglib.isVolumeMounted
 import com.simplecityapps.saf.SafDirectoryHelper
 import com.simplecityapps.shuttle.di.AppCoroutineScope
@@ -162,14 +163,13 @@ class SafScannerFolderStore @Inject constructor(
 
     /** Whether [tree]'s folder has been moved or deleted, by the rule a scan uses before dropping songs. */
     private suspend fun isGone(tree: Uri): Boolean {
-        val path = tree.folderPath() ?: return false
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val lookup = SafDirectoryHelper(ioDispatcher).findDocument(context.contentResolver, root)
-        if (lookup != SafDirectoryHelper.DocumentLookup.Missing && lookup != SafDirectoryHelper.DocumentLookup.Unconfirmed) return false
+
         // Asked after the lookup, so a card pulled during it doesn't read as deleted
         @Suppress("DEPRECATION")
         val mounted = isVolumeMounted(tree, Environment.getExternalStorageDirectory().path, mountedRoots())
-        return mounted == true && !File(path).exists()
+        return isDeleted(lookup, mounted) { tree.folderPath()?.let { File(it).exists() } == true }
     }
 
     /** Adopts the live grants of an earlier install as includes, the first time only. Call under [lock]. */

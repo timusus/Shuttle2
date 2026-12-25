@@ -53,6 +53,8 @@ class SafScannerFolderStoreTest {
     private val music = "content://com.android.externalstorage.documents/tree/primary%3AMusic"
     private val podcasts = "content://com.android.externalstorage.documents/tree/primary%3APodcasts"
 
+    private val cloud = "content://com.example.cloud.documents/tree/folder1"
+
     private fun grant(treeUri: String) = context.contentResolver.takePersistableUriPermission(Uri.parse(treeUri), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
     private fun revoke(treeUri: String) = context.contentResolver.releasePersistableUriPermission(Uri.parse(treeUri), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -60,10 +62,10 @@ class SafScannerFolderStoreTest {
     private val storageRoot = android.os.Environment.getExternalStorageDirectory().path
 
     /** The folders as listed once the store has looked for them, with these volumes mounted and nothing from the provider. */
-    private fun missingAfterCheck(mounted: Set<String>): List<Boolean> {
-        org.robolectric.Robolectric.setupContentProvider(EmptyDocumentsProvider::class.java, "com.android.externalstorage.documents")
+    private fun missingAfterCheck(mounted: Set<String>, tree: String = music, answers: Boolean = true): List<Boolean> {
+        org.robolectric.Robolectric.setupContentProvider(EmptyDocumentsProvider::class.java, Uri.parse(tree).authority).answers = answers
         store.mountedRoots = { mounted }
-        store.add(FolderKind.Include, music)
+        store.add(FolderKind.Include, tree)
         kotlinx.coroutines.runBlocking { store.folderCheck?.join() }
         return store.folders.value.includes.map { it.missing }
     }
@@ -85,10 +87,31 @@ class SafScannerFolderStoreTest {
         missingAfterCheck(mounted = setOf("$storageRoot/")) shouldBe listOf(false)
     }
 
+    @Test
+    fun `a folder the storage provider won't answer for is missing once its volume is mounted without it`() {
+        missingAfterCheck(mounted = setOf("$storageRoot/"), answers = false) shouldBe listOf(true)
+    }
+
+    @Test
+    fun `a cloud folder its provider says is gone is missing`() {
+        missingAfterCheck(mounted = setOf("$storageRoot/"), tree = cloud) shouldBe listOf(true)
+    }
+
+    @Test
+    fun `a cloud folder whose provider gives no answer is not missing - it may be offline`() {
+        missingAfterCheck(mounted = setOf("$storageRoot/"), tree = cloud, answers = false) shouldBe listOf(false)
+    }
+
+    /** Has no documents: says so, or throws as the external storage provider does when it doesn't [answers]. */
     class EmptyDocumentsProvider : android.content.ContentProvider() {
+        var answers = true
+
         override fun onCreate() = true
 
-        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?) = android.database.MatrixCursor(projection.orEmpty())
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): android.database.Cursor {
+            require(answers) { "No such document" }
+            return android.database.MatrixCursor(projection.orEmpty())
+        }
 
         override fun getType(uri: Uri): String? = null
 

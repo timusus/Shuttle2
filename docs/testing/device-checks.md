@@ -543,3 +543,8 @@ Play all on a library of over 400 songs.
 ## Device songs and music access (#1236)
 
 - [ ] Android 13+ (and 17 if to hand), "This device" library, once with each scanner (Shuttle's own and MediaStore): play a few songs, including one on an SD card if there is one. Then revoke Music and audio access in system settings, reopen the app and play one: the player says Shuttle Music needs access to your device's music, and the songs are still in the library.
+
+## Missing folders and music access in Sources (#1299, #1300)
+- [ ] Android: add a folder under Settings > Sources > This device, scan, then rename the folder in Files and reopen Sources: the folder reads "Folder not found. Tap to fix". "Pick folder again" on the renamed folder replaces the old entry and its songs play.
+- [ ] Android: a folder on an SD card, card ejected: the folder is not listed as missing and its songs stay in the library.
+- [ ] Android: turn off music access in system settings and return to Sources: This device says "Needs access to your music". Allowing it, from the prompt or (after refusing twice) through system settings, clears the message without leaving the screen.

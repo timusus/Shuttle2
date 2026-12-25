@@ -77,6 +77,29 @@ class FolderRulesViewModelTest {
     }
 
     @Test
+    fun `a folder picked for a missing one takes its place in one scan`() = runTest {
+        val mediaSources = FakeMediaSources(MediaProviderType.Shuttle)
+        val viewModel = viewModel(mediaSources)
+        viewModel.onFolderPicked(FolderKind.Include, "content://tree/Music")
+
+        viewModel.onMissingFolderPicked(FolderKind.Include, "content://tree/Moved", missingUri = "content://tree/Music")
+
+        viewModel.uiState.value.folders.includes.map { it.uri } shouldBe listOf("content://tree/Moved")
+        mediaSources.folderChangeScans shouldBe 2
+    }
+
+    @Test
+    fun `picking a missing folder itself again keeps it - and so does a cancelled pick`() = runTest {
+        val viewModel = viewModel(FakeMediaSources(MediaProviderType.Shuttle))
+        viewModel.onFolderPicked(FolderKind.Include, "content://tree/Music")
+
+        viewModel.onMissingFolderPicked(FolderKind.Include, null, missingUri = "content://tree/Music")
+        viewModel.onMissingFolderPicked(FolderKind.Include, "content://tree/Music", missingUri = "content://tree/Music")
+
+        viewModel.uiState.value.folders.includes.map { it.uri }.distinct() shouldBe listOf("content://tree/Music")
+    }
+
+    @Test
     fun `removing a folder rescans`() = runTest {
         val mediaSources = FakeMediaSources(MediaProviderType.Shuttle)
         val viewModel = viewModel(mediaSources)

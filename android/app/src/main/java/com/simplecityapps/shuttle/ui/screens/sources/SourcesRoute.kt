@@ -132,14 +132,19 @@ fun ThisDeviceEntry(onNavigateUp: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<ThisDeviceDialog?>(null) }
     var pickingFolder by rememberSaveable { mutableStateOf<FolderKind?>(null) }
+    var replacingFolder by rememberSaveable { mutableStateOf<String?>(null) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        pickingFolder?.let { kind -> folderRules.onFolderPicked(kind, uri?.toString()) }
+        pickingFolder?.let { kind ->
+            val missingUri = replacingFolder
+            if (missingUri == null) folderRules.onFolderPicked(kind, uri?.toString()) else folderRules.onMissingFolderPicked(kind, uri?.toString(), missingUri)
+        }
         pickingFolder = null
     }
-    val launchFolderPicker: (FolderKind) -> Unit = remember(folderPicker) {
-        { kind: FolderKind ->
+    val launchFolderPicker: (FolderKind, String?) -> Unit = remember(folderPicker) {
+        { kind: FolderKind, missingUri: String? ->
             pickingFolder = kind
+            replacingFolder = missingUri
             try {
                 folderPicker.launch(null)
             } catch (e: ActivityNotFoundException) {
@@ -163,7 +168,7 @@ fun ThisDeviceEntry(onNavigateUp: () -> Unit) {
         dialog = dialog,
         onTurnOffThisDevice = { sources.onThisDeviceChange(false) },
         onRemoveFolder = folderRules::onRemoveFolder,
-        onGrantAccess = launchFolderPicker,
+        onPickAgain = { kind, folder -> launchFolderPicker(kind, folder.uri.takeIf { folder.missing }) },
         onDismiss = { dialog = null },
     )
     val access = rememberMusicAccessRequests(sources, sources::onAccessChecked, sources::onAccessResult)
@@ -172,7 +177,7 @@ fun ThisDeviceEntry(onNavigateUp: () -> Unit) {
             onThisDeviceChange = sources::onThisDeviceChange,
             onRescan = sources::onRescan,
             onRetrySkippedFiles = sources::onRetrySkippedFiles,
-            onAddFolder = launchFolderPicker,
+            onAddFolder = { kind -> launchFolderPicker(kind, null) },
             onShowDialog = { dialog = it },
             onAllowAccess = access.request,
             onOpenAppSettings = access.openAppSettings,

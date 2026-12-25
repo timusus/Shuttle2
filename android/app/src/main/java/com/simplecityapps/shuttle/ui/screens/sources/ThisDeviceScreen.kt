@@ -204,7 +204,7 @@ fun ThisDeviceDialogHost(
     dialog: ThisDeviceDialog?,
     onTurnOffThisDevice: () -> Unit,
     onRemoveFolder: (FolderKind, SourceFolder) -> Unit,
-    onGrantAccess: (FolderKind) -> Unit,
+    onPickAgain: (FolderKind, SourceFolder) -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (dialog) {
@@ -251,7 +251,7 @@ fun ThisDeviceDialogHost(
                     text = stringResource(if (dialog.folder.missing) R.string.sources_folder_pick_again else R.string.sources_grant_access),
                     onClick = {
                         onDismiss()
-                        onGrantAccess(dialog.kind)
+                        onPickAgain(dialog.kind, dialog.folder)
                     },
                     style = S2ButtonStyle.Text,
                     modifier = Modifier.padding(top = S2Spacing.small),

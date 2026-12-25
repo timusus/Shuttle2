@@ -468,12 +468,11 @@ class TaglibMediaProvider(
                     if (mounted == false) {
                         lostTrees += document.tree
                         null
-                    } else if (mounted == null && lookup == SafDirectoryHelper.DocumentLookup.Unconfirmed) {
-                        // Off any volume, such as in the cloud, no answer is what an offline provider gives too
-                        song.copy(id = 0)
+                    } else if (isDeleted(lookup, mounted) { document.filePath != null && fileExists(document.filePath) }) {
+                        missing += document.tree
+                        null
                     } else {
-                        song.copy(id = 0).takeIf { document.filePath != null && fileExists(document.filePath) }
-                            .also { kept -> if (kept == null) missing += document.tree }
+                        song.copy(id = 0)
                     }
                 }
 

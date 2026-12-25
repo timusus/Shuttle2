@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.simplecityapps.saf.SafDirectoryHelper
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
 
@@ -94,6 +95,20 @@ fun isVolumeMounted(
     primaryStoragePath: String,
     mountedRoots: Set<String>
 ): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> mountedRoots.any { root -> "$folder/".startsWith(root) } }
+
+/**
+ * Whether the folder or file [lookup] didn't find has been moved or deleted, given whether its volume is [mounted]
+ * ([isVolumeMounted]). Off any volume, such as in the cloud, no answer is what an offline provider gives too.
+ */
+inline fun isDeleted(
+    lookup: SafDirectoryHelper.DocumentLookup,
+    mounted: Boolean?,
+    existsAtPath: () -> Boolean
+): Boolean = when (lookup) {
+    SafDirectoryHelper.DocumentLookup.Missing -> mounted != false && !existsAtPath()
+    SafDirectoryHelper.DocumentLookup.Unconfirmed -> mounted == true && !existsAtPath()
+    else -> false
+}
 
 /** The folder of [tree] if it's on a volume MediaStore indexes, else null. */
 internal fun indexedTreeFolder(
