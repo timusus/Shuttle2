@@ -15,8 +15,6 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
+import com.simplecityapps.shuttle.designsystem.component.S2Button
+import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2Icon
 import com.simplecityapps.shuttle.designsystem.component.S2ProBadge
 import com.simplecityapps.shuttle.designsystem.component.SettingProgress
@@ -79,7 +79,7 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                         summaryIsError = server.failed,
                         progress = server.status.progress,
                         shapes = shapes,
-                        trailing = if (server.needsLocalNetwork) ({ TextButton(onClick = actions.onOpenAppSettings) { Text(stringResource(R.string.sources_server_open_app_settings)) } }) else null,
+                        trailing = if (server.needsLocalNetwork) ({ S2Button(text = stringResource(R.string.sources_server_open_app_settings), onClick = actions.onOpenAppSettings, style = S2ButtonStyle.Text) }) else null,
                         modifier = Modifier.testTag("sources-server-${server.type.name}"),
                     )
                 }
