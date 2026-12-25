@@ -5,10 +5,11 @@ package com.simplecityapps.shuttle.telemetry
  * events and breadcrumbs, on Android (`SentryBreadcrumbTree`) and iOS (`beforeSend`, `beforeBreadcrumb`). Each match
  * becomes a placeholder saying what it was, so a report still reads.
  *
- * - `http(s)://` URLs, up to the next space
- * - absolute file paths (`/storage/emulated/0/...`), SAF document ids (`primary:Music/...`) and URLs of any other scheme
- *   (`file://`, `content://`, `s2local://`), each with the rest of its line: a file name can hold any character, so
- *   nothing marks where one ends. Only an `: open failed: <errno>` that ends the line is kept
+ * - `http(s)://` URLs with a query, up to the next space
+ * - absolute file paths (`/storage/emulated/0/...`), SAF document ids (`primary:Music/...`) and all other URLs
+ *   (`file://`, `content://`, `s2local://`, `https://host/Music/...`), each with the rest of its line: a file name can
+ *   hold any character, so nothing marks where one ends. Only an `: open failed: <errno>` that ends the line is kept
+ * - the JSON a decode error quotes (`JSON input: ...`, to the end of the text) and the value it could not read
  * - credentials outside a URL (`user=`, `token=`, `api_key=`, `X-Plex-Token=` and the like, and Subsonic's `u`, `t`,
  *   `s` and `p` query parameters)
  * - email addresses, IPv4 and IPv6 addresses
@@ -19,8 +20,9 @@ package com.simplecityapps.shuttle.telemetry
 object TelemetryScrubber {
     fun scrub(text: String): String {
         if (text.isEmpty()) return text
-        // Server URLs and addresses before paths, which would take them and the rest of their line
-        var result = SERVER_URL.replace(text, "<url>")
+        var result = QUOTED_VALUE.replace(text.withoutJsonInput(), "'<value>")
+        // Queried URLs and addresses before paths, which would take them and the rest of their line
+        result = SERVER_URL.replace(result) { if (it.groups[1] == null) it.value else "<url>" }
         result = result.withoutEmails()
         result = IPV4.replace(result, "<ip>")
         result = IPV6.replace(result, "<ip>")
@@ -38,6 +40,12 @@ object TelemetryScrubber {
             if (match.groupValues[1].isOrdinaryWord()) match.value else "<host>"
         }
         return result
+    }
+
+    // A decode error ends by quoting the server's response, over as many lines as it has
+    private fun String.withoutJsonInput(): String {
+        val start = indexOf(JSON_INPUT)
+        return if (start < 0) this else substring(0, start + JSON_INPUT.length) + "<json>"
     }
 
     /** This line up to where a path, document id or local URL starts, and a placeholder for the rest. */
@@ -91,7 +99,15 @@ object TelemetryScrubber {
     private val CREDENTIAL = Regex(
         """(?i)\b(user(?:name|_?id)?|token|access_?token|api_?key|x-(?:plex|emby|mediabrowser)-token|password|pw|auth(?:orization)?|(?<=[?&])[utsp])=([^&\s"',;()\[\]{}<>]+)"""
     )
-    private val SERVER_URL = Regex("""(?i)https?://\S+""")
+
+    // A query marks a URL built by code, so encoded: it ends at a space. Any other may hold a name with spaces, and is left
+    // for the local rule. The group is optional so that a run of `http://` is consumed once
+    private val SERVER_URL = Regex("""(?i)https?://[^\s?]*(\?[^\s=&/]+=\S*)?""")
+
+    private const val JSON_INPUT = "JSON input: "
+
+    // The value a decode error could not read. A lone character is punctuation and stays
+    private val QUOTED_VALUE = Regex("""(?<=but had |for input )'(?!.')(?:.*(?=' (?:instead )?at path)|.*)""")
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b""")
 
     // A "::" or three colons at least, so a time (12:30:45) stays

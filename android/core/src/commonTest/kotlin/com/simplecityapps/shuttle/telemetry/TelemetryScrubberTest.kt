@@ -202,6 +202,43 @@ class TelemetryScrubberTest {
         }
     }
 
+    // The ceiling is far above a linear scrub and below one that retries a run from each of its characters
+    @Test
+    fun `a long unbroken run scrubs promptly`() {
+        val base64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        val inputs = listOf("a", "0123-4567-", "a1.b2.c3.", base64, "$base64+/", "http://", "had '").map {
+            it.repeat(30_000 / it.length + 1).take(30_000)
+        }
+        inputs.forEachIndexed { index, input ->
+            val elapsed = measureTime { scrub(input) }
+            withClue("input $index took $elapsed") { (elapsed < 5.seconds) shouldBe true }
+        }
+    }
+
+    @Test
+    fun `a url with spaces takes the rest of its line`() {
+        scrub("GET https://nas.example/Music/Some Artist/Song One.flac failed\nnext") shouldBe "GET <url>\nnext"
+        scrub("HTTP://nas.example/Music/Some Artist") shouldBe "<url>"
+        scrub("open https://nas.example/Music/What? Now/Song One.flac") shouldBe "open <url>"
+    }
+
+    @Test
+    fun `a url with a query ends at the next space`() {
+        scrub("GET https://nas.example/rest/stream?u=sam&id=1: 401 Unauthorized") shouldBe "GET <url> 401 Unauthorized"
+    }
+
+    @Test
+    fun `json quoted by a decode error goes`() {
+        scrub("Unexpected JSON token at offset 19: Expected comma at path: \$['a']\nJSON input: {\n \"a\": \"Some Song\"\n}") shouldBe
+            "Unexpected JSON token at offset 19: Expected comma at path: \$['a']\nJSON input: <json>"
+        scrub("Expected valid boolean literal prefix, but had 'Some Artist's Song' at path: \$") shouldBe
+            "Expected valid boolean literal prefix, but had '<value>' at path: \$"
+        scrub("Failed to parse int for input 'Some Song' at path: \$['k']") shouldBe
+            "Failed to parse int for input '<value>' at path: \$['k']"
+        scrub("Expected start of the object '{', but had '<' instead at path: \$") shouldBe
+            "Expected start of the object '{', but had '<' instead at path: \$"
+    }
+
     // Long enough to overflow Kotlin/Native's stack if the host pattern recursed once per label
     @Test
     fun `a very long dotted run does not crash`() {
