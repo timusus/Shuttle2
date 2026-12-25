@@ -167,6 +167,12 @@ The app now plays through AudioPlaybackKit's `Player`. Stream the logs while tes
 - [ ] iPhone, the same transcode mid-song: turn on Airplane Mode for ~10 s, then off. Playback resumes at the point it stopped, not from the start and not on the next song.
 - [ ] iPhone, after the trial ends: play a paywalled track. It doesn't play and the paywall shows, with no crash and no stuck loading state; a free track still plays.
 
+## iOS media services reset, ReplayGain and EQ (#814)
+
+- [ ] iPhone, while playing: Settings app → Developer → Reset Media Services. Playback stops without a crash and the app shows it paused on the same song and position; play carries on from there, and the lock screen controls still work.
+- [ ] iPhone, two albums tagged with ReplayGain at clearly different loudness: Track evens out the songs, Album keeps the differences within an album, Off plays them as recorded. Switch modes while playing: no click or dropout, and the change is heard by the next song at the latest.
+- [ ] iPhone, on the built-in speaker and then on a USB DAC: turn the Equalizer on and boost the bass, then turn it off. Both outputs change audibly each way, with no crackle or distortion at high volume.
+
 ## iOS transcode format (#893)
 - [ ] Transcode format Opus, iOS: Jellyfin, Emby and Subsonic play a progressive Opus transcode and a seek re-opens it at the right place; Plex stays MP3.
 
