@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.sources
 
 import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeLocalNetworkAccess
 import com.simplecityapps.fakes.FakeMediaSources
 import com.simplecityapps.fakes.FakeScannerFolderStore
 import com.simplecityapps.fakes.FakeServerAuthentication
@@ -20,6 +21,7 @@ import com.simplecityapps.shuttle.persistence.SourceStateStore
 import com.simplecityapps.shuttle.server.ServerConnectionStore
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ForgetServer
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ReadServerAccount
+import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerNeedsLocalNetwork
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -60,6 +62,7 @@ class SourcesViewModelTest {
     private val addResumes = MutableSharedFlow<MediaProviderType>()
 
     private val emby = FakeServerAuthentication(SavedServerLogin("http://emby:8096", "tim", "secret"))
+    private val network = FakeLocalNetworkAccess()
 
     private fun TestScope.viewModel(mediaSources: FakeMediaSources) = SourcesViewModel(
         mediaSources,
@@ -81,8 +84,24 @@ class SourcesViewModelTest {
         ObserveListingShortfalls(preferences),
         ObserveDeviceSkippedFiles(preferences),
         ClearSkippedFiles(preferences),
+        ServerNeedsLocalNetwork(mapOf(MediaProviderType.Emby to emby), network),
     ).also { viewModel ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+    }
+
+    @Test
+    fun `a LAN server is flagged until local network access is granted`() = runTest {
+        emby.saved = SavedServerLogin("http://192.168.1.2:8096")
+        network.enforced = true
+        val viewModel = viewModel(FakeMediaSources(MediaProviderType.Emby))
+        fun flagged() = viewModel.uiState.value.servers.filter { it.needsLocalNetwork }.map { it.type }
+
+        flagged() shouldBe listOf(MediaProviderType.Emby)
+
+        network.granted = true
+        viewModel.onResume()
+
+        flagged() shouldBe emptyList()
     }
 
     @Test

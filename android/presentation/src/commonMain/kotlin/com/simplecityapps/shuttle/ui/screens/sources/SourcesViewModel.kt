@@ -13,12 +13,14 @@ import com.simplecityapps.shuttle.persistence.SourceStateStore
 import com.simplecityapps.shuttle.ui.screens.library.ScanProgress
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ForgetServer
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ReadServerAccount
+import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerNeedsLocalNetwork
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -37,6 +39,8 @@ data class ServerSource(
     val listingShortfall: Int = 0,
     /** The saved account as "user@host", if the server has one. */
     val account: String? = null,
+    /** Whether it can't be reached until the user grants local-network access. */
+    val needsLocalNetwork: Boolean = false,
 )
 
 data class SourcesUiState(
@@ -93,12 +97,16 @@ class SourcesViewModel @Inject constructor(
     observeListingShortfalls: ObserveListingShortfalls,
     observeDeviceSkippedFiles: ObserveDeviceSkippedFiles,
     private val clearSkippedFiles: ClearSkippedFiles,
+    private val serverNeedsLocalNetwork: ServerNeedsLocalNetwork,
 ) : ViewModel() {
+    // Permissions aren't observable, so each resume re-reads them
+    private val resumes = MutableStateFlow(0)
+
     private val imports: Flow<Imports> =
         combine(importState.songImportState, importState.providerImportStates, observeSongCounts(), combine(observeSourceReachability(), observeSourceUpdated(), observeListingShortfalls(), observeDeviceSkippedFiles(), ::Stored), ::Imports)
 
     val uiState: StateFlow<SourcesUiState> =
-        combine(mediaSources.enabledTypes, folderStore.folders, imports, sourceState.observeLastMediaImportDate(), observeServerStreamingNeedsPro()) { types, folders, imports, lastImport, needsPro ->
+        combine(combine(mediaSources.enabledTypes, resumes) { types, _ -> types }, folderStore.folders, imports, sourceState.observeLastMediaImportDate(), observeServerStreamingNeedsPro()) { types, folders, imports, lastImport, needsPro ->
             val latest = imports.latest
             SourcesUiState(
                 thisDevice = types.any { it.isLocal },
@@ -111,7 +119,7 @@ class SourcesViewModel @Inject constructor(
                 deviceUpdated = imports.updated.filterKeys { it.isLocal }.values.filterNotNull().maxOrNull(),
                 deviceSkippedFiles = imports.stored.deviceSkippedFiles,
                 servers = ServerTypes.map { type ->
-                    ServerSource(type, connected = type in types, status = sourceStatus(imports.byProvider[type], imports.reachability[type]), songs = imports.songCounts?.let { it[type] ?: 0 }, updated = imports.updated[type], listingShortfall = imports.shortfalls[type] ?: 0, account = if (type in types) readServerAccount(type) else null)
+                    ServerSource(type, connected = type in types, status = sourceStatus(imports.byProvider[type], imports.reachability[type]), songs = imports.songCounts?.let { it[type] ?: 0 }, updated = imports.updated[type], listingShortfall = imports.shortfalls[type] ?: 0, account = if (type in types) readServerAccount(type) else null, needsLocalNetwork = type in types && serverNeedsLocalNetwork(type))
                 },
                 loaded = true,
                 lastImport = lastImport,
@@ -119,8 +127,11 @@ class SourcesViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SourcesUiState())
 
-    /** Re-reads the folders' access, which the This device card flags when a grant was revoked. */
-    fun onResume() = folderStore.refresh()
+    /** Re-reads the folders' access, which the This device card flags when a grant was revoked, and the servers' permission. */
+    fun onResume() {
+        folderStore.refresh()
+        resumes.value++
+    }
 
     fun onThisDeviceChange(enabled: Boolean) {
         if (enabled) {

@@ -41,7 +41,7 @@ object SourcesScenarios {
         servers = servers(MediaProviderType.Jellyfin to SourceStatus.Idle, MediaProviderType.Plex to SourceStatus.Idle).map { if (it.type == MediaProviderType.Jellyfin) it.copy(listingShortfall = 3) else it },
     )
 
-    val noActions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {})
+    val noActions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = {})
 
     val noDeviceActions = ThisDeviceActions(onThisDeviceChange = {}, onRescan = {}, onRetrySkippedFiles = {}, onAddFolder = {}, onShowDialog = {})
 }

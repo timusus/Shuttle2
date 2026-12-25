@@ -210,6 +210,6 @@ fun rememberMusicAccessRequests(viewModel: LibraryEmptyViewModel): MusicAccessRe
     }
 }
 
-private fun Activity.openAppSettings() {
+internal fun Activity.openAppSettings() {
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 }

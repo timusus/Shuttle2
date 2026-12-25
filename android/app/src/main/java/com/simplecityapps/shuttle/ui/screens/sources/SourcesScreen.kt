@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ class SourcesActions(
     val onOpenThisDevice: () -> Unit,
     val onServerClick: (ServerSource) -> Unit,
     val onAddServer: () -> Unit,
+    val onOpenAppSettings: () -> Unit,
 )
 
 /** Sources rows ahead of the catalog's switches: This device, the servers, then "Add a server"; [now] drives the relative "Updated" time. */
@@ -72,10 +75,11 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                         summaryHead = server.account ?: stringResource(R.string.sources_server_connected).takeIf { server.status == SourceStatus.Idle },
                         summary = serverSyncLine(server, now),
                         onClick = { actions.onServerClick(server) },
-                        leading = { ProviderMark(server.type, failed = server.status is SourceStatus.Failed) },
-                        summaryIsError = server.status is SourceStatus.Failed,
+                        leading = { ProviderMark(server.type, failed = server.failed) },
+                        summaryIsError = server.failed,
                         progress = server.status.progress,
                         shapes = shapes,
+                        trailing = if (server.needsLocalNetwork) ({ TextButton(onClick = actions.onOpenAppSettings) { Text(stringResource(R.string.sources_server_open_app_settings)) } }) else null,
                         modifier = Modifier.testTag("sources-server-${server.type.name}"),
                     )
                 }
@@ -112,23 +116,29 @@ internal fun deviceStatusLine(uiState: SourcesUiState, now: Instant): String = w
     }
 }
 
-/** The second line of a server row, under its account: a sync's progress, unreachable, or "N songs · updated X"; null when an idle server has neither yet. */
+private val ServerSource.failed: Boolean get() = needsLocalNetwork || status is SourceStatus.Failed
+
+/** The second line of a server row, under its account: a missing permission, a sync's progress, unreachable, or "N songs · updated X"; null when an idle server has neither yet. */
 @Composable
-internal fun serverSyncLine(server: ServerSource, now: Instant): String? = when (val status = server.status) {
-    is SourceStatus.Importing -> status.progress?.let { progress ->
-        stringResource(R.string.sources_server_syncing_count, progress.progress.formatted(), progress.total.formatted())
-    } ?: stringResource(R.string.sources_server_syncing)
+internal fun serverSyncLine(server: ServerSource, now: Instant): String? = if (server.needsLocalNetwork) {
+    stringResource(R.string.sources_server_needs_local_network)
+} else {
+    when (val status = server.status) {
+        is SourceStatus.Importing -> status.progress?.let { progress ->
+            stringResource(R.string.sources_server_syncing_count, progress.progress.formatted(), progress.total.formatted())
+        } ?: stringResource(R.string.sources_server_syncing)
 
-    // A Plex server's address comes from the account, so there is none to check
-    is SourceStatus.Failed -> stringResource(
-        if (server.type == MediaProviderType.Plex) R.string.sources_server_unreachable_plex else R.string.sources_server_unreachable,
-    )
+        // A Plex server's address comes from the account, so there is none to check
+        is SourceStatus.Failed -> stringResource(
+            if (server.type == MediaProviderType.Plex) R.string.sources_server_unreachable_plex else R.string.sources_server_unreachable,
+        )
 
-    SourceStatus.Idle -> listOfNotNull(
-        server.songs?.let { songsLabel(it) },
-        server.updated?.let { updatedLabel(it, now) },
-        server.listingShortfall.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.sources_server_listing_shortfall, it, it.formatted()) },
-    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        SourceStatus.Idle -> listOfNotNull(
+            server.songs?.let { songsLabel(it) },
+            server.updated?.let { updatedLabel(it, now) },
+            server.listingShortfall.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.sources_server_listing_shortfall, it, it.formatted()) },
+        ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
 }
 
 /** [serverSyncLine] on one line, led by the server's "user@host" account once it has one, else "Connected" while idle. */

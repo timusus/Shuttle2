@@ -65,6 +65,7 @@ class OnboardingRobot(private val composeTestRule: ComposeContentTestRule) {
             onOpenThisDevice = { thisDeviceClicks++ },
             onServerClick = { lastServer = it },
             onAddServer = { addServerClicks++ },
+            onOpenAppSettings = {},
         )
         composeTestRule.setContent { S2Theme { LazyColumn { sourcesContent(uiState, actions, now = SourcesScenarios.now) } } }
     }

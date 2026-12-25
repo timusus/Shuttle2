@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.sources
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListScope
@@ -20,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.ui.common.ConsumeEvents
+import com.simplecityapps.shuttle.ui.screens.library.openAppSettings
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerSignInRoute
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
@@ -66,11 +68,13 @@ fun sourcesRows(onOpenThisDevice: () -> Unit, onOpenServer: (MediaProviderType) 
         ServerSignInRoute(type, onConnected = viewModel::onServerConnected, onDismiss = { signingIn = null })
     }
 
-    val actions = remember(onOpenThisDevice, onOpenServer) {
+    val activity = LocalActivity.current
+    val actions = remember(onOpenThisDevice, onOpenServer, activity) {
         SourcesActions(
             onOpenThisDevice = onOpenThisDevice,
             onServerClick = { server -> onOpenServer(server.type) },
             onAddServer = { pickingServer = true },
+            onOpenAppSettings = { activity?.openAppSettings() },
         )
     }
     return { sourcesContent(uiState, actions) }
