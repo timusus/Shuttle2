@@ -120,7 +120,7 @@ abstract class IosPlayerControllerTestBase {
             random = Random(1),
             classicalDisplay = { classicalDisplay },
             sourceState = sourceState,
-            streamRefusals = { refusals += it }
+            sessionChecker = { refusals += it }
         )
         engine.open = controller.itemResolver::resolve
         block(controller)

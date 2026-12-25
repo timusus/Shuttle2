@@ -1,6 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
-import com.simplecityapps.mediaprovider.StreamRefusalListener
+import com.simplecityapps.mediaprovider.StreamSessionChecker
 import com.simplecityapps.playback.CastDevice
 import com.simplecityapps.playback.Play
 import com.simplecityapps.playback.PlaybackOperations
@@ -47,8 +47,8 @@ class IosPlayerController(
     private val classicalDisplay: () -> Boolean = { false },
     /** Where failed copies are marked missing, so a song plays its next copy. */
     private val sourceState: SourceStateStore? = null,
-    /** Told of a server that refused a stream, so its session can be checked. */
-    streamRefusals: StreamRefusalListener = StreamRefusalListener {}
+    /** Asked about a server that refused a stream. */
+    sessionChecker: StreamSessionChecker = StreamSessionChecker {}
 ) : PlaybackOperations,
     PlaybackStateSource {
     private val queue = QueueModel(random)
@@ -66,7 +66,7 @@ class IosPlayerController(
 
     private val feeder = IosEngineFeeder(player, itemResolver, queue, flows, loads, classicalDisplay)
 
-    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, sourceState, streamRefusals)
+    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, scope, sourceState, sessionChecker)
 
     /** [IosPlaybackFlows.playWhenReady], for system surfaces. Collectors read this flow; they don't keep their own copy. */
     val playWhenReadyFlow: StateFlow<Boolean> = flows.playWhenReadyFlow.asStateFlow()

@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.core.content.getSystemService
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import com.simplecityapps.mediaprovider.StreamRefusalListener
+import com.simplecityapps.mediaprovider.StreamSessionChecker
 import com.simplecityapps.playback.CallMonitor
 import com.simplecityapps.playback.ForegroundHold
 import com.simplecityapps.playback.PlaybackFacade
@@ -30,6 +30,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -58,7 +59,7 @@ class PlaybackOperationsModule {
         sourceState: SourceStateStore,
         queueFacade: QueueFacade,
         fatalErrors: FatalErrors,
-        streamRefusals: StreamRefusalListener
+        sessionChecker: StreamSessionChecker
     ): PlaybackFacade = PlaybackFacade(
         queueOperations,
         player,
@@ -75,7 +76,7 @@ class PlaybackOperationsModule {
         foregroundHold = foregroundHold,
         sourceState = sourceState,
         replaceSong = queueFacade::replaceSong,
-        onStreamUnauthorized = { streamRefusals.onStreamRefused(it.mediaProvider) }
+        onStreamUnauthorized = { coroutineScope.launch { sessionChecker.check(it.mediaProvider) } }
     )
 
     @Provides

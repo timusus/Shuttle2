@@ -1,7 +1,7 @@
 package com.simplecityapps.shuttle.shared.playback
 
-import com.simplecityapps.mediaprovider.StreamRefusalListener
 import com.simplecityapps.mediaprovider.StreamRefusedException
+import com.simplecityapps.mediaprovider.StreamSessionChecker
 import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.TrackEnd
@@ -9,6 +9,8 @@ import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.persistence.SourceStateStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The player's reports, applied to [feeder]'s feeds and the [queue]: an item ready, played out, moved on to or failed.
@@ -19,8 +21,9 @@ internal class IosEngineEvents(
     private val queue: QueueModel,
     private val flows: IosPlaybackFlows,
     private val loads: IosPendingLoads,
+    private val scope: CoroutineScope,
     private val sourceState: SourceStateStore? = null,
-    private val streamRefusals: StreamRefusalListener = StreamRefusalListener {}
+    private val sessionChecker: StreamSessionChecker = StreamSessionChecker {}
 ) : IosAudioPlayerListener {
     private val log = Logger.tagged("playback")
 
@@ -133,7 +136,7 @@ internal class IosEngineEvents(
         if (refused) {
             feeder.refused(currentFeed)
             // The engine doesn't tell a 401 from a 403, so the server is asked either way and its answer decides
-            streamRefusals.onStreamRefused(currentFeed.item.song.mediaProvider)
+            scope.launch { sessionChecker.check(currentFeed.item.song.mediaProvider) }
             flows.loadFailure.value = SongLoadFailure(currentFeed.item.uid, currentFeed.item.song, serverUnreachable = false, refused = true)
         }
     }

@@ -15,7 +15,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
@@ -149,13 +148,12 @@ class SessionCheckTest {
 
     @Test
     fun `a refusal is checked with the server that refused`() = runTest {
-        val listener = ServerStreamRefusalListener(mapOf(MediaProviderType.Jellyfin to check), TestScope(UnconfinedTestDispatcher(testScheduler)))
+        val checker = ServerStreamSessionChecker(mapOf(MediaProviderType.Jellyfin to check))
 
-        listener.onStreamRefused(MediaProviderType.Subsonic)
+        checker.check(MediaProviderType.Subsonic)
         requests shouldBe 0
 
-        listener.onStreamRefused(MediaProviderType.Jellyfin)
-        testScheduler.advanceUntilIdle()
+        checker.check(MediaProviderType.Jellyfin)
         requests shouldBe 1
     }
 }
