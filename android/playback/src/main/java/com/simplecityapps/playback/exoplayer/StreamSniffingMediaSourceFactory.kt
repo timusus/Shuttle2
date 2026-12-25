@@ -115,10 +115,10 @@ class StreamSniffingMediaSource(
     }
 
     private fun startProbe() {
-        val uri = checkNotNull(createdItem.localConfiguration).uri
+        val configuration = checkNotNull(createdItem.localConfiguration)
         val loader = newProbeLoader().also { loader = it }
         loader.startLoading(
-            ProbeLoadable(dataSourceFactory.createDataSource(), uri),
+            ProbeLoadable(dataSourceFactory.createDataSource(), configuration.uri, configuration.customCacheKey),
             object : Loader.Callback<ProbeLoadable> {
                 override fun onLoadCompleted(
                     loadable: ProbeLoadable,
@@ -198,7 +198,8 @@ class StreamSniffingMediaSource(
 
     private class ProbeLoadable(
         private val dataSource: DataSource,
-        private val uri: Uri
+        private val uri: Uri,
+        private val cacheKey: String?
     ) : Loader.Loadable {
         @Volatile
         var result: StreamType? = null
@@ -210,7 +211,7 @@ class StreamSniffingMediaSource(
         }
 
         override fun load() {
-            result = StreamTypeProbe.probe(dataSource, uri)
+            result = StreamTypeProbe.probe(dataSource, uri, cacheKey)
         }
     }
 }

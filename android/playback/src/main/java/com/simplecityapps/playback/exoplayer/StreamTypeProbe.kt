@@ -64,14 +64,17 @@ object StreamTypeProbe {
     /**
      * Requests the first [PROBE_LENGTH] bytes of [uri] and [detect]s the stream type from the
      * response's Content-Type and body. Blocking; throws on a network or HTTP error.
+     *
+     * [cacheKey] is the item's, which a download is stored under, so a downloaded song is probed without a request.
      */
     @Throws(IOException::class)
     fun probe(
         dataSource: DataSource,
-        uri: Uri
+        uri: Uri,
+        cacheKey: String? = null
     ): StreamType {
         try {
-            dataSource.open(DataSpec.Builder().setUri(uri).setLength(PROBE_LENGTH.toLong()).build())
+            dataSource.open(DataSpec.Builder().setUri(uri).setKey(cacheKey).setLength(PROBE_LENGTH.toLong()).build())
             val head = ByteArray(PROBE_LENGTH)
             var length = 0
             while (length < head.size) {

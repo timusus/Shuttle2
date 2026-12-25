@@ -2,7 +2,11 @@ package com.simplecityapps.playback.exoplayer
 
 import android.os.Looper
 import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -11,6 +15,8 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.Loader
 import androidx.media3.exoplayer.util.ReleasableExecutor
+import androidx.media3.test.utils.FakeDataSet
+import androidx.media3.test.utils.FakeDataSource
 import androidx.test.core.app.ApplicationProvider
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -27,7 +33,8 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class StreamSniffingMediaSourceFactoryTest {
     private val server = FakeStreamServer()
-    private val dataSourceFactory = DefaultHttpDataSource.Factory()
+    private val cache = emptyDownloadCache(ApplicationProvider.getApplicationContext())
+    private val dataSourceFactory = downloadCacheDataSourceFactory(cache, DefaultHttpDataSource.Factory())
 
     // The probe loads on the test thread, so preparing a source makes its request before it returns.
     private val factory = StreamSniffingMediaSourceFactory(
@@ -46,6 +53,26 @@ class StreamSniffingMediaSourceFactoryTest {
     @After
     fun tearDown() {
         server.stop()
+        cache.release()
+    }
+
+    /** A remote song's queue item: a play id fragment on its URI, and its download keyed by the song's path. */
+    private fun queuedItem(path: String) = item("$path#7").buildUpon().setCustomCacheKey(path).build()
+
+    /** Puts [bytes] of a song [length] long into the cache under [path], as the DownloadManager does. */
+    private fun download(
+        path: String,
+        length: Int = DOWNLOAD.size,
+        bytes: Int = length
+    ) {
+        val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory {
+            FakeDataSource(FakeDataSet().newData(path).appendReadData(DOWNLOAD.copyOf(length)).endData())
+        }.createDataSource()
+        CacheWriter(source, DataSpec.Builder().setUri(path).setKey(path).setLength(bytes.toLong()).build(), null, null).cache()
+        // A partial download still knows how long the whole song is.
+        val mutations = ContentMetadataMutations()
+        ContentMetadataMutations.setContentLength(mutations, length.toLong())
+        cache.applyContentMetadataMutations(path, mutations)
     }
 
     private fun item(
@@ -115,5 +142,37 @@ class StreamSniffingMediaSourceFactoryTest {
         val source = factory.createMediaSource(item("${server.baseUrl}/Audio/1/rejected")) as StreamSniffingMediaSource
 
         resolve(source).shouldBeInstanceOf<ProgressiveMediaSource>()
+    }
+
+    @Test
+    fun `a downloaded song plays as progressive without asking the server`() {
+        val path = "${server.baseUrl}/Audio/1/hls"
+        download(path)
+        val source = factory.createMediaSource(queuedItem(path)) as StreamSniffingMediaSource
+
+        resolve(source).shouldBeInstanceOf<ProgressiveMediaSource>()
+        server.requestCount.get() shouldBe 0
+    }
+
+    @Test
+    fun `a partly downloaded song is probed upstream`() {
+        val path = "${server.baseUrl}/Audio/1/hls"
+        download(path, bytes = DOWNLOAD.size / 2)
+        val source = factory.createMediaSource(queuedItem(path)) as StreamSniffingMediaSource
+
+        resolve(source).shouldBeInstanceOf<HlsMediaSource>()
+        server.requestCount.get() shouldBe 1
+    }
+
+    @Test
+    fun `a song that isn't downloaded is probed upstream`() {
+        val source = factory.createMediaSource(queuedItem("${server.baseUrl}/Audio/1/hls")) as StreamSniffingMediaSource
+
+        resolve(source).shouldBeInstanceOf<HlsMediaSource>()
+        server.requestCount.get() shouldBe 1
+    }
+
+    private companion object {
+        val DOWNLOAD = ByteArray(2048) { 1 }
     }
 }
