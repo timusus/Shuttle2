@@ -93,7 +93,10 @@ class ActivationAnalytics(
     /** The first song to play on each local calendar day, so the event doubles as the retention signal. */
     fun playbackStarted(source: MediaProviderType) = captureOnce("playback_started", mapOf("source_type" to source.analyticsValue), key = "playback_started:${today()}")
 
-    /** [network] is whether the failure was a connection error rather than the song itself; [source] is the failing song's provider. */
+    /**
+     * [kind] is the server refusing the song, a connection error or the song itself; [network] is whether it was a
+     * connection error; [source] is the failing song's provider.
+     */
     fun playbackError(
         kind: PlaybackErrorKind,
         network: Boolean,

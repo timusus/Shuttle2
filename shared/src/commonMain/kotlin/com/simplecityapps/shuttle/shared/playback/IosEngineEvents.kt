@@ -131,6 +131,7 @@ internal class IosEngineEvents(
         if (!stops && fallsBackToCopy(currentFeed, marks)) return
         onCurrentFailed(currentFeed, skip = !stops)
         if (refused) {
+            feeder.refused(currentFeed)
             // The engine doesn't tell a 401 from a 403, so the server is asked either way and its answer decides
             streamRefusals.onStreamRefused(currentFeed.item.song.mediaProvider)
             flows.loadFailure.value = SongLoadFailure(currentFeed.item.uid, currentFeed.item.song, serverUnreachable = false, refused = true)

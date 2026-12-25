@@ -1,6 +1,7 @@
 package com.simplecityapps.mediaprovider.server
 
 import com.simplecityapps.networking.retrofit.NetworkResult
+import com.simplecityapps.networking.retrofit.error.NetworkError
 import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
@@ -10,6 +11,7 @@ import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -96,6 +98,44 @@ class SessionCheckTest {
         check.check()
 
         requests shouldBe 2
+    }
+
+    @Test
+    fun `a check that got no answer is tried again after a short wait`() = runTest {
+        answer = CompletableDeferred(NetworkResult.Failure(NetworkError(hasInternetConnectivity = true, t = RuntimeException("timeout"))))
+        check.check()
+
+        timeSource += 14.seconds
+        check.check()
+        requests shouldBe 1
+
+        answers(HttpStatusCode.Unauthorized)
+        timeSource += 2.seconds
+        check.check()
+
+        requests shouldBe 2
+        store.authenticatedCredentials.shouldBeNull()
+    }
+
+    @Test
+    fun `a server error is tried again after a short wait`() = runTest {
+        answers(HttpStatusCode.ServiceUnavailable)
+        check.check()
+        timeSource += 16.seconds
+
+        check.check()
+
+        requests shouldBe 2
+    }
+
+    @Test
+    fun `a good answer holds for minutes`() = runTest {
+        check.check()
+        timeSource += 4.minutes
+
+        check.check()
+
+        requests shouldBe 1
     }
 
     @Test

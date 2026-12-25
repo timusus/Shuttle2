@@ -92,14 +92,27 @@ class SongUriResolver(
      */
     fun servesReplaceableTranscode(url: Uri): Boolean = "transcode" in url.pathSegments && resolutions.values.any { deferred ->
         val resolution = deferred.resolved() ?: return@any false
-        resolution.isReplaceableTranscode && resolution.uri.scheme == url.scheme && resolution.uri.encodedAuthority == url.encodedAuthority
+        resolution.isReplaceableTranscode && resolution.uri.isOnServerOf(url)
     }
+
+    /**
+     * The server didn't accept the sign-in [url] carries, so every stream resolved from it is resolved again when next
+     * opened. Kept until then, as the queries above still describe what's playing.
+     */
+    private fun unauthorized(url: Uri) {
+        resolutions.values.forEach { deferred ->
+            deferred.resolved()?.takeIf { it.uri.isOnServerOf(url) }?.unauthorized = true
+        }
+    }
+
+    private fun Uri.isOnServerOf(other: Uri): Boolean = scheme == other.scheme && encodedAuthority == other.encodedAuthority
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun Deferred<Resolution>.resolved(): Resolution? = takeIf { it.isCompleted && it.getCompletionExceptionOrNull() == null }?.getCompleted()
 
     private fun resolve(dataSpec: DataSpec): Resolution {
         val key = dataSpec.uri.toString()
+        resolutions[key]?.let { if (it.resolved()?.unauthorized == true) resolutions.remove(key, it) }
         val resolution = resolutions[key] ?: startResolving(key, dataSpec.uri)
         return try {
             resolution.awaitBlocking()
@@ -144,7 +157,10 @@ class SongUriResolver(
         val uri: Uri,
         val timeSeek: TimeSeekableStream?,
         val isReplaceableTranscode: Boolean
-    )
+    ) {
+        @Volatile
+        var unauthorized = false
+    }
 
     /**
      * Opens a remote song's URI as its stream, and direct URIs as they are. A stream that seeks by time
@@ -157,7 +173,15 @@ class SongUriResolver(
 
         override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
-        override fun open(dataSpec: DataSpec): Long {
+        override fun open(dataSpec: DataSpec): Long = try {
+            openSource(dataSpec)
+        } catch (e: HttpDataSource.InvalidResponseCodeException) {
+            // Here rather than on the song's URI alone: an HLS playlist or segment is refused on its own http URL.
+            if (e.responseCode == HTTP_UNAUTHORIZED) unauthorized(e.dataSpec.uri)
+            throw e
+        }
+
+        private fun openSource(dataSpec: DataSpec): Long {
             val path = dataSpec.uri.path
             if (path != null && dataSpec.uri.scheme == ContentResolver.SCHEME_FILE) return openDeviceSong(dataSpec, path)
             if (dataSpec.uri.isDirect()) return openAsIs(dataSpec)

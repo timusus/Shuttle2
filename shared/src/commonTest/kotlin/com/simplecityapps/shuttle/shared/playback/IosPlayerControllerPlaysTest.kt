@@ -13,6 +13,7 @@ import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.shared.entitlement.GatedServerStreams
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -212,6 +213,43 @@ class IosPlayerControllerPlaysTest : IosPlayerControllerTestBase() {
         engine.failCurrent(IosFailureKind.Connection)
 
         refusals shouldBe emptyList()
+    }
+
+    @Test
+    fun `playing a refused song again resolves it and the songs warmed beside it under new plays`() = test { controller ->
+        controller.start(listOf(a, b, c))
+        val before = plays.toMap()
+        engine.failCurrent(IosFailureKind.Refused)
+        resolved.clear()
+
+        // Signing in again changes nothing here; nor does a queue edit ask for anything
+        controller.queueOperations.remove(listOf(controller.queueOperations.getQueue()[2]))
+        engine.settle()
+        resolved shouldBe emptyList()
+
+        controller.play()
+        engine.settle()
+
+        resolved shouldBe listOf(a.id, b.id)
+        val after = plays.takeLast(2).toMap()
+        after[a.id] shouldNotBe before[a.id]
+        after[b.id] shouldNotBe before[b.id]
+        endedPlays shouldContainAll listOf(before.getValue(a.id), before.getValue(b.id))
+        controller.playbackState() shouldBe PlaybackState.Playing
+    }
+
+    @Test
+    fun `moving on from a refused song resolves the next one under a new play`() = test { controller ->
+        controller.start(listOf(a, b, c))
+        val before = plays.toMap()
+        engine.failCurrent(IosFailureKind.Refused)
+        resolved.clear()
+
+        controller.skipToNext()
+        engine.settle()
+
+        resolved shouldBe listOf(b.id, c.id)
+        plays.takeLast(2).toMap()[b.id] shouldNotBe before[b.id]
     }
 
     @Test

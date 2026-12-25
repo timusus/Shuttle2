@@ -56,6 +56,10 @@ class SongUriResolverTest {
     @Volatile
     private var gate = CompletableDeferred(Unit)
 
+    /** The sign-in token each resolved URL carries, if any. */
+    @Volatile
+    private var token: String? = null
+
     private val resolver =
         SongUriResolver(
             MediaResolver { song, playId ->
@@ -70,9 +74,9 @@ class SongUriResolverTest {
                     null
                 }
                 if (song.path.startsWith("plex:")) {
-                    ResolvedMedia(uri = "https://plex:32400/music/transcode/start.m3u8?id=${song.id}", mimeType = "application/x-mpegURL", isRemote = true, isReplaceableTranscode = true)
+                    ResolvedMedia(uri = "https://plex:32400/music/transcode/start.m3u8?id=${song.id}${token?.let { "&token=$it" }.orEmpty()}", mimeType = "application/x-mpegURL", isRemote = true, isReplaceableTranscode = true)
                 } else {
-                    ResolvedMedia(uri = "https://server/stream/${song.id}", mimeType = song.mimeType, isRemote = true, timeSeek = timeSeek)
+                    ResolvedMedia(uri = "https://server/stream/${song.id}${token?.let { "?token=$it" }.orEmpty()}", mimeType = song.mimeType, isRemote = true, timeSeek = timeSeek)
                 }
             },
             Dispatchers.IO
@@ -260,6 +264,58 @@ class SongUriResolverTest {
         policy.retryDelayFor(httpError(403, PLEX_SEGMENT)) shouldBe C.TIME_UNSET
     }
 
+    @Test
+    fun `after a 401 the refused song and its resolved neighbour open with the new sign-in`() {
+        token = "old"
+        // codehealth-ignore tests-kotlin-runblocking: only fills the queue - opening is blocking on the loader thread
+        runBlocking { queue.setQueue(songs) }
+        open(songs[0])
+        open(songs[1])
+
+        upstream.refusal = 401
+        open(songs[0]).isFailure shouldBe true
+        upstream.refusal = null
+        token = "new"
+
+        open(songs[0]) shouldBe Result.success(Uri.parse("https://server/stream/1?token=new"))
+        open(songs[1]) shouldBe Result.success(Uri.parse("https://server/stream/2?token=new"))
+    }
+
+    @Test
+    fun `a 401 on an HLS segment has its song open with the new sign-in - and it's still a replaceable transcode`() {
+        token = "old"
+        val transcode = testSong(5, path = "plex://item/5")
+        // codehealth-ignore tests-kotlin-runblocking: only fills the queue - opening is blocking on the loader thread
+        runBlocking { queue.setQueue(songs + transcode) }
+        open(transcode)
+
+        upstream.refusal = 401
+        open(PLEX_SEGMENT).isFailure shouldBe true
+        upstream.refusal = null
+        token = "new"
+
+        resolver.isReplaceableTranscode(uriOf(transcode)) shouldBe true
+        resolver.servesReplaceableTranscode(PLEX_SEGMENT) shouldBe true
+        open(transcode) shouldBe Result.success(Uri.parse("https://plex:32400/music/transcode/start.m3u8?id=5&token=new"))
+    }
+
+    @Test
+    fun `a 403 or a 404 forgets nothing`() {
+        token = "old"
+        // codehealth-ignore tests-kotlin-runblocking: only fills the queue - opening is blocking on the loader thread
+        runBlocking { queue.setQueue(songs) }
+        open(songs[0])
+        token = "new"
+
+        listOf(403, 404).forEach { status ->
+            upstream.refusal = status
+            open(songs[0]).isFailure shouldBe true
+        }
+        upstream.refusal = null
+
+        open(songs[0]) shouldBe Result.success(Uri.parse("https://server/stream/1?token=old"))
+    }
+
     private fun S2LoadErrorHandlingPolicy.retryDelayFor(exception: IOException): Long = getRetryDelayMsFor(
         LoadErrorHandlingPolicy.LoadErrorInfo(LoadEventInfo(0, DataSpec(Uri.EMPTY), 0), MediaLoadData(C.DATA_TYPE_MEDIA), exception, 1)
     )
@@ -287,7 +343,11 @@ class SongUriResolverTest {
         var openedPosition: Long? = null
         var skipped = 0L
 
+        /** The HTTP status every open fails with, if any. */
+        var refusal: Int? = null
+
         override fun open(dataSpec: DataSpec): Long {
+            refusal?.let { status -> throw HttpDataSource.InvalidResponseCodeException(status, null, null, emptyMap(), dataSpec, ByteArray(0)) }
             opened = dataSpec.uri
             openedPosition = dataSpec.position
             skipped = 0

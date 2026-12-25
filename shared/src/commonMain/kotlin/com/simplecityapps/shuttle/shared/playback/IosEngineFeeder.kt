@@ -199,6 +199,9 @@ internal class IosEngineFeeder(
     /** Ends [feed]'s play: nothing follows it, so the server stops its transcode now rather than when it times out idle. */
     fun endPlay(feed: IosFeed) = items.end(feed.item.uid)
 
+    /** [feed]'s server refused its stream: see [IosItemResolver.refused]. */
+    fun refused(feed: IosFeed) = items.refused(feed.item.song.mediaProvider)
+
     /** Why [feed]'s stream couldn't be resolved, or null if that isn't why it failed. */
     fun unresolved(feed: IosFeed): Throwable? = items.failure(feed.item.uid)
 

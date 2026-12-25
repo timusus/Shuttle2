@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.shared.playback
 import com.simplecityapps.mediaprovider.StreamRefusedException
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.shuttle.logging.Logger
+import com.simplecityapps.shuttle.model.MediaProviderType
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,9 @@ class IosItemResolver internal constructor(
         val item: QueueItem,
         val playId: String,
         val stream: Deferred<Result<IosStream>>
-    )
+    ) {
+        var refused = false
+    }
 
     private val entries = mutableMapOf<Long, Entry>()
 
@@ -49,6 +52,7 @@ class IosItemResolver internal constructor(
         playRequested: Boolean = false,
         retryFailed: Boolean = false
     ): String {
+        if (retryFailed) entries.filterValues { it.refused }.keys.toList().forEach(::end)
         val existing = entries[item.uid]?.takeIf { it.item.song.id == item.song.id }
         if (existing != null && !(retryFailed && existing.failure() != null)) return existing.playId
         entries.remove(item.uid)?.let(::drop)
@@ -132,6 +136,14 @@ class IosItemResolver internal constructor(
 
     /** Why entry [uid]'s stream couldn't be resolved, or null if it was (or is still resolving). */
     internal fun failure(uid: Long): Throwable? = entries[uid]?.failure()
+
+    /**
+     * A server of [provider] refused a stream, so those resolved from it may carry a dead sign-in: the next deliberate
+     * load resolves them again. Not now, so nothing asks again by itself.
+     */
+    internal fun refused(provider: MediaProviderType) {
+        entries.values.forEach { if (it.item.song.mediaProvider == provider) it.refused = true }
+    }
 
     /** Ends entry [uid]'s play; opening it again resolves it under a new one. */
     internal fun end(uid: Long) {
