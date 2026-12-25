@@ -107,7 +107,7 @@ object TelemetryScrubber {
     private const val JSON_INPUT = "JSON input: "
 
     // The value a decode error could not read. A lone character is punctuation and stays
-    private val QUOTED_VALUE = Regex("""(?<=but had |for input )'(?!.')(?:.*(?=' (?:instead )?at path)|.*)""")
+    private val QUOTED_VALUE = Regex("""(?<=but had |for input )'(?!.'(?: instead| at path|$))(?:.*(?=' (?:instead )?at path)|.*)""")
     private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b""")
 
     // A "::" or three colons at least, so a time (12:30:45) stays
@@ -150,7 +150,9 @@ object TelemetryScrubber {
     // A volume is `primary`, `home`, or a FAT, NTFS or ext4 volume's id; the colon is escaped in a document URI's path
     private const val DOCUMENT_START =
         """(?<![A-Za-z0-9-])(?:primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}|[0-9A-Fa-f]{16}|[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})(?::|%3[Aa])(?=\S)"""
-    private val LOCAL_START = Regex("$SCHEME|$PATH_START|$DOCUMENT_START")
+
+    // Server URLs start anywhere, even straight after a digit or a dot, where a scheme can't
+    private val LOCAL_START = Regex("$SCHEME|[Hh][Tt][Tt][Pp][Ss]?://|$PATH_START|$DOCUMENT_START")
 
     // Anchored to the line's end and of a fixed shape, so it can't mistake part of a name for the end of a path
     private val ERRNO_AT_END = Regex(""": open failed: E[A-Z0-9]{2,15}(?: \([A-Za-z ]{1,60}\))?$""")

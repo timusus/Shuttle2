@@ -220,6 +220,7 @@ class TelemetryScrubberTest {
         scrub("GET https://nas.example/Music/Some Artist/Song One.flac failed\nnext") shouldBe "GET <url>\nnext"
         scrub("HTTP://nas.example/Music/Some Artist") shouldBe "<url>"
         scrub("open https://nas.example/Music/What? Now/Song One.flac") shouldBe "open <url>"
+        scrub("1.http://homeserver:8096/Some Song") shouldBe "1.<url>"
     }
 
     @Test
@@ -235,6 +236,10 @@ class TelemetryScrubberTest {
             "Expected valid boolean literal prefix, but had '<value>' at path: \$"
         scrub("Failed to parse int for input 'Some Song' at path: \$['k']") shouldBe
             "Failed to parse int for input '<value>' at path: \$['k']"
+        scrub("Failed to parse int for input 'O'Brien Sessions' at path: \$.x") shouldBe
+            "Failed to parse int for input '<value>' at path: \$.x"
+        scrub("Expected valid boolean literal prefix, but had 'I'm Yours' at path: \$") shouldBe
+            "Expected valid boolean literal prefix, but had '<value>' at path: \$"
         scrub("Expected start of the object '{', but had '<' instead at path: \$") shouldBe
             "Expected start of the object '{', but had '<' instead at path: \$"
     }
