@@ -20,8 +20,8 @@ paths:
   `:<module>:iosSimulatorArm64Test` for the KMP modules that changed, app build and the `S2Tests` classes
   `ios-tests-for` maps from the changed files. `land-verify` (also land's `verify_failed_cmd`) honours `LAND_PHASES` and `LAND_ONLY` under
   `LAND_MODE=confirm|base|bisect` (reruns just the named failing tests; its `!!` test names are `test:<Class.method>` with `%20` for spaces) and retries an
-  `Incremental compilation failed` flake with `-Pkotlin.incremental=false`. After the push, a best-effort iPhone install
-  (`post_land_hook`) runs detached when the landing touched what the phone runs and the phone is reachable.
+  `Incremental compilation failed` flake with `-Pkotlin.incremental=false`. Landing never installs on
+  the test iPhone; `ios/scripts/install-latest.sh` does, when asked (`ios-device.md`).
 - **Full verify.** `support/scripts/full-verify.sh` (via `detach start full-verify -- ...`) runs the whole suites
   (including `iosSimulatorArm64Test`) at `origin/main` and records the sha as the watermark; `--status` shows how far main
   is past it, SessionStart prints the same, `post_land_hook` runs `full-verify-catchup` (starts it detached at 15 commits or

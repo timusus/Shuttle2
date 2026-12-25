@@ -60,7 +60,7 @@ echo "==> Building the shared framework (device, Release Kotlin for any configur
 # Keyed by the package pins, as in build-app.sh.
 spm_cache="$HOME/Library/Caches/s2-spm/$(shasum "$IOS_DIR/S2.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" | cut -c1-12)"
 echo "==> Building S2 ($CONFIGURATION) for device $DEVICE with team $TEAM"
-(cd "$IOS_DIR" && xcodebuild build \
+(cd "$IOS_DIR" && lease --class build -- xcodebuild build \
   -project S2.xcodeproj \
   -scheme S2 \
   -configuration "$CONFIGURATION" \

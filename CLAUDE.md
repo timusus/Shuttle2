@@ -35,6 +35,7 @@ From the repo root. Workers compile and run the tests for changed files only; `l
 ./support/scripts/remote-build.sh -q :android:app:assembleDebug   # Mac unless loaded, else a free WSL box slot
 ./support/scripts/lint [-F] [--all]                           # KTLint: changed files vs merge-base, --all for the tree
 ./gradlew :android:app:bundleRelease
+ios/scripts/install-latest.sh                                 # newest origin/main onto the test iPhone, only when asked: landing never installs
 ```
 
 The by-hand full Android verify command is in `.claude/rules/remote-build.md`; iOS commands in `.claude/rules/ios.md`.

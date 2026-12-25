@@ -1,6 +1,7 @@
 ---
 paths:
   - "ios/scripts/install-device.sh"
+  - "ios/scripts/install-latest.sh"
   - "ios/scripts/run-sim-server.sh"
   - "ios/scripts/maestro-sim.sh"
   - "ios/maestro/**"
@@ -11,10 +12,16 @@ paths:
 ## Device
 
 ```bash
-ios/scripts/install-device.sh [DEVICE_ID] [TEAM_ID]   # default team 9HYNX943MQ (Podcasts')
+ios/scripts/install-latest.sh                         # the newest origin/main, on the test iPhone, now
+ios/scripts/install-device.sh [DEVICE_ID] [TEAM_ID]   # this checkout; default team 9HYNX943MQ (Podcasts')
 ```
 
-Builds the device (`iosArm64`) `Shared.framework`, then builds, installs and launches `S2.app` (`xcrun devicectl list
+The test iPhone is updated only when someone asks; nothing installs on it after a land. `install-latest.sh` fetches
+`origin/main` into its own kept worktree (`.claude/worktrees/device-install`) and runs `install-device.sh` there with
+`LAUNCH=0`; it fails before building if the phone is not reachable. It takes minutes: from a session, run it as
+`detach start install-latest -- ios/scripts/install-latest.sh`.
+
+`install-device.sh` builds the device (`iosArm64`) `Shared.framework`, then builds, installs and launches `S2.app` (`xcrun devicectl list
 devices` for IDs; defaults to the owner's iPhone). `CONFIGURATION=Release` and `LAUNCH=0` are env overrides. The team is
 only ever passed on the `xcodebuild` command line: project.yml's `DEVELOPMENT_TEAM: "$(APP_TEAM)"` stays empty so
 simulator builds need no team; a GUI Xcode device build needs a team picked by hand in Signing & Capabilities.
