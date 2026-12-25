@@ -20,6 +20,7 @@ import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.QueueFacade
 import com.simplecityapps.playback.queue.uri
 import com.simplecityapps.playback.settings.PlaybackSettings
+import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.SettingsStore
@@ -87,6 +88,13 @@ class SongUriResolverTest {
     private val dataSource = resolver.dataSourceFactory { upstream }.createDataSource()
 
     private val songs = (1L..3L).map { id -> testSong(id, path = "jellyfin://item/$id") }
+
+    @Test
+    fun `a MediaStore song opens by its content URI, not its file path`() {
+        val song = testSong(7, path = "/storage/emulated/0/Music/a.mp3").copy(mediaProvider = MediaProviderType.MediaStore, externalId = "42")
+
+        QueueEntry(1, song).uri() shouldBe Uri.parse("content://media/external/audio/media/42")
+    }
 
     @Test
     fun `a queued remote song opens its stream`() {

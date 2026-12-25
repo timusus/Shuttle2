@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.simplecityapps.shuttle.model.MediaProviderType
-import com.simplecityapps.shuttle.model.Song
 import java.io.InputStream
 
 /**
@@ -20,9 +19,6 @@ internal fun canListFolderImages(
     mediaProviders: Collection<MediaProviderType>,
     sharedStorageListsImages: Boolean
 ): Boolean = sharedStorageListsImages || mediaProviders.any { provider -> provider != MediaProviderType.MediaStore }
-
-/** The song's MediaStore audio id, when it came from the MediaStore provider. */
-internal fun Song.mediaStoreId(): Long? = if (mediaProvider == MediaProviderType.MediaStore) externalId?.toLongOrNull() else null
 
 /**
  * MediaStore's thumbnail for an audio row: the song's embedded art, otherwise an image in its folder. MediaProvider builds it

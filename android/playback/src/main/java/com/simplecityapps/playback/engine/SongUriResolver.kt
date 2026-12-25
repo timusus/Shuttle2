@@ -1,6 +1,7 @@
 package com.simplecityapps.playback.engine
 
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -15,6 +16,7 @@ import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.queue.QueueEntries
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.uri
+import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
@@ -40,7 +42,8 @@ import kotlinx.coroutines.async
  */
 class SongUriResolver(
     private val mediaResolver: MediaResolver,
-    ioContext: CoroutineContext
+    ioContext: CoroutineContext,
+    private val deviceAudio: DeviceAudio = DeviceAudio.None
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioContext)
 
@@ -156,7 +159,10 @@ class SongUriResolver(
         override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
         override fun open(dataSpec: DataSpec): Long {
-            if (dataSpec.uri.isDirect()) return upstream.open(dataSpec).also { uri = dataSpec.uri }
+            // A device song's cache key is its file path (see QueueEntry.toMediaItem).
+            val path = dataSpec.key
+            if (path != null && path.startsWith("/") && dataSpec.uri.authority == MediaStore.AUTHORITY) return openDeviceSong(dataSpec, path)
+            if (dataSpec.uri.isDirect()) return openAsIs(dataSpec)
             val resolution = resolve(dataSpec)
             val timeSeek = resolution.timeSeek ?: return upstream.open(dataSpec.withUri(resolution.uri)).also { uri = resolution.uri }
             val position = dataSpec.position
@@ -172,6 +178,30 @@ class SongUriResolver(
                 timeSeek.estimatedLength <= 0 -> C.LENGTH_UNSET.toLong()
 
                 else -> (timeSeek.estimatedLength - position).coerceAtLeast(0)
+            }
+        }
+
+        private fun openAsIs(dataSpec: DataSpec): Long = upstream.open(dataSpec).also { uri = dataSpec.uri }
+
+        /** Opens a MediaStore song by its row, which the audio permission covers, else by its file. */
+        private fun openDeviceSong(
+            dataSpec: DataSpec,
+            path: String
+        ): Long {
+            if (deviceAudio.isRowFor(dataSpec.uri, path)) {
+                try {
+                    return openAsIs(dataSpec)
+                } catch (e: IOException) {
+                    // A source that failed to open must be closed before it opens something else.
+                    upstream.close()
+                } catch (e: SecurityException) {
+                    upstream.close()
+                }
+            }
+            return try {
+                openAsIs(dataSpec.withUri(Uri.fromFile(File(path))))
+            } catch (e: IOException) {
+                throw if (deviceAudio.hasAccess()) e else MusicAccessException()
             }
         }
 
@@ -226,7 +256,8 @@ class S2LoadErrorHandlingPolicy(private val isReplaceableTranscodeServer: (Uri) 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val exception = loadErrorInfo.exception
         val replacedTranscode = exception.notFound()?.let { notFound -> isReplaceableTranscodeServer(notFound.dataSpec.uri) } == true
-        return if (exception.isResolutionFailure() || replacedTranscode || exception.isAuthRefusal()) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+        val pointless = exception.isResolutionFailure() || replacedTranscode || exception.isAuthRefusal() || exception.isMusicAccessFailure()
+        return if (pointless) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
     }
 }
 

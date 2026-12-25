@@ -32,6 +32,7 @@
     <string name="player_cant_play_song">Couldn\'t play this song</string>
     <!-- Shown in the player when Android no longer lets the app open the song's folder; tapping it opens Sources to grant the folder again -->
     <string name="player_folder_access_lost">Lost access to this song\'s folder. Tap to grant it again</string>
+    <string name="player_music_access_lost">Shuttle Music needs access to your device\'s music</string>
     <!-- Shown when some text is copied to the clipboard -->
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <!-- Accessibility action on the player's song title, artist and album: copies the text to the clipboard -->

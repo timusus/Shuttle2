@@ -530,3 +530,7 @@ Needs a real Plex server (with a second Plex account it is shared to, and a mana
 ## Folder art through a folder grant (#1262)
 
 - [ ] Samsung, Android 13+, "This device" library: add the music folder again under "Scan only these folders". Albums with a `cover.jpg` or `folder.jpg` show it. If not, share debug logs and keep the "No artwork: …" lines.
+
+## Device songs and music access (#1236)
+
+- [ ] Android 13+ (and 17 if to hand), "This device" library: play a few songs, including one on an SD card if there is one. Then revoke Music and audio access in system settings, reopen the app and play one: the player says Shuttle Music needs access to your device's music, and the songs are still in the library.

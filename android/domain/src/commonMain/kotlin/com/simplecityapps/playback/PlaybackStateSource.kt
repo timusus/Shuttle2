@@ -20,14 +20,15 @@ data class Play(
 /**
  * The queue entry [uid] (a copy of [song]) failed to load; [serverUnreachable] when the cause was a connection error rather
  * than the song itself, [folderAccessLost] when Android no longer lets this app open the folder the song is in, [refused]
- * when its server answered 401 or 403.
+ * when its server answered 401 or 403, [musicAccessLost] when the app may not read the device's music.
  */
 data class SongLoadFailure(
     val uid: Long,
     val song: Song,
     val serverUnreachable: Boolean,
     val folderAccessLost: Boolean = false,
-    val refused: Boolean = false
+    val refused: Boolean = false,
+    val musicAccessLost: Boolean = false
 )
 
 /** The read side of playback: state, progress and events; commands are on [PlaybackOperations]. */
@@ -72,7 +73,10 @@ interface PlaybackStateSource {
         get() = MutableStateFlow(null)
 
     fun playbackState(): PlaybackState
+
     fun getProgress(): Int?
+
     fun getDuration(): Int?
+
     fun getPlaybackSpeed(): Float
 }

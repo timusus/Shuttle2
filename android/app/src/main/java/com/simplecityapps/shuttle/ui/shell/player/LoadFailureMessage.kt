@@ -15,6 +15,7 @@ import com.simplecityapps.shuttle.ui.screens.sources.titleRes
 internal fun LoadFailure.message(): String = when (this) {
     is LoadFailure.ServerUnreachable -> stringResource(R.string.player_cant_reach_source, stringResource(provider.titleRes))
     LoadFailure.FolderAccessLost -> stringResource(R.string.player_folder_access_lost)
+    LoadFailure.MusicAccessLost -> stringResource(R.string.player_music_access_lost)
     is LoadFailure.Refused -> stringResource(R.string.player_source_refused, stringResource(provider.titleRes))
     LoadFailure.CantPlay -> stringResource(R.string.player_cant_play_song)
 }

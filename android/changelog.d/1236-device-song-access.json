@@ -1,0 +1,5 @@
+{
+  "type": "fixes",
+  "text": "Fixed some songs on your device failing to play, and the player now tells you when Shuttle Music needs access to your music",
+  "commits": []
+}

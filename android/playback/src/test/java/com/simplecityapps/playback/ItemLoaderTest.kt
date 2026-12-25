@@ -12,6 +12,7 @@ import androidx.media3.test.utils.FakeClock
 import androidx.media3.test.utils.TestExoPlayerBuilder
 import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.engine.MediaResolutionException
+import com.simplecityapps.playback.engine.MusicAccessException
 import com.simplecityapps.playback.engine.S2ShuffleOrder
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.MediaResolver
@@ -385,6 +386,12 @@ class ItemLoaderTest {
         val denied = java.io.IOException("open", SecurityException("Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider"))
 
         playingFailure(denied) shouldBe SongLoadFailure(uidAt(0), playable, serverUnreachable = false, folderAccessLost = true)
+    }
+
+    @Test
+    fun `a song the app may not read says music access is missing, and isn't marked missing`() {
+        playingFailure(MusicAccessException()) shouldBe SongLoadFailure(uidAt(0), playable, serverUnreachable = false, musicAccessLost = true)
+        sourceState.missingSongs("Shuttle") shouldBe emptySet()
     }
 
     @Test

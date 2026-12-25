@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.simplecityapps.playback.chromecast.isRemote
 import com.simplecityapps.playback.engine.isAuthRefusal
+import com.simplecityapps.playback.engine.isMusicAccessFailure
 import com.simplecityapps.playback.engine.isResolutionFailure
 import com.simplecityapps.playback.engine.notFound
 import com.simplecityapps.playback.queue.QueueEntry
@@ -231,7 +232,7 @@ class ItemLoader(
         // Playback stops here, so whatever plays the entry again is the user's retry, of every copy.
         triedCopies = null
         if (failedEntry != null && failedIndex == player.currentMediaItemIndex) {
-            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost(), refused = refused)
+            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost(), refused = refused, musicAccessLost = error.isMusicAccessFailure())
         }
         complete(Result.failure(error))
         giveUp()

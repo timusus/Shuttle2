@@ -1,10 +1,13 @@
 package com.simplecityapps.playback.di
 
+import android.content.Context
 import com.simplecityapps.mediaprovider.AggregateMediaInfoProvider
 import com.simplecityapps.mediaprovider.MediaInfoProvider
 import com.simplecityapps.mediaprovider.ServerStreamPolicy
+import com.simplecityapps.playback.engine.MediaStoreDeviceAudio
 import com.simplecityapps.playback.engine.SongUriResolver
 import com.simplecityapps.playback.exoplayer.MediaInfoMediaResolver
+import com.simplecityapps.shuttle.di.ApplicationContext
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.MediaProviderType
 import dev.zacsweers.metro.AppScope
@@ -29,6 +32,7 @@ class MediaResolutionModule {
     @Provides
     fun provideSongUriResolver(
         mediaInfoProvider: AggregateMediaInfoProvider,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): SongUriResolver = SongUriResolver(MediaInfoMediaResolver(mediaInfoProvider), ioDispatcher)
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        @ApplicationContext context: Context
+    ): SongUriResolver = SongUriResolver(MediaInfoMediaResolver(mediaInfoProvider), ioDispatcher, MediaStoreDeviceAudio(context))
 }
