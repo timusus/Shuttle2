@@ -126,8 +126,20 @@ class TaglibMediaProvider(
         val includeTrees = folders.includeTrees.filter { tree -> treeKey(tree) !in extraKeys }
         val walk = walkTrees(includeTreesToWalk(includeTrees, mediaStoreFiles, thorough, primaryStoragePath), folders, primaryStoragePath)
         val mediaStorePaths = mediaStoreFiles?.mapTo(HashSet()) { file -> file.path.lowercase() }
+        val lostKeys = walk.lostIncludeTrees.mapTo(HashSet()) { tree -> treeKey(tree) }
+        // A lost tree isn't looked up song by song: it's unreadable as a whole, and its songs stay
+        val unwalkedTrees = includeTrees.filter { tree -> treeKey(tree) !in walk.completeTrees && treeKey(tree) !in lostKeys }
+        // A song stored under one of those stays there: adding it again from a tree around it would lose its history
+        val heldPaths =
+            existingSongs
+                .filter { song -> unwalkedTrees.any { tree -> song.path.startsWith("$tree/document/") } }
+                .mapNotNullTo(HashSet()) { song -> songFilePath(song.path, primaryStoragePath)?.lowercase() }
         // A file MediaStore lists is read from its listing, so the walk adds only those it left out
-        val walkedFiles = walk.includeFiles.filter { file -> mediaStorePaths?.contains(file.key.lowercase()) != true }
+        val walkedFiles =
+            walk.includeFiles.filter { file ->
+                val key = file.key.lowercase()
+                mediaStorePaths?.contains(key) != true && key !in heldPaths
+            }
         // Without MediaStore's listing (no audio permission, say), the files it would list are the stored ones: the extra
         // folders' copies of them aren't new songs
         val knownPaths = (mediaStorePaths ?: existingSongs.mapTo(HashSet()) { song -> song.path.lowercase() }) + walk.includeFiles.map { file -> file.key.lowercase() }
@@ -152,9 +164,6 @@ class TaglibMediaProvider(
             unavailableTrees = walk.unavailableExtraTrees.map { treeUri -> treeUri.toString() }
         )
         legacyPaths = legacySongPaths(existingSongs, folders, primaryStoragePath)
-        val lostKeys = walk.lostIncludeTrees.mapTo(HashSet()) { tree -> treeKey(tree) }
-        // A lost tree isn't looked up song by song: it's unreadable as a whole, and its songs stay
-        val unwalkedTrees = includeTrees.filter { tree -> treeKey(tree) !in walk.completeTrees && treeKey(tree) !in lostKeys }
         val listedPaths = mediaStorePaths.orEmpty() + walkedFiles.map { file -> file.key.lowercase() }
         val unlisted =
             existingSongs.mapNotNull { song ->
@@ -166,6 +175,8 @@ class TaglibMediaProvider(
             }
         // The include trees a lookup found this app can no longer read, whose songs the delete guard keeps
         val lostTrees: MutableSet<Uri> = Collections.synchronizedSet(walk.lostIncludeTrees.toMutableSet())
+        // The tree of each song its lookup found gone
+        val missing: MutableList<Uri> = Collections.synchronizedList(mutableListOf())
         val total = files.size + walkedFiles.size + extraDocuments.size + unlisted.size
         val folderImageReader = FolderImageReader(sharedStorageListsImages = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
         val filesWithImages = withContext(ioDispatcher) { files.map { file -> file to folderImageReader.imagesNear(file.path) } }
@@ -175,7 +186,7 @@ class TaglibMediaProvider(
             getSongs(filesWithImages, merger),
             getWalkedSongs(walkedFiles, merger, folderImageReader, keepFilePaths),
             getExtraSongs(extraDocuments, merger),
-            getLookedUpSongs(unlisted, merger, folderImageReader, lostTrees, primaryStoragePath)
+            getLookedUpSongs(unlisted, merger, folderImageReader, lostTrees, missing, primaryStoragePath)
         ).collectIndexed { index, song ->
             emit(
                 FlowEvent.Progress(
@@ -192,6 +203,8 @@ class TaglibMediaProvider(
             )
             songs.add(song)
         }
+        // Counted per folder: a line per song would fill the crash report's breadcrumbs
+        missing.groupingBy { it }.eachCount().values.forEach { count -> Timber.w("$count songs in an included folder are missing") }
         if (lostTrees.isNotEmpty()) {
             Timber.w("Lost access to ${lostTrees.size} included folders: $lostTrees")
             unreadableRoots = unreadableRoots + lostTrees.flatMap { tree -> treeRoots(tree, primaryStoragePath) }
@@ -315,6 +328,7 @@ class TaglibMediaProvider(
         val trees = grantedIncludes + folders.extraTrees
         if (trees.isEmpty()) return@withContext TreeWalk(lostIncludeTrees = ungrantedIncludes)
         val excludes = FolderFilter(excludes = folders.filter.excludes)
+        val mountedBefore = mountedRoots()
         // Read from the walks' concurrent collectors
         val excludedFolders: MutableList<DocumentNodeTree> = Collections.synchronizedList(mutableListOf())
         val statuses =
@@ -341,6 +355,8 @@ class TaglibMediaProvider(
         val extraKeys = folders.extraTrees.map { tree -> treeKey(tree) }.toSet()
         val (extraWalks, includeWalks) = walked.partition { tree -> treeKey(tree.rootUri) in extraKeys }
         val audioFiles = { tree: DocumentNodeTree -> tree.getLeaves().filter { node -> node.ext != "m3u" && node.ext != "m3u8" && node.ext != "pls" } }
+        // A volume mounted only since the walks may not be known to its provider yet, which would read its songs as missing
+        val stayedMounted = mountedRoots().intersect(mountedBefore)
         TreeWalk(
             includeFiles =
                 includeWalks
@@ -365,7 +381,7 @@ class TaglibMediaProvider(
                 ungrantedIncludes +
                     statuses
                         .filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>()
-                        .filter { status -> treeKey(status.rootUri) !in extraKeys && (status.accessLost || isVolumeMounted(status.rootUri, primaryStoragePath) != true) }
+                        .filter { status -> treeKey(status.rootUri) !in extraKeys && (status.accessLost || isVolumeMounted(status.rootUri, primaryStoragePath, stayedMounted) != true) }
                         .map { status -> status.rootUri }
         )
     }
@@ -373,8 +389,9 @@ class TaglibMediaProvider(
     /** Whether the storage volume holding [tree] is mounted; null for a tree that isn't on one, such as a cloud provider's. */
     private fun isVolumeMounted(
         tree: Uri,
-        primaryStoragePath: String
-    ): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> mountedRoots().any { root -> "$folder/".startsWith(root) } }
+        primaryStoragePath: String,
+        roots: Set<String> = mountedRoots()
+    ): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> roots.any { root -> "$folder/".startsWith(root) } }
 
     /**
      * The document a stored song's [path] names in one of the include [trees]: the document URI the song is stored under, or
@@ -439,6 +456,7 @@ class TaglibMediaProvider(
         merger: LocalFileTagMerger,
         folderImageReader: FolderImageReader,
         lostTrees: MutableSet<Uri>,
+        missing: MutableList<Uri>,
         primaryStoragePath: String
     ): Flow<Song> = songs
         .asFlow()
@@ -456,6 +474,7 @@ class TaglibMediaProvider(
                         null
                     } else {
                         song.copy(id = 0).takeIf { document.filePath != null && fileExists(document.filePath) }
+                            .also { kept -> if (kept == null) missing += document.tree }
                     }
 
                 SafDirectoryHelper.DocumentLookup.Unreadable -> {

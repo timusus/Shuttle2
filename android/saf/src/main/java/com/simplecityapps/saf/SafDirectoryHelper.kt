@@ -113,8 +113,7 @@ class SafDirectoryHelper(
             throw e
         } catch (e: IllegalArgumentException) {
             // The external storage provider checks a document is under the tree before looking it up, and that check
-            // throws this for one whose file is gone
-            Timber.w(e, "No document at $documentUri")
+            // throws this for one whose file is gone. Not logged: a deleted folder has one per song
             DocumentLookup.Missing
         } catch (e: SecurityException) {
             Timber.w(e, "No access to $documentUri")

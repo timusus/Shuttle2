@@ -1,1 +1,1 @@
-{ "type": "fixes", "text": "Songs from a folder you deleted, renamed or moved on your device are now removed from your library instead of staying there and failing to play.", "commits": [] }
+{ "type": "fixes", "text": "Songs from a folder you deleted, renamed or moved on your device now leave your library instead of staying there and failing to play. If they're a large part of your library, this takes another full rescan at least a day later.", "commits": [] }
