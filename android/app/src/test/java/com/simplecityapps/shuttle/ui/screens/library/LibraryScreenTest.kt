@@ -456,6 +456,17 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `dragging the letter scroller to the bottom of a long run of kanji titles reaches the last one (#1263)`() {
+        val songs = (1..48).map { createSong(id = it.toLong(), name = "曲 $it") }
+        robot.setContent(libraryState(currentTab = LibraryTab.Songs), pages = LibraryPageStates(songs = readySongList(songs, sortOrder = SongSortOrder.SongName)))
+
+        robot.dragFastScrollerToBottom()
+
+        robot.assertTextNotDisplayed("曲 1")
+        robot.assertTextDisplayed("曲 48")
+    }
+
+    @Test
     fun `songs sorted by album sit under one header per album, with track numbers instead of covers (#491)`() {
         val songs = listOf(
             createSong(id = 1, name = "Opening", album = "Phase Garden", albumArtist = "Juniper Static", track = 1),

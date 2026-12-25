@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "In the library, dragging the scroll bar now moves through a long run of titles under the same letter, such as Japanese titles listed under #, and reaches the end of the list.", "commits": [] }

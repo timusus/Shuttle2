@@ -53,7 +53,7 @@ internal fun <T> LibraryFastScroller(
 ) {
     val itemOffset = controlsItemCount(controls)
     if (sections != null) {
-        AlphabetFastScroller(sections, scrollableState, fastScrollerModifier(controls), itemOffset)
+        AlphabetFastScroller(sections, items.size, scrollableState, fastScrollerModifier(controls), itemOffset)
     } else {
         FastScroller(
             getPopupText = { index -> items.getOrNull(index - itemOffset)?.let { thumbLabel?.invoke(it) } },

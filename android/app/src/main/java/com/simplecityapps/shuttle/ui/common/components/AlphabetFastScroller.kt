@@ -37,10 +37,14 @@ import kotlinx.coroutines.launch
 /** The thumb's touch target, which the 52dp thumb fills the height of. */
 private val ThumbTouchSize = 52.dp
 
-/** Scrolls only when the letter changes, so dragging through an 18k-song library costs dozens of jumps, not thousands. */
+/**
+ * Scrolls only when the thumb reaches another of the [scrollStops] of [sections], so dragging through an 18k-song library
+ * costs dozens of jumps, not thousands. [itemCount] is the length of the list [sections] index into.
+ */
 @Composable
 fun AlphabetFastScroller(
     sections: List<LetterSection>,
+    itemCount: Int,
     scrollableState: FastScrollableState,
     modifier: Modifier = Modifier,
     itemOffset: Int = 0,
@@ -48,13 +52,14 @@ fun AlphabetFastScroller(
     if (sections.isEmpty()) return
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val currentSections by rememberUpdatedState(sections)
-    val scrolledSection by remember(scrollableState, itemOffset) {
-        derivedStateOf { sectionIndexOf(currentSections, scrollableState.firstVisibleItemIndex - itemOffset) }
+    val stops = remember(sections, itemCount) { scrollStops(sections, itemCount) }
+    val currentStops by rememberUpdatedState(stops)
+    val scrolledStop by remember(scrollableState, itemOffset) {
+        derivedStateOf { sectionIndexOf(currentStops, scrollableState.firstVisibleItemIndex - itemOffset) }
     }
     var isDragging by remember { mutableStateOf(false) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-    var dragSection by remember { mutableIntStateOf(0) }
+    var dragStop by remember { mutableIntStateOf(0) }
     var isVisible by remember { mutableStateOf(true) }
 
     // Auto-hide when neither scrolling nor dragging, as FastScroller does.
@@ -70,12 +75,12 @@ fun AlphabetFastScroller(
     AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut()) {
         BoxWithConstraints(modifier.wrapContentWidth(Alignment.End), contentAlignment = Alignment.TopEnd) {
             val trackRangePx = (constraints.maxHeight - with(density) { ThumbTouchSize.toPx() }).coerceAtLeast(1f)
-            val section = (if (isDragging) dragSection else scrolledSection).coerceIn(0, sections.lastIndex)
-            val restingOffsetPx by animateFloatAsState(sectionFraction(section, sections.size) * trackRangePx, label = "alphabet-thumb")
+            val stop = (if (isDragging) dragStop else scrolledStop).coerceIn(0, stops.lastIndex)
+            val restingOffsetPx by animateFloatAsState(sectionFraction(stop, stops.size) * trackRangePx, label = "alphabet-thumb")
             val thumbOffsetPx = if (isDragging) dragOffsetPx else restingOffsetPx
             val currentTrackRangePx by rememberUpdatedState(trackRangePx)
             val currentRestingOffsetPx by rememberUpdatedState(restingOffsetPx)
-            val currentSection by rememberUpdatedState(section)
+            val currentStop by rememberUpdatedState(stop)
 
             DefaultTrack(Modifier.fillMaxHeight())
 
@@ -88,16 +93,16 @@ fun AlphabetFastScroller(
                             onDragStart = {
                                 isDragging = true
                                 dragOffsetPx = currentRestingOffsetPx
-                                dragSection = currentSection
+                                dragStop = currentStop
                             },
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
                                 dragOffsetPx = (dragOffsetPx + dragAmount).coerceIn(0f, currentTrackRangePx)
-                                val target = sectionIndexAt(currentSections.size, dragOffsetPx / currentTrackRangePx)
-                                if (target != dragSection) {
-                                    dragSection = target
-                                    // The first section scrolls to the very top, so a leading header shows again.
-                                    val index = if (target == 0) 0 else currentSections[target].firstIndex + itemOffset
+                                val target = sectionIndexAt(currentStops.size, dragOffsetPx / currentTrackRangePx)
+                                if (target != dragStop) {
+                                    dragStop = target
+                                    // The first stop scrolls to the very top, so a leading header shows again.
+                                    val index = if (target == 0) 0 else currentStops[target].firstIndex + itemOffset
                                     coroutineScope.launch { scrollableState.scrollToItem(index, 0) }
                                 }
                             },
@@ -119,7 +124,7 @@ fun AlphabetFastScroller(
                         .offset { IntOffset(0, (thumbCentrePx - bubbleHeightPx).coerceAtLeast(0f).roundToInt()) }
                         .onSizeChanged { bubbleHeightPx = it.height.toFloat() },
                 ) {
-                    DefaultPopup(text = sections[section].letter)
+                    DefaultPopup(text = stops[stop].letter)
                 }
             }
         }
