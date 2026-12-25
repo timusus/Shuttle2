@@ -333,15 +333,15 @@ Plex's sign-in and the local-network suggestions talk to real plex.tv and real s
 
 ## Android 17 local-network permission (#527)
 
-Android 17 devices enforce the permission whatever the app targets, so these apply today.
+Android 17 enforces the permission on any app that declares it, as this one does, even while it targets SDK 36, so these apply today.
 
 - [ ] Android 17, a LAN server already set up (Jellyfin, Emby, Plex over `plex.direct`, or Subsonic), permission not granted: opening the app shows the Nearby devices prompt once. Allowing it lets the server connect. After denying, relaunching doesn't prompt again, and Sources says the server needs the permission, with Settings opening the app's system settings; granting there clears the message.
 
 - [ ] Android 17, fresh install: opening the Jellyfin or Emby sign-in shows the Nearby devices prompt (before the "On your network" search; Jellyfin's Quick Connect probe of a LAN address also waits for it). Allowing it shows the suggestions. Tapping Sign in (or Use Quick Connect) on a `192.168.x.x` address signs in without a second prompt. A public HTTPS address, and `localhost`, never prompt; Plex and Subsonic never prompt just for opening.
 - [ ] Deny the prompt: the dialog shows the local-network explanation with Retry; Retry then re-asks (or, after two denials, the message points to system settings).
-- [ ] Plex with the server on the same Wi-Fi, permission not granted: after approving the PIN the Nearby devices prompt appears before the server connects; denying shows the explanation and Retry re-asks.
+- [ ] Plex with the server on the same Wi-Fi and remote access off, permission not granted: after approving the PIN the Nearby devices prompt appears before the server connects; denying shows the explanation and Retry re-asks.
 - [ ] Rotate the phone while the prompt is showing: the sign-in carries on after answering, with no second prompt stacked on the first and no spurious "local network" error from the redelivered answer.
-- [ ] Upgrade with a saved LAN server and the permission not granted: library import, streaming and artwork time out (see #527 comment for the hook points: no prompt exists there yet).
+- [ ] Plex with remote access on and the server on the same Wi-Fi, prompt denied: the sign-in still connects, over the remote or relay address.
 - [ ] Casting to a Chromecast on Wi-Fi with permission denied: note whether the cast HttpServer (incoming TCP) is blocked.
 
 ## Emulator check tooling (#435, #440)

@@ -7,6 +7,7 @@ import com.simplecityapps.mediaprovider.server.DiscoveredServer
 import com.simplecityapps.mediaprovider.server.ProbeVerdict
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
+import com.simplecityapps.mediaprovider.server.ServerConnection
 import com.simplecityapps.mediaprovider.server.ServerDiscovery
 import com.simplecityapps.mediaprovider.server.ServerLogin
 import com.simplecityapps.shuttle.analytics.SignInMethod
@@ -412,14 +413,11 @@ class ServerSignInViewModel @AssistedInject constructor(
     private suspend fun connectTo(server: AccountServer) {
         connectingTo = server.name
         step.value = ServerSignInStep.Authenticating
-        // Connecting probes each of the server's addresses, the local ones among them. Plex's LAN URIs are plex.direct
-        // hostnames, so the connection's own local flag and plain address count as well as the URI
-        val needsRequest = server.connections.any { connection ->
-            (connection.local && localNetworkAccess.needsRequestToSearch()) ||
-                localNetworkAccess.needsRequest(connection.uri) ||
-                connection.address?.let(localNetworkAccess::needsRequest) == true
-        }
-        if (!gate.await(needsRequest)) return localNetworkDenied { pinJob = viewModelScope.launch { connectTo(server) } }
+        val retry: () -> Unit = { pinJob = viewModelScope.launch { connectTo(server) } }
+        // Connecting probes every address. Without the permission a remote or relay one may still answer
+        val needRequest = server.connections.filter(::needsLocalNetwork)
+        val allowed = gate.await(needRequest.isNotEmpty())
+        if (!allowed && needRequest.size == server.connections.size) return localNetworkDenied(retry)
         when (val result = connectToAccountServer(type, server)) {
             is ConnectToAccountServer.Result.Success -> {
                 if (result.switchedServer) songDownloader.removeAll(type)
@@ -431,6 +429,7 @@ class ServerSignInViewModel @AssistedInject constructor(
             ConnectToAccountServer.Result.RejectedToken -> step.value = ServerSignInStep.Failed(SignInError.TokenRejected(server.name))
 
             is ConnectToAccountServer.Result.Unreachable -> {
+                if (!allowed) return localNetworkDenied(retry)
                 form.update { it.copy(address = "", missing = it.missing - ServerSignInField.Address) }
                 step.value = ServerSignInStep.ServerUnreachable(
                     server = ServerChoice(server.id, server.name, server.owned),
@@ -440,6 +439,14 @@ class ServerSignInViewModel @AssistedInject constructor(
             }
         }
     }
+
+    /**
+     * Plex's LAN URIs are plex.direct hostnames, so the connection's own local flag and plain address count as well as
+     * the URI.
+     */
+    private fun needsLocalNetwork(connection: ServerConnection): Boolean = (connection.local && localNetworkAccess.needsRequestToSearch()) ||
+        localNetworkAccess.needsRequest(connection.uri) ||
+        connection.address?.let(localNetworkAccess::needsRequest) == true
 
     /**
      * Connects to the server at the address typed into the form, from [ServerSignInStep.ServerUnreachable]: any server

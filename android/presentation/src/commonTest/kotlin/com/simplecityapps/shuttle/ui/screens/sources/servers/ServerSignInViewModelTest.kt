@@ -1202,6 +1202,56 @@ class ServerSignInViewModelTest {
         plex.connected shouldBe emptyList()
     }
 
+    private val lanAndRemote = AccountServer(
+        "home",
+        "Home",
+        owned = true,
+        accessToken = "t",
+        connections = listOf(
+            com.simplecityapps.mediaprovider.server.ServerConnection("https://abc.plex.direct:32400", local = true),
+            com.simplecityapps.mediaprovider.server.ServerConnection("https://def.plex.direct:32400", address = "203.0.113.5"),
+        ),
+    )
+
+    @Test
+    fun `Plex connects over a remote connection after local network access is refused`() = runTest {
+        localNetwork.enforced = true
+        plex.servers = listOf(lanAndRemote)
+        val viewModel = viewModel(MediaProviderType.Plex)
+
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+        viewModel.uiState.value.localNetworkRequested shouldBe true
+        viewModel.answerLocalNetwork(granted = false)
+        runCurrent()
+
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Connected
+    }
+
+    @Test
+    fun `Plex explains the refused permission when the remote connections do not answer either`() = runTest {
+        localNetwork.enforced = true
+        plex.servers = listOf(lanAndRemote)
+        plex.connectFailure = ServerUnreachable("Home", emptyList())
+        val viewModel = viewModel(MediaProviderType.Plex)
+
+        viewModel.onAuthenticate()
+        advanceTimeBy(2_001)
+        runCurrent()
+        viewModel.answerLocalNetwork(granted = false)
+        runCurrent()
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Failed(SignInError.LocalNetworkDenied)
+
+        plex.connectFailure = null
+        viewModel.onRetry()
+        runCurrent()
+        viewModel.uiState.value.localNetworkRequested shouldBe true
+        viewModel.answerLocalNetwork(granted = true)
+        runCurrent()
+        viewModel.uiState.value.step shouldBe ServerSignInStep.Connected
+    }
+
     @Test
     fun `an answer with no request outstanding is ignored`() = runTest {
         localNetwork.enforced = true
