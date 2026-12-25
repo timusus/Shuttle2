@@ -173,6 +173,38 @@ class LargeQueueSessionSpecTest {
     }
 
     @Test
+    fun `RS-72 a legacy pick of the current song right after the part shown moves restarts it`() {
+        setQueue(size = 2_000, position = 1_000)
+        val legacy = legacyController()
+
+        playback.skipTo(1_100)
+        playback.pause()
+        harness.playback.idle()
+        legacy.seekTo(1_500)
+        harness.playback.runUntil { harness.playback.appPlayer.currentPosition == 1_500L }
+
+        legacy.pick(sessionPlayer.currentMediaItemIndex)
+        harness.playback.runUntil { harness.playback.appPlayer.currentPosition == 0L }
+        currentSong() shouldBe 1_101
+    }
+
+    @Test
+    fun `RS-72 a legacy removal right after the part shown moves removes that song`() {
+        setQueue(size = 2_000, position = 1_000)
+        val legacy = legacyController()
+        val removed = legacy.queue.first { it.description.mediaId == "1051" }.description
+
+        playback.skipTo(1_100)
+        harness.playback.idle()
+        legacy.removeQueueItem(removed)
+        harness.playback.idle()
+
+        val left = queue.getQueue().map { it.song.id.toInt() }
+        left.size shouldBe 1_999
+        left shouldNotContain 1_051
+    }
+
+    @Test
     fun `RS-72 one removal straight after another removes both songs`() {
         setQueue(size = 2_000, position = 1_000)
         val browser = harness.connect()
@@ -203,7 +235,7 @@ class LargeQueueSessionSpecTest {
         setQueue(size = 2_500, position = 1_200)
         val legacy = legacyController()
 
-        legacy.songIds().size shouldBeLessThanOrEqual 500
+        legacy.songIds().size shouldBeLessThanOrEqual 400
         legacy.songIds() shouldContain 1_201
     }
 

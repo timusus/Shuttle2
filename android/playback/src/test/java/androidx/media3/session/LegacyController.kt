@@ -2,6 +2,7 @@ package androidx.media3.session
 
 import android.content.Context
 import android.os.Process
+import androidx.media3.session.legacy.MediaDescriptionCompat
 import androidx.media3.session.legacy.MediaSessionCompat
 import androidx.media3.session.legacy.MediaSessionManager
 
@@ -25,6 +26,8 @@ class LegacyController(
     fun skipToQueueItem(id: Long) = send { stub.onSkipToQueueItem(id) }
 
     fun seekTo(positionMs: Long) = send { stub.onSeekTo(positionMs) }
+
+    fun removeQueueItem(description: MediaDescriptionCompat) = send { stub.onRemoveQueueItem(description) }
 
     private fun send(command: () -> Unit) {
         val setCaller = compatImpl.javaClass.getMethod("setCurrentControllerInfo", MediaSessionManager.RemoteUserInfo::class.java)
