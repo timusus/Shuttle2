@@ -16,13 +16,12 @@ class CheckQuickConnectAvailable @Inject constructor(
 ) {
     suspend operator fun invoke(type: MediaProviderType, typed: String, prepare: (List<String>) -> Unit): Boolean {
         val authentication = authentications[type] ?: return false
-        val candidates = serverAddressCandidates(type, typed)
-        prepare(candidates)
-        return coroutineScope {
-            candidates
-                .map { address -> async { runCatching { authentication.isEnabled(address) }.getOrDefault(false) } }
-                .awaitAll()
-                .any { it }
-        }
+        return contactByScheme(serverAddressCandidates(type, typed), prepare) { addresses ->
+            coroutineScope {
+                addresses
+                    .map { address -> async { runCatching { authentication.isEnabled(address) }.getOrDefault(false) } }
+                    .awaitAll()
+            }
+        }.any { it }
     }
 }

@@ -101,6 +101,21 @@ struct ServerSignInViewTests {
 
     // MARK: Steps
 
+    @Test func anUnencryptedPublicAddressNamesTheHostAndCanBeContinuedOrCancelled() throws {
+        let step = ServerSignInStepUnencryptedAddress(origin: CoreServerOrigin(host: "music.example.com", port: 8096))
+        let mapped = ServerSignInState(uiState(step: step))
+        #expect(mapped.step == .unencryptedAddress(host: "music.example.com:8096"))
+        var continued = false
+        var cancelled = false
+        let actions = ServerSignInActions(onRetry: { cancelled = true }, onContinueUnencrypted: { continued = true })
+        let sut = ServerSignInContent(state: mapped, actions: actions)
+        #expect((try? sut.inspect().find(text: "Connection Not Encrypted")) != nil)
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.continueUnencrypted").button().tap()
+        try sut.inspect().find(viewWithAccessibilityIdentifier: "serverSignIn.cancelUnencrypted").button().tap()
+        #expect(continued)
+        #expect(cancelled)
+    }
+
     @Test func theFormShowsItsFieldsAndSignsIn() throws {
         var authenticated = false
         let sut = ServerSignInContent(state: state(.form), actions: ServerSignInActions(onAuthenticate: { authenticated = true }))

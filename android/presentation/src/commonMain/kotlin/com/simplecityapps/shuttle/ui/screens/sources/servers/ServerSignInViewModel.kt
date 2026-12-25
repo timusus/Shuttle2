@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A Jellyfin, Emby or Subsonic server's sign-in: the address and login, starting from the saved ones, then the
@@ -105,6 +107,9 @@ class ServerSignInViewModel @AssistedInject constructor(
     private var retryAfterLocalNetworkDenied: (() -> Unit)? = null
     private val searchesNetwork = type == MediaProviderType.Jellyfin || type == MediaProviderType.Emby
     private var discoveryStarted = false
+
+    /** One search for a server at a time: each rewrites the headers stored for the origins it tries. */
+    private val contacting = Mutex()
     private val quickConnectEnabled = form
         .map { it.address }
         .distinctUntilChanged()
@@ -113,15 +118,19 @@ class ServerSignInViewModel @AssistedInject constructor(
             serverAddress(address)?.let { url ->
                 // Only Jellyfin's probe reaches the server. A refusal leaves Quick Connect off, as an unreachable server does
                 val reachable = type != MediaProviderType.Jellyfin || gate.await(localNetworkAccess.needsRequest(url))
-                reachable && checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
+                reachable && contacting.withLock {
+                    // A sign-in that held the lock may have replaced the address: checking the old one would undo its headers
+                    form.value.address == address &&
+                        checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
+                }
             } ?: false
         }
         .onStart { emit(false) }
     private val discoveredServers = MutableStateFlow(emptyList<DiscoveredServer>())
     private var quickConnectJob: Job? = null
 
-    /** The sign-in to try again once the user trusts the certificate that failed it. */
-    private var retryAfterTrust: (() -> Unit)? = null
+    /** The sign-in to run again once the user trusts its server's certificate or accepts it being unencrypted. */
+    private var resumeSignIn: (() -> Unit)? = null
 
     private val connections = SignInConnections(type, readServerLogin, prepareServerConnection, serverConnections) { signedInServer.address }
 
@@ -129,6 +138,7 @@ class ServerSignInViewModel @AssistedInject constructor(
     private var filledAddress: Pair<String, String>? = null
 
     private fun typedFor(address: String) = filledAddress?.takeIf { it.first == address }?.second ?: address
+
     private var pinJob: Job? = null
 
     /** The account's servers, once its PIN has been approved: what [ServerSignInStep.ChoosingServer] lists. */
@@ -220,7 +230,22 @@ class ServerSignInViewModel @AssistedInject constructor(
         val untrusted = step.value as? ServerSignInStep.UntrustedCertificate ?: return
         connections.trust(untrusted)
         step.value = ServerSignInStep.Form
-        retryAfterTrust?.invoke()
+        resumeSignIn?.invoke()
+    }
+
+    /** Goes on to the server [ServerSignInStep.UnencryptedAddress] warned about, and signs in. */
+    fun onContinueUnencrypted() {
+        val warned = step.value as? ServerSignInStep.UnencryptedAddress ?: return
+        connections.acceptUnencrypted(warned.origin)
+        step.value = ServerSignInStep.Form
+        resumeSignIn?.invoke()
+    }
+
+    /** Shows the warning in place of signing in to [typed], when it needs one. */
+    private fun warnIfUnencrypted(typed: String): Boolean {
+        val origin = connections.unencryptedOrigin(type, typed) ?: return false
+        step.value = ServerSignInStep.UnencryptedAddress(origin)
+        return true
     }
 
     /** Turning it off forgets the saved login straight away. */
@@ -238,8 +263,9 @@ class ServerSignInViewModel @AssistedInject constructor(
             this.form.update { it.copy(missing = missing) }
             return
         }
+        resumeSignIn = ::onAuthenticate
+        if (warnIfUnencrypted(form.address)) return
         step.value = ServerSignInStep.Authenticating
-        retryAfterTrust = ::onAuthenticate
         viewModelScope.launch {
             if (!gate.await(localNetworkAccess.needsRequest(serverAddress(form.address)!!))) return@launch localNetworkDenied()
             val address = findAddress(form.address, SignInMethod.Password) ?: return@launch
@@ -264,7 +290,8 @@ class ServerSignInViewModel @AssistedInject constructor(
     private suspend fun findAddress(typed: String, method: SignInMethod): String? {
         val headers = form.value.headers
         val source = typedFor(typed)
-        return when (val result = findServerAddress(type, typed, method) { connections.prepare(it, headers, source) }) {
+        val result = contacting.withLock { findServerAddress(type, typed, method) { connections.prepare(it, headers, source) } }
+        return when (result) {
             is FindServerAddress.Result.Found -> {
                 filledAddress = result.address to source
                 connections.prepare(listOf(result.address), headers, source)
@@ -302,8 +329,9 @@ class ServerSignInViewModel @AssistedInject constructor(
             form.update { it.copy(missing = it.missing + ServerSignInField.Address) }
             return
         }
+        resumeSignIn = ::onUseQuickConnect
+        if (warnIfUnencrypted(typed)) return
         step.value = ServerSignInStep.Authenticating
-        retryAfterTrust = ::onUseQuickConnect
         quickConnectJob = viewModelScope.launch {
             if (!gate.await(localNetworkAccess.needsRequest(url))) return@launch localNetworkDenied()
             val address = findAddress(typed, SignInMethod.QuickConnect) ?: return@launch
@@ -394,7 +422,7 @@ class ServerSignInViewModel @AssistedInject constructor(
 
             is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer, is ServerSignInStep.ServerUnreachable -> onCancelPin()
 
-            ServerSignInStep.Form, is ServerSignInStep.Failed, is ServerSignInStep.UntrustedCertificate -> connections.forgetUnused()
+            ServerSignInStep.Form, is ServerSignInStep.Failed, is ServerSignInStep.UntrustedCertificate, is ServerSignInStep.UnencryptedAddress -> connections.forgetUnused()
 
             // Quick Connect still looking for the server
             ServerSignInStep.Authenticating -> if (quickConnectJob?.isActive == true) onCancelQuickConnect()

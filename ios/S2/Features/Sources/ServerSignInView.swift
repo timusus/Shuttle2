@@ -80,6 +80,8 @@ struct ServerSignInState: Equatable {
         case failed(String)
         /// The server's certificate isn't one the system trusts (a self-signed one, say): its fingerprint, to trust it.
         case untrustedCertificate(host: String, fingerprint: String)
+        /// The address is plain http on the internet: its host, to go on anyway.
+        case unencryptedAddress(host: String)
     }
 
     /// A request header the user added for the server, sent with every request to it.
@@ -189,6 +191,8 @@ struct ServerSignInState: Equatable {
         case .failed(let failed): .failed(ServerSignInContent.message(for: failed.error))
         case .untrustedCertificate(let untrusted):
             .untrustedCertificate(host: untrusted.host, fingerprint: untrusted.displayedFingerprint)
+        case .unencryptedAddress(let unencrypted):
+            .unencryptedAddress(host: unencrypted.host)
         }
         if case .failed(let failed) = onEnum(of: state.step), case .otherServerType(let other) = onEnum(of: failed.error) {
             offeredType = other.serverType
@@ -219,6 +223,7 @@ struct ServerSignInActions {
     var onHeaderChange: (Int, String, String) -> Void = { _, _, _ in }
     var onRemoveHeader: (Int) -> Void = { _ in }
     var onTrustCertificate: () -> Void = {}
+    var onContinueUnencrypted: () -> Void = {}
     var onConnectToAddress: () -> Void = {}
     var onRetryConnect: () -> Void = {}
     var onBackToServers: () -> Void = {}
@@ -244,6 +249,7 @@ extension ServerSignInActions {
             onHeaderChange: { viewModel.onHeaderChange(index: Int32($0), name: $1, value: $2) },
             onRemoveHeader: { viewModel.onRemoveHeader(index: Int32($0)) },
             onTrustCertificate: { viewModel.onTrustCertificate() },
+            onContinueUnencrypted: { viewModel.onContinueUnencrypted() },
             onConnectToAddress: { viewModel.onConnectToAddress() },
             onRetryConnect: { viewModel.onRetryConnect() },
             onBackToServers: { viewModel.onBackToServers() }
@@ -307,6 +313,8 @@ struct ServerSignInContent: View {
                 submission
             case let .untrustedCertificate(host, fingerprint):
                 UntrustedCertificateSection(host: host, fingerprint: fingerprint, onTrust: actions.onTrustCertificate, onCancel: actions.onRetry)
+            case .unencryptedAddress(let host):
+                UnencryptedAddressSection(host: host, onContinue: actions.onContinueUnencrypted, onCancel: actions.onRetry)
             case .form, .authenticating, .failed:
                 if state.signsInWithPin {
                     pinSignIn
@@ -337,7 +345,8 @@ struct ServerSignInContent: View {
     private var editable: Bool {
         switch state.step {
         case .form, .failed: true
-        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate: false
+        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate, .unencryptedAddress:
+            false
         }
     }
 
@@ -655,7 +664,7 @@ struct ServerSignInContent: View {
                         Label("Signed In", systemImage: "checkmark.circle.fill")
                     case .failed:
                         Text("Try Again")
-                    case .form, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .untrustedCertificate:
+                    case .form, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .untrustedCertificate, .unencryptedAddress:
                         Text(state.signsInWithPin ? "Sign In with Plex" : "Sign In")
                     }
                 }
@@ -681,7 +690,7 @@ struct ServerSignInContent: View {
             focus = nil
             actions.onRetry()
             actions.onAuthenticate()
-        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate:
+        case .authenticating, .awaitingCode, .awaitingPin, .choosingServer, .serverUnreachable, .connected, .untrustedCertificate, .unencryptedAddress:
             break
         }
     }
@@ -775,6 +784,32 @@ private struct UntrustedCertificateSection: View {
             Button("Cancel", role: .cancel, action: onCancel)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("serverSignIn.cancelTrust")
+        }
+    }
+}
+
+/// The address is plain http on the internet: what travels unencrypted, to go on anyway. Cancel goes back to the form.
+private struct UnencryptedAddressSection: View {
+    let host: String
+    let onContinue: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                Label("Connection Not Encrypted", systemImage: "lock.open.trianglebadge.exclamationmark")
+                    .font(.s2Headline)
+                    .foregroundStyle(.s2Error)
+                Text("\(host) uses http, so your password and sign-in details travel over the internet unencrypted. Anyone along the way could read them.")
+            }
+            .padding(.vertical, Spacing.xsmall)
+            Button("Continue Anyway", action: onContinue)
+                .font(.s2Headline)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("serverSignIn.continueUnencrypted")
+            Button("Cancel", role: .cancel, action: onCancel)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("serverSignIn.cancelUnencrypted")
         }
     }
 }

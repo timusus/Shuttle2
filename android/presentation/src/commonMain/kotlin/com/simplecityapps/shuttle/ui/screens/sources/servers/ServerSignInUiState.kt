@@ -65,6 +65,11 @@ sealed interface ServerSignInStep {
 
     data class Failed(val error: SignInError) : ServerSignInStep
 
+    /** The server at [origin] is on the internet and reached over http: the user can go on, or go back to the form. */
+    data class UnencryptedAddress(val origin: ServerOrigin) : ServerSignInStep {
+        val host: String get() = origin.toString()
+    }
+
     /**
      * The server's certificate isn't one the device trusts (self-signed, say): the user can trust this exact one, by its
      * SHA-256 [fingerprint], for [origin] alone, or go back from [error].

@@ -36,21 +36,10 @@ class FindServerAddress @Inject constructor(
     ): Result {
         // An address with parts no candidate may carry is still tried as typed
         val candidates = serverAddressCandidates(type, typed).ifEmpty { listOfNotNull(serverAddress(typed)) }
-        prepare(candidates)
         val probe = probes.getValue(type)
-        val result = coroutineScope {
-            val verdicts = candidates.map { address -> address to async { probe.probe(address) } }
-            val failures = mutableListOf<Result.NotFound>()
-            for ((address, deferred) in verdicts) {
-                val verdict = deferred.await()
-                if (verdict is ProbeVerdict.Found && verdict.type == type) {
-                    verdicts.forEach { it.second.cancel() }
-                    return@coroutineScope Result.Found(address)
-                }
-                failures += Result.NotFound(address, verdict)
-            }
-            failures.maxBy { usefulness(it.verdict) }
-        }
+        val verdicts = contactByScheme(candidates, prepare) { probeUntilFound(probe, type, it) }
+        val result = verdicts.firstOrNull { (_, verdict) -> verdict.isA(type) }?.let { Result.Found(it.first) }
+            ?: verdicts.map { (address, verdict) -> Result.NotFound(address, verdict) }.maxBy { usefulness(it.verdict) }
         if (result is Result.NotFound) {
             val reason = when (result.verdict) {
                 is ProbeVerdict.Found -> SignInFailureReason.WrongServerType
@@ -62,6 +51,21 @@ class FindServerAddress @Inject constructor(
         }
         return result
     }
+
+    /** Probes the [addresses] at once, returning verdicts in their order up to the first of [type]'s. */
+    private suspend fun probeUntilFound(probe: ServerProbe, type: MediaProviderType, addresses: List<String>): List<Pair<String, ProbeVerdict>> = coroutineScope {
+        val pending = addresses.map { address -> address to async { probe.probe(address) } }
+        val verdicts = mutableListOf<Pair<String, ProbeVerdict>>()
+        for ((address, deferred) in pending) {
+            val verdict = deferred.await()
+            verdicts += address to verdict
+            if (verdict.isA(type)) break
+        }
+        pending.forEach { it.second.cancel() }
+        verdicts
+    }
+
+    private fun ProbeVerdict.isA(type: MediaProviderType) = this is ProbeVerdict.Found && this.type == type
 
     /** A certificate that can be offered for trust tells the user more than one that can't. */
     private fun usefulness(verdict: ProbeVerdict): Int = when (verdict) {

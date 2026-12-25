@@ -69,6 +69,9 @@
     <string name="media_provider_untrusted_certificate_title">Untrusted certificate</string>
     <string name="media_provider_untrusted_certificate_message">%1$s presented a certificate this device doesn\'t trust, such as a self-signed one. Trust it only if this SHA-256 fingerprint matches your server\'s certificate.</string>
     <string name="media_provider_trust_certificate">Trust certificate</string>
+    <string name="media_provider_unencrypted_title">Connection not encrypted</string>
+    <string name="media_provider_unencrypted_message">%1$s uses http, so your password and sign-in details travel over the internet unencrypted. Anyone along the way could read them.</string>
+    <string name="media_provider_continue_anyway">Continue anyway</string>
     <string name="media_provider_error_wrong_credentials">The username or password is wrong.</string>
     <string name="media_provider_error_quick_connect_expired">The code expired before it was approved.</string>
     <string name="media_provider_error_quick_connect_denied">Quick Connect sign-in was denied.</string>

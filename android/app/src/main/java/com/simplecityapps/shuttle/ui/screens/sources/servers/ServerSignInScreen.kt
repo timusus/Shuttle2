@@ -82,6 +82,7 @@ class ServerSignInActions(
     val onHeaderChange: (index: Int, name: String, value: String) -> Unit,
     val onRemoveHeader: (Int) -> Unit,
     val onTrustCertificate: () -> Unit,
+    val onContinueUnencrypted: () -> Unit,
     val onConnectToAddress: () -> Unit,
     val onRetryConnect: () -> Unit,
     val onBackToServers: () -> Unit,
@@ -185,6 +186,8 @@ internal fun ServerSignInForm(
             ServerSignInStep.Connected -> Progress(stringResource(R.string.media_provider_authentication_success), showSpinner = false)
 
             is ServerSignInStep.UntrustedCertificate -> UntrustedCertificate(step, actions.onTrustCertificate, actions.onRetry)
+
+            is ServerSignInStep.UnencryptedAddress -> UnencryptedAddress(step, actions.onContinueUnencrypted, actions.onRetry)
         }
     }
 }
@@ -373,6 +376,26 @@ private fun UntrustedCertificate(
         ) {
             S2Button(text = stringResource(R.string.dialog_button_cancel), onClick = onBack, style = S2ButtonStyle.Outlined)
             S2Button(text = stringResource(R.string.media_provider_trust_certificate), onClick = onTrust, style = S2ButtonStyle.Filled)
+        }
+    }
+}
+
+/** The address is plain http on the internet: say what travels unencrypted, to go on anyway or go back. */
+@Composable
+private fun UnencryptedAddress(
+    step: ServerSignInStep.UnencryptedAddress,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(S2Spacing.small)) {
+        S2Text(stringResource(R.string.media_provider_unencrypted_title), style = MaterialTheme.typography.titleSmall)
+        S2Text(stringResource(R.string.media_provider_unencrypted_message, step.host))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(S2Spacing.small, Alignment.End),
+        ) {
+            S2Button(text = stringResource(R.string.dialog_button_cancel), onClick = onBack, style = S2ButtonStyle.Outlined)
+            S2Button(text = stringResource(R.string.media_provider_continue_anyway), onClick = onContinue, style = S2ButtonStyle.Filled)
         }
     }
 }
@@ -616,7 +639,7 @@ private val MediaProviderType.addressHelperRes: Int
         else -> R.string.media_provider_config_helper_address
     }
 
-private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {}, {})
+private val previewActions = ServerSignInActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
 @Preview
 @Composable

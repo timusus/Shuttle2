@@ -135,9 +135,7 @@ fun plexServerAddress(typed: String): PlexAddressResult {
  * to a LAN address can't be told apart without a lookup, so it isn't counted either.
  */
 fun isLocalAddress(typedAddress: String): Boolean {
-    val authority = serverAddress(typedAddress)?.substringAfter("://")?.let(::authorityOf) ?: return false
-    val host = (if (authority.startsWith('[')) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')).lowercase()
-    if (!isPlainHost(host)) return false
+    val host = plainHost(typedAddress) ?: return false
     if (':' in host) return isLocalIpv6(host)
     ipv4Octets(host)?.let { return isLocalIpv4(it) }
     val name = host.trimEnd('.')
@@ -147,8 +145,24 @@ fun isLocalAddress(typedAddress: String): Boolean {
 
 private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
 
+/** Whether what's sent to [address] can be read on the way: http to a host that is neither local nor this device. */
+fun isUnencryptedOverInternet(address: String): Boolean = address.startsWith("http://", ignoreCase = true) && !isLocalAddress(address) && !isLoopbackAddress(address)
+
+private fun isLoopbackAddress(address: String): Boolean {
+    val host = plainHost(address) ?: return false
+    if (host == "::1" || host.trimEnd('.') == "localhost") return true
+    return ((if (':' in host) mappedIpv4(host) else canonicalIpv4(host))?.first()) == 127
+}
+
+/** The host of [address] in lower case, without port or brackets; null when clients might not agree on what it names. */
+private fun plainHost(address: String): String? {
+    val authority = serverAddress(address)?.substringAfter("://")?.let(::authorityOf) ?: return null
+    val host = if (authority.startsWith('[')) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')
+    return host.lowercase().takeIf(::isPlainHost)
+}
+
 /**
- * Whether connecting to [address] reaches the local network: [isLocalAddress], or a `192-168-1-2.<hash>.plex.direct`
+ * Whether connecting to [address] reaches the local network:[isLocalAddress], or a `192-168-1-2.<hash>.plex.direct`
  * name, which spells out the IPv4 address it resolves to. Says nothing about whether http is acceptable there.
  */
 fun connectsToLocalNetwork(address: String): Boolean {

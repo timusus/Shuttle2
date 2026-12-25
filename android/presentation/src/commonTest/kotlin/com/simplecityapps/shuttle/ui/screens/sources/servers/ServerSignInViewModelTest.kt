@@ -31,6 +31,7 @@ import com.simplecityapps.shuttle.server.ServerConnection
 import com.simplecityapps.shuttle.server.ServerConnectionStore
 import com.simplecityapps.shuttle.server.ServerOrigin
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -314,6 +315,173 @@ class ServerSignInViewModelTest {
         viewModel.onAuthenticate()
 
         sent shouldBe mapOf("http://nas:8096" to emptyList(), "http://nas" to listOf(CustomHeader("X-Token", "t")))
+    }
+
+    @Test
+    fun `an https proxy that needs the headers is found from a host and port`() = runTest {
+        probe.otherwise = ProbeVerdict.NoAnswer
+        val sent = mutableMapOf<String, List<CustomHeader>>()
+        probe.onProbe = { address ->
+            sent[address] = connections.connection(ServerOrigin.parse(address)!!).headers
+            if (address == "https://nas:8443" && sent.getValue(address).isNotEmpty()) {
+                probe.answers[address] = ProbeVerdict.Found(MediaProviderType.Jellyfin, "Home", "10.9")
+            }
+        }
+        val viewModel = viewModel(address = "nas:8443")
+        viewModel.onUsernameChange("sam")
+        viewModel.onAddHeader()
+        viewModel.onHeaderChange(0, "X-Token", "t")
+
+        viewModel.onAuthenticate()
+
+        server.authenticated.map { it.address } shouldBe listOf("https://nas:8443")
+        sent.getValue("http://nas:8443") shouldBe emptyList()
+        connections.connection(ServerOrigin.of("nas", 8443)).headers shouldBe listOf(CustomHeader("X-Token", "t"))
+    }
+
+    @Test
+    fun `a saved https login retyped as a host and port and not found keeps its headers`() = runTest {
+        val origin = ServerOrigin.of("nas", 8443)
+        server.saved = SavedServerLogin("https://nas:8443")
+        connections.setHeaders(origin, listOf(CustomHeader("X-Token", "t")))
+        probe.otherwise = ProbeVerdict.NoAnswer
+        val viewModel = viewModel(address = "nas:8443")
+        viewModel.onUsernameChange("sam")
+        advanceTimeBy(501)
+
+        viewModel.onAuthenticate()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.NoAnswer)
+        connections.connection(origin).headers shouldBe listOf(CustomHeader("X-Token", "t"))
+    }
+
+    @Test
+    fun `a certificate refused over https for a host and port can still be trusted`() = runTest {
+        val origin = ServerOrigin.of("nas", 8443)
+        probe.otherwise = ProbeVerdict.NoAnswer
+        probe.onProbe = { address ->
+            if (address == "https://nas:8443") {
+                connections.acceptRefusedCertificate(origin, "ab:cd")
+                probe.answers[address] = ProbeVerdict.TlsFailed("ab:cd")
+            }
+        }
+        val viewModel = viewModel(address = "nas:8443")
+        viewModel.onUsernameChange("sam")
+
+        viewModel.onAuthenticate()
+
+        (uiStateStep(viewModel) as ServerSignInStep.UntrustedCertificate).displayedFingerprint shouldBe "AB:CD"
+    }
+
+    private fun TestScope.publicHttpViewModel(address: String = "http://music.example.com"): ServerSignInViewModel = viewModel(address = null).also {
+        it.onUsernameChange("sam")
+        it.onPasswordChange("secret")
+        it.onAddHeader()
+        it.onHeaderChange(0, "X-Token", "t")
+        it.onAddressChange(address)
+    }
+
+    private val publicOrigin = ServerOrigin.of("music.example.com", 80)
+
+    @Test
+    fun `http to a public server warns before anything secret is sent`() = runTest {
+        val probed = mutableListOf<String>()
+        probe.onProbe = { probed += it }
+        val viewModel = publicHttpViewModel()
+
+        viewModel.onAuthenticate()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.UnencryptedAddress(publicOrigin)
+        probed shouldBe emptyList()
+        server.authenticated shouldBe emptyList()
+        connections.connection(publicOrigin).headers shouldBe emptyList()
+    }
+
+    @Test
+    fun `continuing past the warning signs in and another address is warned about again`() = runTest {
+        server.failure = IllegalStateException("Wrong password")
+        val viewModel = publicHttpViewModel()
+        viewModel.onAuthenticate()
+
+        viewModel.onContinueUnencrypted()
+
+        server.authenticated.map { it.address } shouldBe listOf("http://music.example.com")
+        connections.connection(publicOrigin).headers shouldBe listOf(CustomHeader("X-Token", "t"))
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Failed(SignInError.Other("Wrong password"))
+
+        viewModel.onRetry()
+        viewModel.onAuthenticate()
+        server.authenticated.size shouldBe 2
+
+        viewModel.onRetry()
+        viewModel.onAddressChange("http://other.example.com")
+        viewModel.onAuthenticate()
+        uiStateStep(viewModel) shouldBe ServerSignInStep.UnencryptedAddress(ServerOrigin.of("other.example.com", 80))
+        server.authenticated.size shouldBe 2
+    }
+
+    @Test
+    fun `cancelling the warning returns to the form as it was`() = runTest {
+        val viewModel = publicHttpViewModel()
+        val form = viewModel.form
+        viewModel.onAuthenticate()
+
+        viewModel.onRetry()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Form
+        viewModel.form shouldBe form
+        server.authenticated shouldBe emptyList()
+    }
+
+    @Test
+    fun `local and loopback and https addresses sign in without a warning`() = runTest {
+        listOf("http://nas:8096", "http://192.168.1.2:8096", "http://localhost:8096", "http://127.0.0.1:8096", "http://[::1]:8096", "https://music.example.com", "music.example.com").forEach { address ->
+            val viewModel = publicHttpViewModel(address)
+
+            viewModel.onAuthenticate()
+
+            uiStateStep(viewModel) shouldBe ServerSignInStep.Connected
+        }
+    }
+
+    @Test
+    fun `a saved public http server gets its headers checked without a warning`() = runTest {
+        server.saved = SavedServerLogin("http://music.example.com")
+        connections.setHeaders(publicOrigin, listOf(CustomHeader("X-Token", "t")))
+        var sent: List<CustomHeader>? = null
+        quickConnect.onEnabledCheck = { sent = connections.connection(publicOrigin).headers }
+        val viewModel = viewModel(address = null)
+
+        advanceTimeBy(501)
+
+        sent shouldBe listOf(CustomHeader("X-Token", "t"))
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Form
+    }
+
+    @Test
+    fun `the background Quick Connect check of a public http address sends no headers and shows no step`() = runTest {
+        var sent: List<CustomHeader>? = null
+        quickConnect.onEnabledCheck = { sent = connections.connection(publicOrigin).headers }
+        val viewModel = publicHttpViewModel()
+
+        advanceTimeBy(501)
+
+        sent shouldBe emptyList()
+        uiStateStep(viewModel) shouldBe ServerSignInStep.Form
+    }
+
+    @Test
+    fun `Quick Connect over http to a public server warns before asking for a code`() = runTest {
+        val viewModel = publicHttpViewModel()
+
+        viewModel.onUseQuickConnect()
+
+        uiStateStep(viewModel) shouldBe ServerSignInStep.UnencryptedAddress(publicOrigin)
+
+        viewModel.onContinueUnencrypted()
+
+        uiStateStep(viewModel).shouldBeInstanceOf<ServerSignInStep.AwaitingCode>()
+        viewModel.onCancelQuickConnect()
     }
 
     @Test

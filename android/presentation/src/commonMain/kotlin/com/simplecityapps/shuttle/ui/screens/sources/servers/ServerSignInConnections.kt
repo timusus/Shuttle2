@@ -18,13 +18,32 @@ internal class SignInConnections(
      */
     private val touchedOrigins = listOfNotNull(signedInAddress()?.let { ServerOrigin.parse(it) }).toMutableSet()
 
+    /** The unencrypted server the user chose to go on to: this sign-in's choice alone, never saved. */
+    private var accepted: Pair<String, ServerOrigin?>? = null
+
+    /**
+     * The server to warn about before anything is sent to what [typed] means, or null: one reached over http across the
+     * internet that the user hasn't accepted.
+     */
+    fun unencryptedOrigin(type: MediaProviderType, typed: String): ServerOrigin? {
+        val address = serverAddressCandidates(type, typed).ifEmpty { listOfNotNull(serverAddress(typed)) }
+            .firstOrNull { isUnencryptedOverInternet(it) && schemeAndOrigin(it) != accepted }
+        return address?.let(ServerOrigin::parse)
+    }
+
+    fun acceptUnencrypted(origin: ServerOrigin) {
+        accepted = "http" to origin
+    }
+
     /**
      * Saves the [headers] for the servers at [addresses] before they're contacted, so the sign-in sends them, and
      * forgets any certificate they refused before: a refusal recorded from here on is this attempt's. Headers may
-     * carry a token, so an unencrypted URL gets them only if it's the origin [typed] or signed in to.
+     * carry a token, so an unencrypted URL gets them only if it's the origin [typed] or signed in to, and over the
+     * internet only if it's signed in to or the user accepted it.
      */
     fun prepare(addresses: List<String>, headers: List<CustomHeader>, typed: String) {
-        val trusted = listOfNotNull(serverAddress(typed).takeIf { "://" in typed }, signedInAddress()).map(::schemeAndOrigin)
+        val typedAddress = serverAddress(typed).takeIf { "://" in typed }?.takeUnless(::isUnencryptedOverInternet)
+        val trusted = listOfNotNull(typedAddress, signedInAddress()).map(::schemeAndOrigin) + listOfNotNull(accepted)
         // Headers are stored by origin, which an https and an http URL can share: one unencrypted URL withholds them
         val origins = addresses.groupBy { ServerOrigin.parse(it) }
         forgetUnused(inUse = origins.keys.filterNotNull())

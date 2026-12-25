@@ -60,6 +60,20 @@ class ServerSignInTest {
     }
 
     @Test
+    fun `an unencrypted public address names the host and can be continued or cancelled`() {
+        val step = ServerSignInStep.UnencryptedAddress(ServerOrigin.of("music.example.com", 8096))
+        robot.setContent(ServerSignInUiState(MediaProviderType.Jellyfin, step = step))
+
+        robot.assertTextDisplayed("Connection not encrypted")
+        robot.assertTextDisplayed("music.example.com:8096 uses http, so your password and sign-in details travel over the internet unencrypted. Anyone along the way could read them.")
+        robot.clickText("Continue anyway")
+        robot.clickText("Cancel")
+
+        robot.continuedUnencrypted shouldBe 1
+        robot.retried shouldBe 1
+    }
+
+    @Test
     fun `Emby shows its own title`() {
         robot.setContent(serverSignInForm(MediaProviderType.Emby))
 

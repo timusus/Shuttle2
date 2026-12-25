@@ -78,6 +78,7 @@ fun ServerSignInRoute(
             onHeaderChange = viewModel::onHeaderChange,
             onRemoveHeader = viewModel::onRemoveHeader,
             onTrustCertificate = viewModel::onTrustCertificate,
+            onContinueUnencrypted = viewModel::onContinueUnencrypted,
             onConnectToAddress = viewModel::onConnectToAddress,
             onRetryConnect = viewModel::onRetryConnect,
             onBackToServers = viewModel::onBackToServers,
