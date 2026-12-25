@@ -5,6 +5,8 @@
 # extensionless stream URL (#305).
 # Also the iOS StreamProfile's URL (#603): a progressive MP3 transcode capped at 128 kbps, from the start and
 # from 10 s in (StartTimeTicks, #606), reporting the Content-Type and, with ffprobe on PATH, what the body decodes as.
+# Then the same offset under a play session already used from the start (#950), after the first request finished,
+# after it was dropped part-way, and after its transcode was ended: a full-length or cut-off body means the server ignored the offset.
 # Plex: the direct/original file URL the app builds in PlexAuthenticationManager.buildPlexPath
 # (library part key + X-Plex-Token). Reports status, Content-Type, length and range support.
 #
@@ -137,9 +139,9 @@ for i in json.load(sys.stdin)['Items']:
         "$URL/Audio/$id/universal?UserId=$user_id&DeviceId=s2-probe&PlaySessionId=$(uuidgen)&Container=opus,mp3|mp3,aac|aac,m4a|aac,m4b|aac,flac,webma,webm,wav,ogg&TranscodingContainer=ts&TranscodingProtocol=hls${extra}&EnableRedirection=true&EnableRemoteMedia=true&AudioCodec=aac&${token_params[0]}=$API_KEY" || true
       # StreamProfile.Ios. Each request takes a fresh PlaySessionId, as the app's do: Emby serves a session's
       # running transcode again and ignores StartTimeTicks.
-      ios_url() { # [StartTimeTicks] [MaxStreamingBitrate, default 128000, "none" for no cap]
-        local cap=${2:-128000} u
-        u="$URL/Audio/$id/universal?UserId=$user_id&DeviceId=s2-probe&PlaySessionId=$(uuidgen)"
+      ios_url() { # [StartTimeTicks] [MaxStreamingBitrate, default 128000, "none" for no cap] [PlaySessionId, default fresh]
+        local cap=${2:-128000} session=${3:-$(uuidgen)} u
+        u="$URL/Audio/$id/universal?UserId=$user_id&DeviceId=s2-probe&PlaySessionId=$session"
         u+="&Container=mp3|mp3,aac|aac,m4a|aac,m4a|alac,m4b|aac,m4b|alac,mp4|aac,mp4|alac,flac,ogg,oga,opus,mka,matroska,webm,webma,wav,aiff,aif"
         u+="&TranscodingContainer=mp3&TranscodingProtocol=http${extra}&EnableRedirection=true&EnableRemoteMedia=true"
         u+="&AudioCodec=mp3"
@@ -150,6 +152,20 @@ for i in json.load(sys.stdin)['Items']:
       transcode_probe "$(ios_url)"
       echo "   same, from 10 s (StartTimeTicks):"
       transcode_probe "$(ios_url 100000000)"
+      session=$(uuidgen)
+      curl -s -m 60 -o /dev/null "$(ios_url '' '' "$session")" || true
+      echo "   same, from 10 s, in a session already read from the start:"
+      transcode_probe "$(ios_url 100000000 '' "$session")"
+      session=$(uuidgen)
+      curl -s -m 60 "$(ios_url '' '' "$session")" 2>/dev/null | head -c 32768 >/dev/null || true
+      echo "   same, from 10 s, in a session dropped after 32 KB:"
+      transcode_probe "$(ios_url 100000000 '' "$session")"
+      session=$(uuidgen)
+      curl -s -m 60 "$(ios_url '' '' "$session")" 2>/dev/null | head -c 32768 >/dev/null || true
+      curl -s -m 20 -o /dev/null -w '   ending that session'"'"'s transcode: %{http_code}\n' -X DELETE -H "$auth" \
+        "$URL/Videos/ActiveEncodings?DeviceId=s2-probe&PlaySessionId=$session" || true
+      echo "   same, from 10 s, in a dropped session whose transcode was ended first:"
+      transcode_probe "$(ios_url 100000000 '' "$session")"
       echo "   iOS profile, no cap (a decodable track direct-plays: its own type and a length):"
       transcode_probe "$(ios_url '' none)"
     done
