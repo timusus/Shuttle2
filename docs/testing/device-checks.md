@@ -333,7 +333,9 @@ Plex's sign-in and the local-network suggestions talk to real plex.tv and real s
 
 ## Android 17 local-network permission (#527)
 
-Prep only: the app still targets SDK 36, so the permission is declared but never requested and nothing prompts today. These checks apply once targetSdk is 37; on an Android 17 device before that, confirm LAN sign-in works unchanged.
+Android 17 devices enforce the permission whatever the app targets, so these apply today.
+
+- [ ] Android 17, a LAN server already set up (Jellyfin, Emby, Plex over `plex.direct`, or Subsonic), permission not granted: opening the app shows the Nearby devices prompt once. Allowing it lets the server connect. After denying, relaunching doesn't prompt again, and Sources says the server needs the permission, with Settings opening the app's system settings; granting there clears the message.
 
 - [ ] targetSdk 37, Android 17, fresh install: opening the Jellyfin or Emby sign-in shows the Nearby devices prompt (before the "On your network" search; Jellyfin's Quick Connect probe of a LAN address also waits for it). Allowing it shows the suggestions. Tapping Sign in (or Use Quick Connect) on a `192.168.x.x` address signs in without a second prompt. A public HTTPS address, and `localhost`, never prompt; Plex and Subsonic never prompt just for opening.
 - [ ] Deny the prompt: the dialog shows the local-network explanation with Retry; Retry then re-asks (or, after two denials, the message points to system settings).
