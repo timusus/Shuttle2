@@ -7,6 +7,7 @@ import com.simplecityapps.shuttle.sorting.ArtistSongSortOrder
 import com.simplecityapps.shuttle.sorting.GenreSortOrder
 import com.simplecityapps.shuttle.sorting.SongListSort
 import com.simplecityapps.shuttle.sorting.SongSortOrder
+import kotlinx.coroutines.flow.Flow
 
 interface SortPreferences {
     var sortOrderSongList: SongSortOrder
@@ -14,6 +15,9 @@ interface SortPreferences {
     var sortOrderPlaylistList: PlaylistSortOrder
     var sortOrderGenreList: GenreSortOrder
     var sortOrderArtistList: AlbumArtistSortOrder
+
+    /** [sortOrderPlaylistList] now and after each change, for lists that stay open while it is chosen. */
+    fun observeSortOrderPlaylistList(): Flow<PlaylistSortOrder>
 
     /** How an artist's detail screen lists its songs, the same for every artist. */
     var sortOrderArtistDetail: ArtistSongSortOrder

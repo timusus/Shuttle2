@@ -8,9 +8,11 @@ import com.simplecityapps.fakes.FakePlaybackOperations
 import com.simplecityapps.fakes.FakePlaylistRepository
 import com.simplecityapps.fakes.FakeQueueOperations
 import com.simplecityapps.fakes.FakeSongRepository
+import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.FakeSuggestionsRepository
 import com.simplecityapps.fakes.TestMediaActions
 import com.simplecityapps.fakes.fakeObserveCopyContext
+import com.simplecityapps.mediaprovider.repository.playlists.PlaylistSortOrder
 import com.simplecityapps.playback.CastDevice
 import com.simplecityapps.playback.PlaybackProgress
 import com.simplecityapps.playback.PlaybackState
@@ -29,6 +31,7 @@ import com.simplecityapps.shuttle.entitlement.ProSource
 import com.simplecityapps.shuttle.model.ArtistHeroArtwork
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.PlayContext
+import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.SmartPlaylistId
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.GeneralPreferenceManager
@@ -55,6 +58,7 @@ import com.simplecityapps.shuttle.ui.actions.OnlineLyricsSource
 import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
 import com.simplecityapps.shuttle.ui.screens.home.ResolveHomeItems
+import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
 import com.simplecityapps.shuttle.ui.screens.settings.FakeSettingsEffects
 import com.simplecityapps.shuttle.ui.theme.ArtworkSeed
 import com.simplecityapps.shuttle.ui.theme.ArtworkSeedSource
@@ -89,6 +93,21 @@ class PlayerViewModelTest {
     private var savedNowPlaying: NowPlayingSnapshot? = null
     private val playlistRepository = FakePlaylistRepository()
     private val songRepository = FakeSongRepository()
+    private val sortPreferences = FakeSortPreferences()
+
+    @Test
+    fun `the playlist list follows the order chosen on the Playlists tab as it changes`() = runTest {
+        val older = createPlaylist(id = 1, name = "Zebra")
+        val newer = createPlaylist(id = 2, name = "Apple")
+        playlistRepository.setPlaylists(listOf(older, newer))
+        val lists = mutableListOf<List<Playlist>>()
+        val viewModel = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.playlists().collect { lists += it } }
+
+        sortPreferences.sortOrderPlaylistList = PlaylistSortOrder.Name
+
+        lists.last() shouldBe listOf(newer, older)
+    }
     private val suggestionsRepository = FakeSuggestionsRepository()
     private val preferences = InMemoryKeyValueStore()
     private val settingsStore = SettingsStore(preferences)
@@ -144,7 +163,7 @@ class PlayerViewModelTest {
             editQueue = EditQueue(playbackOperations, queueOperations),
             observeFavouriteSongIds = ObserveFavouriteSongIds(songRepository),
             setFavourite = ToggleFavourite(songRepository),
-            playlistRepository = playlistRepository,
+            observeOrderedPlaylists = ObserveOrderedPlaylists(playlistRepository, sortPreferences),
             sleepTimer = SleepTimerState(sleepTimer, ControlSleepTimer(sleepTimer, preferenceManager), preferenceManager),
             observeSetting = ObserveSetting(settingsStore),
             saveSetting = SaveSetting(settingsStore),

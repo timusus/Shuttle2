@@ -6,8 +6,10 @@ import com.simplecityapps.createSong
 import com.simplecityapps.fakes.FakePlaylistRepository
 import com.simplecityapps.fakes.FakeQueueOperations
 import com.simplecityapps.fakes.FakeSongDownloader
+import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.TestMediaActions
 import com.simplecityapps.fakes.fakeObserveCopyContext
+import com.simplecityapps.mediaprovider.repository.playlists.PlaylistSortOrder
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.ObserveSetting
 import com.simplecityapps.shuttle.settings.SettingsStore
@@ -16,6 +18,7 @@ import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.MediaActionResult
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
+import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -45,11 +48,26 @@ class MediaActionsViewModelTest {
 
     private val playlistRepository = FakePlaylistRepository()
     private val actions = TestMediaActions(playlistRepository = playlistRepository)
+    private val sortPreferences = FakeSortPreferences()
+
+    @Test
+    fun `the picker lists playlists in the order chosen on the Playlists tab`() = runTest {
+        val older = createPlaylist(id = 1, name = "Zebra")
+        val newer = createPlaylist(id = 2, name = "Apple")
+        playlistRepository.setPlaylists(listOf(older, newer))
+        sortPreferences.sortOrderPlaylistList = PlaylistSortOrder.Name
+        val viewModel = viewModel()
+
+        viewModel.onPlaylistPickerShown(true)
+        advanceUntilIdle()
+
+        viewModel.uiState.value.playlists shouldBe listOf(newer, older)
+    }
 
     private fun TestScope.viewModel() = MediaActionsViewModel(
         actions.handler,
         AvailableMediaActions(actions.resolveSongs, FakeSongDownloader(), createPlatformFeatures(), FakeQueueOperations(), ObserveSetting(SettingsStore(InMemoryKeyValueStore())), fakeObserveCopyContext()),
-        playlistRepository,
+        ObserveOrderedPlaylists(playlistRepository, sortPreferences),
         fakeObserveCopyContext(),
     ).also { viewModel -> backgroundScope.launch { viewModel.uiState.collect {} } }
 

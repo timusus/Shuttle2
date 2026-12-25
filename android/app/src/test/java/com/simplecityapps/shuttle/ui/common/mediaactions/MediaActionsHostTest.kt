@@ -12,6 +12,7 @@ import com.simplecityapps.createAlbum
 import com.simplecityapps.createAlbumArtist
 import com.simplecityapps.createPlaylist
 import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.fakeObserveCopyContext
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
@@ -26,6 +27,7 @@ import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.MediaActionResult
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
+import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
@@ -62,7 +64,7 @@ class MediaActionsHostTest {
         every { available(any()) } returns flowOf(MediaActionType.entries - MediaActionType.PlayAfterWork - MediaActionType.PlayFrom)
         val playlistRepository = mockk<PlaylistRepository>()
         every { playlistRepository.getPlaylists(any()) } returns flowOf(listOf(roadTrip))
-        val viewModel = MediaActionsViewModel(handler, available, playlistRepository, fakeObserveCopyContext())
+        val viewModel = MediaActionsViewModel(handler, available, ObserveOrderedPlaylists(playlistRepository, FakeSortPreferences()), fakeObserveCopyContext())
         rule.setContent {
             S2Theme {
                 MediaActionsHost(onNavigate = {}, viewModel = viewModel, appGraphAvailable = false) { actions ->

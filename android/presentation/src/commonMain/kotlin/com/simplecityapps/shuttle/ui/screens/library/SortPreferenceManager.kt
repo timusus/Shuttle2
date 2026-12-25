@@ -13,6 +13,8 @@ import com.simplecityapps.shuttle.sorting.SongSortOrder
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @ContributesBinding(AppScope::class)
 class SortPreferenceManager @Inject constructor(private val store: KeyValueStore) : SortPreferences {
@@ -53,6 +55,8 @@ class SortPreferenceManager @Inject constructor(private val store: KeyValueStore
                 PlaylistSortOrder.Default
             }
         }
+
+    override fun observeSortOrderPlaylistList(): Flow<PlaylistSortOrder> = store.changes("sort_order_playlist_list").map { sortOrderPlaylistList }
 
     override var sortOrderGenreList: GenreSortOrder
         set(value) {

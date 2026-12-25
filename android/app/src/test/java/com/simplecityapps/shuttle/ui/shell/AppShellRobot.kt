@@ -77,6 +77,7 @@ import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
 import com.simplecityapps.createPlayerSong
 import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.fakeObserveCopyContext
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainMode
@@ -94,6 +95,7 @@ import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsViewModel
 import com.simplecityapps.shuttle.ui.preview.sampleSongs
 import com.simplecityapps.shuttle.ui.sampleSeed
+import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
 import com.simplecityapps.shuttle.ui.shell.player.NowPlayingPanel
 import com.simplecityapps.shuttle.ui.shell.player.PlayerActions
 import com.simplecityapps.shuttle.ui.shell.player.PlayerLevel
@@ -384,7 +386,7 @@ class AppShellRobot(
         every { available(any()) } answers { flowOf(actions.songActions) }
         val playlistRepository = mockk<PlaylistRepository>()
         every { playlistRepository.getPlaylists(any()) } answers { flowOf(actions.playlists) }
-        MediaActionsViewModel(handler, available, playlistRepository, fakeObserveCopyContext())
+        MediaActionsViewModel(handler, available, ObserveOrderedPlaylists(playlistRepository, FakeSortPreferences()), fakeObserveCopyContext())
     }
 
     val calls: List<String> get() = actions.calls

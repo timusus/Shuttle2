@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.simplecityapps.mediaprovider.repository.playlists.PlaylistQuery
-import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainMode
@@ -28,6 +26,7 @@ import com.simplecityapps.shuttle.ui.actions.ObserveFavouriteSongIds
 import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
+import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
 import com.simplecityapps.shuttle.ui.theme.ArtworkSeed
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -68,7 +67,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val editQueue: EditQueue,
     observeFavouriteSongIds: ObserveFavouriteSongIds,
     private val setFavourite: ToggleFavourite,
-    private val playlistRepository: PlaylistRepository,
+    private val observeOrderedPlaylists: ObserveOrderedPlaylists,
     private val sleepTimer: SleepTimerState,
     observeSetting: ObserveSetting,
     private val saveSetting: SaveSetting,
@@ -298,7 +297,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun songActions(song: Song): Flow<List<MediaActionType>> = availableMediaActions(MediaSelection.Songs(song)).map { types -> types.filter { it in PlayerSongActions } }
 
-    override fun playlists(): Flow<List<Playlist>> = playlistRepository.getPlaylists(PlaylistQuery.All(mediaProviderType = null))
+    override fun playlists(): Flow<List<Playlist>> = observeOrderedPlaylists()
 
     override fun onMediaAction(action: MediaAction) {
         viewModelScope.launch { events.post(PlayerUiEvent.MediaActionDone(mediaActionHandler.handle(action))) }

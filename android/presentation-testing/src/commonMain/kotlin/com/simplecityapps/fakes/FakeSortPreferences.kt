@@ -8,11 +8,20 @@ import com.simplecityapps.shuttle.sorting.GenreSortOrder
 import com.simplecityapps.shuttle.sorting.SongListSort
 import com.simplecityapps.shuttle.sorting.SongSortOrder
 import com.simplecityapps.shuttle.ui.screens.library.SortPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeSortPreferences : SortPreferences {
     override var sortOrderSongList: SongSortOrder = SongSortOrder.Default
     override var sortOrderAlbumList: AlbumSortOrder = AlbumSortOrder.Default
-    override var sortOrderPlaylistList: PlaylistSortOrder = PlaylistSortOrder.Default
+    private val playlistListSortOrder = MutableStateFlow(PlaylistSortOrder.Default)
+    override var sortOrderPlaylistList: PlaylistSortOrder
+        get() = playlistListSortOrder.value
+        set(value) {
+            playlistListSortOrder.value = value
+        }
+
+    override fun observeSortOrderPlaylistList(): Flow<PlaylistSortOrder> = playlistListSortOrder
     override var sortOrderGenreList: GenreSortOrder = GenreSortOrder.Default
     override var sortOrderArtistList: AlbumArtistSortOrder = AlbumArtistSortOrder.Default
     override var sortOrderArtistDetail: ArtistSongSortOrder = ArtistSongSortOrder.Default
