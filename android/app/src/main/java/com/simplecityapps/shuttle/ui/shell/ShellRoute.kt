@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.model.MediaProviderType
@@ -20,6 +21,7 @@ import com.simplecityapps.shuttle.ui.common.ConsumeEvents
 import com.simplecityapps.shuttle.ui.common.PendingEvent
 import com.simplecityapps.shuttle.ui.common.downloads.DownloadStatusViewModel
 import com.simplecityapps.shuttle.ui.common.downloads.ProvideDownloadStatuses
+import com.simplecityapps.shuttle.ui.screens.sources.servers.LocalNetworkPermissionPrompt
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerSignInRoute
 import com.simplecityapps.shuttle.ui.screens.sources.titleRes
 import com.simplecityapps.shuttle.ui.shell.player.PlayerActions
@@ -47,6 +49,11 @@ fun ShellRoute(
     val shellUi by shellViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var signingIn by rememberSaveable { mutableStateOf<MediaProviderType?>(null) }
+    LifecycleResumeEffect(shellViewModel) {
+        shellViewModel.onResume()
+        onPauseOrDispose {}
+    }
+    LocalNetworkPermissionPrompt(shellUi.localNetworkRequested, onResult = { shellViewModel.onLocalNetworkResult() })
     PlayerEventsEffect(playerState.value.events, viewModel::onEventHandled, snackbarHostState, actions = viewModel)
     ShellEventsEffect(shellUi.events, shellViewModel::onEventHandled, snackbarHostState, onSignIn = { signingIn = it })
     signingIn?.let { type ->

@@ -12,6 +12,7 @@ class SourcesSettings @Inject constructor(
     store: SettingsStore
 ) {
     val musicPermissionRequested = store.preference(MusicPermissionRequested)
+    val localNetworkPermissionAsked = store.preference(LocalNetworkPermissionAsked)
     val excludedFolders = store.preference(ExcludedFolders)
     val extraFolders = store.preference(ExtraFolders)
     val includedFolders = store.preference(IncludedFolders)
@@ -21,6 +22,9 @@ class SourcesSettings @Inject constructor(
     companion object {
         /** Whether the music permission has been asked for, so a later refusal without a rationale reads as permanent. */
         val MusicPermissionRequested = Setting.boolean("music_permission_requested", false)
+
+        /** Whether the launch prompt for local-network access has been shown. */
+        val LocalNetworkPermissionAsked = Setting.boolean("local_network_permission_asked", false)
 
         /** Absolute paths the scanner skips, even inside an included folder. */
         val ExcludedFolders = stringList("scanner_excluded_folders")

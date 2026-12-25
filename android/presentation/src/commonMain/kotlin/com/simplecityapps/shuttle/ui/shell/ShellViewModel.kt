@@ -8,13 +8,15 @@ import com.simplecityapps.shuttle.settings.ReadSetting
 import com.simplecityapps.shuttle.ui.common.PendingEvent
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.screens.sources.ConnectServer
+import com.simplecityapps.shuttle.ui.screens.sources.servers.TakeLocalNetworkPrompt
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,6 +27,8 @@ data class ShellUiState(
      */
     val startTab: ShellTab,
     val events: List<PendingEvent<ShellEvent>> = emptyList(),
+    /** True while the screen should ask for local-network access. */
+    val localNetworkRequested: Boolean = false,
 )
 
 sealed interface ShellEvent {
@@ -32,19 +36,22 @@ sealed interface ShellEvent {
     data class ServerSignedOut(val type: MediaProviderType) : ShellEvent
 }
 
-/** The shell's launch state, from Settings, and the server sign-outs it tells the user about. */
+/** The shell's launch state, from Settings, the server sign-outs it tells the user about, and the local-network prompt. */
 @ViewModelKey(ShellViewModel::class)
 @ContributesIntoMap(AppScope::class)
 class ShellViewModel @Inject constructor(
     readSetting: ReadSetting,
     serverSessions: ServerSessions,
     private val connectServer: ConnectServer,
+    private val takeLocalNetworkPrompt: TakeLocalNetworkPrompt,
 ) : ViewModel() {
     private val startTab = if (readSetting(AppearanceSettings.ShowHomeOnLaunch)) ShellTab.Home else ShellTab.Library
     private val events = PendingEvents<ShellEvent>()
+    private val localNetworkRequested = MutableStateFlow(false)
 
-    val uiState: StateFlow<ShellUiState> = events.flow
-        .map { pending -> ShellUiState(startTab = startTab, events = pending) }
+    val uiState: StateFlow<ShellUiState> = combine(events.flow, localNetworkRequested) { pending, requested ->
+        ShellUiState(startTab = startTab, events = pending, localNetworkRequested = requested)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShellUiState(startTab))
 
     init {
@@ -54,6 +61,16 @@ class ShellViewModel @Inject constructor(
     }
 
     fun onEventHandled(id: Long) = events.consume(id)
+
+    /** The shell came to the foreground. */
+    fun onResume() {
+        if (takeLocalNetworkPrompt()) localNetworkRequested.value = true
+    }
+
+    /** The user answered the prompt. Nothing to do on a grant: the next request to the server succeeds. */
+    fun onLocalNetworkResult() {
+        localNetworkRequested.value = false
+    }
 
     /** The sign-in dialog opened from a sign-out snackbar succeeded. */
     fun onServerConnected(type: MediaProviderType) = connectServer(type)

@@ -1,13 +1,19 @@
 package com.simplecityapps.shuttle.ui.shell
 
+import com.simplecityapps.fakes.FakeLocalNetworkAccess
 import com.simplecityapps.fakes.FakeMediaSources
+import com.simplecityapps.fakes.FakeServerAuthentication
 import com.simplecityapps.fakes.FakeServerSessions
+import com.simplecityapps.mediaprovider.server.SavedServerLogin
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.AppearanceSettings
 import com.simplecityapps.shuttle.settings.ReadSetting
 import com.simplecityapps.shuttle.settings.SettingsStore
 import com.simplecityapps.shuttle.ui.screens.sources.ConnectServer
+import com.simplecityapps.shuttle.ui.screens.sources.SourcesSettings
+import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerNeedsLocalNetwork
+import com.simplecityapps.shuttle.ui.screens.sources.servers.TakeLocalNetworkPrompt
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -28,7 +34,32 @@ class ShellViewModelTest {
     private val serverSessions = FakeServerSessions()
     private val mediaSources = FakeMediaSources()
 
-    private fun viewModel() = ShellViewModel(ReadSetting(store), serverSessions, ConnectServer(mediaSources))
+    private val network = FakeLocalNetworkAccess(enforced = true)
+    private val jellyfin = FakeServerAuthentication(SavedServerLogin(address = "http://192.168.1.2:8096"))
+
+    private fun viewModel() = ShellViewModel(
+        ReadSetting(store),
+        serverSessions,
+        ConnectServer(mediaSources),
+        TakeLocalNetworkPrompt(mediaSources, ServerNeedsLocalNetwork(mapOf(MediaProviderType.Jellyfin to jellyfin), network), SourcesSettings(store)),
+    )
+
+    @Test
+    fun `coming to the foreground with a LAN server asks for the permission until answered`() = runTest(UnconfinedTestDispatcher()) {
+        mediaSources.enable(MediaProviderType.Jellyfin)
+        val viewModel = viewModel()
+        val states = mutableListOf<ShellUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.toList(states) }
+
+        viewModel.onResume()
+
+        states.last().localNetworkRequested shouldBe true
+
+        viewModel.onLocalNetworkResult()
+        viewModel.onResume()
+
+        states.last().localNetworkRequested shouldBe false
+    }
 
     @BeforeTest
     fun setUp() {

@@ -198,6 +198,14 @@ class ServerAddressTest {
     }
 
     @Test
+    fun `a plex direct name connects to the address it spells out`() {
+        connectsToLocalNetwork("https://192-168-1-2.0123abc.plex.direct:32400") shouldBe true
+        connectsToLocalNetwork("https://8-8-8-8.0123abc.plex.direct:32400") shouldBe false
+        connectsToLocalNetwork("https://192-168-1-2.plex.example.com") shouldBe false
+        connectsToLocalNetwork("http://nas:32400") shouldBe true
+    }
+
+    @Test
     fun `IPv4-mapped IPv6 addresses are judged by their IPv4 address`() {
         listOf("[::ffff:192.168.1.5]:8096", "::ffff:10.0.0.1", "[::ffff:c0a8:105]", "::ffff:a00:1").forEach { isLocalAddress(it) shouldBe true }
         listOf("[::ffff:8.8.8.8]", "::ffff:808:808", "::ffff:1:2:3").forEach { isLocalAddress(it) shouldBe false }

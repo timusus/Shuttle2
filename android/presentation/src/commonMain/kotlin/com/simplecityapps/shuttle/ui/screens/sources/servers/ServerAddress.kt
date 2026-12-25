@@ -147,6 +147,17 @@ fun isLocalAddress(typedAddress: String): Boolean {
 
 private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
 
+/**
+ * Whether connecting to [address] reaches the local network: [isLocalAddress], or a `192-168-1-2.<hash>.plex.direct`
+ * name, which spells out the IPv4 address it resolves to. Says nothing about whether http is acceptable there.
+ */
+fun connectsToLocalNetwork(address: String): Boolean {
+    val plexDirectIp = PLEX_DIRECT.find(address)?.groupValues?.get(1)?.replace('-', '.')
+    return isLocalAddress(plexDirectIp ?: address)
+}
+
+private val PLEX_DIRECT = Regex("""^(?:https?://)?(\d{1,3}(?:-\d{1,3}){3})\.[0-9a-z]+\.plex\.direct(?=[:/]|$)""", RegexOption.IGNORE_CASE)
+
 // HTTP clients decode, IDN-map or split hosts differently from this parser (`\`, `%2e`, `。`, `0x7f.1`), so only a
 // host every parser reads the same way may be judged local or connected to.
 private val IPV6_HOST = Regex("[0-9a-f:.]+(%[0-9a-z]+)?", RegexOption.IGNORE_CASE)

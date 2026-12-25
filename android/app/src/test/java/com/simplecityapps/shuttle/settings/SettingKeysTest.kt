@@ -65,6 +65,7 @@ class SettingKeysTest {
             "StreamingSettings.DownloadQuality: pref_download_quality = Original",
             "StreamingSettings.Format: pref_transcode_format = Auto",
             "SourcesSettings.MusicPermissionRequested: music_permission_requested = false",
+            "SourcesSettings.LocalNetworkPermissionAsked: local_network_permission_asked = false",
             "SourcesSettings.ExcludedFolders: scanner_excluded_folders = []",
             "SourcesSettings.ExtraFolders: scanner_extra_folders = []",
             "SourcesSettings.IncludedFolders: scanner_included_folders = []",
