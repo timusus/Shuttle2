@@ -184,10 +184,12 @@ compile_test_task_for() {
 # line, deduplicated.
 changed_files_since() {
   local base="$1" merge_base
+  # Play Store text is upload-only: no build or test reads it, so it selects nothing.
+  local drop_play='/^android\/app\/src\/main\/play\//d'
   # UNIT_TEST_CHANGED_FILES=<file>: use the paths listed there (one per line) instead of the diff, so
   # land-verify can run the same task set on origin/main (#829).
   if [ -n "${UNIT_TEST_CHANGED_FILES:-}" ]; then
-    sort -u "${UNIT_TEST_CHANGED_FILES}"
+    sort -u "${UNIT_TEST_CHANGED_FILES}" | sed "${drop_play}"
     return 0
   fi
   merge_base="$(git -C "${REPO_ROOT}" merge-base "${base}" HEAD 2>/dev/null)" || return 1
@@ -195,7 +197,7 @@ changed_files_since() {
     git -C "${REPO_ROOT}" diff --name-only "${merge_base}" HEAD
     git -C "${REPO_ROOT}" diff --name-only HEAD
     git -C "${REPO_ROOT}" ls-files --others --exclude-standard
-  } | sort -u
+  } | sort -u | sed "${drop_play}"
 }
 
 # First changed file that is a build-system-wide change (buildSrc, the Gradle wrapper/version

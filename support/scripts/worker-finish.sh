@@ -177,6 +177,7 @@ snap_dir() {
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   case "$f" in
+    android/app/src/main/play/*) ;; # store text, never drawn
     docs/design/catalog/*) add_shot_module :android:designsystem ;;
     docs/design/*) add_shot_module :android:app ;;
     android/*/src/main/*|android/*/src/androidMain/*|android/*/src/commonMain/*|shared/src/main/*|shared/src/androidMain/*|shared/src/commonMain/*)
