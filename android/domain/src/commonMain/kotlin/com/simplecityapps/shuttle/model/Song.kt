@@ -160,9 +160,6 @@ data class Song(
         get() = id >= 0
 }
 
-/** The song's MediaStore audio id, when it came from the MediaStore provider. */
-fun Song.mediaStoreId(): Long? = if (mediaProvider == MediaProviderType.MediaStore) externalId?.toLongOrNull() else null
-
 /** The tags [AlbumIdentityRule] reads from this song. */
 val Song.identityTags: AlbumIdentityTags
     get() = AlbumIdentityTags(

@@ -1,5 +1,6 @@
 package com.simplecityapps.playback.queue
 
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.TestExoPlayerBuilder
 import com.simplecityapps.playback.engine.SongUriResolver
@@ -8,6 +9,7 @@ import com.simplecityapps.playback.exoplayer.ResolvedMedia
 import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.settings.PlaybackSettings
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.song
+import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.SettingsStore
@@ -103,6 +105,19 @@ class QueueEntriesTest {
         QueueEntries[before[1]]?.song shouldBe renamed
         player.getMediaItemAt(1).queueEntry.song shouldBe renamed
         songIds() shouldBe listOf(1L, 2L, 3L, 4L)
+    }
+
+    @Test
+    fun `a rescan that renumbers a device song's row keeps its item`() {
+        val scanned = songs.map { it.copy(path = "/storage/emulated/0/Music/${it.id}.mp3", mediaProvider = MediaProviderType.MediaStore, externalId = "${it.id}") }
+        setQueue(scanned)
+        fun itemId() = player.currentTimeline.getWindow(1, Timeline.Window()).uid
+        val before = itemId()
+
+        queue.updateSongs(listOf(scanned[1].copy(externalId = "99")))
+
+        itemId() shouldBe before
+        player.getMediaItemAt(1).queueEntry.song.externalId shouldBe "99"
     }
 
     @Test

@@ -1,43 +1,62 @@
 package com.simplecityapps.playback.engine
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.OperationCanceledException
 import android.provider.MediaStore
+import java.io.File
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
-/** What [SongUriResolver] asks this device about a song it opens through MediaStore. */
+/** What [SongUriResolver] asks this device about a song it opens from a file. */
 interface DeviceAudio {
-    /** Whether the row at [uri] is still the file at [path]: a rescan can give a row's id to another file. */
-    fun isRowFor(uri: Uri, path: String): Boolean
+    /** The MediaStore row of the file at [path], which the audio permission covers; null if there's none to open it by. */
+    fun contentUri(path: String): Uri?
 
-    /** Whether the app may read the device's music. */
-    fun hasAccess(): Boolean
+    /** Whether the file at [path] needs a permission to read the device's music that the app doesn't have. */
+    fun lacksAccess(path: String): Boolean
 
     /** No MediaStore: every song opens from its file. */
     object None : DeviceAudio {
-        override fun isRowFor(uri: Uri, path: String): Boolean = false
+        override fun contentUri(path: String): Uri? = null
 
-        override fun hasAccess(): Boolean = true
+        override fun lacksAccess(path: String): Boolean = false
     }
 }
 
 class MediaStoreDeviceAudio(private val context: Context) : DeviceAudio {
-    override fun isRowFor(uri: Uri, path: String): Boolean = try {
-        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)
-            ?.use { cursor -> cursor.moveToFirst() && cursor.getString(0) == path } == true
-    } catch (e: SecurityException) {
-        // Up to Android 9 the query itself is refused without access.
-        false
-    } catch (e: IllegalArgumentException) {
-        false
+    // The external collection spans every shared volume, SD cards included.
+    override fun contentUri(path: String): Uri? {
+        if (isAppFile(path)) return null
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        return try {
+            context.contentResolver.query(collection, arrayOf(MediaStore.Audio.Media._ID), "${MediaStore.Audio.Media.DATA} = ?", arrayOf(path), null)
+                ?.use { cursor -> if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // A provider that refuses or fails the query leaves the file to try.
+            null
+        }
     }
 
-    override fun hasAccess(): Boolean {
+    override fun lacksAccess(path: String): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        return !isAppFile(path) && context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Whether [path] is in the app's own storage, which it reads without a permission. */
+    private fun isAppFile(path: String): Boolean {
+        @Suppress("DEPRECATION") // externalMediaDirs is still the app's own folder
+        val directories = listOf(context.dataDir) + context.getExternalFilesDirs(null).map { it?.parentFile } + context.externalMediaDirs
+        val file = File(path).canonicalFile
+        return directories.filterNotNull().any { file.startsWith(it.canonicalFile) }
     }
 }
 

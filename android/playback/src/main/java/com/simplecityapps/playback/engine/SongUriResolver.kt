@@ -1,7 +1,7 @@
 package com.simplecityapps.playback.engine
 
+import android.content.ContentResolver
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -16,7 +16,6 @@ import com.simplecityapps.playback.exoplayer.MediaResolver
 import com.simplecityapps.playback.queue.QueueEntries
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.uri
-import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
@@ -159,9 +158,8 @@ class SongUriResolver(
         override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
         override fun open(dataSpec: DataSpec): Long {
-            // A device song's cache key is its file path (see QueueEntry.toMediaItem).
-            val path = dataSpec.key
-            if (path != null && path.startsWith("/") && dataSpec.uri.authority == MediaStore.AUTHORITY) return openDeviceSong(dataSpec, path)
+            val path = dataSpec.uri.path
+            if (path != null && dataSpec.uri.scheme == ContentResolver.SCHEME_FILE) return openDeviceSong(dataSpec, path)
             if (dataSpec.uri.isDirect()) return openAsIs(dataSpec)
             val resolution = resolve(dataSpec)
             val timeSeek = resolution.timeSeek ?: return upstream.open(dataSpec.withUri(resolution.uri)).also { uri = resolution.uri }
@@ -183,25 +181,32 @@ class SongUriResolver(
 
         private fun openAsIs(dataSpec: DataSpec): Long = upstream.open(dataSpec).also { uri = dataSpec.uri }
 
-        /** Opens a MediaStore song by its row, which the audio permission covers, else by its file. */
+        /**
+         * Opens a device song by its MediaStore row, else by its file. It reports the file's URI either way, whose
+         * extension the player picks an extractor by.
+         */
         private fun openDeviceSong(
             dataSpec: DataSpec,
             path: String
         ): Long {
-            if (deviceAudio.isRowFor(dataSpec.uri, path)) {
+            deviceAudio.contentUri(path)?.let { row ->
                 try {
-                    return openAsIs(dataSpec)
+                    return upstream.open(dataSpec.withUri(row)).also { uri = dataSpec.uri }
+                } catch (e: InterruptedIOException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: IOException) {
                     // A source that failed to open must be closed before it opens something else.
                     upstream.close()
-                } catch (e: SecurityException) {
+                } catch (e: RuntimeException) {
                     upstream.close()
                 }
             }
             return try {
-                openAsIs(dataSpec.withUri(Uri.fromFile(File(path))))
+                openAsIs(dataSpec)
             } catch (e: IOException) {
-                throw if (deviceAudio.hasAccess()) e else MusicAccessException()
+                throw if (deviceAudio.lacksAccess(path)) MusicAccessException() else e
             }
         }
 

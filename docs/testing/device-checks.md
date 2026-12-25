@@ -533,4 +533,4 @@ Needs a real Plex server (with a second Plex account it is shared to, and a mana
 
 ## Device songs and music access (#1236)
 
-- [ ] Android 13+ (and 17 if to hand), "This device" library: play a few songs, including one on an SD card if there is one. Then revoke Music and audio access in system settings, reopen the app and play one: the player says Shuttle Music needs access to your device's music, and the songs are still in the library.
+- [ ] Android 13+ (and 17 if to hand), "This device" library, once with each scanner (Shuttle's own and MediaStore): play a few songs, including one on an SD card if there is one. Then revoke Music and audio access in system settings, reopen the app and play one: the player says Shuttle Music needs access to your device's music, and the songs are still in the library.

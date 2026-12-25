@@ -4,7 +4,6 @@ import android.content.res.AssetFileDescriptor
 import android.os.ParcelFileDescriptor
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
-import com.simplecityapps.shuttle.model.mediaStoreId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import java.io.FileNotFoundException

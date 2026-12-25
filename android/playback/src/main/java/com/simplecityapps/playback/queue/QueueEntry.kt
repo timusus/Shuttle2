@@ -1,8 +1,6 @@
 package com.simplecityapps.playback.queue
 
-import android.content.ContentUris
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -10,7 +8,6 @@ import com.simplecityapps.playback.dsp.replaygain.ReplayGain
 import com.simplecityapps.playback.dsp.replaygain.replayGain
 import com.simplecityapps.playback.engine.SongUriResolver.Companion.isDirect
 import com.simplecityapps.shuttle.model.Song
-import com.simplecityapps.shuttle.model.mediaStoreId
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -167,15 +164,8 @@ val MediaItem.queueEntryOrNull: QueueEntry?
 val MediaItem.queueUid: Long?
     get() = (localConfiguration?.tag as? QueueKey)?.uid
 
-/**
- * A path is either an absolute file path or a URI. A MediaStore song opens by its row, which the audio permission covers
- * where its file path may not be readable (see [com.simplecityapps.playback.engine.DeviceAudio]).
- */
-fun Song.uri(): Uri {
-    if (!path.startsWith("/")) return Uri.parse(path)
-    val row = mediaStoreId() ?: return Uri.fromFile(java.io.File(path))
-    return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, row)
-}
+/** A path is either an absolute file path or a URI. */
+fun Song.uri(): Uri = if (path.startsWith("/")) Uri.fromFile(java.io.File(path)) else Uri.parse(path)
 
 /**
  * The URI the player opens for this entry: the song's own, and for a remote song's `jellyfin://`, `emby://`, `plex://`
