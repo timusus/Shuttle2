@@ -65,13 +65,36 @@ struct LibraryLetterIndexTests {
         #expect(LetterIndex.sections(songState(songs, sortOrder: .dateAdded).letterIndex, items: songs, id: \.id) == nil)
     }
 
-    /// A collation that splits a letter (ideographs' '#' after Z, digits' before A) indexes only its first run.
-    @Test func aLetterThatComesBackIsIndexedOnce() throws {
-        let items = ["1", "a", "坂"]
-        let shared = [LetterSection(letter: "#", firstIndex: 0), LetterSection(letter: "A", firstIndex: 1), LetterSection(letter: "#", firstIndex: 2)]
+    /// Stragglers under '#' get no entry of their own; the last '#' run does, where the ideographs are.
+    @Test func aReturningHashIsIndexedOnlyForItsLastRun() throws {
+        let items = ["1", "a", "ㅋㅋㅋ", "커피", "坂", "한"]
+        let letters = ["#", "A", "#", "ㅋ", "#", "ㅎ"]
+        let shared = letters.enumerated().map { LetterSection(letter: $0.element, firstIndex: Int32($0.offset)) }
         let sections = try #require(LetterIndex.sections(shared, items: items, id: \.self))
-        #expect(sections.map(\.isIndexed) == [true, true, false])
-        #expect(sections.map(\.anchor) == ["1", "a", "坂"])
+        #expect(sections.map(\.isIndexed) == [true, true, false, true, true, true])
+        #expect(sections.map(\.anchor) == items.map { AnyHashable($0) })
+    }
+
+    /// VoiceOver's swipes reach each kana row's first song in list order, ending on the kanji titles' '#'; its value
+    /// is that section's letter.
+    @Test func voiceOverStepsThroughEveryKanaRowToTheKanjiAtTheEnd() throws {
+        // In the order iOS collates them.
+        let songs = songs(["10cc", "あめ", "イルカ", "かぜ", "ガラス", "さくら", "たいよう", "なつ", "はな", "まち", "やま", "らく", "ワルツ", "東京"])
+        let sections = try #require(LetterIndex.sections(songState(songs, sortOrder: .songName).letterIndex, items: songs, id: \.id))
+        let letters = ["#", "あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "#"]
+
+        let strip = sections.filter(\.isIndexed)
+
+        var current: Int?
+        let stepped = letters.map { _ in
+            current = LetterIndexStrip.position(after: current, .increment, count: strip.count)
+            return strip[current!]
+        }
+        #expect(strip.count == letters.count)
+        #expect(stepped.map(\.letter) == letters)
+        #expect(stepped.map(\.anchor) == [1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14].map { AnyHashable(Int64($0)) })
+        #expect(LetterIndexStrip.position(after: current, .increment, count: strip.count) == strip.count - 1)
+        #expect(LetterIndexStrip.position(after: 0, .decrement, count: strip.count) == 0)
     }
 
     @Test func theSongsListIsSectionedOnlyWhenSortedByName() throws {

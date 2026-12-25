@@ -10,8 +10,8 @@ struct LetterIndexSection: Identifiable, Equatable {
     let rows: Range<Int>
     /// The first row's id: what the section is identified by, and what the index scrolls to.
     let anchor: AnyHashable
-    /// Whether this is the first run under its letter, which the index entry jumps to. A collation that splits a
-    /// letter (the '#' of ideographs sorts after Z, while digits sort before A) gives later runs no entry of their own.
+    /// Whether the index has an entry for this run: the first under its letter, and the last under '#', since a
+    /// collation sorts digits before A but ideographs after every alphabet. Other returning runs have none.
     let isIndexed: Bool
 
     var id: AnyHashable { anchor }
@@ -22,6 +22,7 @@ enum LetterIndex {
     static func sections<Item, ID: Hashable>(_ sections: [LetterSection]?, items: [Item], id: KeyPath<Item, ID>) -> [LetterIndexSection]? {
         guard let sections, !sections.isEmpty, !items.isEmpty else { return nil }
         var seen = Set<String>()
+        let lastOther = sections.lastIndex { $0.letter == LetterIndexKt.OTHER_LETTER }
         return sections.enumerated().compactMap { position, section in
             let start = Int(section.firstIndex)
             let end = position + 1 < sections.count ? Int(sections[position + 1].firstIndex) : items.count
@@ -30,7 +31,7 @@ enum LetterIndex {
                 letter: section.letter,
                 rows: start ..< end,
                 anchor: AnyHashable(items[start][keyPath: id]),
-                isIndexed: seen.insert(section.letter).inserted
+                isIndexed: seen.insert(section.letter).inserted || position == lastOther
             )
         }
     }
@@ -399,12 +400,7 @@ struct LetterIndexStrip: View {
         .accessibilityLabel("Section index")
         .accessibilityValue(current.flatMap { sections.indices.contains($0) ? sections[$0].letter : nil } ?? "")
         .accessibilityAdjustableAction { direction in
-            let position = current ?? -1
-            switch direction {
-            case .increment: pick(min(position + 1, sections.count - 1))
-            case .decrement: pick(max(position - 1, 0))
-            @unknown default: break
-            }
+            pick(Self.position(after: current, direction, count: sections.count))
         }
         .accessibilityIdentifier("library.sectionIndex")
         // Centred in the height it's given, which it measures to know how many letters fit.
@@ -413,6 +409,12 @@ struct LetterIndexStrip: View {
     }
 
     private static let space = "letterIndexStrip"
+
+    /// The section a VoiceOver swipe moves to from `current`, stopping at either end.
+    static func position(after current: Int?, _ direction: AccessibilityAdjustmentDirection, count: Int) -> Int {
+        let step = direction == .decrement ? -1 : 1
+        return max(0, min((current ?? -1) + step, count - 1))
+    }
 
     /// The section under `y` in the strip's space.
     private func select(at y: CGFloat, in entries: [LetterIndexEntry]) {
