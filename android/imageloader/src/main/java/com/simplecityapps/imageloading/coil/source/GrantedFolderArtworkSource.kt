@@ -8,7 +8,6 @@ import com.simplecityapps.imageloading.coil.ArtworkSource
 import com.simplecityapps.imageloading.coil.FolderCoverMemo
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.shuttle.model.Album
-import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.storage.documentIdForPath
 import com.simplecityapps.shuttle.storage.externalStorageTreeFolder
@@ -44,7 +43,7 @@ internal interface DocumentTrees {
 }
 
 /**
- * The cover image in a MediaStore song's folder, read through a folder grant that covers it. Only trees from the external
+ * The cover image in an on-device song's folder, read through a folder grant that covers it. Only trees from the external
  * storage provider have a path to match the song's against.
  */
 internal class GrantedFolderCovers(
@@ -63,7 +62,7 @@ internal class GrantedFolderCovers(
 
     fun hasGrants(): Boolean = readGrants().isNotEmpty()
 
-    fun covers(song: Song): Boolean = song.mediaStoreId() != null && folderOf(song, readGrants()) != null
+    fun covers(song: Song): Boolean = song.deviceFilePath != null && folderOf(song, readGrants()) != null
 
     fun open(song: Song): InputStream? {
         val (tree, folderDocumentId) = folderOf(song, grants ?: readGrants()) ?: return null
@@ -107,16 +106,16 @@ internal class GrantedFolderSongArtworkSource(
     override suspend fun open(model: Song): InputStream? = covers.open(model)
 }
 
-/** The cover beside the album's first MediaStore song. */
+/** The cover beside the album's first song on a plain file path. */
 internal class GrantedFolderAlbumArtworkSource(
     private val covers: GrantedFolderCovers,
     private val songRepository: SongRepository
 ) : ArtworkSource.Local<Album> {
     // The album's folder is only known once its songs are read, so this can't check that a grant covers it
-    override fun handles(model: Album): Boolean = MediaProviderType.MediaStore in model.mediaProviders && covers.hasGrants()
+    override fun handles(model: Album): Boolean = model.mediaProviders.any { provider -> !provider.remote } && covers.hasGrants()
 
     override suspend fun open(model: Album): InputStream? = songRepository.songsOf(model)
-        .firstOrNull { song -> song.mediaStoreId() != null }
+        .firstOrNull { song -> song.deviceFilePath != null }
         ?.let(covers::open)
 }
 

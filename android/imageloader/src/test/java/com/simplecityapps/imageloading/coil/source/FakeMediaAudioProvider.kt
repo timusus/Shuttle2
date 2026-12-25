@@ -5,9 +5,11 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.res.AssetFileDescriptor
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.provider.MediaStore
 import java.io.FileNotFoundException
 import org.robolectric.Robolectric
 
@@ -34,7 +36,11 @@ class FakeMediaAudioProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<String>?,
         sortOrder: String?
-    ): Cursor? = null
+    ): Cursor {
+        val path = selectionArgs?.single().orEmpty()
+        queriedPaths += path
+        return MatrixCursor(arrayOf(MediaStore.Audio.Media._ID)).apply { rows[path]?.let { id -> addRow(arrayOf<Any>(id)) } }
+    }
 
     override fun getType(uri: Uri): String? = null
 
@@ -60,11 +66,19 @@ class FakeMediaAudioProvider : ContentProvider() {
         /** The MediaStore audio id from every request made since the last [reset]. */
         val requestedIds: MutableList<Long> = mutableListOf()
 
+        /** MediaStore's audio ids by file path. */
+        val rows: MutableMap<String, Long> = mutableMapOf()
+
+        /** The path of every row lookup since the last [reset]. */
+        val queriedPaths: MutableList<String> = mutableListOf()
+
         /** What to return (or throw) for the next request. */
         var behavior: (Uri) -> AssetFileDescriptor = { throw FileNotFoundException("not configured") }
 
         fun reset() {
             requestedIds.clear()
+            rows.clear()
+            queriedPaths.clear()
             behavior = { throw FileNotFoundException("not configured") }
         }
 

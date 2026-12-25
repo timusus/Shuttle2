@@ -44,6 +44,24 @@ class GrantedFolderArtworkSourceTest {
     }
 
     @Test
+    fun `a song and album from Shuttle's scanner get the cover in a granted folder`() = runTest {
+        trees.folders["primary:Music/Album"] = listOf(image("primary:Music/Album/cover.jpg", "cover.jpg"))
+        val shuttleSong = song(song.path, MediaProviderType.Shuttle)
+        val albumSource = GrantedFolderAlbumArtworkSource(covers, FakeSongRepository(listOf(shuttleSong)))
+        val album = createAlbum().copy(mediaProviders = listOf(MediaProviderType.Shuttle))
+
+        source.handles(shuttleSong) shouldBe true
+        source.open(shuttleSong)?.readText() shouldBe "primary:Music/Album/cover.jpg"
+        albumSource.handles(album) shouldBe true
+        albumSource.open(album)?.readText() shouldBe "primary:Music/Album/cover.jpg"
+    }
+
+    @Test
+    fun `a remote song with a matching path is not handled`() {
+        source.handles(song(song.path, MediaProviderType.Jellyfin)) shouldBe false
+    }
+
+    @Test
     fun `a song outside every granted tree is not handled`() {
         source.handles(song("/storage/emulated/0/Download/song.mp3")) shouldBe false
     }

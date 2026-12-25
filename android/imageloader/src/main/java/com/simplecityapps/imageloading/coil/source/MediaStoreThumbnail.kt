@@ -13,16 +13,16 @@ import java.io.InputStream
 
 /**
  * Whether the directory loaders can see the images next to songs from these providers. A SAF tree grant covers every file,
- * but on Android 13+ the app holds only READ_MEDIA_AUDIO, and shared storage listings leave images out, so for MediaStore
- * songs the folder art comes from [openMediaStoreAudioThumbnail] instead.
+ * but on Android 13+ the app holds only READ_MEDIA_AUDIO, and shared storage listings leave images out, so for songs on a
+ * plain file path the folder art comes from a folder grant or [openMediaStoreAudioThumbnail] instead.
  */
 internal fun canListFolderImages(
     mediaProviders: Collection<MediaProviderType>,
     sharedStorageListsImages: Boolean
 ): Boolean = sharedStorageListsImages || mediaProviders.any { provider -> provider != MediaProviderType.MediaStore }
 
-/** The song's MediaStore audio id, when it came from the MediaStore provider. */
-internal fun Song.mediaStoreId(): Long? = if (mediaProvider == MediaProviderType.MediaStore) externalId?.toLongOrNull() else null
+/** The song's plain file path, when it's on this device and isn't reached through a `content://` URI. */
+internal val Song.deviceFilePath: String? get() = path.takeIf { !mediaProvider.remote && it.startsWith("/") }
 
 /**
  * MediaStore's thumbnail for an audio row: the song's embedded art, otherwise an image in its folder. MediaProvider builds it

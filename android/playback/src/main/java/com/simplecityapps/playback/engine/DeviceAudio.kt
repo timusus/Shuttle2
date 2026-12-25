@@ -1,16 +1,13 @@
 package com.simplecityapps.playback.engine
 
 import android.Manifest
-import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.OperationCanceledException
-import android.provider.MediaStore
+import com.simplecityapps.shuttle.mediastore.mediaStoreAudioUri
 import java.io.File
 import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
 
 /** What [SongUriResolver] asks this device about a song it opens from a file. */
 interface DeviceAudio {
@@ -29,22 +26,8 @@ interface DeviceAudio {
 }
 
 class MediaStoreDeviceAudio(private val context: Context) : DeviceAudio {
-    // The external collection spans every shared volume, SD cards included.
-    override fun contentUri(path: String): Uri? {
-        if (isAppFile(path)) return null
-        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        return try {
-            context.contentResolver.query(collection, arrayOf(MediaStore.Audio.Media._ID), "${MediaStore.Audio.Media.DATA} = ?", arrayOf(path), null)
-                ?.use { cursor -> if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: OperationCanceledException) {
-            throw e
-        } catch (e: RuntimeException) {
-            // A provider that refuses or fails the query leaves the file to try.
-            null
-        }
-    }
+    // With no row, or a failed query, the file is left to try.
+    override fun contentUri(path: String): Uri? = if (isAppFile(path)) null else context.contentResolver.mediaStoreAudioUri(path)
 
     override fun lacksAccess(path: String): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
