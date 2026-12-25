@@ -18,6 +18,6 @@ fi
 
 branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
 if [ "$branch" = "main" ]; then
-  printf '{"systemMessage": "This checkout has main checked out. Do not commit here: work on a worktree branch (EnterWorktree, or restart with claude -w <name>) and land it with git push origin HEAD:main. The pre-commit hook refuses commits on main."}\n'
+  printf '{"systemMessage": "This checkout has main checked out. Do not commit here: work on a worktree branch (EnterWorktree, or restart with claude -w <name>) and land it with land --queue <branch> (.claude/rules/landing.md). The pre-commit hook refuses commits on main."}\n'
 fi
 exit 0

@@ -8,7 +8,7 @@ paths:
 
 `support/scripts/remote-build.sh [--box|--local] <gradle args...>` is a thin wrapper over devtools' `remote-gradle` (see its
 header and README for routing, slots, sync and env knobs; tune with `REMOTE_GRADLE_*`). With no flag it routes by job type:
-long jobs (tests, `check`, `lint*`, other `verify*`, more than 4 tasks) go to the box whenever a slot is free, Roborazzi
+long jobs (tests, `check`, `lint*`, `verify*`, more than 4 tasks) go to the box whenever a slot is free, Roborazzi
 record/compare, `connected*`, iOS/Xcode and `install*` stay on the Mac, and quick builds stay on the Mac unless it is loaded or busy. A
 probe comes first, so an unreachable or full box builds on the Mac instead. `--box` forces the box and waits for a slot
 (exit 3 if unreachable); `--local` forces the Mac. One line says where it ran and why.
@@ -20,7 +20,7 @@ syncs back APKs, test results/reports and Roborazzi outputs. Box runs add `-Ps2.
 are logged for `lease stats remote-build`.
 
 The wrapper itself keeps the version tag (read on the Mac, passed as `-PversionCode`/`-PversionName` so both hosts get it)
-and, on a non-zero exit, names each failing test as `Class.method: first line` (cap 20, #468). Exit code is Gradle's.
+and, on a non-zero exit, names each failing test as `Class.method: first line` (cap 20). Exit code is Gradle's.
 Different worktrees build side by side; two calls from one worktree queue on a local lock. One-time box setup:
 `support/scripts/remote-build-setup.sh` (idempotent; only checks the shared SDK at `/opt/android-sdk`).
 
@@ -32,10 +32,9 @@ the Mac under a build lease. `emu-verify.sh` opts in with `--remote-build`. Line
 > itself. Never run the whole suite: the one full verify is `land`'s (`support/scripts/land-verify`), and the by-hand
 > full run is `support/scripts/full-verify.sh`.
 
-**Roborazzi record and compare stay on the Mac; verify runs on the box.** The wrapper sets `REMOTE_GRADLE_MAC_ONLY` to keep
-`record*` and `compare*` local, since the `docs/design/**` goldens are Mac-recorded. Verify passes on the box against them.
-`land-verify` passes `--local` for its architecture and assembleDebug stages; its compile-dependents and unit-tests stages
-go through `unit-test`, which routes by default.
+**Roborazzi record and compare stay on the Mac; verify runs on the box.** The `docs/design/**` goldens are Mac-recorded; verify
+passes on the box within a Linux-only `changeThreshold` (root `build.gradle.kts`). The wrapper's `REMOTE_GRADLE_MAC_ONLY`
+replaces `remote-gradle`'s default list, so a pattern added there must be added here too.
 Plain `testDebugUnitTest` is unaffected: the `docs/design` shots are a no-op outside
-`verify`/`record` (#538). Roborazzi switches a module's test task into verify mode when its `verifyRoborazziDebug` is in
-the graph (#552), so landing runs the verify tasks in the same invocation as `testDebugUnitTest`.
+`verify`/`record`. Roborazzi switches a module's test task into verify mode when its `verifyRoborazziDebug` is in
+the graph, so landing runs the verify tasks in the same invocation as `testDebugUnitTest`.

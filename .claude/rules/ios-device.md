@@ -16,7 +16,7 @@ ios/scripts/install-latest.sh                         # the newest origin/main, 
 ios/scripts/install-device.sh [DEVICE_ID] [TEAM_ID]   # this checkout; default team 9HYNX943MQ (Podcasts')
 ```
 
-The test iPhone is updated only when someone asks; nothing installs on it after a land. `install-latest.sh` fetches
+The test iPhone is updated only when someone asks. `install-latest.sh` fetches
 `origin/main` into its own kept worktree (`.claude/worktrees/device-install`) and runs `install-device.sh` there with
 `LAUNCH=0`; it fails before building if the phone is not reachable. It takes minutes: from a session, run it as
 `detach start install-latest -- ios/scripts/install-latest.sh`.
@@ -36,7 +36,7 @@ Developer Mode on. Automatic signing (`-allowProvisioningUpdates`) needs an Xcod
 ## Simulator POC
 
 The app signs in only through its own screen: Library's empty state (or the Settings gear) > Sources > Connect a Server >
-Jellyfin, Emby or Plex (`ServerSignInView`). The address needs its scheme; plain `http://` LAN servers work (ATS allows
+the server type (`ServerSignInView`). The address needs its scheme; plain `http://` LAN servers work (ATS allows
 them). The session is saved in the Keychain.
 
 ```bash

@@ -1,10 +1,9 @@
 #!/bin/bash
 # Fast-forward the primary checkout's `main` to origin/main.
 #
-# Worktree sessions land verified work by pushing `HEAD:main` to origin (they cannot move the
-# `main` ref while the primary checkout has it checked out). That leaves the primary checkout
-# behind until someone pulls there. This closes that gap and is safe to run at any time from
-# any checkout of the repo:
+# `land` does this itself after a land. This covers any other push to main, which leaves the
+# primary checkout behind until someone pulls there. Safe to run at any time from any checkout
+# of the repo:
 #
 #   - it only touches the primary checkout (the one owning .git), never a worktree
 #   - it only acts when that checkout has `main` checked out and a clean tree

@@ -1,11 +1,17 @@
 ---
 paths:
-  - "ios/S2/Platform/**"
+  - "ios/S2/Platform/Audio/**"
+  - "ios/S2/Platform/CarPlay/**"
+  - "ios/S2/Platform/SystemIntents/**"
+  - "ios/SystemSurfaces/**"
+  - "ios/S2Widgets/**"
   - "ios/Playback/**"
   - "ios/S2Tests/**/*Audio*"
   - "ios/S2Tests/**/*NowPlaying*"
   - "ios/S2Tests/**/*Playback*"
-  - "shared/src/iosMain/**"
+  - "shared/src/iosMain/**/*Playback*"
+  - "shared/src/iosMain/**/*Player*"
+  - "shared/src/*/kotlin/com/simplecityapps/shuttle/shared/playback/**"
 ---
 
 # iOS player, Now Playing and the system surfaces (#1020)

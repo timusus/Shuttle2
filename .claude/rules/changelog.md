@@ -7,9 +7,7 @@ paths:
 # Changelog fragments
 
 `android/changelog.d/` is the draft changelog for the next release, one fragment file per change, committed with its code
-change; `/generate-changelog` builds the release entry from them. One file per change means parallel branches never
-conflict. Commit messages can't say what users saw (features get fixed before they ship, builds get withdrawn), so the
-record is kept when the change is made.
+change; `/generate-changelog` builds the release entry from them.
 
 Name it `<issue>-<short-slug>.json` (e.g. `825-fragments.json`; the branch name if no issue), specific enough that two
 branches never collide:
