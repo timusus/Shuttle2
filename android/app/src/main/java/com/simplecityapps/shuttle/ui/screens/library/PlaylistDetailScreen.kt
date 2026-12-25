@@ -395,6 +395,7 @@ fun PlaylistDetailDestination(
                         placeholder = ArtworkPlaceholder.Playlist,
                         extraActions = shuffleAlbumsActions(uiState.sort, resources.getString(R.string.detail_shuffle_albums), viewModel::onShuffleAlbums) +
                             playlistManageActions(resources, playlist) { dialog = it },
+                        artwork = { CoverMosaic(covers, ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) },
                     ),
                 )
             },

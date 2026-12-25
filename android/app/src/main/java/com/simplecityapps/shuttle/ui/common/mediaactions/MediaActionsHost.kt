@@ -48,8 +48,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.shuttle.R
-import com.simplecityapps.shuttle.designsystem.component.Artwork
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkShape
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.S2Action
 import com.simplecityapps.shuttle.designsystem.component.S2ActionsSheet
@@ -70,6 +70,7 @@ import com.simplecityapps.shuttle.ui.actions.NavigationTarget
 import com.simplecityapps.shuttle.ui.actions.text
 import com.simplecityapps.shuttle.ui.actions.toIntent
 import com.simplecityapps.shuttle.ui.common.ConsumeEvents
+import com.simplecityapps.shuttle.ui.screens.library.LibraryArtwork
 import com.simplecityapps.shuttle.ui.shell.LocalShellSnackbarHostState
 import com.simplecityapps.shuttle.ui.text.getString
 import dev.zacsweers.metro.AppScope
@@ -94,9 +95,18 @@ data class MediaActionsTarget(
     val leadingActions: List<S2Action> = emptyList(),
     /** Offers only these of the shared actions, when the selection already sits in the queue (the player's menus). */
     val onlyTypes: Set<MediaActionType>? = null,
-    /** The header's artwork when the placeholder isn't enough, such as a song's own cover. */
+    /** Overrides the header's artwork, for covers the [selection] doesn't carry, such as a playlist's mosaic. */
     val artwork: (@Composable () -> Unit)? = null,
 )
+
+/** The one song, album or artist whose cover heads the sheet, so no screen has to pass it. */
+internal val MediaSelection.coverModel: Any?
+    get() = when (this) {
+        is MediaSelection.Songs -> songs.singleOrNull()
+        is MediaSelection.Albums -> albums.singleOrNull()
+        is MediaSelection.AlbumArtists -> albumArtists.singleOrNull()
+        else -> null
+    }
 
 /**
  * The UI half of a destination's media actions: which sheet, picker or dialog is showing. Screens call
@@ -225,7 +235,14 @@ fun MediaActionsHost(
             title = target.title,
             subtitle = listOfNotNull(target.subtitle, (target.selection as? MediaSelection.Songs)?.songs?.singleOrNull()?.sourceCountToShow?.let { resources.getQuantityString(R.plurals.library_sources_count, it, it) })
                 .joinToString(" · ").ifEmpty { null },
-            artwork = target.artwork ?: { Artwork(target.placeholder, size = ArtworkSize.Small) },
+            artwork = target.artwork ?: {
+                LibraryArtwork(
+                    model = target.selection.coverModel,
+                    placeholder = target.placeholder,
+                    size = ArtworkSize.Small,
+                    shape = if (target.selection is MediaSelection.AlbumArtists) ArtworkShape.Circle else ArtworkShape.Rounded,
+                )
+            },
             actions = target.leadingActions + types.filter { target.onlyTypes?.contains(it) ?: true }.flatMap { type ->
                 val playAction = target.playAction?.takeIf { type == MediaActionType.Play }
                 val action = S2Action(

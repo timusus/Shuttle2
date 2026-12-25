@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.simplecityapps.createAlbum
+import com.simplecityapps.createAlbumArtist
 import com.simplecityapps.createPlaylist
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.fakeObserveCopyContext
@@ -84,6 +86,18 @@ class MediaActionsHostTest {
         leadingActions = leadingActions,
         onlyTypes = onlyTypes,
     )
+
+    @Test
+    fun `a menu for one song, album or artist takes its cover from the selection`() {
+        val album = createAlbum()
+        val artist = createAlbumArtist()
+
+        MediaSelection.Songs(song).coverModel shouldBe song
+        MediaSelection.Albums(album).coverModel shouldBe album
+        MediaSelection.AlbumArtists(artist).coverModel shouldBe artist
+        MediaSelection.Songs(listOf(song, song.copy(id = 2))).coverModel shouldBe null
+        MediaSelection.Playlists(roadTrip).coverModel shouldBe null
+    }
 
     @Test
     fun `the sheet lists every available action`() {

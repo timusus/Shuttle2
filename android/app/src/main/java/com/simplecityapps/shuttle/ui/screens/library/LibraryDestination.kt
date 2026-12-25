@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.persistence.LibraryTab
 import com.simplecityapps.shuttle.ui.actions.MediaAction
@@ -251,6 +252,7 @@ private fun PlaylistsTab(
                     selection = MediaSelection.Playlists(playlist),
                     placeholder = ArtworkPlaceholder.Playlist,
                     extraActions = playlistManageActions(resources, playlist) { dialog = it },
+                    artwork = { CoverMosaic(state.covers[playlist.id].orEmpty(), ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) },
                 ),
             )
         },
