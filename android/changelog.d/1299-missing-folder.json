@@ -1,0 +1,5 @@
+{
+  "type": "fixes",
+  "text": "Sources now tells you when a music folder has been moved or deleted, so you can remove it or pick it again.",
+  "commits": []
+}

@@ -62,6 +62,7 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                             !uiState.thisDevice -> stringResource(R.string.sources_this_device_off_summary)
                             uiState.missingMusicAccess != null -> stringResource(R.string.sources_this_device_no_access)
                             uiState.folders.hasRevokedFolder -> stringResource(R.string.sources_folder_rules_access_removed)
+                            uiState.folders.hasMissingFolder -> stringResource(R.string.sources_folder_rules_missing)
                             else -> deviceStatusLine(uiState, now)
                         },
                         onClick = actions.onOpenThisDevice,
@@ -193,6 +194,9 @@ internal val SourceStatus.progress: SettingProgress?
 
 internal val FolderLists.hasRevokedFolder: Boolean
     get() = (includes + excludes + extras).any { !it.hasAccess }
+
+internal val FolderLists.hasMissingFolder: Boolean
+    get() = (includes + excludes + extras).any { it.missing }
 
 @get:StringRes
 internal val MediaProviderType.titleRes: Int

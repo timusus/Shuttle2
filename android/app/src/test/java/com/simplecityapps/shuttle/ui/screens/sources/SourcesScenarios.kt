@@ -47,6 +47,10 @@ object SourcesScenarios {
     /** As [noAccess], once Android no longer shows the prompt. */
     val accessOff = configured.copy(musicAccess = MusicAccess.PermanentlyDenied)
 
+    val missingFolder = SourceFolder(uri = "content://tree/Music", path = "/storage/emulated/0/Music", name = "Music", missing = true)
+
+    val folderMissing = configured.copy(folders = FolderLists(includes = listOf(missingFolder)))
+
     val noActions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = {}, onAllowAccess = {})
 
     val noDeviceActions = ThisDeviceActions(onThisDeviceChange = {}, onRescan = {}, onRetrySkippedFiles = {}, onAddFolder = {}, onShowDialog = {}, onAllowAccess = {}, onOpenAppSettings = {})

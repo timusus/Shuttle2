@@ -48,7 +48,7 @@ class SafScannerFolderStoreTest {
     // Lazy, so a test can hold a grant before the first store (the one that migrates) is created
     private val store by lazy { createStore() }
 
-    private fun createStore() = SafScannerFolderStore(context, settings, lazyOf(artwork), CoroutineScope(Dispatchers.Unconfined))
+    private fun createStore() = SafScannerFolderStore(context, settings, lazyOf(artwork), CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
 
     private val music = "content://com.android.externalstorage.documents/tree/primary%3AMusic"
     private val podcasts = "content://com.android.externalstorage.documents/tree/primary%3APodcasts"
@@ -56,6 +56,48 @@ class SafScannerFolderStoreTest {
     private fun grant(treeUri: String) = context.contentResolver.takePersistableUriPermission(Uri.parse(treeUri), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
     private fun revoke(treeUri: String) = context.contentResolver.releasePersistableUriPermission(Uri.parse(treeUri), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+    private val storageRoot = android.os.Environment.getExternalStorageDirectory().path
+
+    /** The folders as listed once the store has looked for them, with these volumes mounted and nothing from the provider. */
+    private fun missingAfterCheck(mounted: Set<String>): List<Boolean> {
+        org.robolectric.Robolectric.setupContentProvider(EmptyDocumentsProvider::class.java, "com.android.externalstorage.documents")
+        store.mountedRoots = { mounted }
+        store.add(FolderKind.Include, music)
+        kotlinx.coroutines.runBlocking { store.folderCheck?.join() }
+        return store.folders.value.includes.map { it.missing }
+    }
+
+    @Test
+    fun `a granted folder that is gone from a mounted volume is missing`() {
+        missingAfterCheck(mounted = setOf("$storageRoot/")) shouldBe listOf(true)
+    }
+
+    @Test
+    fun `a folder on an unmounted card is not missing`() {
+        missingAfterCheck(mounted = emptySet()) shouldBe listOf(false)
+    }
+
+    @Test
+    fun `a folder that is still there is not missing`() {
+        java.io.File(storageRoot, "Music").mkdirs()
+
+        missingAfterCheck(mounted = setOf("$storageRoot/")) shouldBe listOf(false)
+    }
+
+    class EmptyDocumentsProvider : android.content.ContentProvider() {
+        override fun onCreate() = true
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?) = android.database.MatrixCursor(projection.orEmpty())
+
+        override fun getType(uri: Uri): String? = null
+
+        override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+
+        override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+    }
 
     @Test
     fun `a picked folder is kept as an include, with access`() {

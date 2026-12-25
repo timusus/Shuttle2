@@ -14,8 +14,11 @@ enum class FolderKind {
     Extra
 }
 
-/** [hasAccess] turns false once the SAF grant is revoked outside the app; excludes need no grant. */
-data class SourceFolder(val uri: String?, val path: String?, val name: String, val hasAccess: Boolean = true)
+/**
+ * [hasAccess] turns false once the SAF grant is revoked outside the app; excludes need no grant. [missing] turns true
+ * once a granted folder is found to have been moved or deleted.
+ */
+data class SourceFolder(val uri: String?, val path: String?, val name: String, val hasAccess: Boolean = true, val missing: Boolean = false)
 
 data class FolderLists(
     val includes: List<SourceFolder> = emptyList(),

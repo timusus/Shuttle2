@@ -121,6 +121,9 @@ class OnboardingScreenshotTest {
     fun sourcesMusicAccessOff() = sourcesShot("sources-music-access-off", SourcesScenarios.accessOff)
 
     @Test
+    fun sourcesFolderMissing() = sourcesShot("sources-folder-missing", SourcesScenarios.folderMissing)
+
+    @Test
     fun thisDevice() = shot("this-device") {
         ThisDeviceScreen(uiState = SourcesScenarios.configured, folders = SourcesScenarios.configured.folders, actions = SourcesScenarios.noDeviceActions, onNavigateUp = {}, now = SourcesScenarios.now)
     }

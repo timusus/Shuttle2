@@ -42,9 +42,12 @@ sealed interface ThisDeviceDialog {
 
     data class RemoveFolder(val kind: FolderKind, val folder: SourceFolder) : ThisDeviceDialog
 
-    /** A folder whose SAF grant was revoked outside the app: grant access again, or remove it. */
+    /** A folder whose SAF grant was revoked or which can't be found: pick it again, or remove it. */
     data class RevokedFolder(val kind: FolderKind, val folder: SourceFolder) : ThisDeviceDialog
 }
+
+private val SourceFolder.usable: Boolean
+    get() = hasAccess && !missing
 
 /** What This device asks its host to do. */
 class ThisDeviceActions(
@@ -164,11 +167,15 @@ private fun LazyListScope.folderGroup(
                 @Composable { shapes: ListItemShapes ->
                     LinkSetting(
                         title = folder.name,
-                        summary = if (folder.hasAccess) folder.path else stringResource(R.string.sources_folder_access_removed_summary),
-                        onClick = {
-                            onShowDialog(if (folder.hasAccess) ThisDeviceDialog.RemoveFolder(kind, folder) else ThisDeviceDialog.RevokedFolder(kind, folder))
+                        summary = when {
+                            !folder.hasAccess -> stringResource(R.string.sources_folder_access_removed_summary)
+                            folder.missing -> stringResource(R.string.sources_folder_missing_summary)
+                            else -> folder.path
                         },
-                        icon = if (folder.hasAccess) Icons.Rounded.Folder else Icons.Rounded.FolderOff,
+                        onClick = {
+                            onShowDialog(if (folder.usable) ThisDeviceDialog.RemoveFolder(kind, folder) else ThisDeviceDialog.RevokedFolder(kind, folder))
+                        },
+                        icon = if (folder.usable) Icons.Rounded.Folder else Icons.Rounded.FolderOff,
                         iconStyle = SettingIconStyle.Plain,
                         shapes = shapes,
                     )
@@ -227,7 +234,7 @@ fun ThisDeviceDialogHost(
         ) { S2Text(dialog.folder.path ?: dialog.folder.name) }
 
         is ThisDeviceDialog.RevokedFolder -> S2Dialog(
-            title = stringResource(R.string.sources_folder_access_removed_title),
+            title = stringResource(if (dialog.folder.missing) R.string.sources_folder_missing_title else R.string.sources_folder_access_removed_title),
             onDismissRequest = onDismiss,
             confirmLabel = stringResource(R.string.sources_remove),
             onConfirm = {
@@ -238,9 +245,10 @@ fun ThisDeviceDialogHost(
             destructive = true,
         ) {
             Column {
-                S2Text(stringResource(R.string.sources_folder_access_removed_message, dialog.folder.path ?: dialog.folder.name))
+                val message = if (dialog.folder.missing) R.string.sources_folder_missing_message else R.string.sources_folder_access_removed_message
+                S2Text(stringResource(message, dialog.folder.path ?: dialog.folder.name))
                 S2Button(
-                    text = stringResource(R.string.sources_grant_access),
+                    text = stringResource(if (dialog.folder.missing) R.string.sources_folder_pick_again else R.string.sources_grant_access),
                     onClick = {
                         onDismiss()
                         onGrantAccess(dialog.kind)

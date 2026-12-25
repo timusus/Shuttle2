@@ -164,6 +164,23 @@ class OnboardingTest {
     }
 
     @Test
+    fun `sources flags a folder that can't be found`() {
+        robot.setSources(SourcesScenarios.folderMissing)
+
+        robot.assertTextDisplayed("A folder can't be found")
+    }
+
+    @Test
+    fun `a folder that can't be found is flagged and offers to fix it`() {
+        val folder = SourcesScenarios.missingFolder
+        robot.setThisDevice(SourcesScenarios.folderMissing)
+        robot.assertTextDisplayed("Folder not found. Tap to fix")
+        robot.clickText("Music")
+
+        robot.lastDialog shouldBe ThisDeviceDialog.RevokedFolder(FolderKind.Include, folder)
+    }
+
+    @Test
     fun `connected servers show their account and status and open their page - add a server picks a type`() {
         robot.setSources(SourcesScenarios.serverUnreachable)
 

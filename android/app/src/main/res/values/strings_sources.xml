@@ -84,6 +84,11 @@
     <string name="sources_folder_access_removed_title">Access to this folder was removed</string>
     <string name="sources_folder_access_removed_message">Shuttle Music no longer has access to %1$s. Its songs stay in your library, but they won\'t play or update until you grant access again.</string>
     <string name="sources_grant_access">Grant access again</string>
+    <string name="sources_folder_rules_missing">A folder can\'t be found</string>
+    <string name="sources_folder_missing_summary">Folder not found. Tap to fix</string>
+    <string name="sources_folder_missing_title">Folder can\'t be found</string>
+    <string name="sources_folder_missing_message">%1$s may have been moved or deleted. Remove it, or pick the folder again.</string>
+    <string name="sources_folder_pick_again">Pick folder again</string>
     <string name="sources_folder_not_on_device">Pick a folder on this device\'s storage</string>
     <string name="sources_no_folder_picker">No app on this device can pick folders</string>
 </resources>
