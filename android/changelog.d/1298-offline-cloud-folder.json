@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Songs in a cloud folder now stay in your library, with their play counts and playlist entries, when the cloud app is offline or signed out during a quick scan.", "commits": [] }

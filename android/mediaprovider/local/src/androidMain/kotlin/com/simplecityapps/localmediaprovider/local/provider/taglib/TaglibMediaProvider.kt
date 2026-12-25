@@ -449,7 +449,8 @@ class TaglibMediaProvider(
     /**
      * The stored [songs] MediaStore didn't list, each looked up by its document: still there, it's reused or read again like
      * a walked file; gone, it's left out; if its tree or volume can't be read any more, it's left out and the tree added to
-     * [lostTrees], whose songs the delete guard keeps; and if the lookup failed otherwise, it's kept as it was.
+     * [lostTrees], whose songs the delete guard keeps; and if the lookup failed otherwise, or a folder that isn't on a volume
+     * gave no answer, it's kept as it was.
      */
     private fun getLookedUpSongs(
         songs: List<Pair<Song, IncludeDocument>>,
@@ -468,14 +469,20 @@ class TaglibMediaProvider(
                 }
 
                 // The documents provider's word, unless its volume is gone or the file can still be seen at its path
-                SafDirectoryHelper.DocumentLookup.Missing ->
-                    if (isVolumeMounted(document.tree, primaryStoragePath) == false) {
+                SafDirectoryHelper.DocumentLookup.Missing,
+                SafDirectoryHelper.DocumentLookup.Unconfirmed -> {
+                    val mounted = isVolumeMounted(document.tree, primaryStoragePath)
+                    if (mounted == false) {
                         lostTrees += document.tree
                         null
+                    } else if (mounted == null && lookup == SafDirectoryHelper.DocumentLookup.Unconfirmed) {
+                        // Off any volume, such as in the cloud, no answer is what an offline provider gives too
+                        song.copy(id = 0)
                     } else {
                         song.copy(id = 0).takeIf { document.filePath != null && fileExists(document.filePath) }
                             .also { kept -> if (kept == null) missing += document.tree }
                     }
+                }
 
                 SafDirectoryHelper.DocumentLookup.Unreadable -> {
                     lostTrees += document.tree

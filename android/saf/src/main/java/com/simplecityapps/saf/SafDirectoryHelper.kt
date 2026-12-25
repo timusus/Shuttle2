@@ -80,6 +80,7 @@ class SafDirectoryHelper(
     /**
      * The document at [documentUri] (a file's, under a tree this app holds a grant to) as of now: [DocumentLookup.Found] with
      * its listing, [DocumentLookup.Missing] if the documents provider says there's no such document,
+     * [DocumentLookup.Unconfirmed] if it gave no answer, which a provider may do for a gone file or while offline,
      * [DocumentLookup.Unreadable] if this app has lost access to the tree (the grant was revoked), or [DocumentLookup.Unknown]
      * if the provider failed, which says nothing either way.
      *
@@ -93,8 +94,9 @@ class SafDirectoryHelper(
             // ContentResolver answers a provider it can't reach with no cursor too, which would read as a missing document
             val client = contentResolver.acquireUnstableContentProviderClient(documentUri) ?: return@withContext DocumentLookup.Unknown
             client.use { it.query(documentUri, DOCUMENT_PROJECTION, null, null, null) }.use { cursor ->
-                // A documents provider answers a query for a document that doesn't exist with no cursor
-                if (cursor == null || !cursor.moveToFirst()) {
+                if (cursor == null) {
+                    DocumentLookup.Unconfirmed
+                } else if (!cursor.moveToFirst()) {
                     DocumentLookup.Missing
                 } else {
                     DocumentLookup.Found(
@@ -114,7 +116,7 @@ class SafDirectoryHelper(
         } catch (e: IllegalArgumentException) {
             // The external storage provider checks a document is under the tree before looking it up, and that check
             // throws this for one whose file is gone. Not logged: a deleted folder has one per song
-            DocumentLookup.Missing
+            DocumentLookup.Unconfirmed
         } catch (e: SecurityException) {
             Timber.w(e, "No access to $documentUri")
             DocumentLookup.Unreadable
@@ -128,6 +130,8 @@ class SafDirectoryHelper(
         data class Found(val node: DocumentNode) : DocumentLookup
 
         data object Missing : DocumentLookup
+
+        data object Unconfirmed : DocumentLookup
 
         data object Unreadable : DocumentLookup
 

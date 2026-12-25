@@ -39,6 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 
 private const val AUTHORITY = "com.android.externalstorage.documents"
+private const val CLOUD_AUTHORITY = "com.example.cloud.documents"
 
 // Whole seconds plus a part MediaStore doesn't keep, so a walk's date for an unchanged file only matches a stored one cut to seconds
 private const val MODIFIED = 1_700_000_000_123
@@ -53,6 +54,7 @@ class TaglibHybridScanTest {
     private val preferences = SourceStateStore(InMemoryKeyValueStore())
     private val tagReadGuard = testTagReadGuard(preferences)
     private val tree = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Music")
+    private val cloudTree = DocumentsContract.buildTreeDocumentUri(CLOUD_AUTHORITY, "music")
 
     @Suppress("DEPRECATION")
     private val primary = android.os.Environment.getExternalStorageDirectory().path
@@ -89,6 +91,7 @@ class TaglibHybridScanTest {
         Documents.lookedUp.clear()
         Documents.lookupError = null
         Documents.noCursor = false
+        Documents.emptyCursor = false
         Documents.unlistable = null
         Documents.unlistableTree = null
     }
@@ -267,6 +270,38 @@ class TaglibHybridScanTest {
     }
 
     @Test
+    fun `a cloud folder's song is kept when its provider answers with no cursor`() = runTest(dispatcher) {
+        Documents.noCursor = true
+
+        cloudScanKeepsSong()
+    }
+
+    @Test
+    fun `a cloud folder's song is kept when its provider throws IllegalArgumentException`() = runTest(dispatcher) {
+        Documents.lookupError = IllegalArgumentException("Not a child")
+
+        cloudScanKeepsSong()
+    }
+
+    @Test
+    fun `a cloud folder's song is removed when its provider answers with an empty cursor`() = runTest(dispatcher) {
+        Documents.emptyCursor = true
+
+        val songs = cloudProvider().findSongs(listOf(stored("a.mp3", id = 1), cloudSong())).songs()
+
+        songs.map { it.path } shouldBe listOf("$primary/Music/a.mp3")
+    }
+
+    @Test
+    fun `a song on a mounted volume is removed when its lookup throws IllegalArgumentException`() = runTest(dispatcher) {
+        Documents.lookupError = IllegalArgumentException("Not a child")
+
+        val songs = provider().findSongs(listOf(stored("a.mp3"), storedDocument("Hidden/b.mp3"))).songs()
+
+        songs.map { it.path } shouldBe listOf("$primary/Music/a.mp3")
+    }
+
+    @Test
     fun `an include tree missing from the persisted grants is unreadable and isn't queried`() = runTest(dispatcher) {
         TaglibMediaProviderTest.FakeMediaProvider.rows = emptyList()
         val provider = provider(granted = emptyList())
@@ -384,6 +419,19 @@ class TaglibHybridScanTest {
         ScannerFolders(filter = FolderFilter(includes = listOf("$primary/Music", "/storage/1234-5678/Music")), includeTrees = includeTrees)
     }
 
+    private suspend fun cloudScanKeepsSong() {
+        val songs = cloudProvider().findSongs(listOf(stored("a.mp3", id = 1), cloudSong())).songs()
+
+        songs.map { it.path } shouldContainExactlyInAnyOrder listOf("$primary/Music/a.mp3", cloudSong().path)
+    }
+
+    private fun cloudProvider(): TaglibMediaProvider {
+        Robolectric.setupContentProvider(Documents::class.java, CLOUD_AUTHORITY)
+        return provider(includeTree = cloudTree)
+    }
+
+    private fun cloudSong() = stored("b.mp3").copy(path = DocumentsContract.buildDocumentUriUsingTree(cloudTree, "b").toString())
+
     private suspend fun Flow<FlowEvent<List<Song>, *>>.songs(): List<Song> = filterIsInstance<FlowEvent.Success<List<Song>>>().first().result
 
     // KTagLib's constructor loads the native library, which a JVM test can't; the fake scanner never reads through it
@@ -477,6 +525,10 @@ class TaglibHybridScanTest {
             @Volatile
             var noCursor = false
 
+            // As a provider that answers normally says a looked-up document doesn't exist
+            @Volatile
+            var emptyCursor = false
+
             // A folder whose children the provider answers with no cursor
             @Volatile
             var unlistable: String? = null
@@ -509,6 +561,7 @@ class TaglibHybridScanTest {
             } else {
                 lookedUp += documentId
                 lookupError?.let { error -> throw error }
+                if (emptyCursor) return cursor
                 // As the real provider does for a document whose file is gone
                 if (documentId !in files) return null
                 cursor.addRow(row(projection!!, documentId, dir = false))
