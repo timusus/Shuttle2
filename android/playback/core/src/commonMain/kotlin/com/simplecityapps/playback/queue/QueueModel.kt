@@ -88,7 +88,8 @@ class QueueModel(
      * is a saved shuffled order of the same songs, and [position] is in it when shuffle is on; without it, a new shuffled
      * order starts at [position]. Sets the shuffle mode to [shuffleMode] if given; else, without [shuffleSongs], turns
      * shuffle off unless [retainShuffle]. When the queue already holds [songs], it keeps its items (their uids) and takes
-     * the songs' data.
+     * the songs' data. No item stays marked as added outside the context, but for those a restore gives in [marks]
+     * (and [shuffleMarks], for [shuffleSongs]).
      *
      * @return false, leaving the queue alone, if [songs] is empty or [position] is out of range.
      */
@@ -97,15 +98,21 @@ class QueueModel(
         shuffleSongs: List<Song>?,
         position: Int,
         shuffleMode: ShuffleMode? = null,
-        retainShuffle: Boolean = false
+        retainShuffle: Boolean = false,
+        marks: List<Boolean> = emptyList(),
+        shuffleMarks: List<Boolean> = emptyList()
     ): Boolean {
-        val order = NewQueueOrder.of(songs.map { it.id }, shuffleSongs?.map { it.id }, position, random)
+        val order = NewQueueOrder.of(songs.matchKeys(marks), shuffleSongs?.matchKeys(shuffleMarks), position, random)
         val index = order.startIndex(shuffleEnabled = (shuffleMode ?: this.shuffleMode) == ShuffleMode.On) ?: return false
         _shuffleModeFlow.value = NewQueueOrder.shuffleModeAfter(shuffleMode, this.shuffleMode, hasSavedShuffle = shuffleSongs != null, retainShuffle = retainShuffle)
 
         val sameSongs = entries.size == songs.size && songs.indices.all { i -> songs[i].id == entries[i].song.id }
-        // A queue that is set is the play context, so no item stays marked as added outside it.
-        entries = if (sameSongs) entries.zip(songs) { entry, song -> if (song == entry.song && !entry.addedOutsideContext) entry else Entry(entry.uid, song) } else songs.map(::newEntry)
+        val marked = List(songs.size) { marks.getOrNull(it) == true }
+        entries = if (sameSongs) {
+            entries.mapIndexed { i, entry -> if (songs[i] == entry.song && entry.addedOutsideContext == marked[i]) entry else Entry(entry.uid, songs[i], marked[i]) }
+        } else {
+            songs.mapIndexed { i, song -> newEntry(song, marked[i]) }
+        }
         shuffleOrder = order.shuffleOrder
         currentIndex = index
         publish()

@@ -111,6 +111,48 @@ class SavedQueueTest {
     }
 
     @Test
+    fun `marks are saved against the saved ids in both orders and read back`() = runTest {
+        writer.saveQueue(listOf(a, opened, b, c), listOf(c, a, opened, b), marks = listOf(false, true, true, false), shuffleMarks = listOf(false, false, true, true))
+
+        manager.queueMarks shouldBe "010"
+        manager.shuffleQueueMarks shouldBe "001"
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        saved.marks shouldBe listOf(false, true, false)
+        saved.shuffleMarks shouldBe listOf(false, false, true)
+    }
+
+    @Test
+    fun `the marks stay on their own songs when a song has gone from the library`() = runTest {
+        writer.saveQueue(listOf(a, b, c), listOf(c, b, a), marks = listOf(false, false, true), shuffleMarks = listOf(true, false, false))
+
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, c)).shouldNotBeNull()
+
+        saved.marks shouldBe listOf(false, true)
+        saved.shuffleMarks shouldBe listOf(true, false)
+    }
+
+    @Test
+    fun `a queue saved without marks or with marks that do not fit it reads as unmarked`() = runTest {
+        manager.queueIds = "1,2,3"
+        manager.shuffleQueueIds = "3,2,1"
+        val old = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+
+        manager.queueMarks = "01"
+        manager.shuffleQueueMarks = "10"
+        val short = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+
+        // Each fits its ids but they name different songs.
+        manager.queueMarks = "100"
+        manager.shuffleQueueMarks = "100"
+        val disagreeing = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+
+        listOf(old, short, disagreeing).forEach { saved ->
+            saved.marks shouldBe listOf(false, false, false)
+            saved.shuffleMarks shouldBe listOf(false, false, false)
+        }
+    }
+
+    @Test
     fun `a song resumes from the saved position or else its own start`() {
         val podcast = song(4, path = "/podcasts/4.mp3", playbackPosition = 60_000)
 

@@ -16,15 +16,25 @@ class SavedQueueWriter(
     /** What [saveNowPlaying] saved last, to leave an unchanged one alone. */
     private var savedNowPlaying: NowPlayingSnapshot? = null
 
-    /** Saves the queue in queue order ([songs]) and shuffled order ([shuffleSongs]). A queue that's what's saved already (the one a restore just set) is left alone. */
+    /**
+     * Saves the queue in queue order ([songs]) and shuffled order ([shuffleSongs]), with which items of each were added
+     * outside the play context ([marks] and [shuffleMarks], empty for none). What's saved already (the queue a restore
+     * just set) is left alone.
+     */
     fun saveQueue(
         songs: List<Song>,
-        shuffleSongs: List<Song>
+        shuffleSongs: List<Song>,
+        marks: List<Boolean> = emptyList(),
+        shuffleMarks: List<Boolean> = emptyList()
     ) {
         val queueIds = songs.libraryIds()
         if (queueIds != playbackPreferenceManager.queueIds) playbackPreferenceManager.queueIds = queueIds
         val shuffleQueueIds = shuffleSongs.libraryIds()
         if (shuffleQueueIds != playbackPreferenceManager.shuffleQueueIds) playbackPreferenceManager.shuffleQueueIds = shuffleQueueIds
+        val queueMarks = songs.libraryMarks(marks)
+        if (queueMarks != playbackPreferenceManager.queueMarks) playbackPreferenceManager.queueMarks = queueMarks
+        val shuffleQueueMarks = shuffleSongs.libraryMarks(shuffleMarks)
+        if (shuffleQueueMarks != playbackPreferenceManager.shuffleQueueMarks) playbackPreferenceManager.shuffleQueueMarks = shuffleQueueMarks
     }
 
     /**
@@ -51,6 +61,12 @@ class SavedQueueWriter(
     }
 
     private fun List<Song>.libraryIds(): String? = filter { song -> song.isInLibrary }.joinToString(",") { song -> song.id.toString() }.ifEmpty { null }
+
+    /** One 0 or 1 for each saved id, or null when none is marked. */
+    private fun List<Song>.libraryMarks(marks: List<Boolean>): String? = indices
+        .filter { index -> this[index].isInLibrary }
+        .joinToString("") { index -> if (marks.getOrNull(index) == true) "1" else "0" }
+        .takeIf { '1' in it }
 }
 
 /**
@@ -60,12 +76,16 @@ class SavedQueueWriter(
  * @param shuffleSongs the saved shuffled order of the same songs, if there is one.
  * @param position the position to restore, in [shuffleSongs] when the saved shuffle mode is on and there is one, else in [songs].
  * @param fromStart true when the song at [position] plays from the beginning rather than the saved playback position.
+ * @param marks for each of [songs], whether it was added outside the play context.
+ * @param shuffleMarks the same for each of [shuffleSongs], which tells apart two copies of one song.
  */
 class SavedQueueSongs(
     val songs: List<Song>,
     val shuffleSongs: List<Song>?,
     val position: Int,
-    val fromStart: Boolean
+    val fromStart: Boolean,
+    val marks: List<Boolean>,
+    val shuffleMarks: List<Boolean>?
 )
 
 /**
@@ -84,6 +104,14 @@ suspend fun PlaybackPreferenceManager.readSavedQueue(
 
     val found = songsById((songIds + shuffleSongIds.orEmpty()).distinct())
 
+    var marks = queueMarks.toMarks(songIds.size)
+    var shuffleMarks = shuffleSongIds?.let { ids -> shuffleQueueMarks.toMarks(ids.size) }
+    // Marks that disagree between the two orders were saved with another queue, and would misplace songs in the shuffled one.
+    if (shuffleSongIds != null && markedIds(songIds, marks) != markedIds(shuffleSongIds, shuffleMarks.orEmpty())) {
+        marks = List(songIds.size) { false }
+        shuffleMarks = List(shuffleSongIds.size) { false }
+    }
+
     val songs = songIds.mapNotNull { songId -> found[songId] }
     val shuffleSongs = shuffleSongIds?.mapNotNull { songId -> found[songId] }
     val positionIds = if (shuffleMode == ShuffleMode.On && shuffleSongIds != null) shuffleSongIds else songIds
@@ -93,9 +121,19 @@ suspend fun PlaybackPreferenceManager.readSavedQueue(
         songs = songs,
         shuffleSongs = shuffleSongs,
         position = restoredPosition.position,
-        fromStart = restoredPosition.fromStart || restoreQueuePositionFromStart
+        fromStart = restoredPosition.fromStart || restoreQueuePositionFromStart,
+        marks = marks.filterIndexed { index, _ -> songIds[index] in found },
+        shuffleMarks = shuffleMarks?.filterIndexed { index, _ -> checkNotNull(shuffleSongIds)[index] in found }
     )
 }
+
+/** The mark of each of [size] saved ids; none for a value that's missing or doesn't fit them. */
+private fun String?.toMarks(size: Int): List<Boolean> = if (this?.length == size) map { it == '1' } else List(size) { false }
+
+private fun markedIds(
+    ids: List<Long>,
+    marks: List<Boolean>
+): List<Long> = ids.filterIndexed { index, _ -> marks.getOrNull(index) == true }.sorted()
 
 /** Where to resume [song] from: the saved position, else where the song itself says to start ([PlaybackPolicy.startOf]). */
 fun PlaybackPreferenceManager.resumePosition(song: Song?): Int = playbackPosition ?: song?.let(PlaybackPolicy::startOf) ?: 0

@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Songs added with Play next or Add to queue no longer take over the place you're resuming an album or playlist from after the app restarts.", "commits": [] }

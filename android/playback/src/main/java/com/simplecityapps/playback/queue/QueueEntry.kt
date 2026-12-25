@@ -102,8 +102,17 @@ internal class NewItems(
             addedOutsideContext: Boolean = false
         ): NewItems {
             val entries = songs.map { song -> song.toQueueEntry(addedOutsideContext) }
-            return NewItems(entries, entries.map { entry -> entry.toUnregisteredMediaItem() })
+            return of(entries)
         }
+
+        /** Entries for [songs], each marked as its place in [marks] says; unmarked past the end of it. */
+        fun marked(
+            songs: List<Song>,
+            marks: List<Boolean>
+        ): NewItems = of(songs.mapIndexed { index, song -> song.toQueueEntry(marks.getOrNull(index) == true) })
+
+        @JvmName("ofEntries")
+        private fun of(entries: List<QueueEntry>) = NewItems(entries, entries.map { entry -> entry.toUnregisteredMediaItem() })
     }
 }
 

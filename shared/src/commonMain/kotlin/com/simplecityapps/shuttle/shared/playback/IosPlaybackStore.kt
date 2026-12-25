@@ -85,7 +85,8 @@ class IosPlaybackStore(
         val saved = queuePosition?.let { position -> readSavedQueue(shuffleMode, position) }
 
         if (saved != null) {
-            if (!controller.restoreQueue(initialContentVersion, saved.songs, saved.shuffleSongs, saved.position, shuffleMode, playbackPreferenceManager.playContext)) return false
+            val set = controller.restoreQueue(initialContentVersion, saved.songs, saved.shuffleSongs, saved.position, shuffleMode, playbackPreferenceManager.playContext, saved.marks, saved.shuffleMarks.orEmpty())
+            if (!set) return false
         } else if (queueOperations.queueStateFlow.value.contentVersion != initialContentVersion) {
             return false
         }
@@ -150,9 +151,13 @@ class IosPlaybackStore(
         current: QueueState
     ) {
         if (current.contentVersion != previous.contentVersion || current.songDataVersion != previous.songDataVersion) {
+            val items = queueOperations.getQueue(ShuffleMode.Off)
+            val shuffled = queueOperations.getQueue(ShuffleMode.On)
             writer.saveQueue(
-                songs = queueOperations.getQueue(ShuffleMode.Off).map { item -> item.song },
-                shuffleSongs = queueOperations.getQueue(ShuffleMode.On).map { item -> item.song }
+                songs = items.map { item -> item.song },
+                shuffleSongs = shuffled.map { item -> item.song },
+                marks = items.map { item -> item.addedOutsideContext },
+                shuffleMarks = shuffled.map { item -> item.addedOutsideContext }
             )
             // The queue's context changes only with the queue.
             playbackPreferenceManager.playContext = queueOperations.playContext

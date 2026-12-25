@@ -161,6 +161,20 @@ class IosPlaybackStoreTest {
     }
 
     @Test
+    fun `songs queued by hand are still marked after a restart`() = runTest {
+        val first = launch()
+        first.play(listOf(a, b, c))
+        first.controller.queueOperations.addToNext(listOf(a))
+        first.engine.settle()
+
+        val second = launch()
+
+        val items = second.controller.queueOperations.queueStateFlow.value.items
+        items.map { it.song } shouldBe listOf(a, a, b, c)
+        items.map { it.addedOutsideContext } shouldBe listOf(false, true, false, false)
+    }
+
+    @Test
     fun `the speed is restored`() = runTest {
         val first = launch()
         first.controller.setPlaybackSpeed(1.5f)

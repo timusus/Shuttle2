@@ -39,6 +39,20 @@ class PlaybackPreferenceManager(
             return if (queueIds.isEmpty()) null else queueIds
         }
 
+    /** Which of [queueIds] were added outside the play context: a 0 or 1 for each, or null when none was. */
+    var queueMarks: String?
+        set(value) {
+            store.putString("queue_marks", value ?: "")
+        }
+        get() = store.getString("queue_marks", "")!!.ifEmpty { null }
+
+    /** [queueMarks] for [shuffleQueueIds]. */
+    var shuffleQueueMarks: String?
+        set(value) {
+            store.putString("shuffle_queue_marks", value ?: "")
+        }
+        get() = store.getString("shuffle_queue_marks", "")!!.ifEmpty { null }
+
     var queuePosition: Int?
         set(value) {
             store.putInt("queue_position", value ?: -1)

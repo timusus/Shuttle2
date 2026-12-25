@@ -1,6 +1,10 @@
 package com.simplecityapps.playback.queue
 
+import com.simplecityapps.shuttle.model.Song
 import kotlin.random.Random
+
+/** What a saved shuffled order is matched to its queue by: [marks] tell two copies of one song apart. */
+fun List<Song>.matchKeys(marks: List<Boolean>): List<Pair<Long, Boolean>> = mapIndexed { index, song -> song.id to (marks.getOrNull(index) == true) }
 
 /**
  * Where a new queue starts, worked out before it's set (Android does it off the main thread): its [shuffleOrder] and

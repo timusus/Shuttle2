@@ -89,8 +89,10 @@ class QueueFacade(
     internal suspend fun buildQueue(
         songs: List<Song>,
         shuffleSongs: List<Song>?,
-        position: Int
-    ): PreparedQueue = builder.build(songs, shuffleSongs, position)
+        position: Int,
+        marks: List<Boolean> = emptyList(),
+        shuffleMarks: List<Boolean>? = null
+    ): PreparedQueue = builder.build(songs, shuffleSongs, position, marks, shuffleMarks)
 
     /**
      * Sets [queue] as [setQueue] does, only if the queue's [QueueState.contentVersion] is still [contentVersion], and

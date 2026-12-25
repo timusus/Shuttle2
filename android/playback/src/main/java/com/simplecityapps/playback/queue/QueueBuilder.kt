@@ -22,8 +22,10 @@ internal class QueueBuilder(
     suspend fun build(
         songs: List<Song>,
         shuffleSongs: List<Song>?,
-        position: Int
-    ): PreparedQueue = withContext(buildContext) { PreparedQueue.build(songs, shuffleSongs, position) }
+        position: Int,
+        marks: List<Boolean> = emptyList(),
+        shuffleMarks: List<Boolean>? = null
+    ): PreparedQueue = withContext(buildContext) { PreparedQueue.build(songs, shuffleSongs, position, marks, shuffleMarks) }
 
     /**
      * Builds what [apply] takes off the main thread, then runs [apply] with it on it. Changes made this way take

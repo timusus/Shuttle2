@@ -322,11 +322,13 @@ class IosPlayerController(
         shuffleSongs: List<Song>?,
         position: Int,
         shuffleMode: ShuffleMode,
-        context: PlayContext
+        context: PlayContext,
+        marks: List<Boolean>,
+        shuffleMarks: List<Boolean>
     ): Boolean {
         if (queue.queueStateFlow.value.contentVersion != contentVersion) return false
         playContext = context
-        return queue.setQueue(songs, shuffleSongs, position, shuffleMode = shuffleMode).also { feeder.sync() }
+        return queue.setQueue(songs, shuffleSongs, position, shuffleMode = shuffleMode, marks = marks, shuffleMarks = shuffleMarks).also { feeder.sync() }
     }
 
     /**

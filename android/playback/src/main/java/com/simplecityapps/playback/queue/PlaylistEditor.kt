@@ -68,9 +68,9 @@ internal class PlaylistEditor(
                     writer.seekTo(index, 0)
                 }
             } else {
-                // Songs added to an empty queue arrive marked; a queue that is set is the context.
-                val items = queue.items.map { it.withoutMark() }
-                record(queue.entries.map { entry -> entry.copy(addedOutsideContext = false) })
+                // Songs added to an empty queue arrive marked; a queue that is set is the context, but for a restored one's marks.
+                val items = queue.items.mapIndexed { i, item -> if (queue.marks[i]) item else item.withoutMark() }
+                record(queue.entries.mapIndexed { i, entry -> entry.copy(addedOutsideContext = queue.marks[i]) })
                 writer.setMediaItems(items, index, 0)
             }
             player.setShuffleOrder(S2ShuffleOrder(queue.order.shuffleOrder))

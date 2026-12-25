@@ -660,6 +660,51 @@ class QueueStoreTest {
         saved.queueIds shouldBe "1,2,3,4"
     }
 
+    private fun PlaybackHarness.marks() = queueOperations.queueStateFlow.value.items.map { item -> item.addedOutsideContext }
+
+    private fun restart() = harness().also { restored ->
+        restored.restore()
+        restored.runUntil { restored.queueOperations.hasRestoredQueue }
+    }
+
+    @Test
+    fun `songs queued by hand are still marked after a restart`() {
+        val harness = harness()
+        harness.setQueue(library.take(2))
+        harness.run { harness.queueOperations.addToQueue(listOf(library[2])) }
+
+        val restored = restart()
+
+        restored.currentIds() shouldBe listOf(1L, 2L, 3L)
+        restored.marks() shouldBe listOf(false, false, true)
+    }
+
+    @Test
+    fun `playing a queue with a song queued by hand again leaves nothing marked after a restart`() {
+        val harness = harness()
+        harness.setQueue(library.take(2))
+        harness.run { harness.queueOperations.addToQueue(listOf(library[2])) }
+        // The same songs, so only the mark changes.
+        harness.setQueue(library.take(3))
+
+        restart().marks() shouldBe listOf(false, false, false)
+    }
+
+    @Test
+    fun `a song in the queue twice keeps its mark on the queued copy in the shuffled order`() {
+        val harness = harness()
+        harness.run { harness.queueOperations.setShuffleMode(ShuffleMode.On, reshuffle = false) }
+        harness.run { harness.queueOperations.setQueue(library.take(3), listOf(library[2], library[0], library[1]), 0) }
+        harness.run { harness.queueOperations.addToNext(listOf(library[0])) }
+        harness.currentIds() shouldBe listOf(3L, 1L, 1L, 2L)
+        harness.marks() shouldBe listOf(false, true, false, false)
+
+        val restored = restart()
+
+        restored.currentIds() shouldBe listOf(3L, 1L, 1L, 2L)
+        restored.marks() shouldBe listOf(false, true, false, false)
+    }
+
     @Test
     fun `a restore that drops songs saves the queue that's left`() {
         saved(queueIds = "1,2,3", shuffleQueueIds = "1,2,3", queuePosition = 2)

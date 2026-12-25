@@ -132,7 +132,13 @@ class QueueStore(
 
     /** Saves the queue in both orders ([SavedQueueWriter.saveQueue]). */
     private fun saveQueueIds(order: QueueOrder) {
-        writer.saveQueue(order.entries.map { entry -> entry.song }, order.shuffled.map { index -> order.entries[index].song })
+        val shuffled = order.shuffled.map { index -> order.entries[index] }
+        writer.saveQueue(
+            songs = order.entries.map { entry -> entry.song },
+            shuffleSongs = shuffled.map { entry -> entry.song },
+            marks = order.entries.map { entry -> entry.addedOutsideContext },
+            shuffleMarks = shuffled.map { entry -> entry.addedOutsideContext }
+        )
     }
 
     /** Saves the position in the saved queue and the song it names ([SavedQueueWriter.savePosition]). */
@@ -328,7 +334,7 @@ class QueueStore(
         }
 
         return SavedQueue(
-            queue = timings.measureSuspending("build") { queue.buildQueue(saved.songs, saved.shuffleSongs, saved.position) },
+            queue = timings.measureSuspending("build") { queue.buildQueue(saved.songs, saved.shuffleSongs, saved.position, saved.marks, saved.shuffleMarks) },
             fromStart = saved.fromStart
         )
     }
