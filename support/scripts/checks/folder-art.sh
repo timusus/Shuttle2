@@ -39,19 +39,36 @@ remove_albums() {
 }
 
 restore_app() {
-    adb_retry shell am force-stop "$APP_ID"
-    app_shell "rm -rf databases shared_prefs && cp -r ${backup}/databases ${backup}/shared_prefs ."
+    adb_retry shell am force-stop "$APP_ID" &&
+        app_shell "rm -rf databases shared_prefs && cp -r ${backup}/databases ${backup}/shared_prefs ."
+}
+
+# Renamed before it's deleted, so an interrupted delete can't pass for a whole backup
+drop_backup() {
+    app_shell "rm -rf ${backup}.tmp && mv ${backup} ${backup}.tmp && rm -rf ${backup}.tmp"
 }
 
 cleanup() {
+    local status=$?
     remove_albums
     if [ -n "$backed_up" ]; then
-        restore_app && app_shell "rm -rf ${backup}" || echo "folder-art: could not restore the app's data" >&2
+        if ! { restore_app && drop_backup; }; then
+            echo "folder-art: could not restore the app's data; the next run restores it from ${backup}" >&2
+            status=1
+        fi
         launch_app || true
     fi
     rm -rf "$local_dir"
+    exit "$status"
 }
 trap cleanup EXIT
+
+# One scanner can be asked for on its own, e.g. to see it fail on an older build
+only="${FOLDER_ART_SCANNER:-}"
+case "$only" in
+    "" | MediaStore | Shuttle) ;;
+    *) fail "FOLDER_ART_SCANNER must be MediaStore or Shuttle, not '${only}'" ;;
+esac
 
 ffmpeg -loglevel error -y -f lavfi -i "color=c=0xFF00FF:size=600x600" -frames:v 1 -q:v 2 "${local_dir}/art.jpg" ||
     fail "ffmpeg could not make the jpg cover"
@@ -142,11 +159,10 @@ check_scanner() {
 
 s2 PAUSE >/dev/null 2>&1 || true
 adb_retry shell am force-stop "$APP_ID"
-app_shell "rm -rf ${backup} && mkdir -p ${backup} && cp -r databases shared_prefs ${backup}/"
+# A backup that's already there is from a run that couldn't restore, so it holds the app's real data: keep it
+app_shell "[ -d ${backup} ] || { rm -rf ${backup}.tmp && mkdir -p ${backup}.tmp && cp -r databases shared_prefs ${backup}.tmp/ && mv ${backup}.tmp ${backup}; }"
 backed_up=1
 
-# Shuttle's scanner first can be asked for on its own, e.g. to see it fail on an older build
-only="${FOLDER_ART_SCANNER:-}"
 for n in "${!scanners[@]}"; do
     [ -z "$only" ] || [ "$only" = "${scanner_names[$n]}" ] || continue
     check_scanner "${scanners[$n]}" "${scanner_names[$n]}"

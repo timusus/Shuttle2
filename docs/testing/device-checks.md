@@ -538,6 +538,7 @@ Play all on a library of over 400 songs.
 ## Folder art through a folder grant (#1262)
 
 - [ ] Samsung, Android 13+, "This device" library: add the music folder again under "Scan only these folders". Albums with a `cover.jpg` or `folder.jpg` show it. If not, share debug logs and keep the "No artwork: …" lines.
+- [ ] Emulator lane, Android 13+: `emu-verify.sh --check folder-art` passes for both scanners. Its first run is outstanding, and so is the "before" run: with `FOLDER_ART_SCANNER=Shuttle` it should fail on a build of a14755460, which confirms the cause.
 
 ## Device songs and music access (#1236)
 
