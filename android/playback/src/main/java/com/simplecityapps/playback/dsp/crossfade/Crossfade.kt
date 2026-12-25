@@ -45,8 +45,14 @@ class CrossfadeClippingMediaSourceFactory(
 ) : MediaSource.Factory {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         if (mediaItem.queueEntryOrNull == null) return delegate.createMediaSource(mediaItem)
-        val unclipped = mediaItem.buildUpon().setClippingConfiguration(MediaItem.ClippingConfiguration.UNSET).build()
-        val source = DurationRecordingMediaSource(delegate.createMediaSource(unclipped))
+        // A queue can hold thousands of items, so copy one only when there's a clip to take off it.
+        val unclipped =
+            if (mediaItem.clippingConfiguration == MediaItem.ClippingConfiguration.UNSET) {
+                mediaItem
+            } else {
+                mediaItem.buildUpon().setClippingConfiguration(MediaItem.ClippingConfiguration.UNSET).build()
+            }
+        val source = delegate.createMediaSource(unclipped)
         val clipping =
             ClippingMediaSource.Builder(source)
                 .setClippingConfiguration(mediaItem.clippingConfiguration)
@@ -64,12 +70,37 @@ class CrossfadeClippingMediaSourceFactory(
     override fun setDownloadExecutor(downloadExecutor: Supplier<ReleasableExecutor>): MediaSource.Factory = apply { delegate.setDownloadExecutor(downloadExecutor) }
 }
 
-/** Shows the latest item from [updateMediaItem] at its unclipped duration, since a clipping source would revert it and shorten the seek bars. */
+/**
+ * Shows the latest item from [updateMediaItem] at its unclipped duration, since [clipping] would revert it and shorten
+ * the seek bars. It reads that duration from [unclipped], the source [clipping] wraps.
+ */
 private class UpdatedItemMediaSource(
-    source: MediaSource,
+    clipping: ClippingMediaSource,
     private var item: MediaItem,
-    private val unclipped: DurationRecordingMediaSource
-) : WrappingMediaSource(source) {
+    private val unclipped: MediaSource
+) : WrappingMediaSource(clipping),
+    MediaSource.MediaSourceCaller {
+    /** The unclipped window's duration, or [C.TIME_UNSET] before [unclipped]'s timeline is known. On the playback thread. */
+    private var durationUs = C.TIME_UNSET
+
+    override fun prepareSourceInternal() {
+        // Before the clipping source prepares it, so each new duration is recorded here before the clipped timeline arrives.
+        unclipped.prepareSource(this, playerId, bandwidthMeter)
+        super.prepareSourceInternal()
+    }
+
+    override fun releaseSourceInternal() {
+        super.releaseSourceInternal()
+        unclipped.releaseSource(this)
+    }
+
+    override fun onSourceInfoRefreshed(
+        source: MediaSource,
+        timeline: Timeline
+    ) {
+        durationUs = timeline.getWindow(0, Timeline.Window()).durationUs
+    }
+
     override fun getMediaItem(): MediaItem = item
 
     override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = mediaSource.canUpdateMediaItem(mediaItem)
@@ -80,21 +111,7 @@ private class UpdatedItemMediaSource(
     }
 
     override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
-        refreshSourceInfo(UnclippedWindowTimeline(TimelineWithUpdatedMediaItem.create(newTimeline, item), unclipped.durationUs))
-    }
-}
-
-/** Records the duration of its child's window, from below a [ClippingMediaSource], for [UpdatedItemMediaSource]. */
-private class DurationRecordingMediaSource(
-    source: MediaSource
-) : WrappingMediaSource(source) {
-    /** The unclipped window's duration, or [C.TIME_UNSET] before the child's timeline is known. On the playback thread. */
-    var durationUs = C.TIME_UNSET
-        private set
-
-    override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
-        durationUs = newTimeline.getWindow(0, Timeline.Window()).durationUs
-        refreshSourceInfo(newTimeline)
+        refreshSourceInfo(UnclippedWindowTimeline(TimelineWithUpdatedMediaItem.create(newTimeline, item), durationUs))
     }
 }
 

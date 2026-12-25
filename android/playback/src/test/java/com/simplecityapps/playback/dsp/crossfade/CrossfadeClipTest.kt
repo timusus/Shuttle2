@@ -74,7 +74,10 @@ class CrossfadeClipTest {
     /** The crossfades skipped, with their reasons, in order. */
     private val skips = mutableListOf<CrossfadeSkip>()
 
-    private val crossfade = Crossfade(player, mixer, tails, { CROSSFADE_MS }, skips::add)
+    /** The crossfade setting, which a test can change mid-song. */
+    private var crossfadeMs = CROSSFADE_MS
+
+    private val crossfade = Crossfade(player, mixer, tails, { crossfadeMs }, skips::add)
 
     private val a = testSong(1, duration = SONG_MS).toQueueEntry()
 
@@ -169,6 +172,44 @@ class CrossfadeClipTest {
         player.getMediaItemAt(0).clipEndMs() shouldBe SONG_MS - CROSSFADE_MS
         player.duration shouldBe SONG_MS.toLong()
         player.currentTimeline.getPeriod(0, Timeline.Period()).durationMs shouldBe SONG_MS - CROSSFADE_MS
+    }
+
+    @Test
+    fun `turning crossfade on mid-song clips the playing item on the same period`() {
+        crossfadeMs = 0
+        unprepared += a.uid
+        queue(a, b)
+        driver.runUntil { player.duration != C.TIME_UNSET }
+        player.getMediaItemAt(0).clipEndMs() shouldBe C.TIME_END_OF_SOURCE
+
+        crossfadeMs = CROSSFADE_MS
+        // The setting is read at the next re-plan.
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        driver.idle()
+        tails.land(a)
+        driver.idle()
+
+        player.getMediaItemAt(0).clipEndMs() shouldBe SONG_MS - CROSSFADE_MS
+        player.duration shouldBe SONG_MS.toLong()
+        sources.getValue(a.uid).createdMediaPeriods.size shouldBe 1
+    }
+
+    @Test
+    fun `a clipped item shows the new duration when its source refreshes it`() {
+        queueWithAClipped()
+        val window =
+            FakeTimeline.TimelineWindowDefinition
+                .Builder()
+                .setUid(a.uid)
+                .setDurationUs((SONG_MS + 1_000) * 1000L)
+                .setWindowPositionInFirstPeriodUs(0)
+                .setMediaItem(a.toMediaItem())
+                .build()
+
+        sources.getValue(a.uid).setNewSourceInfo(FakeTimeline(window))
+        driver.runUntil { player.duration == SONG_MS + 1_000L }
+
+        player.getMediaItemAt(0).clipEndMs() shouldBe SONG_MS - CROSSFADE_MS
     }
 
     @Test
