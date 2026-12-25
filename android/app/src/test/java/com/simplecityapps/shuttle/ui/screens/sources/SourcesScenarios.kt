@@ -41,7 +41,13 @@ object SourcesScenarios {
         servers = servers(MediaProviderType.Jellyfin to SourceStatus.Idle, MediaProviderType.Plex to SourceStatus.Idle).map { if (it.type == MediaProviderType.Jellyfin) it.copy(listingShortfall = 3) else it },
     )
 
-    val noActions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = {})
+    /** This device on without the music permission, which Android will still prompt for. */
+    val noAccess = configured.copy(musicAccess = MusicAccess.Denied)
 
-    val noDeviceActions = ThisDeviceActions(onThisDeviceChange = {}, onRescan = {}, onRetrySkippedFiles = {}, onAddFolder = {}, onShowDialog = {})
+    /** As [noAccess], once Android no longer shows the prompt. */
+    val accessOff = configured.copy(musicAccess = MusicAccess.PermanentlyDenied)
+
+    val noActions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = {}, onAllowAccess = {})
+
+    val noDeviceActions = ThisDeviceActions(onThisDeviceChange = {}, onRescan = {}, onRetrySkippedFiles = {}, onAddFolder = {}, onShowDialog = {}, onAllowAccess = {}, onOpenAppSettings = {})
 }

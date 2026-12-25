@@ -46,6 +46,8 @@ data class ServerSource(
 data class SourcesUiState(
     /** Whether the library imports this device's music. */
     val thisDevice: Boolean = false,
+    /** Access to this device's music; null until Android's side reports it. */
+    val musicAccess: MusicAccess? = null,
     /** The MediaStore provider ignores the folder lists. */
     val usesAndroidProvider: Boolean = false,
     val folders: FolderLists = FolderLists(),
@@ -81,6 +83,7 @@ val ServerTypes = listOf(MediaProviderType.Jellyfin, MediaProviderType.Emby, Med
 @ViewModelKey(SourcesViewModel::class)
 @ContributesIntoMap(AppScope::class)
 class SourcesViewModel @Inject constructor(
+    private val musicAccess: MusicAccessCoordinator,
     private val mediaSources: MediaSources,
     private val folderStore: ScannerFolderStore,
     importState: SongImportStateProvider,
@@ -106,10 +109,11 @@ class SourcesViewModel @Inject constructor(
         combine(importState.songImportState, importState.providerImportStates, observeSongCounts(), combine(observeSourceReachability(), observeSourceUpdated(), observeListingShortfalls(), observeDeviceSkippedFiles(), ::Stored), ::Imports)
 
     val uiState: StateFlow<SourcesUiState> =
-        combine(combine(mediaSources.enabledTypes, resumes) { types, _ -> types }, folderStore.folders, imports, sourceState.observeLastMediaImportDate(), observeServerStreamingNeedsPro()) { types, folders, imports, lastImport, needsPro ->
+        combine(combine(mediaSources.enabledTypes, resumes, musicAccess.access) { types, _, access -> types to access }, folderStore.folders, imports, sourceState.observeLastMediaImportDate(), observeServerStreamingNeedsPro()) { (types, access), folders, imports, lastImport, needsPro ->
             val latest = imports.latest
             SourcesUiState(
                 thisDevice = types.any { it.isLocal },
+                musicAccess = access,
                 usesAndroidProvider = MediaProviderType.MediaStore in types,
                 folders = folders,
                 scan = (latest as? SongImportState.ImportProgress)?.let { ScanProgress(it.message, it.progress?.asFloat()) },
@@ -132,6 +136,10 @@ class SourcesViewModel @Inject constructor(
         folderStore.refresh()
         resumes.value++
     }
+
+    fun onAccessChecked(granted: Boolean, showRationale: Boolean) = musicAccess.onChecked(granted, showRationale)
+
+    fun onAccessResult(granted: Boolean, showRationale: Boolean) = musicAccess.onResult(granted, showRationale)
 
     fun onThisDeviceChange(enabled: Boolean) {
         if (enabled) {

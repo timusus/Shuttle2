@@ -24,6 +24,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.simplecityapps.mediaprovider.R as MediaProviderR
 import com.simplecityapps.shuttle.R
+import com.simplecityapps.shuttle.designsystem.component.ActionsSetting
 import com.simplecityapps.shuttle.designsystem.component.LinkSetting
 import com.simplecityapps.shuttle.designsystem.component.S2Button
 import com.simplecityapps.shuttle.designsystem.component.S2ButtonStyle
@@ -45,6 +46,7 @@ class SourcesActions(
     val onServerClick: (ServerSource) -> Unit,
     val onAddServer: () -> Unit,
     val onOpenAppSettings: () -> Unit,
+    val onAllowAccess: () -> Unit,
 )
 
 /** Sources rows ahead of the catalog's switches: This device, the servers, then "Add a server"; [now] drives the relative "Updated" time. */
@@ -52,12 +54,13 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
     item(key = "sources") {
         SettingsGroup(
             title = stringResource(R.string.sources_title),
-            rows = listOf<@Composable (ListItemShapes) -> Unit>(
+            rows = listOfNotNull<@Composable (ListItemShapes) -> Unit>(
                 @Composable { shapes: ListItemShapes ->
                     LinkSetting(
                         title = stringResource(R.string.sources_this_device),
                         summary = when {
                             !uiState.thisDevice -> stringResource(R.string.sources_this_device_off_summary)
+                            uiState.missingMusicAccess != null -> stringResource(R.string.sources_this_device_no_access)
                             uiState.folders.hasRevokedFolder -> stringResource(R.string.sources_folder_rules_access_removed)
                             else -> deviceStatusLine(uiState, now)
                         },
@@ -67,6 +70,9 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                         shapes = shapes,
                         modifier = Modifier.testTag("sources-this-device"),
                     )
+                },
+                uiState.missingMusicAccess?.let { access ->
+                    @Composable { shapes: ListItemShapes -> MusicAccessSetting(access, actions.onAllowAccess, actions.onOpenAppSettings, shapes) }
                 },
             ) + uiState.servers.filter { it.connected }.map { server ->
                 @Composable { shapes: ListItemShapes ->
@@ -93,6 +99,27 @@ fun LazyListScope.sourcesContent(uiState: SourcesUiState, actions: SourcesAction
                     modifier = Modifier.testTag("sources-add-server"),
                 )
             },
+        )
+    }
+}
+
+/** The music access This device is missing: null while it's off, granted or not yet reported. */
+internal val SourcesUiState.missingMusicAccess: MusicAccess?
+    get() = musicAccess.takeIf { thisDevice && it != MusicAccess.Granted }
+
+/** Offers the system prompt, or the settings page once Android stops showing it. */
+@Composable
+internal fun MusicAccessSetting(access: MusicAccess, onAllowAccess: () -> Unit, onOpenAppSettings: () -> Unit, shapes: ListItemShapes) {
+    val refused = access == MusicAccess.PermanentlyDenied
+    ActionsSetting(
+        summary = stringResource(if (refused) R.string.sources_access_permanently_denied_message else R.string.sources_this_device_no_access_message),
+        shapes = shapes,
+        modifier = Modifier.testTag("sources-music-access"),
+    ) {
+        S2Button(
+            text = stringResource(if (refused) R.string.sources_open_app_settings else R.string.sources_allow_access),
+            onClick = if (refused) onOpenAppSettings else onAllowAccess,
+            style = S2ButtonStyle.Tonal,
         )
     }
 }

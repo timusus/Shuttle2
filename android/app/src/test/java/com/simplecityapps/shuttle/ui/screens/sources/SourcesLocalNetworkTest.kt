@@ -22,7 +22,7 @@ class SourcesLocalNetworkTest {
         val state = SourcesScenarios.configured.copy(
             servers = SourcesScenarios.configured.servers.map { if (it.connected) it.copy(needsLocalNetwork = true) else it },
         )
-        val actions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = { opened = true })
+        val actions = SourcesActions(onOpenThisDevice = {}, onServerClick = {}, onAddServer = {}, onOpenAppSettings = { opened = true }, onAllowAccess = {})
         composeTestRule.setContent { S2Theme { LazyColumn { sourcesContent(state, actions, now = SourcesScenarios.now) } } }
 
         composeTestRule.onNodeWithText("Shuttle needs the Nearby devices permission to reach this server.", substring = true).assertExists()

@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -32,7 +33,10 @@ class MusicAccessCoordinator @Inject constructor(
     private val settings: SourcesSettings,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) {
-    private val access = MutableStateFlow<MusicAccess?>(null)
+    private val _access = MutableStateFlow<MusicAccess?>(null)
+
+    /** Null until the permission is first reported. */
+    val access: StateFlow<MusicAccess?> = _access.asStateFlow()
 
     /**
      * Which servers' first imports are still to end. A server joins when it is enabled (at launch, only if nothing has
@@ -88,7 +92,7 @@ class MusicAccessCoordinator @Inject constructor(
     )
 
     fun onChecked(granted: Boolean, showRationale: Boolean) {
-        val previous = access.value
+        val previous = _access.value
         update(granted, showRationale)
         when {
             previous == null -> mediaSources.scanIfNeverScanned(granted)
@@ -98,7 +102,7 @@ class MusicAccessCoordinator @Inject constructor(
 
     fun onResult(granted: Boolean, showRationale: Boolean) {
         settings.musicPermissionRequested.value = true
-        val previous = access.value
+        val previous = _access.value
         update(granted, showRationale)
         if (granted && previous != MusicAccess.Granted) mediaSources.scanThisDevice()
     }
@@ -107,6 +111,6 @@ class MusicAccessCoordinator @Inject constructor(
     fun rescan() = mediaSources.scanThisDevice()
 
     private fun update(granted: Boolean, showRationale: Boolean) {
-        access.value = MusicAccess.of(granted, settings.musicPermissionRequested.value, showRationale)
+        _access.value = MusicAccess.of(granted, settings.musicPermissionRequested.value, showRationale)
     }
 }

@@ -115,6 +115,12 @@ class OnboardingScreenshotTest {
     fun sourcesServerUnreachable() = sourcesShot("sources-server-unreachable", SourcesScenarios.serverUnreachable)
 
     @Test
+    fun sourcesNoMusicAccess() = sourcesShot("sources-no-music-access", SourcesScenarios.noAccess)
+
+    @Test
+    fun sourcesMusicAccessOff() = sourcesShot("sources-music-access-off", SourcesScenarios.accessOff)
+
+    @Test
     fun thisDevice() = shot("this-device") {
         ThisDeviceScreen(uiState = SourcesScenarios.configured, folders = SourcesScenarios.configured.folders, actions = SourcesScenarios.noDeviceActions, onNavigateUp = {}, now = SourcesScenarios.now)
     }

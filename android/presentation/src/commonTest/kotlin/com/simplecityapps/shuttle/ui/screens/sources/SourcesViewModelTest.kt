@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.screens.sources
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.FakeLocalNetworkAccess
 import com.simplecityapps.fakes.FakeMediaSources
+import com.simplecityapps.fakes.FakeOfflineSongs
 import com.simplecityapps.fakes.FakeScannerFolderStore
 import com.simplecityapps.fakes.FakeServerAuthentication
 import com.simplecityapps.fakes.FakeSongImportStateProvider
@@ -19,6 +20,8 @@ import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
 import com.simplecityapps.shuttle.persistence.SourceReachability
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import com.simplecityapps.shuttle.server.ServerConnectionStore
+import com.simplecityapps.shuttle.settings.SettingsStore
+import com.simplecityapps.shuttle.ui.actions.ObserveSongs
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ForgetServer
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ReadServerAccount
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerNeedsLocalNetwork
@@ -27,6 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,7 +68,39 @@ class SourcesViewModelTest {
     private val emby = FakeServerAuthentication(SavedServerLogin("http://emby:8096", "tim", "secret"))
     private val network = FakeLocalNetworkAccess()
 
+    private val settings = SourcesSettings(SettingsStore(InMemoryKeyValueStore()))
+
+    @Test
+    fun `missing music access is unknown until reported then shows as not requested`() = runTest {
+        val viewModel = viewModel(FakeMediaSources(MediaProviderType.Shuttle))
+        viewModel.uiState.value.musicAccess shouldBe null
+
+        viewModel.onAccessChecked(granted = false, showRationale = false)
+
+        viewModel.uiState.value.musicAccess shouldBe MusicAccess.NotRequested
+    }
+
+    @Test
+    fun `access refused for good shows once the prompt is no longer offered`() = runTest {
+        val viewModel = viewModel(FakeMediaSources(MediaProviderType.Shuttle))
+
+        viewModel.onAccessResult(granted = false, showRationale = false)
+
+        viewModel.uiState.value.musicAccess shouldBe MusicAccess.PermanentlyDenied
+    }
+
+    @Test
+    fun `access granted on return from settings shows as granted`() = runTest {
+        val viewModel = viewModel(FakeMediaSources(MediaProviderType.Shuttle))
+        viewModel.onAccessResult(granted = false, showRationale = false)
+
+        viewModel.onAccessChecked(granted = true, showRationale = false)
+
+        viewModel.uiState.value.musicAccess shouldBe MusicAccess.Granted
+    }
+
     private fun TestScope.viewModel(mediaSources: FakeMediaSources) = SourcesViewModel(
+        MusicAccessCoordinator(ObserveSongs(songs, FakeOfflineSongs().filter), importState, mediaSources, settings, CoroutineScope(UnconfinedTestDispatcher(testScheduler))),
         mediaSources,
         folderStore,
         importState,

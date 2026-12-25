@@ -21,7 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.ui.common.ConsumeEvents
-import com.simplecityapps.shuttle.ui.screens.library.openAppSettings
+import com.simplecityapps.shuttle.ui.screens.library.rememberMusicAccessRequests
 import com.simplecityapps.shuttle.ui.screens.sources.servers.ServerSignInRoute
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
@@ -68,13 +68,14 @@ fun sourcesRows(onOpenThisDevice: () -> Unit, onOpenServer: (MediaProviderType) 
         ServerSignInRoute(type, onConnected = viewModel::onServerConnected, onDismiss = { signingIn = null })
     }
 
-    val activity = LocalActivity.current
-    val actions = remember(onOpenThisDevice, onOpenServer, activity) {
+    val access = rememberMusicAccessRequests(viewModel, viewModel::onAccessChecked, viewModel::onAccessResult)
+    val actions = remember(onOpenThisDevice, onOpenServer, access) {
         SourcesActions(
             onOpenThisDevice = onOpenThisDevice,
             onServerClick = { server -> onOpenServer(server.type) },
             onAddServer = { pickingServer = true },
-            onOpenAppSettings = { activity?.openAppSettings() },
+            onOpenAppSettings = access.openAppSettings,
+            onAllowAccess = access.request,
         )
     }
     return { sourcesContent(uiState, actions) }
@@ -165,13 +166,16 @@ fun ThisDeviceEntry(onNavigateUp: () -> Unit) {
         onGrantAccess = launchFolderPicker,
         onDismiss = { dialog = null },
     )
-    val actions = remember(sources, launchFolderPicker) {
+    val access = rememberMusicAccessRequests(sources, sources::onAccessChecked, sources::onAccessResult)
+    val actions = remember(sources, launchFolderPicker, access) {
         ThisDeviceActions(
             onThisDeviceChange = sources::onThisDeviceChange,
             onRescan = sources::onRescan,
             onRetrySkippedFiles = sources::onRetrySkippedFiles,
             onAddFolder = launchFolderPicker,
             onShowDialog = { dialog = it },
+            onAllowAccess = access.request,
+            onOpenAppSettings = access.openAppSettings,
         )
     }
     ThisDeviceScreen(

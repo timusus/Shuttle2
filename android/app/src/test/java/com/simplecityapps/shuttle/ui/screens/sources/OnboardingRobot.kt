@@ -65,7 +65,8 @@ class OnboardingRobot(private val composeTestRule: ComposeContentTestRule) {
             onOpenThisDevice = { thisDeviceClicks++ },
             onServerClick = { lastServer = it },
             onAddServer = { addServerClicks++ },
-            onOpenAppSettings = {},
+            onOpenAppSettings = { openAppSettingsClicks++ },
+            onAllowAccess = { allowAccessClicks++ },
         )
         composeTestRule.setContent { S2Theme { LazyColumn { sourcesContent(uiState, actions, now = SourcesScenarios.now) } } }
     }
@@ -77,6 +78,8 @@ class OnboardingRobot(private val composeTestRule: ComposeContentTestRule) {
             onRetrySkippedFiles = { retrySkippedClicks++ },
             onAddFolder = { lastAddFolder = it },
             onShowDialog = { lastDialog = it },
+            onAllowAccess = { allowAccessClicks++ },
+            onOpenAppSettings = { openAppSettingsClicks++ },
         )
         composeTestRule.setContent { S2Theme { ThisDeviceScreen(uiState = uiState, folders = folders, actions = actions, onNavigateUp = {}, now = SourcesScenarios.now) } }
     }

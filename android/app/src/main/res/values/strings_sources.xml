@@ -49,6 +49,8 @@
     <string name="sources_skipped_files_retry">Try again</string>
     <string name="sources_folder_rules">Folder rules</string>
     <string name="sources_this_device_off_summary">Off. Turn on to use music stored on this phone</string>
+    <string name="sources_this_device_no_access">Needs access to your music</string>
+    <string name="sources_this_device_no_access_message">Allow access so Shuttle Music can play the music on this device.</string>
     <string name="sources_server_account">Account</string>
     <string name="sources_server_status">Status</string>
     <string name="sources_server_sync_now">Sync now</string>

@@ -120,6 +120,43 @@ class OnboardingTest {
     }
 
     @Test
+    fun `this device without music access says so and offers to allow it`() {
+        robot.setSources(SourcesScenarios.noAccess)
+
+        robot.assertTextDisplayed("Needs access to your music")
+        robot.clickText("Allow access to music")
+
+        robot.allowAccessClicks shouldBe 1
+    }
+
+    @Test
+    fun `access refused for good offers the app settings instead of the prompt`() {
+        robot.setSources(SourcesScenarios.accessOff)
+
+        robot.assertTextNotDisplayed("Allow access to music")
+        robot.clickText("Open app settings")
+
+        robot.openAppSettingsClicks shouldBe 1
+    }
+
+    @Test
+    fun `granted access shows no request`() {
+        robot.setSources(SourcesScenarios.configured.copy(musicAccess = MusicAccess.Granted))
+
+        robot.assertTextNotDisplayed("Allow access to music")
+        robot.assertTextNotDisplayed("Needs access to your music")
+    }
+
+    @Test
+    fun `this device's page offers to allow music access`() {
+        robot.setThisDevice(SourcesScenarios.noAccess)
+
+        robot.clickText("Allow access to music")
+
+        robot.allowAccessClicks shouldBe 1
+    }
+
+    @Test
     fun `sources flags a folder whose access was revoked`() {
         robot.setSources(SourcesUiState(thisDevice = true, folders = FolderLists(includes = listOf(revokedFolder))))
 

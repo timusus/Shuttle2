@@ -195,14 +195,22 @@ class MusicAccessRequests(val request: () -> Unit, val openAppSettings: () -> Un
  * ViewModel can't tell the empty state apart from loading until the first report.
  */
 @Composable
-fun rememberMusicAccessRequests(viewModel: LibraryEmptyViewModel): MusicAccessRequests {
+fun rememberMusicAccessRequests(viewModel: LibraryEmptyViewModel): MusicAccessRequests = rememberMusicAccessRequests(viewModel, viewModel::onAccessChecked, viewModel::onAccessResult)
+
+/** As above, for any screen that offers music access: [onChecked] hears the permission on resume, [onResult] the prompt's answer. */
+@Composable
+fun rememberMusicAccessRequests(
+    key: Any,
+    onChecked: (granted: Boolean, showRationale: Boolean) -> Unit,
+    onResult: (granted: Boolean, showRationale: Boolean) -> Unit,
+): MusicAccessRequests {
     val activity = LocalActivity.current
     val showRationale = { activity?.shouldShowRequestPermissionRationale(MusicPermission.name) == true }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        viewModel.onAccessResult(results[MusicPermission.name] == true, showRationale())
+        onResult(results[MusicPermission.name] == true, showRationale())
     }
-    LifecycleResumeEffect(viewModel, activity) {
-        activity?.let { viewModel.onAccessChecked(MusicPermission.isGranted(it), showRationale()) }
+    LifecycleResumeEffect(key, activity) {
+        activity?.let { onChecked(MusicPermission.isGranted(it), showRationale()) }
         onPauseOrDispose {}
     }
     return remember(launcher, activity) {

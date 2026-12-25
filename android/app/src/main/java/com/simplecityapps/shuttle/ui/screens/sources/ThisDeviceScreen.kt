@@ -54,6 +54,8 @@ class ThisDeviceActions(
     val onRetrySkippedFiles: () -> Unit,
     val onAddFolder: (FolderKind) -> Unit,
     val onShowDialog: (ThisDeviceDialog) -> Unit,
+    val onAllowAccess: () -> Unit,
+    val onOpenAppSettings: () -> Unit,
 )
 
 /** This device's switch and scan status, unreadable files to retry, and folder rules; [now] drives the "Updated" time. */
@@ -78,7 +80,11 @@ fun ThisDeviceScreen(
                 { shapes ->
                     SwitchSetting(
                         title = stringResource(R.string.sources_this_device),
-                        summary = if (uiState.thisDevice) deviceStatusLine(uiState, now) else stringResource(R.string.sources_this_device_summary),
+                        summary = when {
+                            !uiState.thisDevice -> stringResource(R.string.sources_this_device_summary)
+                            uiState.missingMusicAccess != null -> stringResource(R.string.sources_this_device_no_access)
+                            else -> deviceStatusLine(uiState, now)
+                        },
                         checked = uiState.thisDevice,
                         onCheckedChange = { checked -> if (checked) actions.onThisDeviceChange(true) else actions.onShowDialog(ThisDeviceDialog.TurnOff) },
                         icon = Icons.Rounded.Smartphone,
@@ -88,6 +94,9 @@ fun ThisDeviceScreen(
                     )
                 },
             )
+            uiState.missingMusicAccess?.let { access ->
+                rows += { shapes -> MusicAccessSetting(access, actions.onAllowAccess, actions.onOpenAppSettings, shapes) }
+            }
             if (uiState.thisDevice) {
                 rows += { shapes ->
                     ActionsSetting(shapes = shapes) {
