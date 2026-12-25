@@ -1,9 +1,8 @@
 package com.simplecityapps.shuttle.ui.screens.sources.servers
 
 /**
- * Whether reaching the local network first needs the user's permission (Android 17's local-network permission, once
- * an app targets it). The sign-in asks before it dials a LAN address or looks for servers there. Never needed on iOS
- * here, nor on Android below that target.
+ * Whether reaching the local network first needs the user's permission (Android 17's local-network permission). The
+ * sign-in asks before it dials a LAN address or looks for servers there. Never needed on iOS here, nor below Android 17.
  */
 interface LocalNetworkAccess {
     /** True when the permission is enforced, not yet granted, and [address] is on the local network. */

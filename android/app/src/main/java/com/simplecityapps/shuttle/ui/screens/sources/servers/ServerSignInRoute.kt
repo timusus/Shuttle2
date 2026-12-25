@@ -93,7 +93,7 @@ fun ServerSignInRoute(
 
 /**
  * Asks for Android 17's local-network permission each time the sign-in holds LAN access for it ([requested] turns
- * true; enforced from targetSdk 37), and reports the answer through [onResult].
+ * true; enforced from Android 17), and reports the answer through [onResult].
  */
 @Composable
 internal fun LocalNetworkPermissionPrompt(

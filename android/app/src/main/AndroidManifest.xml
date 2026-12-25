@@ -13,8 +13,8 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
-    <!-- Android 17 gates LAN access behind this at targetSdk 37; below that the system grants it with INTERNET and it
-         is never requested at runtime (see LocalNetworkPermission). -->
+    <!-- Android 17 gates LAN access behind this. Declaring it forfeits the implicit grant below targetSdk 37, so it is
+         requested at runtime; removing it doesn't restore the grant on existing installs. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <queries>
