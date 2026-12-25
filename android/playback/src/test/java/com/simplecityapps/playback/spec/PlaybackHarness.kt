@@ -170,12 +170,17 @@ class PlaybackHarness(
     /** The audio focus the player asks [audioManager] for and gives up. */
     val audioFocus: AudioFocusCounts
 
+    /** Set for the server to come back: an [unresolvableSong] then plays [TONE_2S]. */
+    @Volatile
+    var isServerReachable = false
+
     // A song's path is the URI it plays from. An unresolvable one fails as a remote song does when its server can't be reached.
     private val songUriResolver =
         SongUriResolver(
             MediaResolver { song, _ ->
-                if (song.path.startsWith(UNRESOLVABLE_SCHEME)) throw IOException("Can't resolve ${song.path}")
-                ResolvedMedia(uri = song.path, mimeType = song.mimeType, isRemote = false)
+                val unresolvable = song.path.startsWith(UNRESOLVABLE_SCHEME)
+                if (unresolvable && !isServerReachable) throw IOException("Can't resolve ${song.path}")
+                ResolvedMedia(uri = if (unresolvable) resourceUri(TONE_2S) else song.path, mimeType = song.mimeType, isRemote = false)
             },
             Dispatchers.IO
         )

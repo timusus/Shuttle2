@@ -470,7 +470,12 @@ class PlaybackFacade(
 
     override fun seekTo(position: Int) = playerThread.run {
         Timber.v("seekTo(position: $position)")
-        player.seekTo(position.toLong())
+        // An item that never loaded isn't seekable, so AppPlayer drops a seek within it; a seek to it by index is kept.
+        if (player.playbackState == Player.STATE_IDLE) {
+            player.seekTo(player.currentMediaItemIndex, position.toLong())
+        } else {
+            player.seekTo(position.toLong())
+        }
     }
 
     override fun playbackState(): PlaybackState = _playbackStateFlow.value

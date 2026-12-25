@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Moving the seek bar on a paused song that couldn't load now sticks, and playback starts from there once it can load.", "commits": [] }
