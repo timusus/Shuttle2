@@ -17,8 +17,9 @@ interface StreamUrlProvider {
      *
      * [playId] names one play of the song: the same for every stream opened for it (a seek re-opening a transcode), and
      * a different one for another play, even of the same song (repeat one's next). A provider whose stream holds a
-     * session on the server (a Plex transcode) keys it by this, until [endPlay]; null gives the stream a session of its
-     * own, which nothing ends.
+     * session on the server (a Plex transcode) keys it by this, until [endPlay]; the server's session need not equal it,
+     * as Emby needs a new one for each stream started part-way. Null gives the stream a session of its own, which
+     * nothing ends.
      *
      * @throws IllegalStateException when the server can't be signed in to, or the URL can't be built.
      */

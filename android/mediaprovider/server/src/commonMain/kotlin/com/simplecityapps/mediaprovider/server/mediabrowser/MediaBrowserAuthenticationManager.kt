@@ -26,6 +26,10 @@ open class MediaBrowserAuthenticationManager(
     private val streamProfile: StreamProfile
 ) {
     private val logger = Logger.tagged("${server.name}AuthenticationManager")
+    private val playSessions = PlaySessions(server)
+
+    /** The `PlaySessionId` of the stream opened last for [playId], which its reports name. */
+    fun playSessionId(playId: String): String = playSessions.current(playId)
 
     val sessionCheck = SessionCheck(credentialStore) { address, credentials -> userService.me(address, credentials) }
 
@@ -111,7 +115,8 @@ open class MediaBrowserAuthenticationManager(
      * the profile's own: AAC over HLS on Android, which stays seekable). A null cap streams the original, whatever its
      * bitrate. [startPositionMs] starts a transcode that far in (`StartTimeTicks`): a progressive transcode can't be
      * range-seeked, so a seek restarts it there. The server ignores it for direct play, which seeks by range.
-     * The stream's `PlaySessionId` is [playId], the play whose reports carry it, else a new one. With [overCap] (the
+     * The stream's `PlaySessionId` is new without a [playId], the play it is opened for. With one it is [playId], or on
+     * a server that needs it a new one for each stream started part-way; [playSessionId] then names it. With [overCap] (the
      * song's known bitrate is over the cap) only the transcode target is listed to direct-play: Emby checks direct play
      * against a static bitrate the request can't carry, so it would otherwise send the original.
      */
@@ -130,7 +135,7 @@ open class MediaBrowserAuthenticationManager(
         target = streamProfile.streamTarget(format),
         maxBitrateKbps = maxBitrateKbps,
         startPositionMs = startPositionMs,
-        playSessionId = playId ?: Uuid.random().toString()
+        playSessionId = playId?.let { playSessions.open(it, startPositionMs) } ?: Uuid.random().toString()
     )
 
     /**

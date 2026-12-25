@@ -94,6 +94,20 @@ class IosItemResolverTest {
     }
 
     @Test
+    fun anOpenFromTheStartAfterOneAtAPositionAsksAgain() = runTest {
+        val resolver = resolver()
+        resolver.update(order, currentIndex = 0)
+        resolver.resolveAt(101, startPositionMs = 90_000) { _, _ -> }
+        var url: String? = null
+
+        resolver.resolve(101) { stream, _ -> url = stream?.url }
+
+        assertEquals("song:1", url)
+        // The pre-warm, the open at the position, then this one: the provider knows which stream the play is on.
+        assertEquals(3, playIds.count { it.first == 1L })
+    }
+
+    @Test
     fun anOpenAtAPositionOfAnItemNoLongerQueuedFails() = runTest {
         val resolver = resolver()
         resolver.update(order, currentIndex = 0)

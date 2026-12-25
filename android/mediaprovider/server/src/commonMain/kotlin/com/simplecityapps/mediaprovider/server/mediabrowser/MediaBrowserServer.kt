@@ -22,7 +22,12 @@ enum class MediaBrowserServer(
     /** The `ProviderIds` key of a file's MUSICBRAINZ_TRACKID, the recording. */
     val recordingIdKey: String,
     /** The `Fields` a song is read with. */
-    val songFields: String
+    val songFields: String,
+    /**
+     * Whether a stream started part-way needs a `PlaySessionId` of its own: Emby answers one it has already served
+     * from the start of the transcode, ignoring `StartTimeTicks`.
+     */
+    val reopensNeedNewSession: Boolean
 ) {
     Jellyfin(
         type = MediaProviderType.Jellyfin,
@@ -31,7 +36,8 @@ enum class MediaBrowserServer(
         tokenParameter = "ApiKey",
         // MusicBrainzTrack is the release track id
         recordingIdKey = "MusicBrainzRecording",
-        songFields = "Genres,DateCreated,ProviderIds,MediaStreams"
+        songFields = "Genres,DateCreated,ProviderIds,MediaStreams",
+        reopensNeedNewSession = false
     ),
     Emby(
         type = MediaProviderType.Emby,
@@ -39,7 +45,8 @@ enum class MediaBrowserServer(
         apiPrefix = "/emby",
         tokenParameter = "api_key",
         recordingIdKey = "MusicBrainzTrack",
-        songFields = "Genres,ProductionYear,DateCreated,ProviderIds,MediaStreams"
+        songFields = "Genres,ProductionYear,DateCreated,ProviderIds,MediaStreams",
+        reopensNeedNewSession = true
     );
 
     /**

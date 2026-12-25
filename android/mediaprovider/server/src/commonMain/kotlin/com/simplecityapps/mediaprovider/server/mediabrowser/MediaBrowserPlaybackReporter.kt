@@ -100,7 +100,7 @@ class MediaBrowserPlaybackReporter(
         val itemId = session.song.externalId ?: return false
         val report = PlaybackReport(
             itemId = itemId,
-            playSessionId = session.id,
+            playSessionId = authenticationManager.playSessionId(session.id),
             positionTicks = positionMs * TICKS_PER_MS,
             isPaused = paused
         )

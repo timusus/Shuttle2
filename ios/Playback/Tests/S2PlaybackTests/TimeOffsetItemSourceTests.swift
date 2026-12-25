@@ -113,6 +113,22 @@ final class TimeOffsetItemSourceTests: XCTestCase {
         XCTAssertTrue(["offset=8", "offset=9", "offset=10"].contains(reopen ?? ""), "re-opened at \(reopen ?? "nothing")")
     }
 
+    func testATranscodeResetPartwayPlaysOnFromThere() {
+        let rig = makeRig(transcodeDurationMs: 20_000)
+        // The seed whose one fault is a reset of the first response, a little under half way.
+        server.chaosSeed = 181
+        rig.player.setItems([1, 2])
+        rig.player.play()
+
+        rig.run(for: 13)
+
+        XCTAssertEqual(server.chaosFaultsReached, [.reset])
+        XCTAssertEqual(rig.player.currentIndex, 0, "a reset isn't the end of the song")
+        XCTAssertEqual(rig.player.position, 13, accuracy: 0.3)
+        XCTAssertEqual(offsetsAskedFor.first, "offset=0")
+        XCTAssertGreaterThan(offsetsAskedFor.count, 1, "asked again after the reset")
+    }
+
     func testASeekPastTheExpectedEndEndsTheItemWithoutAskingAgain() {
         let rig = makeRig(transcodeDurationMs: 19_000)
         var adjusted: [TimeInterval] = []

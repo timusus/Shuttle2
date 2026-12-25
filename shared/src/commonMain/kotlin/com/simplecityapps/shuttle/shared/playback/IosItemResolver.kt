@@ -33,6 +33,9 @@ class IosItemResolver internal constructor(
         val stream: Deferred<Result<IosStream>>
     ) {
         var refused = false
+
+        /** The play's last stream was opened part-way, so [stream] is no longer the one the server was asked for last. */
+        var openedPartWay = false
     }
 
     private val entries = mutableMapOf<Long, Entry>()
@@ -98,6 +101,8 @@ class IosItemResolver internal constructor(
         val decided = failure is StreamRefusedException || (failure is ServerStreamNotAllowedException && !failure.undecided)
         playId(item, retryFailed = failure != null && !decided)
         val entry = entries.getValue(uid)
+        // Asked again, so the play's reports name the stream that plays.
+        if (entry.openedPartWay) return resolveAt(uid, 0, onResult)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = try {
                 entry.stream.await()
@@ -110,7 +115,8 @@ class IosItemResolver internal constructor(
 
     /**
      * Hands [onResult] entry [uid]'s stream started [startPositionMs] into the song, for a transcode the player re-opens
-     * on a seek or a drop. Asked fresh under the entry's play, so a server replaces the transcode it was running for it.
+     * on a seek or a drop. Asked fresh under the entry's play, whose provider picks the server session: Plex replaces
+     * the play's transcode, and Emby starts another.
      */
     fun resolveAt(
         uid: Long,
@@ -119,6 +125,7 @@ class IosItemResolver internal constructor(
     ) {
         val item = order[uid] ?: return onResult(null, "song $uid is no longer queued")
         val playId = playId(item)
+        entries.getValue(uid).openedPartWay = startPositionMs > 0
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = try {
                 Result.success(resolver.resolve(item.song, startPositionMs, playRequested = true, playId = playId))
