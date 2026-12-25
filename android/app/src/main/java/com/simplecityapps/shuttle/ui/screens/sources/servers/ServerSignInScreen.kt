@@ -108,6 +108,16 @@ fun ServerSignInDialog(
 internal val ServerSignInStep.dismissesOnOutsideTap: Boolean
     get() = this == ServerSignInStep.Form || this is ServerSignInStep.Failed || this == ServerSignInStep.Connected
 
+/** Whether the step carries its own Cancel, which goes back to the form where the dialog's would close it. */
+private val ServerSignInStep.hasOwnButtons: Boolean
+    get() = when (this) {
+        is ServerSignInStep.AwaitingCode, is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer,
+        is ServerSignInStep.UntrustedCertificate, is ServerSignInStep.UnencryptedAddress,
+        -> true
+
+        else -> false
+    }
+
 /**
  * The [ServerSignInDialog]'s surface, without its window. Under Robolectric a text field in a dialog window never
  * lets Compose idle, so tests render this.
@@ -135,7 +145,7 @@ internal fun ServerSignInForm(
         onDismiss = actions.onDismiss,
         confirmLabel = when {
             unreachable != null -> stringResource(R.string.media_provider_button_connect)
-            uiState.step is ServerSignInStep.AwaitingCode || uiState.step is ServerSignInStep.AwaitingPin || uiState.step is ServerSignInStep.ChoosingServer -> null
+            uiState.step.hasOwnButtons -> null
             !uiState.signsInWithPin -> stringResource(R.string.media_provider_button_authenticate)
             failed -> stringResource(R.string.dialog_button_retry)
             else -> stringResource(R.string.media_provider_button_sign_in_with_plex)
@@ -145,11 +155,7 @@ internal fun ServerSignInForm(
             failed && uiState.signsInWithPin -> actions.onRetry
             else -> fromForm(actions.onAuthenticate)
         },
-        // These steps carry their own Cancel
-        dismissLabel = when (uiState.step) {
-            is ServerSignInStep.AwaitingCode, is ServerSignInStep.AwaitingPin, is ServerSignInStep.ChoosingServer -> null
-            else -> stringResource(R.string.dialog_button_cancel)
-        },
+        dismissLabel = if (uiState.step.hasOwnButtons) null else stringResource(R.string.dialog_button_cancel),
         confirmEnabled = uiState.step == ServerSignInStep.Form || failed || (unreachable != null && !unreachable.checking),
         // The wrong-type question sits with its button instead, above
         error = (uiState.step as? ServerSignInStep.Failed)?.error?.takeUnless { it is SignInError.OtherServerType }?.message(),

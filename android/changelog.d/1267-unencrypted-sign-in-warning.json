@@ -1,1 +1,1 @@
-{ "type": "improvements", "text": "Signing in to a Jellyfin, Emby or Subsonic server over http on the internet now warns you first that your password would be sent unencrypted. Servers on your home network and servers you have already added work as before.", "commits": [] }
+{ "type": "improvements", "text": "Signing in to a Jellyfin, Emby or Subsonic server over http on the internet now warns you first that your password would be sent unencrypted. Servers on your home network aren't affected, and servers you have already added keep syncing and playing.", "commits": [] }

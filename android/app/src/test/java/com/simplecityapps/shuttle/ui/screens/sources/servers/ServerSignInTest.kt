@@ -54,9 +54,12 @@ class ServerSignInTest {
         robot.setContent(ServerSignInUiState(MediaProviderType.Jellyfin, step = step))
 
         robot.assertTextDisplayed("AB:CD:EF")
+        robot.assertTextCount("Sign in", 0)
         robot.clickText("Trust certificate")
+        robot.clickText("Cancel")
 
         robot.trusted shouldBe 1
+        robot.retried shouldBe 1
     }
 
     @Test
@@ -66,6 +69,7 @@ class ServerSignInTest {
 
         robot.assertTextDisplayed("Connection not encrypted")
         robot.assertTextDisplayed("music.example.com:8096 uses http, so your password and sign-in details travel over the internet unencrypted. Anyone along the way could read them.")
+        robot.assertTextCount("Sign in", 0)
         robot.clickText("Continue anyway")
         robot.clickText("Cancel")
 

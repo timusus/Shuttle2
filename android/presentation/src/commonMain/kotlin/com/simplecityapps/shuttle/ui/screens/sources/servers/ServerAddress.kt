@@ -162,7 +162,7 @@ private fun plainHost(address: String): String? {
 }
 
 /**
- * Whether connecting to [address] reaches the local network:[isLocalAddress], or a `192-168-1-2.<hash>.plex.direct`
+ * Whether connecting to [address] reaches the local network: [isLocalAddress], or a `192-168-1-2.<hash>.plex.direct`
  * name, which spells out the IPv4 address it resolves to. Says nothing about whether http is acceptable there.
  */
 fun connectsToLocalNetwork(address: String): Boolean {
