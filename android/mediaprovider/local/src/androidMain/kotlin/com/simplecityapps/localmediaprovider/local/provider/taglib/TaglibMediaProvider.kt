@@ -175,7 +175,7 @@ class TaglibMediaProvider(
             getSongs(filesWithImages, merger),
             getWalkedSongs(walkedFiles, merger, folderImageReader, keepFilePaths),
             getExtraSongs(extraDocuments, merger),
-            getLookedUpSongs(unlisted, merger, folderImageReader, lostTrees)
+            getLookedUpSongs(unlisted, merger, folderImageReader, lostTrees, primaryStoragePath)
         ).collectIndexed { index, song ->
             emit(
                 FlowEvent.Progress(
@@ -359,11 +359,22 @@ class TaglibMediaProvider(
             completeTrees = walked.map { tree -> treeKey(tree.rootUri) }.toSet(),
             unavailableExtraTrees =
                 statuses.filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>().map { status -> status.rootUri }.filter { tree -> treeKey(tree) in extraKeys },
+            // A granted folder that can't be listed may have been deleted, so its songs are looked up one by one. That takes a
+            // mounted volume: without one (or from another provider, which may be offline) a gone file looks the same
             lostIncludeTrees =
                 ungrantedIncludes +
-                    statuses.filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>().map { status -> status.rootUri }.filter { tree -> treeKey(tree) !in extraKeys }
+                    statuses
+                        .filterIsInstance<SafDirectoryHelper.TreeStatus.Unavailable>()
+                        .filter { status -> treeKey(status.rootUri) !in extraKeys && (status.accessLost || isVolumeMounted(status.rootUri, primaryStoragePath) != true) }
+                        .map { status -> status.rootUri }
         )
     }
+
+    /** Whether the storage volume holding [tree] is mounted; null for a tree that isn't on one, such as a cloud provider's. */
+    private fun isVolumeMounted(
+        tree: Uri,
+        primaryStoragePath: String
+    ): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> mountedRoots().any { root -> "$folder/".startsWith(root) } }
 
     /**
      * The document a stored song's [path] names in one of the include [trees]: the document URI the song is stored under, or
@@ -420,14 +431,15 @@ class TaglibMediaProvider(
 
     /**
      * The stored [songs] MediaStore didn't list, each looked up by its document: still there, it's reused or read again like
-     * a walked file; gone, it's left out; if its tree can't be read any more, it's left out and the tree added to
+     * a walked file; gone, it's left out; if its tree or volume can't be read any more, it's left out and the tree added to
      * [lostTrees], whose songs the delete guard keeps; and if the lookup failed otherwise, it's kept as it was.
      */
     private fun getLookedUpSongs(
         songs: List<Pair<Song, IncludeDocument>>,
         merger: LocalFileTagMerger,
         folderImageReader: FolderImageReader,
-        lostTrees: MutableSet<Uri>
+        lostTrees: MutableSet<Uri>,
+        primaryStoragePath: String
     ): Flow<Song> = songs
         .asFlow()
         .concurrentMap((Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)) { (song, document) ->
@@ -437,8 +449,14 @@ class TaglibMediaProvider(
                     walkedSong(song.path, node, merger, document.filePath?.let { path -> folderImagesNear(path, folderImageReader) }.orEmpty())
                 }
 
-                // The documents provider's word, unless the file can still be seen at its path
-                SafDirectoryHelper.DocumentLookup.Missing -> song.copy(id = 0).takeIf { song.path.startsWith("/") && fileExists(song.path) }
+                // The documents provider's word, unless its volume is gone or the file can still be seen at its path
+                SafDirectoryHelper.DocumentLookup.Missing ->
+                    if (isVolumeMounted(document.tree, primaryStoragePath) == false) {
+                        lostTrees += document.tree
+                        null
+                    } else {
+                        song.copy(id = 0).takeIf { document.filePath != null && fileExists(document.filePath) }
+                    }
 
                 SafDirectoryHelper.DocumentLookup.Unreadable -> {
                     lostTrees += document.tree

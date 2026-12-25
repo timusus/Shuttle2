@@ -44,11 +44,21 @@ class SafDirectoryHelper(
                 throw e
             } catch (e: Exception) {
                 // The documents provider is another app, so anything it throws means the tree can't be read
-                Timber.e(e, "Failed to build folder tree ($rootUri)")
-                null
+                logUnlisted(e)
+                emit(TreeStatus.Unavailable(rootUri, accessLost = e is SecurityException))
+                return@flow
             }
-        emit(tree?.let { TreeStatus.Complete(it) } ?: TreeStatus.Unavailable(rootUri))
+        emit(TreeStatus.Complete(tree))
     }.flowOn(ioDispatcher)
+
+    /** A missing folder is expected, so it isn't reported as an error; its exception names the folder, so it isn't logged. */
+    private fun logUnlisted(e: Exception) {
+        if (e is FileNotFoundException) {
+            Timber.w("A folder couldn't be listed: its documents provider returned nothing")
+        } else {
+            Timber.e(e, "Failed to list a folder")
+        }
+    }
 
     /**
      * The contents of [folder], a folder of the tree at [rootUri] that [buildFolderNodeTree] skipped, as a tree of its own.
@@ -63,7 +73,7 @@ class SafDirectoryHelper(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Timber.e(e, "Failed to walk folder (${folder.uri})")
+        logUnlisted(e)
         null
     }
 
@@ -80,7 +90,9 @@ class SafDirectoryHelper(
         documentUri: Uri
     ): DocumentLookup = withContext(ioDispatcher) {
         try {
-            contentResolver.query(documentUri, DOCUMENT_PROJECTION, null, null, null).use { cursor ->
+            // ContentResolver answers a provider it can't reach with no cursor too, which would read as a missing document
+            val client = contentResolver.acquireUnstableContentProviderClient(documentUri) ?: return@withContext DocumentLookup.Unknown
+            client.use { it.query(documentUri, DOCUMENT_PROJECTION, null, null, null) }.use { cursor ->
                 // A documents provider answers a query for a document that doesn't exist with no cursor
                 if (cursor == null || !cursor.moveToFirst()) {
                     DocumentLookup.Missing
@@ -218,7 +230,10 @@ class SafDirectoryHelper(
     sealed interface TreeStatus {
         data class Complete(val tree: DocumentNodeTree) : TreeStatus
 
-        /** Some or all of the tree at [rootUri] couldn't be read. */
-        data class Unavailable(val rootUri: Uri) : TreeStatus
+        /** Some or all of the tree at [rootUri] couldn't be read; [accessLost] if this app may no longer read it. */
+        data class Unavailable(
+            val rootUri: Uri,
+            val accessLost: Boolean
+        ) : TreeStatus
     }
 }

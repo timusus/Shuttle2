@@ -89,6 +89,7 @@ class TaglibHybridScanTest {
         Documents.lookedUp.clear()
         Documents.lookupError = null
         Documents.noCursor = false
+        Documents.unlistable = null
     }
 
     @Test
@@ -178,14 +179,60 @@ class TaglibHybridScanTest {
     }
 
     @Test
-    fun `a tree whose provider answers with no cursor is unreadable, not empty, so its songs stay`() = runTest(dispatcher) {
+    fun `the songs of a granted folder that was deleted are removed`() = runTest(dispatcher) {
         TaglibMediaProviderTest.FakeMediaProvider.rows = emptyList()
-        Documents.noCursor = true
-        val existing = listOf(storedDocument("Hidden/b.mp3"))
+        Documents.files.clear()
         val provider = provider()
 
-        provider.findSongs(existing).songs() shouldBe emptyList()
-        provider.unreadableRoots shouldContainExactlyInAnyOrder setOf("$tree/document/", "$primary/Music/")
+        provider.findSongs(listOf(stored("a.mp3", id = 1), storedDocument("Hidden/b.mp3", id = 2))).songs() shouldBe emptyList()
+        provider.unreadableRoots shouldBe emptySet()
+    }
+
+    @Test
+    fun `with one subfolder that can't be listed, only songs whose own document is gone are removed`() = runTest(dispatcher) {
+        Documents.unlistable = "primary:Music/Hidden"
+        val existing = listOf(stored("a.mp3", id = 1), storedDocument("Hidden/b.mp3", id = 2), storedDocument("Hidden/gone.mp3", id = 3))
+        val provider = provider()
+
+        val songs = provider.findSongsThoroughly(existing).songs()
+
+        songs.map { it.path } shouldContainExactlyInAnyOrder listOf("$primary/Music/a.mp3", document("Hidden/b.mp3"))
+        provider.unreadableRoots shouldBe emptySet()
+    }
+
+    @Test
+    fun `the songs on a removed SD card stay, whether or not the folder is walked`() = runTest(dispatcher) {
+        // What the external storage provider says about a volume that's gone is what it says about a deleted folder
+        Documents.noCursor = true
+        val card = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "1234-5678:Music")
+        val existing = listOf(stored("a.mp3", id = 1), stored("b.mp3").copy(path = DocumentsContract.buildDocumentUriUsingTree(card, "1234-5678:Music/b.mp3").toString()))
+        val provider = provider(includeTree = card)
+
+        listOf(provider.findSongs(existing), provider.findSongsThoroughly(existing)).forEach { import ->
+            import.songs().map { it.path } shouldBe listOf("$primary/Music/a.mp3")
+            provider.unreadableRoots shouldContainExactlyInAnyOrder setOf("$card/document/", "/storage/1234-5678/Music/")
+        }
+    }
+
+    @Test
+    fun `a folder from another provider that can't be listed keeps its songs`() = runTest(dispatcher) {
+        val cloud = DocumentsContract.buildTreeDocumentUri("com.example.cloud.documents", "music")
+        val existing = listOf(stored("a.mp3", id = 1), stored("b.mp3").copy(path = DocumentsContract.buildDocumentUriUsingTree(cloud, "b").toString()))
+        val provider = provider(includeTree = cloud)
+
+        provider.findSongsThoroughly(existing).songs().map { it.path } shouldBe listOf("$primary/Music/a.mp3")
+        provider.unreadableRoots shouldBe setOf("$cloud/document/")
+    }
+
+    @Test
+    fun `a song is kept when its documents provider can't be reached to look it up`() = runTest(dispatcher) {
+        // No provider is registered for this authority, as for one that's stopped or uninstalled
+        val cloud = DocumentsContract.buildTreeDocumentUri("com.example.cloud.documents", "music")
+        val path = DocumentsContract.buildDocumentUriUsingTree(cloud, "b").toString()
+
+        val songs = provider(includeTree = cloud).findSongs(listOf(stored("a.mp3", id = 1), stored("b.mp3").copy(path = path))).songs()
+
+        songs.map { it.path } shouldContainExactlyInAnyOrder listOf("$primary/Music/a.mp3", path)
     }
 
     @Test
@@ -297,8 +344,11 @@ class TaglibHybridScanTest {
         playlists.map { it.externalId } shouldBe listOf(Uri.fromFile(File("$primary/Music/Hidden/x.m3u")).toString())
     }
 
-    private fun provider(granted: List<Uri> = listOf(tree)) = TaglibMediaProvider(context, kTagLibWithoutNativeLibrary(), scanner, tagReadGuard, dispatcher, grantedTrees = { granted }, mountedRoots = { setOf("$primary/") }) {
-        ScannerFolders(filter = FolderFilter(includes = listOf("$primary/Music")), includeTrees = listOf(tree))
+    private fun provider(
+        includeTree: Uri = tree,
+        granted: List<Uri> = listOf(includeTree)
+    ) = TaglibMediaProvider(context, kTagLibWithoutNativeLibrary(), scanner, tagReadGuard, dispatcher, grantedTrees = { granted }, mountedRoots = { setOf("$primary/") }) {
+        ScannerFolders(filter = FolderFilter(includes = listOf("$primary/Music", "/storage/1234-5678/Music")), includeTrees = listOf(includeTree))
     }
 
     private suspend fun Flow<FlowEvent<List<Song>, *>>.songs(): List<Song> = filterIsInstance<FlowEvent.Success<List<Song>>>().first().result
@@ -390,9 +440,13 @@ class TaglibHybridScanTest {
             @Volatile
             var lookupError: RuntimeException? = null
 
-            // A provider with no grant for the tree it's asked about may answer every query with no cursor
+            // As the external storage provider answers for a volume that's gone
             @Volatile
             var noCursor = false
+
+            // A folder whose children the provider answers with no cursor
+            @Volatile
+            var unlistable: String? = null
         }
 
         override fun onCreate() = true
@@ -410,6 +464,7 @@ class TaglibHybridScanTest {
             val folders = files.flatMap { file -> file.split('/').dropLast(1).runningReduce { folder, name -> "$folder/$name" } }.toSet()
             if (uri.pathSegments.last() == "children") {
                 listed += documentId
+                if (documentId == unlistable) return null
                 (files + folders).filter { id -> id != documentId && id.substringBeforeLast('/') == documentId }.forEach { id -> cursor.addRow(row(projection!!, id, id in folders)) }
             } else if (documentId in folders || documentId.endsWith(":")) {
                 // A volume's root document ("primary:") exists even with nothing in it
