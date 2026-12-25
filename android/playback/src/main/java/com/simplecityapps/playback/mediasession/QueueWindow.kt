@@ -29,6 +29,21 @@ internal class QueueWindow private constructor(
         List(timeline.windowCount) { index -> timeline.getWindow(index, window).mediaItem.queueUid }
     }
 
+    /** Whether [queue] still has these songs where this part was taken from, in the same order. */
+    fun isUneditedIn(
+        queue: Timeline,
+        shuffled: Boolean
+    ): Boolean {
+        val indices = queueIndices ?: return false
+        val window = Timeline.Window()
+        return indices.indices.all { index ->
+            val queueIndex = indices[index]
+            queueIndex < queue.windowCount &&
+                queue.getWindow(queueIndex, window).mediaItem.queueUid == uids[index] &&
+                (!shuffled || index == indices.lastIndex || queue.getNextWindowIndex(queueIndex, Player.REPEAT_MODE_OFF, true) == indices[index + 1])
+        }
+    }
+
     /** Where the song at [queueIndex] is shown, or [androidx.media3.common.C.INDEX_UNSET] if it isn't. */
     fun indexOf(queueIndex: Int): Int = queueIndices?.indexOf(queueIndex) ?: queueIndex
 
@@ -111,7 +126,7 @@ internal class QueueWindows(private val player: Player) {
     private var shuffled = player.shuffleModeEnabled
     private var window = QueueWindow.of(queue, currentIndex, shuffled)
 
-    /** What was shown until moments ago, which some controllers may still be showing. */
+    /** What was shown before the part moved moments ago, which some controllers may still be showing. */
     private val replaced = ArrayDeque<Replaced>()
 
     val current: QueueWindow
@@ -119,19 +134,27 @@ internal class QueueWindows(private val player: Player) {
             if (player.currentTimeline !== queue || player.currentMediaItemIndex != currentIndex || player.shuffleModeEnabled != shuffled) {
                 queue = player.currentTimeline
                 currentIndex = player.currentMediaItemIndex
+                val wasShuffled = shuffled
                 shuffled = player.shuffleModeEnabled
                 val old = window
                 window = QueueWindow.of(queue, currentIndex, shuffled)
                 forgetSettled()
-                if ((old.isPart || window.isPart) && old.uids != window.uids) replaced += Replaced(old.uids, SystemClock.elapsedRealtime())
+                if ((old.isPart || window.isPart) && old.uids != window.uids) {
+                    // Only a move is guarded: after an edit a pick is taken at its word, as with a queue shown whole.
+                    if (window.isPart && shuffled == wasShuffled && old.isUneditedIn(queue, shuffled)) {
+                        replaced += Replaced(old.uids, SystemClock.elapsedRealtime())
+                    } else {
+                        replaced.clear()
+                    }
+                }
             }
             return window
         }
 
     /**
-     * Whether every controller means the same song by [index]. A controller names a song by nothing but its index in
-     * the list it shows, and doesn't say which list that was, so just after the list changes an index that named
-     * another song in the old one can't be trusted.
+     * Whether every controller means the same song by [index]. A legacy controller names a song by nothing but its
+     * index in the list it shows, and doesn't say which list that was, so just after the part shown moves an index that
+     * named another song in the old one can't be trusted.
      */
     fun isSettled(index: Int): Boolean {
         val uids = current.uids

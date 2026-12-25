@@ -295,8 +295,9 @@ else has. (#1179) — JVM (`spec/MediaSessionSpecTest`).
 **RS-72: controllers see part of a very large queue.** Given a queue of more than 400 songs, when a controller reads the
 queue, then it gets the songs around the current one, at most 250 either side, in the order they play; the list moves
 on as playback does, and the app keeps the whole queue. Next and previous carry on past the list's edges. For 5 seconds
-after the list changes, picking a position that held another song in the old list does nothing. A queue of up to 400
-songs is shown whole, in playlist order. (#1296) — JVM (`spec/LargeQueueSessionSpecTest`).
+after the list moves on, a legacy controller picking a position that held another song in the old list does nothing;
+picks after an edit, Media3 controllers' picks, seeks within the current song, removals and moves are all made. A queue
+of up to 400 songs is shown whole, in playlist order. (#1296) — JVM (`spec/LargeQueueSessionSpecTest`).
 
 **RS-47: an app that isn't trusted can play but can't browse or change the queue.** Given a controller that isn't the
 system, S2 or a caller the app knows (Android Auto and its desktop head unit, Android Automotive, Wear OS or Google

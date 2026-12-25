@@ -158,7 +158,7 @@ class SessionHarness(
         })
         val carAccess = if (car) CarAccess(gate, carPackages = setOf(context.packageName)) else CarAccess(gate)
         callback = SessionCallback(context, playRequests, mediaIdHelper, playback.queueOperations, playback.playbackPreferenceManager::nowPlaying, serviceScope, Dispatchers.Main.immediate, carAccess, ToggleFavourite(songRepository), ObserveFavouriteSongIds(songRepository)(), requestHold, { trusted })
-        val player = SessionPlayer(playback.appPlayer, playback.playbackOperations, playback.queueOperations, serviceScope, classicalDisplay, playback.playbackOperations::isRestoring)
+        val player = SessionPlayer(playback.appPlayer, playback.playbackOperations, playback.queueOperations, serviceScope, classicalDisplay, playback.playbackOperations::isRestoring) { session.controllerForCurrentRequest }
         session = MediaLibrarySession.Builder(context, player, callback).setId("session-${sessions++}").build()
         callback.launchMediaButtonUpdates(session)
         callback.launchRootRefreshes(session)

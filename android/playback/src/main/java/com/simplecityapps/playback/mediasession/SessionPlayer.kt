@@ -17,6 +17,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
+import androidx.media3.session.MediaSession
 import com.simplecityapps.playback.PlaybackOperations
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
@@ -53,7 +54,9 @@ class SessionPlayer(
     private val scope: CoroutineScope,
     private val classicalDisplay: StateFlow<Boolean> = MutableStateFlow(false),
     /** Whether a saved queue is being restored, which a failure of is hidden from controllers. */
-    private val isRestoring: () -> Boolean = { false }
+    private val isRestoring: () -> Boolean = { false },
+    /** The controller whose command is being run, null for one of the app's own. */
+    private val currentController: () -> MediaSession.ControllerInfo? = { null }
 ) : ForwardingPlayer(player) {
     // The session reads the metadata on every state update, so the queue scan is done once per queue snapshot and song.
     private var cachedQueue: List<QueueItem>? = null
@@ -317,20 +320,26 @@ class SessionPlayer(
         playbackOperations.seekTo(positionMs.toInt())
     }
 
-    /** Does nothing if the controller may have meant another song by [mediaItemIndex] (see [QueueWindows.isSettled]). */
+    /**
+     * Does nothing with a legacy controller's pick of another song if it may have meant a different one by
+     * [mediaItemIndex] (see [QueueWindows.isSettled]). A Media3 controller follows the current timeline.
+     */
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
-        if (!windows.isSettled(mediaItemIndex)) {
-            Timber.w("Ignoring a controller's pick of item $mediaItemIndex: the queue it's shown has just changed")
+        if (mediaItemIndex != currentMediaItemIndex && isLegacyRequest() && !windows.isSettled(mediaItemIndex)) {
+            Timber.w("Ignoring a controller's pick of item $mediaItemIndex: the queue it's shown has just moved")
             return
         }
         seekToShown(mediaItemIndex, positionMs)
     }
+
+    private fun isLegacyRequest(): Boolean = currentController()?.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
 
     private fun seekToShown(mediaItemIndex: Int, positionMs: Long) {
         if (mediaItemIndex == currentMediaItemIndex) {
             if (positionMs != C.TIME_UNSET) playbackOperations.seekTo(positionMs.toInt())
             return
         }
+        if (mediaItemIndex !in 0 until mediaItemCount) return
         // The session counts in the order shown; the queue counts in the order it's presented, which shuffle changes.
         val uid = getMediaItemAt(mediaItemIndex).queueUid ?: return
         val position = queueOperations.getQueue().indexOfFirst { item -> item.uid == uid }
@@ -430,12 +439,7 @@ class SessionPlayer(
     }
 
     override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
-        val indices = fromIndex until toIndex.coerceAtMost(mediaItemCount)
-        if (!indices.all(windows::isSettled)) {
-            Timber.w("Ignoring a controller's removal of items $fromIndex until $toIndex: the queue it's shown has just changed")
-            return
-        }
-        val uids = indices.mapNotNull { index -> getMediaItemAt(index).queueUid }.toSet()
+        val uids = (fromIndex until toIndex.coerceAtMost(mediaItemCount)).mapNotNull { index -> getMediaItemAt(index).queueUid }.toSet()
         val items = queueOperations.getQueue().filter { item -> item.uid in uids }
         items.forEach(playbackOperations::removeQueueItem)
     }
@@ -447,10 +451,7 @@ class SessionPlayer(
             return
         }
         val lastIndex = mediaItemCount - 1
-        if (!windows.isSettled(currentIndex) || !windows.isSettled(newIndex.coerceAtMost(lastIndex))) {
-            Timber.w("Ignoring a controller's move of item $currentIndex: the queue it's shown has just changed")
-            return
-        }
+        if (currentIndex !in 0..lastIndex) return
         val window = windows.current
         playbackOperations.moveQueueItem(window.queueIndexOf(currentIndex), window.queueIndexOf(newIndex.coerceAtMost(lastIndex)))
     }

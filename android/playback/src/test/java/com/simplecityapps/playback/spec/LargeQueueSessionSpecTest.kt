@@ -3,6 +3,7 @@ package com.simplecityapps.playback.spec
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.session.LegacyController
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.queue.ShuffleMode
@@ -16,18 +17,21 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * What the media session shows a controller of a queue too large to hand over whole, and that what the controller picks
  * from it is what plays. Songs are numbered from 1, so the song at position `n` of an unshuffled queue is `n + 1`.
  */
 @RunWith(RobolectricTestRunner::class)
+// From 28 Media3 asks the framework who is calling, which [LegacyController] can't answer for it.
+@Config(sdk = [27])
 class LargeQueueSessionSpecTest {
     private val harness = SessionHarness()
     private val playback = harness.playback.playbackOperations
     private val queue = harness.playback.queueOperations
 
-    /** The player the session publishes, which a legacy controller's commands reach by index with nothing to check it by. */
+    /** The player the session publishes. */
     private val sessionPlayer get() = harness.session.player
 
     @After
@@ -107,27 +111,118 @@ class LargeQueueSessionSpecTest {
     }
 
     @Test
-    fun `RS-72 a pick from the part shown before it moved does nothing, and never plays another song`() {
+    fun `RS-72 a legacy pick from the part shown before it moved does nothing, and never plays another song`() {
         setQueue(size = 2_000, position = 1_000)
-        val browser = harness.connect()
-        val index = browser.songIds().indexOf(1_051)
-
-        // The controller hasn't heard of the move yet when it asks.
-        playback.skipTo(1_100)
-        browser.seekToDefaultPosition(index)
-        harness.playback.idle()
-        currentSong() shouldBe 1_101
+        val legacy = legacyController()
+        val index = legacy.songIds().indexOf(1_051)
 
         // A legacy controller names only the index, and may be a moment late.
+        playback.skipTo(1_100)
         harness.passMainTime(2_000)
-        sessionPlayer.seekToDefaultPosition(index)
-        harness.playback.idle()
+        legacy.pick(index)
         currentSong() shouldBe 1_101
 
         settle()
-        val shown = browser.songIds()
-        browser.seekToDefaultPosition(shown.indexOf(1_051))
+        legacy.pick(legacy.songIds().indexOf(1_051))
         harness.playback.runUntil { currentSong() == 1_051 }
+    }
+
+    @Test
+    fun `RS-72 with shuffle on, a legacy pick from the part shown before it moved does nothing`() {
+        setQueue(size = 2_000, position = 1_000)
+        harness.playback.run { queue.setShuffleMode(ShuffleMode.On, reshuffle = true) }
+        playback.skipTo(700)
+        harness.playback.idle()
+        settle()
+        val legacy = legacyController()
+
+        playback.skipTo(800)
+        harness.playback.idle()
+        val playing = currentSong()
+        legacy.pick(10)
+        currentSong() shouldBe playing
+    }
+
+    @Test
+    fun `RS-72 a pick from a Media3 controller right after the part shown moves plays that song`() {
+        setQueue(size = 2_000, position = 1_000)
+        val browser = harness.connect()
+
+        playback.skipTo(1_100)
+        harness.playback.idle()
+        browser.seekToDefaultPosition(browser.songIds().indexOf(1_051))
+        harness.playback.runUntil { currentSong() == 1_051 }
+    }
+
+    @Test
+    fun `RS-72 a seek within the current song right after the part shown moves is made`() {
+        setQueue(size = 2_000, position = 1_000)
+        val legacy = legacyController()
+
+        playback.skipTo(1_100)
+        playback.pause()
+        harness.playback.idle()
+        legacy.seekTo(1_500)
+        harness.playback.runUntil { harness.playback.appPlayer.currentPosition == 1_500L }
+
+        playback.skipTo(1_200)
+        playback.pause()
+        harness.playback.idle()
+        sessionPlayer.seekTo(sessionPlayer.currentMediaItemIndex, 1_000)
+        harness.playback.runUntil { harness.playback.appPlayer.currentPosition == 1_000L }
+    }
+
+    @Test
+    fun `RS-72 one removal straight after another removes both songs`() {
+        setQueue(size = 2_000, position = 1_000)
+        val browser = harness.connect()
+
+        browser.removeMediaItem(browser.songIds().indexOf(1_011))
+        harness.playback.idle()
+        browser.removeMediaItem(browser.songIds().indexOf(1_021))
+        harness.playback.idle()
+
+        val left = queue.getQueue().map { it.song.id.toInt() }
+        left.size shouldBe 1_998
+        left shouldNotContain 1_021
+    }
+
+    @Test
+    fun `RS-72 a legacy pick right after the queue is edited plays the song at that position`() {
+        setQueue(size = 2_000, position = 1_000)
+        val legacy = legacyController()
+
+        sessionPlayer.removeMediaItem(sessionPlayer.songIds().indexOf(1_011))
+        harness.playback.idle()
+        legacy.pick(legacy.songIds().indexOf(1_031))
+        harness.playback.runUntil { currentSong() == 1_031 }
+    }
+
+    @Test
+    fun `RS-72 the queue published to a legacy controller stays within the cap`() {
+        setQueue(size = 2_500, position = 1_200)
+        val legacy = legacyController()
+
+        legacy.songIds().size shouldBeLessThanOrEqual 500
+        legacy.songIds() shouldContain 1_201
+    }
+
+    @Test
+    fun `RS-72 a listener reads a matching index, item, count and timeline as the queue is shuffled and edited`() {
+        setQueue(size = 2_000, position = 1_000)
+        val browser = harness.connect()
+        val listener = IndexLog(sessionPlayer)
+        sessionPlayer.addListener(listener)
+
+        harness.playback.run { queue.setShuffleMode(ShuffleMode.On, reshuffle = true) }
+        harness.playback.run { queue.setShuffleMode(ShuffleMode.Off, reshuffle = true) }
+        browser.removeMediaItem(browser.songIds().indexOf(1_011))
+        harness.playback.idle()
+        harness.playback.run { queue.addToNext(listOf(song(5_000))) }
+        harness.playback.idle()
+
+        listener.timelines.last() shouldBe sessionPlayer.songIds()
+        listener.timelines.last() shouldContain 5_000
     }
 
     @Test
@@ -217,6 +312,19 @@ class LargeQueueSessionSpecTest {
 
     private fun currentSong(): Int? = queue.getCurrentItem()?.song?.id?.toInt()
 
+    /** A controller of the platform's session, as a Bluetooth stack is: it sees the queue as a list and picks by position in it. */
+    private fun legacyController(): LegacyController {
+        harness.playback.idle()
+        return LegacyController(harness.playback.context, harness.session)
+    }
+
+    private fun LegacyController.songIds(): List<Int> = queue.map { it.description.mediaId!!.toInt() }
+
+    private fun LegacyController.pick(index: Int) {
+        skipToQueueItem(queue[index].queueId)
+        harness.playback.idle()
+    }
+
     /** Collects what the session player tells a listener, checking the state it can read then agrees with it. */
     private class IndexLog(private val player: Player) : Player.Listener {
         val timelines = mutableListOf<List<Int>>()
@@ -247,7 +355,11 @@ class LargeQueueSessionSpecTest {
             events: Player.Events
         ) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && events.contains(Player.EVENT_TIMELINE_CHANGED)) eventsNamedTimeline = true
-            player.songIds() shouldContain player.currentMediaItem!!.mediaId.toInt()
+            val timeline = player.currentTimeline
+            val index = player.currentMediaItemIndex
+            player.mediaItemCount shouldBe timeline.windowCount
+            timeline.getWindow(index, Timeline.Window()).mediaItem shouldBe player.currentMediaItem
+            player.getMediaItemAt(index) shouldBe player.currentMediaItem
         }
     }
 

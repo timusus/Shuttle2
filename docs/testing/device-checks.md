@@ -527,6 +527,12 @@ Needs a real Plex server (with a second Plex account it is shared to, and a mana
 ## Back twice from now playing (#1272)
 - [ ] Android: open an album, tap a song, open now playing and press back twice quickly, with the back button and with the back gesture: the player collapses, the album closes and nothing replays.
 
+## Large queue in the car (#1296)
+
+Play all on a library of over 400 songs.
+- [ ] Android Auto or Bluetooth: jump far down the queue on the phone. Record how long the car's list takes to show the songs around the new one.
+- [ ] Android Auto or Bluetooth: pick a song from the refreshed list: that song plays.
+
 ## Folder art through a folder grant (#1262)
 
 - [ ] Samsung, Android 13+, "This device" library: add the music folder again under "Scan only these folders". Albums with a `cover.jpg` or `folder.jpg` show it. If not, share debug logs and keep the "No artwork: …" lines.
