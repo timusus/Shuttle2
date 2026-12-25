@@ -386,13 +386,6 @@ class TaglibMediaProvider(
         )
     }
 
-    /** Whether the storage volume holding [tree] is mounted; null for a tree that isn't on one, such as a cloud provider's. */
-    private fun isVolumeMounted(
-        tree: Uri,
-        primaryStoragePath: String,
-        roots: Set<String> = mountedRoots()
-    ): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> roots.any { root -> "$folder/".startsWith(root) } }
-
     /**
      * The document a stored song's [path] names in one of the include [trees]: the document URI the song is stored under, or
      * a file path's document under the tree that holds it. Null if none of [trees] holds it.
@@ -471,7 +464,7 @@ class TaglibMediaProvider(
                 // The documents provider's word, unless its volume is gone or the file can still be seen at its path
                 SafDirectoryHelper.DocumentLookup.Missing,
                 SafDirectoryHelper.DocumentLookup.Unconfirmed -> {
-                    val mounted = isVolumeMounted(document.tree, primaryStoragePath)
+                    val mounted = isVolumeMounted(document.tree, primaryStoragePath, mountedRoots())
                     if (mounted == false) {
                         lostTrees += document.tree
                         null

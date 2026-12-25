@@ -85,6 +85,16 @@ internal fun treeFolder(
     null
 }
 
+/**
+ * Whether the storage volume holding [tree] is mounted; null for a tree that isn't on one, such as a cloud provider's.
+ * Only true lets a folder or file that can't be found count as deleted: otherwise it looks the same as an offline one.
+ */
+fun isVolumeMounted(
+    tree: Uri,
+    primaryStoragePath: String,
+    mountedRoots: Set<String>
+): Boolean? = treeFolder(tree, primaryStoragePath)?.let { folder -> mountedRoots.any { root -> "$folder/".startsWith(root) } }
+
 /** The folder of [tree] if it's on a volume MediaStore indexes, else null. */
 internal fun indexedTreeFolder(
     tree: Uri,
