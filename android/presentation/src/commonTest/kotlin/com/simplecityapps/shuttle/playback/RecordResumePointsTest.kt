@@ -119,6 +119,68 @@ class RecordResumePointsTest {
     }
 
     @Test
+    fun `replaying a finished context's last song and leaving partway makes its point one to resume`() {
+        finishLastSong()
+
+        // Both players go back to the start before they report playing.
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        playbackOperations.playbackStateFlow.value = PlaybackState.Loading
+        playTo(2_000, step = 1_000)
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(songs[3], 2_500))
+
+        playHistory.resumePoints[album] shouldBe point(track = 3, positionMs = 2_500)
+    }
+
+    @Test
+    fun `a replayed last song is no longer finished as soon as it plays on`() {
+        finishLastSong()
+
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        playTo(1_000, step = 1_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 3, positionMs = 1_000)
+    }
+
+    @Test
+    fun `a late progress update after the last song ends leaves the context finished`() {
+        recordResumePoints.start()
+        setCurrent(3)
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+
+        playbackOperations.progressFlow.value = PlaybackProgress(200_000, 200_000)
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(songs[3], 200_000))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    @Test
+    fun `going back to the start of a finished song without playing leaves the context finished`() {
+        finishLastSong()
+
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    @Test
+    fun `replaying a finished song and pausing before it plays on leaves the context finished`() {
+        finishLastSong()
+
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        playbackOperations.playbackStateFlow.value = PlaybackState.Playing
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(songs[3], 0))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    @Test
     fun `a song playing through into the next leaves the next song at its start if paused before it ticks`() {
         recordResumePoints.start()
         setCurrent(1)
@@ -396,6 +458,16 @@ class RecordResumePointsTest {
     ) {
         val items = queue.mapIndexed { i, song -> QueueItem(uid = song.id * 100 + i, song = song, isCurrent = i == index, addedOutsideContext = i in added) }
         queueOperations.queueStateFlow.value = QueueState(items = items, currentItem = items[index], currentPosition = index, shuffleMode = shuffleMode)
+    }
+
+    /** The context's last song plays to its end, where both players pause. */
+    private fun finishLastSong() {
+        recordResumePoints.start()
+        setCurrent(3)
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(songs[3], 200_000))
     }
 
     /** The current song plays to its end and, on repeat one, from its start again to 30 s. */

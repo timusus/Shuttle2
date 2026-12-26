@@ -51,7 +51,9 @@ class RecordResumePoints(
         var addedOutsideContext: Boolean
     ) {
         var positionMs: Int? = null
-        var finished = false
+
+        /** Where the song was when it finished the context; null while the context isn't finished. */
+        var finishedAtMs: Int? = null
         var playedThrough = false
 
         /** The queue's context as the song last played; null until it plays, and nothing is saved before then. */
@@ -110,15 +112,18 @@ class RecordResumePoints(
                 val previous = point.positionMs
                 point.positionMs = position
                 val playing = playbackStateSource.playbackStateFlow.value == PlaybackState.Playing
-                if (playing && previous != null && position < previous) point.finished = false
+                if (playing && previous != null && position < previous) point.finishedAtMs = null
                 val tick = playing && previous != null && position - previous in 1..RecordPlays.MAX_TICK_MS && !point.addedOutsideContext
+                // A replay goes back to the start before it reports playing, so no drop is seen: playing on from before the end is one.
+                val replays = tick && point.finishedAtMs?.let { position < it } == true
+                if (replays) point.finishedAtMs = null
                 // A restored queue gets its context back after its current item, and a song only settles by playing on.
                 val settles = tick && point.context == null
                 if (tick) point.context = queueOperations.playContext
                 // Playing on after its end means it repeated. Not cleared on the wrap itself: Android publishes the next item's 0 before its queue moves on.
                 if (tick) point.playedThrough = false
                 val due = lastSavedAt?.let { now() - it >= SAVE_INTERVAL } ?: true
-                if (!tick || settles || due) save(point)
+                if (!tick || settles || replays || due) save(point)
             }
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
@@ -135,7 +140,7 @@ class RecordResumePoints(
                 val lastContextSong = state.currentPosition?.let { position -> state.items.drop(position + 1).all { it.addedOutsideContext } } == true
                 if (point.addedOutsideContext) return@collect
                 if (lastContextSong && queueOperations.getRepeatMode() == RepeatMode.Off) {
-                    point.finished = true
+                    point.finishedAtMs = point.positionMs ?: point.song.duration
                     save(point, promptly = true)
                 } else {
                     point.playedThrough = true
@@ -194,7 +199,7 @@ class RecordResumePoints(
             track = track,
             trackCount = point.trackCount,
             shuffled = point.shuffled,
-            finished = point.finished,
+            finished = point.finishedAtMs != null,
             updatedAt = now()
         )
         // Another context's point held back goes first, so each context keeps its own.

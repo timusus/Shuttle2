@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Replaying the last song of a finished album or playlist and stopping partway now lets you resume it, instead of still showing it as finished.", "commits": [] }
