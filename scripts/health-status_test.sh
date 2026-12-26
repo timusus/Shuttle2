@@ -17,7 +17,6 @@ NOW = datetime(2026, 11, 28, 1, 0, tzinfo=timezone.utc)
 PKG = "com.simplecityapps.shuttle"
 IDS = {"android": "11", "ios": "22"}
 TOKEN = "tok-never-printed"
-UPLOAD_TOKEN = "upload-tok-never-printed"
 NO_TOKEN = "No Sentry token that can read crash data"
 REPO = "timusus/Shuttle2"
 GH = f"https://github.com/{REPO}/issues"
@@ -74,7 +73,7 @@ class FakeOpener:
         query = urllib.parse.parse_qs(url.query)
         requests.append((req.get_method(), url.netloc, url.path, query, timeout))
         sent = req.get_header("Authorization").removeprefix("Bearer ")
-        assert sent in (TOKEN, UPLOAD_TOKEN)
+        assert sent == TOKEN
         if sent in self.refused:
             raise urllib.error.HTTPError(req.full_url, self.refused[sent], "secret detail", {}, None)
         part = url.path.rstrip("/").rsplit("/", 1)[-1]
@@ -102,7 +101,7 @@ real_run, real_opener = hs.run, hs.OPENER
 
 def fake_run(cmd, timeout):
     if cmd[0] == "secret":
-        assert cmd[1:3] == ["get", "shuttle2"]
+        assert cmd[1:3] == ["get", "podcasts"]
         asked.append(cmd[3])
         if cmd[3] not in secrets:
             raise subprocess.CalledProcessError(1, cmd, stderr="secret detail")
@@ -126,7 +125,7 @@ def invoke(data, argv=("--json",), refused={}):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = hs.main(list(argv), now=NOW)
     printed_text = out.getvalue() + err.getvalue()
-    check("token never printed", TOKEN in printed_text or UPLOAD_TOKEN in printed_text, False)
+    check("token never printed", TOKEN in printed_text, False)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -201,17 +200,10 @@ with tempfile.TemporaryDirectory() as tmp:
            ["crash_free_rate(user)", "count_unique(user)", "sum(session)"]))
     check("no groups, no gh", gh_calls, [])
 
-    secrets = {"SENTRY_AUTH_TOKEN": UPLOAD_TOKEN}
-    check("falls back to the auth token", printed(recorded()), report_of(ANDROID, IOS))
-    check("asked in order", asked, ["SENTRY_READ_TOKEN", "SENTRY_AUTH_TOKEN"])
-    secrets = {"SENTRY_READ_TOKEN": TOKEN, "SENTRY_AUTH_TOKEN": UPLOAD_TOKEN}
+    secrets = {"SENTRY_READ_TOKEN": TOKEN}
     for status in (401, 403):
-        check(f"read token refused {status}, auth token answers",
-              printed(recorded(), refused={TOKEN: status}), report_of(ANDROID, IOS))
-        check(f"both tokens refused {status}",
-              printed(recorded(), refused={TOKEN: status, UPLOAD_TOKEN: status}), UNTOKENED)
-    secrets = {"SENTRY_AUTH_TOKEN": UPLOAD_TOKEN}
-    check("the only token is refused", printed(recorded(), refused={UPLOAD_TOKEN: 403}), UNTOKENED)
+        check(f"read token refused {status}", printed(recorded(), refused={TOKEN: status}), UNTOKENED)
+        check(f"refused {status}: the one key is the only one read", asked, ["SENTRY_READ_TOKEN"])
     secrets = {}
     requests.clear()
     check("no token at all", (printed(recorded()), requests), (UNTOKENED, []))

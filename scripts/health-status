@@ -13,7 +13,7 @@ new_groups: [{id, title, users, first_seen, url, issue_url, fixed_on_main}]}]}.
   new_groups     unresolved groups first seen in the window on that release, most users first, at most ten
   fixed_on_main  a commit on the local origin/main (not fetched) since the release's own tag says it fixes,
                  closes or resolves the group's short id or GitHub issue; null when git cannot say
-Token: `secret get shuttle2 SENTRY_READ_TOKEN`, else SENTRY_AUTH_TOKEN. Nothing writes to Sentry or GitHub.
+Token: `secret get podcasts SENTRY_READ_TOKEN`. Nothing writes to Sentry or GitHub.
 """
 import json
 import re
@@ -36,7 +36,7 @@ PACKAGE = "com.simplecityapps.shuttle"
 # platform -> its release tags
 TAGS = {"android": r"v(\d{8})", "ios": r"ios/v(\d{8})"}
 PLATFORMS = tuple(TAGS)
-TOKEN_NAMES = ("SENTRY_READ_TOKEN", "SENTRY_AUTH_TOKEN")
+TOKEN_NAME = "SENTRY_READ_TOKEN"
 NO_TOKEN = "No Sentry token that can read crash data"
 WINDOW_HOURS = 24
 MAX_GROUPS = 10
@@ -74,10 +74,10 @@ def run(cmd, timeout):
     return subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=timeout, cwd=SCRIPTS).stdout
 
 
-def read_token(name):
+def read_token():
     """The secret, or None when there is none."""
     try:
-        return run(["secret", "get", "shuttle2", name], SECRET_TIMEOUT).strip() or None
+        return run(["secret", "get", "podcasts", TOKEN_NAME], SECRET_TIMEOUT).strip() or None
     except subprocess.CalledProcessError:
         return None
 
@@ -347,14 +347,8 @@ def ask(token, deadline):
 
 def report(now):
     deadline = time.monotonic() + DEADLINE
-    platforms = [error_entry(p, NO_TOKEN) for p in PLATFORMS]
-    for name in TOKEN_NAMES:
-        token = read_token(name)
-        if token:
-            platforms = ask(token, deadline)
-            # The upload token may not read what the read token can, and the reverse.
-            if any(e.get("reason") != NO_TOKEN for e in platforms):
-                break
+    token = read_token()
+    platforms = ask(token, deadline) if token else [error_entry(p, NO_TOKEN) for p in PLATFORMS]
     return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": WINDOW_HOURS,
             "platforms": platforms}
 

@@ -42,3 +42,9 @@ activation_event = "onboarding_completed"
 repo = "shuttle2"
 CLOUDFLARE_API_TOKEN = "podcasts/CLOUDFLARE_API_TOKEN"
 CLOUDFLARE_ACCOUNT_ID = "podcasts/CLOUDFLARE_ACCOUNT_ID"
+SENTRY_READ_TOKEN = "podcasts/SENTRY_READ_TOKEN"
+
+[sentry]
+url = "https://sentry.io/api/0"
+org = "shuttle2"
+projects = ["s2-android", "s2-ios"]
