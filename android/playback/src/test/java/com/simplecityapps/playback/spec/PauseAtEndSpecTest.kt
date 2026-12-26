@@ -88,6 +88,29 @@ class PauseAtEndSpecTest {
     }
 
     @Test
+    fun `a seek made before the pause is heard of leaves the song current`() {
+        startPlaying(listOf(song(1, file = TONE_1S), song(2)))
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        // Runs as the pause is delivered, ahead of the move on: the player has paused, then been seeked.
+        pauseAtEnd { playback.seekTo(0) }
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 1L
+        ended shouldBe emptyList()
+    }
+
+    @Test
+    fun `a song chosen before the pause is heard of stays current`() {
+        startPlaying(listOf(song(1, file = TONE_1S), song(2), song(3), song(4)))
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        pauseAtEnd { queue.skipTo(2) }
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 3L
+        ended shouldBe emptyList()
+    }
+
+    @Test
     fun `an audiobook readied by the pause is restored at its place`() {
         val songs = listOf(song(1, file = TONE_1S), audiobook(2, playbackPosition = 12_000))
         startPlaying(songs)
@@ -141,10 +164,11 @@ class PauseAtEndSpecTest {
         harness.runUntil { playback.playbackStateFlow.value == PlaybackState.Playing }
     }
 
-    private fun pauseAtEnd() {
+    private fun pauseAtEnd(onPause: () -> Unit = {}) {
         var paused = false
         harness.launch {
             playback.pauseAtEndOfItem()
+            onPause()
             paused = true
         }
         harness.runUntil { paused }

@@ -255,6 +255,9 @@ class PlaybackFacade(
      */
     private fun moveOnFromPauseAtEnd() {
         val entry = currentEntry ?: return
+        // The pause is delivered after the player made it, so a seek or skip can have come in between
+        // The pause is delivered after the player made it, so a seek or skip can have come in between
+        if (!isNearEndOfCurrentSong(player.currentPosition.toInt())) return
         // Media3's next index skips past a repeating item, as a user's skip does
         val repeats = player.repeatMode == Player.REPEAT_MODE_ONE
         val next = if (repeats) player.currentMediaItemIndex else player.nextMediaItemIndex

@@ -126,7 +126,8 @@ asked for (the sleep timer playing to the end), when it plays to its end, then p
 starts (gapless would otherwise have started it), the finished song counts as played, and the song that follows is
 current, paused at its start (an audiobook or podcast at its stored place); play carries on from there. Under repeat
 one the same song stays, back at its start; with nothing following it stays on the finished song. Cancelled before then
-(the timer stopped), playback moves on without pausing. (#345, #1316) — JVM.
+(the timer stopped), playback moves on without pausing. A seek or skip made before the pause is heard of stands: nothing
+moves on from it. (#345, #1316) — JVM.
 
 **RS-34: a song reached by playing on is playing, not loading.** Given a song that playback moved on to by playing
 out the one before, when the user seeks in it (or it rebuffers), then it shows as playing, not loading; and when it
