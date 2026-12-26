@@ -256,8 +256,7 @@ class PlaybackFacade(
     private fun moveOnFromPauseAtEnd() {
         val entry = currentEntry ?: return
         // The pause is delivered after the player made it, so a seek or skip can have come in between
-        // The pause is delivered after the player made it, so a seek or skip can have come in between
-        if (!isNearEndOfCurrentSong(player.currentPosition.toInt())) return
+        if (!isAtEndOfCurrentItem()) return
         // Media3's next index skips past a repeating item, as a user's skip does
         val repeats = player.repeatMode == Player.REPEAT_MODE_ONE
         val next = if (repeats) player.currentMediaItemIndex else player.nextMediaItemIndex
@@ -266,6 +265,14 @@ class PlaybackFacade(
         val song = player.getMediaItemAt(next).queueEntryOrNull?.song
         val start = if (song == null || next == player.currentMediaItemIndex) 0 else PlaybackPolicy.startOf(song)
         player.seekTo(next, start.toLong())
+    }
+
+    /** A crossfade clips an item short of its song's end, and the player can stop at either. */
+    private fun isAtEndOfCurrentItem(): Boolean {
+        val positionMs = player.currentPosition.toInt()
+        val clipEndMs = player.currentMediaItem?.clippingConfiguration?.endPositionMs ?: C.TIME_END_OF_SOURCE
+        if (clipEndMs == C.TIME_END_OF_SOURCE) return isNearEndOfCurrentSong(positionMs)
+        return PlaybackPolicy.isNearEnd(positionMs, clipEndMs.toInt())
     }
 
     private fun currentPlay(): Play? = currentEntry?.let { entry -> Play(entry.playId, entry.uid) }

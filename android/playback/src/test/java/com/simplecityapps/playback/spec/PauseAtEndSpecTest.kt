@@ -23,9 +23,11 @@ import org.robolectric.RobolectricTestRunner
 /** RS-69: what a pause at the end of a song leaves current, on the real ExoPlayer. */
 @RunWith(RobolectricTestRunner::class)
 class PauseAtEndSpecTest {
-    private val harness = PlaybackHarness()
-    private val playback = harness.playbackOperations
-    private val queue = harness.queueOperations
+    /** Set before the harness is first used. */
+    private var crossfadeDurationMs: Int? = null
+    private val harness by lazy { PlaybackHarness(crossfadeDurationMs = crossfadeDurationMs) }
+    private val playback get() = harness.playbackOperations
+    private val queue get() = harness.queueOperations
 
     @After
     fun tearDown() {
@@ -111,6 +113,60 @@ class PauseAtEndSpecTest {
     }
 
     @Test
+    fun `with crossfade on the song counts as played and the next is readied`() {
+        startPlayingClipped()
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        pauseAtEnd()
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 2L
+        playback.progressFlow.value?.position shouldBe 0
+        playback.playbackStateFlow.value shouldBe PlaybackState.Paused
+        ended shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `with crossfade on a pause asked for just before the fade counts the song as played and readies the next`() {
+        startPlayingClipped()
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        harness.runAt(0, JUST_BEFORE_CLIP_END_MS) {}
+        pauseAtEnd()
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 2L
+        playback.progressFlow.value?.position shouldBe 0
+        playback.playbackStateFlow.value shouldBe PlaybackState.Paused
+        ended shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `with crossfade on under repeat one a pause asked for just before the fade counts the song as played`() {
+        startPlayingClipped()
+        harness.run { queue.setRepeatMode(RepeatMode.One) }
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        harness.runAt(0, JUST_BEFORE_CLIP_END_MS) {}
+        pauseAtEnd()
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 1L
+        playback.progressFlow.value?.position shouldBe 0
+        playback.playbackStateFlow.value shouldBe PlaybackState.Paused
+        ended shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `with crossfade on a song chosen before the pause is heard of stays current`() {
+        startPlayingClipped()
+        val ended = harness.record(playback.trackEndedFlow.map { it.song.id })
+
+        harness.runAt(0, JUST_BEFORE_CLIP_END_MS) {}
+        pauseAtEnd { queue.skipTo(2) }
+
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 3L
+        ended shouldBe emptyList()
+    }
+
+    @Test
     fun `an audiobook readied by the pause is restored at its place`() {
         val songs = listOf(song(1, file = TONE_1S), audiobook(2, playbackPosition = 12_000))
         startPlaying(songs)
@@ -164,6 +220,16 @@ class PauseAtEndSpecTest {
         harness.runUntil { playback.playbackStateFlow.value == PlaybackState.Playing }
     }
 
+    /** Plays the first of four 10 s songs, clipped to end 2 s early for the crossfade. */
+    private fun startPlayingClipped() {
+        crossfadeDurationMs = 2_000
+        harness.run { queue.setQueue((1L..4L).map { longSong(it, durationMs = 10_000) }) }
+        // A song that has loaded to its end is no longer clipped, so it's played only once it has been
+        harness.runUntil { harness.appPlayer.currentMediaItem?.clippingConfiguration?.endPositionMs == 8_000L }
+        playback.play()
+        harness.runUntil { playback.playbackStateFlow.value == PlaybackState.Playing }
+    }
+
     private fun pauseAtEnd(onPause: () -> Unit = {}) {
         var paused = false
         harness.launch {
@@ -184,5 +250,10 @@ class PauseAtEndSpecTest {
         val file = File.createTempFile("audiobook", ".wav").apply { deleteOnExit() }
         File(URI(silence.path)).copyTo(file, overwrite = true)
         return silence.copy(path = file.toURI().toString(), playbackPosition = playbackPosition)
+    }
+
+    private companion object {
+        /** Too late for the player to play the clipped-off tail: it stops at the clip's end, not the song's. */
+        const val JUST_BEFORE_CLIP_END_MS = 7_950L
     }
 }
