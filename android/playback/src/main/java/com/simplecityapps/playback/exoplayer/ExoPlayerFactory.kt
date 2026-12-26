@@ -9,9 +9,11 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioCapabilities
@@ -31,6 +33,20 @@ import com.simplecityapps.playback.dsp.replaygain.ReplayGainAudioProcessor
 import com.simplecityapps.playback.engine.S2LoadErrorHandlingPolicy
 import com.simplecityapps.playback.engine.SongUriResolver
 import okhttp3.OkHttpClient
+
+/**
+ * Keeps a local file's buffer topped up. By default Media3 fills it, then reads nothing until a second is left, too
+ * late for a memory card that has gone idle. Size still caps the buffer, so high-resolution files don't fill the heap.
+ */
+internal fun steadyLoadControl(): LoadControl = DefaultLoadControl.Builder()
+    .setBufferDurationsMsForLocalPlayback(
+        DefaultLoadControl.DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
+        DefaultLoadControl.DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
+        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_FOR_LOCAL_PLAYBACK_MS,
+        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS
+    )
+    .setPrioritizeTimeOverSizeThresholdsForLocalPlayback(false)
+    .build()
 
 /**
  * Builds the app's ExoPlayer, on the main looper: the extension renderers (FLAC, Opus) enabled, a [DefaultAudioSink]
@@ -65,6 +81,7 @@ class ExoPlayerFactory(
     private val buildPlayer: (RenderersFactory, MediaSource.Factory) -> ExoPlayer = { renderersFactory, mediaSourceFactory ->
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(steadyLoadControl())
             .setLooper(Looper.getMainLooper())
             .build()
     }
