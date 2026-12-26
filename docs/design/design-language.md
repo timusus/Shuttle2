@@ -151,6 +151,8 @@ The seek bar is continuous, so it has no per-tick detents.
 - **Row hierarchy**: title `rowTitle` (`bodyLarge`) on `onSurface`; secondary line `rowSubtitle` (`bodyMedium`) on
   `onSurfaceVariant`; trailing meta (duration, count) `rowMeta` (`labelMedium`) on `onSurfaceVariant`. Group
   headers `groupHeader` (`titleSmall`) on `primary`.
+- **Row density**: two-line list rows are 60 dp with 40 dp artwork, album track rows 56 dp; both grow with large text.
+  `MediaRow` draws both lines in `ListItem`'s headline slot, because `ListItem` won't go under 72 dp with supporting content.
 - **Home hierarchy** (#660): the small pinned title bar, as on Library; the lead section's header
   `headlineSmall`, every shelf after it `titleLarge`; a Jump back in cell's title one line of `titleSmall`, its kind
   `labelMedium`.
@@ -259,7 +261,7 @@ catalogue — #553).
 
 | ID | M3 basis | Variants | States |
 |---|---|---|---|
-| `artwork` | custom (§2) | square rounded, circle (artist), sizes 40/56/grid/hero | loaded, loading, placeholder per media type (song, album, artist, playlist, genre, folder) |
+| `artwork` | custom (§2) | square rounded, circle (artist), sizes 40 (list rows)/56/grid/hero | loaded, loading, placeholder per media type (song, album, artist, playlist, genre, folder) |
 | `row-song` | `ListItem` + `Artwork` | with artwork, with track number (album), with drag handle (see `queue-row`) | default, playing, selected, disabled (missing file), downloading/offline badge |
 | `row-album` | `ListItem` | list row | default, selected |
 | `row-artist` | `ListItem` | circle artwork | default, selected |
@@ -290,7 +292,7 @@ catalogue — #553).
 | `mini-player` | composite: `Artwork`, text, `IconButton`s, `LinearWavyProgressIndicator` | compact (over nav bar), docked (expanded, bottom of content) | playing, paused, buffering, casting |
 | `player-controls` | `ButtonGroup` with `ToggleButton` play/pause, `IconButton` prev/next, shuffle and repeat toggles | compact, expanded, tabletop half | playing, paused (corner radius), buffering, shuffle on, repeat one/all |
 | `seek-bar` | custom `SeekBar` on `Slider` (§2) | wavy while playing, flat when paused | idle, dragging with time label, buffering |
-| `progress` | `LinearWavyProgressIndicator` | mini player, row downloading | playing (wave), paused (flat), indeterminate |
+| `progress` | `LinearWavyProgressIndicator` at zero amplitude (mini player), `S2ProgressBar` | mini player, imports, downloads | determinate, indeterminate; flat, never a wave |
 | `player-sheet` | custom `PlayerSheet` (§2) | levels Mini, NowPlaying, Queue | each level; mid-drag frames at e = 0.5 and q = 0.5 |
 | `player-pane` | `AppShell` trailing pane | Large+ | now playing, queue, collapsed |
 | `queue-row` | `ListItem` + drag handle trailing + reorderable drag | — | current, upcoming, played, dragging, swipe to remove |

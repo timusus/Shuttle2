@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.GenreRow
 import com.simplecityapps.shuttle.model.Genre
 import com.simplecityapps.shuttle.model.Song
@@ -48,7 +49,7 @@ fun GenresPage(
                         songCount = pluralString(R.plurals.songsPlural, genre.songCount),
                         onClick = { onGenreClick(genre) },
                         onMore = { onGenreMore(genre) },
-                        artwork = { CoverMosaic(covers[genre.name].orEmpty(), ArtworkPlaceholder.Genre) },
+                        artwork = { CoverMosaic(covers[genre.name].orEmpty(), ArtworkPlaceholder.Genre, size = ArtworkSize.Small) },
                     )
                 }
             }

@@ -64,7 +64,7 @@ private fun AlbumRowPreview() {
             title = album.title,
             artist = album.artist,
             onClick = {},
-            artwork = { Artwork(ArtworkPlaceholder.Album, model = album) },
+            artwork = { Artwork(ArtworkPlaceholder.Album, size = ArtworkSize.Small, model = album) },
             meta = album.year.toString(),
             onMore = {},
         )

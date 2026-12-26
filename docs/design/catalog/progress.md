@@ -1,8 +1,8 @@
-# `progress`: Playback progress
+# `progress`: Progress bar
 
 [All components](index.md)
 
-States: playing; paused; indeterminate.
+States: determinate; indeterminate.
 
 ## Compact, light
 

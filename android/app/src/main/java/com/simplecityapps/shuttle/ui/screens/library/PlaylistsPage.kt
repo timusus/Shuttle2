@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.PlaylistRow
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.SectionHeader
@@ -86,7 +87,7 @@ fun PlaylistsPage(
                         summary = pluralString(R.plurals.songsPlural, playlist.songCount),
                         onClick = { onPlaylistClick(playlist) },
                         onMore = { onPlaylistMore(playlist) },
-                        artwork = { CoverMosaic(state.covers[playlist.id].orEmpty(), ArtworkPlaceholder.Playlist) },
+                        artwork = { CoverMosaic(state.covers[playlist.id].orEmpty(), ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) },
                     )
                 }
                 item(key = "smart-header") { SectionHeader(title = stringResource(R.string.library_smart_playlists)) }

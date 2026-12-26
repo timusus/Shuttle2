@@ -39,7 +39,6 @@ import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2MiniPlayer
 import com.simplecityapps.shuttle.designsystem.component.S2NavigationBar
 import com.simplecityapps.shuttle.designsystem.component.S2PanelSheet
-import com.simplecityapps.shuttle.designsystem.component.S2PlaybackProgress
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
 import com.simplecityapps.shuttle.designsystem.component.S2ProgressBar
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
@@ -152,10 +151,8 @@ fun ProgressBoard(width: BoardWidth) {
     Board(
         width,
         listOf(
-            BoardSection("Playing (wavy)") { S2PlaybackProgress(progress = { 0.4f }, playing = true, modifier = Modifier.fillMaxWidth()) },
-            BoardSection("Paused (flat)") { S2PlaybackProgress(progress = { 0.4f }, playing = false, modifier = Modifier.fillMaxWidth()) },
-            BoardSection("Indeterminate (loading)") { S2PlaybackProgress(progress = null, playing = true, modifier = Modifier.fillMaxWidth()) },
-            BoardSection("Plain bar (imports, downloads)") { S2ProgressBar(progress = { 0.4f }, modifier = Modifier.fillMaxWidth()) },
+            BoardSection("Determinate (imports, downloads)") { S2ProgressBar(progress = { 0.4f }, modifier = Modifier.fillMaxWidth()) },
+            BoardSection("Indeterminate") { S2ProgressBar(progress = null, modifier = Modifier.fillMaxWidth()) },
         ),
     )
 }

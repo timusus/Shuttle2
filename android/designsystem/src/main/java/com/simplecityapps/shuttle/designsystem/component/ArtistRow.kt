@@ -53,7 +53,7 @@ private fun ArtistRowPreview() {
             name = artist.name,
             onClick = {},
             summary = "${artist.albums.size} albums · ${artist.songCount} songs",
-            artwork = { Artwork(ArtworkPlaceholder.Artist, shape = ArtworkShape.Circle, model = artist) },
+            artwork = { Artwork(ArtworkPlaceholder.Artist, size = ArtworkSize.Small, shape = ArtworkShape.Circle, model = artist) },
             onMore = {},
         )
     }

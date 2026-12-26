@@ -125,6 +125,7 @@ fun SongRow(
         onLongClick = onLongClick,
         onMore = onMore,
         tabularMeta = tabularDuration,
+        compact = artwork == null && trackNumber != null,
     )
 }
 

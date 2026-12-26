@@ -90,7 +90,7 @@ fun AlbumsPage(
                             onLongClick = { onAlbumLongClick(album) },
                             onMore = { onAlbumMore(album) },
                             selected = album in state.selectedAlbums,
-                            artwork = { LibraryArtwork(album, ArtworkPlaceholder.Album, Modifier.sharedArtwork(albumArtworkKey(album.route), ArtworkSize.Medium)) },
+                            artwork = { LibraryArtwork(album, ArtworkPlaceholder.Album, Modifier.sharedArtwork(albumArtworkKey(album.route), ArtworkSize.Small), size = ArtworkSize.Small) },
                         )
                     }
                 }

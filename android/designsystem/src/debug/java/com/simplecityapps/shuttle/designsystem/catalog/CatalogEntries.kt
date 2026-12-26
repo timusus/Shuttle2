@@ -93,7 +93,7 @@ val CatalogEntries = listOf(
         PlayerControlsBoard(it)
     },
     CatalogEntry("seek-bar", "Seek bar", listOf("resting", "disabled", "buffering", "dragging", "just started", "finished", "over an hour")) { SeekBarBoard(it) },
-    CatalogEntry("progress", "Playback progress", listOf("playing", "paused", "indeterminate")) { ProgressBoard(it) },
+    CatalogEntry("progress", "Progress bar", listOf("determinate", "indeterminate")) { ProgressBoard(it) },
     CatalogEntry("player-sheet", "Player sheet", listOf("sheet handle", "expanded, no panel", "queue open, player pushed up")) { PlayerSheetBoard(it) },
     CatalogEntry("player-pane", "Player pane", listOf("pane", "pane, queue open")) { PlayerPaneBoard(it) },
     CatalogEntry("queue-row", "Queue row", listOf("played", "current", "upcoming", "dragging")) { QueueRowBoard(it) },

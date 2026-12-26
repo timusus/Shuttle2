@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.component.AlbumRow
 import com.simplecityapps.shuttle.designsystem.component.ArtworkPlaceholder
+import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.designsystem.component.EmptyState
 import com.simplecityapps.shuttle.designsystem.component.LoadingState
 import com.simplecityapps.shuttle.designsystem.component.S2Action
@@ -96,7 +97,7 @@ fun DownloadsScreen(
                             title = row.title ?: stringResource(com.simplecityapps.core.R.string.unknown),
                             artist = row.artist,
                             onClick = { onEvent(DownloadsEvent.OpenAlbum(album)) },
-                            artwork = { LibraryArtwork(album.cover, ArtworkPlaceholder.Album) },
+                            artwork = { LibraryArtwork(album.cover, ArtworkPlaceholder.Album, size = ArtworkSize.Small) },
                             meta = pluralStringResource(R.plurals.downloads_album_meta, album.songCount, album.songCount, Formatter.formatShortFileSize(context, album.bytes)),
                             onMore = { menuOpen = true }
                         )

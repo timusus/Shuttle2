@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import com.simplecityapps.shuttle.fixtures.SampleLibrary
 val S2MiniPlayerHeight = 72.dp
 
 /** The collapsed player: at large text only the title shows, and the second line is spoken with it, so the bar keeps its height. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun S2MiniPlayer(
     title: String,
@@ -86,14 +89,16 @@ fun S2MiniPlayer(
                 S2TransportButton(nextIcon, nextContentDescription, onNext, onHold = onNextHold)
             }
             // Buffering is a state of the line, never a replacement for the play/pause button.
-            S2PlaybackProgress(
-                progress = if (buffering) null else progress,
-                playing = playing,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = S2Spacing.smallMedium)
-                    .padding(bottom = S2Spacing.xsmall),
-            )
+            // The wavy indicator at no amplitude: a flat line in the same box, so the bar's layout is unchanged.
+            val lineModifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = S2Spacing.smallMedium)
+                .padding(bottom = S2Spacing.xsmall)
+            if (buffering) {
+                LinearWavyProgressIndicator(modifier = lineModifier, amplitude = 0f)
+            } else {
+                LinearWavyProgressIndicator(progress = progress, modifier = lineModifier, amplitude = { 0f })
+            }
         }
     }
 }

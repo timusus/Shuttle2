@@ -53,7 +53,7 @@ private fun GenreRowPreview() {
             name = genre.name,
             onClick = {},
             songCount = "${genre.songs.size} songs",
-            artwork = { Artwork(ArtworkPlaceholder.Genre) },
+            artwork = { Artwork(ArtworkPlaceholder.Genre, size = ArtworkSize.Small) },
             onMore = {},
         )
     }

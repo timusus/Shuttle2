@@ -93,7 +93,7 @@ private val SampleSong.subtitle: String get() = "$artist · $album"
 private val SampleArtist.summary: String get() = "${albumCount(albums.size)} · ${songCount(songCount)}"
 
 @Composable
-private fun SongArt(albumId: String = nightBus.id) = Artwork(ArtworkPlaceholder.Song, size = ArtworkSize.Medium, image = { SampleArt(albumId) })
+private fun SongArt(albumId: String = nightBus.id) = Artwork(ArtworkPlaceholder.Song, size = ArtworkSize.Small, image = { SampleArt(albumId) })
 
 @Composable
 fun SongRowBoard(width: BoardWidth) {
@@ -141,7 +141,7 @@ private fun AlbumRow(album: SampleAlbum, artwork: Boolean = true, selected: Bool
     album.title,
     album.artist,
     {},
-    artwork = { Artwork(ArtworkPlaceholder.Album, image = if (artwork) ({ SampleArt(album.id) }) else null) },
+    artwork = { Artwork(ArtworkPlaceholder.Album, size = ArtworkSize.Small, image = if (artwork) ({ SampleArt(album.id) }) else null) },
     meta = album.year.toString(),
     selected = selected,
     onMore = {},
@@ -168,6 +168,7 @@ private fun ArtistRow(artist: SampleArtist, loaded: Boolean = true, selected: Bo
     artwork = {
         Artwork(
             ArtworkPlaceholder.Artist,
+            size = ArtworkSize.Small,
             shape = ArtworkShape.Circle,
             image = if (loaded) ({ SampleArt(artist.coverAlbumId) }) else null,
         )
@@ -193,12 +194,12 @@ fun PlaylistRowBoard(width: BoardWidth) {
     Board(
         width,
         listOf(
-            BoardSection("User playlist") { PlaylistRow("Road Trip", {}, summary = songCount(SampleLibrary.playlist("Road Trip").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist) }, onMore = {}) },
-            BoardSection("Smart playlist") { PlaylistRow("Recently added", {}, summary = "120 songs", artwork = { Artwork(ArtworkPlaceholder.SmartPlaylist) }, onMore = {}) },
-            BoardSection("Empty") { PlaylistRow("New playlist", {}, summary = "No songs", artwork = { Artwork(ArtworkPlaceholder.Playlist) }, onMore = {}) },
-            BoardSection("Selected") { PlaylistRow("Focus", {}, summary = songCount(SampleLibrary.playlist("Focus").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist) }, selected = true, onMore = {}) },
+            BoardSection("User playlist") { PlaylistRow("Road Trip", {}, summary = songCount(SampleLibrary.playlist("Road Trip").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) }, onMore = {}) },
+            BoardSection("Smart playlist") { PlaylistRow("Recently added", {}, summary = "120 songs", artwork = { Artwork(ArtworkPlaceholder.SmartPlaylist, size = ArtworkSize.Small) }, onMore = {}) },
+            BoardSection("Empty") { PlaylistRow("New playlist", {}, summary = "No songs", artwork = { Artwork(ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) }, onMore = {}) },
+            BoardSection("Selected") { PlaylistRow("Focus", {}, summary = songCount(SampleLibrary.playlist("Focus").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) }, selected = true, onMore = {}) },
             BoardSection("With artwork") {
-                PlaylistRow("Late Night", {}, summary = songCount(SampleLibrary.playlist("Late Night").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist, image = { SampleArt(2) }) }, onMore = {})
+                PlaylistRow("Late Night", {}, summary = songCount(SampleLibrary.playlist("Late Night").songs.size), artwork = { Artwork(ArtworkPlaceholder.Playlist, size = ArtworkSize.Small, image = { SampleArt(2) }) }, onMore = {})
             },
         ),
     )
@@ -242,9 +243,9 @@ fun GenreRowBoard(width: BoardWidth) {
     Board(
         width,
         listOf(
-            BoardSection("Default") { GenreRow("Electronic", {}, songCount = songCount(SampleLibrary.genres.first { it.name == "Electronic" }.songs.size), artwork = { Artwork(ArtworkPlaceholder.Genre) }, onMore = {}) },
-            BoardSection("Selected") { GenreRow("Shoegaze", {}, songCount = songCount(SampleLibrary.genres.first { it.name == "Shoegaze" }.songs.size), artwork = { Artwork(ArtworkPlaceholder.Genre) }, selected = true, onMore = {}) },
-            BoardSection("One song") { GenreRow("Field recordings", {}, songCount = "1 song", artwork = { Artwork(ArtworkPlaceholder.Genre) }, onMore = {}) },
+            BoardSection("Default") { GenreRow("Electronic", {}, songCount = songCount(SampleLibrary.genres.first { it.name == "Electronic" }.songs.size), artwork = { Artwork(ArtworkPlaceholder.Genre, size = ArtworkSize.Small) }, onMore = {}) },
+            BoardSection("Selected") { GenreRow("Shoegaze", {}, songCount = songCount(SampleLibrary.genres.first { it.name == "Shoegaze" }.songs.size), artwork = { Artwork(ArtworkPlaceholder.Genre, size = ArtworkSize.Small) }, selected = true, onMore = {}) },
+            BoardSection("One song") { GenreRow("Field recordings", {}, songCount = "1 song", artwork = { Artwork(ArtworkPlaceholder.Genre, size = ArtworkSize.Small) }, onMore = {}) },
         ),
     )
 }

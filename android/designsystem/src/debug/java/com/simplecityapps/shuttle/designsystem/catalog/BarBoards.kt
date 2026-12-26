@@ -141,10 +141,10 @@ fun SearchBoard(width: BoardWidth) {
                 SearchViewFrame("salt") {
                     SectionHeader("Artists", containerColor = SearchBarDefaults.colors().containerColor)
                     val artist = SampleLibrary.artist("Saltmarsh Choir")
-                    ArtistRow(artist.name, {}, summary = "${artist.albums.size} albums", artwork = { Artwork(ArtworkPlaceholder.Artist, shape = ArtworkShape.Circle, image = { SampleArt(artist.coverAlbumId) }) })
+                    ArtistRow(artist.name, {}, summary = "${artist.albums.size} albums", artwork = { Artwork(ArtworkPlaceholder.Artist, size = ArtworkSize.Small, shape = ArtworkShape.Circle, image = { SampleArt(artist.coverAlbumId) }) })
                     SectionHeader("Songs", containerColor = SearchBarDefaults.colors().containerColor)
                     val song = SampleLibrary.songs.first { it.title == "Wall of Salt" }
-                    SongRow(song.title, "${song.artist} · ${song.album}", {}, artwork = { Artwork(ArtworkPlaceholder.Song, image = { SampleArt(song.albumId) }) }, duration = song.duration)
+                    SongRow(song.title, "${song.artist} · ${song.album}", {}, artwork = { Artwork(ArtworkPlaceholder.Song, size = ArtworkSize.Small, image = { SampleArt(song.albumId) }) }, duration = song.duration)
                 }
             },
             BoardSection("No results") { SearchViewFrame("zzxq") { SearchNoResults("zzxq") } },

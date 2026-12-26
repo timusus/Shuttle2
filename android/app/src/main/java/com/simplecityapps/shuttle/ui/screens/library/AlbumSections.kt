@@ -167,7 +167,7 @@ internal fun AlbumSectionHeader(
                 Modifier
                     .semantics { contentDescription = openAlbumLabel }
                     .clickable(onClick = onOpen),
-                size = ArtworkSize.Medium,
+                size = ArtworkSize.Small,
             )
         },
         expanded = expanded,

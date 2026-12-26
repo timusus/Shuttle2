@@ -33,7 +33,7 @@ fun FolderRow(
         supporting = summary?.let(::AnnotatedString),
         meta = meta,
         leading = artwork ?: {
-            Artwork(if (kind == FolderEntryKind.Folder) ArtworkPlaceholder.Folder else ArtworkPlaceholder.Song)
+            Artwork(if (kind == FolderEntryKind.Folder) ArtworkPlaceholder.Folder else ArtworkPlaceholder.Song, size = ArtworkSize.Small)
         },
         selected = selected,
         onLongClick = onLongClick,

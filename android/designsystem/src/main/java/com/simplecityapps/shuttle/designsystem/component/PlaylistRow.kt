@@ -56,7 +56,7 @@ private fun PlaylistRowPreview() {
             name = playlist.name,
             onClick = {},
             summary = "${playlist.songs.size} songs",
-            artwork = { Artwork(ArtworkPlaceholder.Playlist) },
+            artwork = { Artwork(ArtworkPlaceholder.Playlist, size = ArtworkSize.Small) },
             onMore = {},
         )
     }

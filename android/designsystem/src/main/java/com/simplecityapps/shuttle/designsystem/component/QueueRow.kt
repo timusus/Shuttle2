@@ -102,6 +102,6 @@ fun QueueRow(
 private fun QueueRowPreview() {
     val song = SampleLibrary.queue(1).single()
     S2Preview {
-        QueueRow(song.title, song.artist, onClick = {}, position = QueuePosition.Current, duration = song.duration, artwork = { Artwork(ArtworkPlaceholder.Song, model = song) })
+        QueueRow(song.title, song.artist, onClick = {}, position = QueuePosition.Current, duration = song.duration, artwork = { Artwork(ArtworkPlaceholder.Song, size = ArtworkSize.Small, model = song) })
     }
 }

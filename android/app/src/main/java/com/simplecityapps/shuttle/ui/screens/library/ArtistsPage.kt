@@ -89,7 +89,7 @@ fun ArtistsPage(
                             onLongClick = { onArtistLongClick(artist) },
                             onMore = { onArtistMore(artist) },
                             selected = artist in state.selectedArtists,
-                            artwork = { LibraryArtwork(artist, ArtworkPlaceholder.Artist, shape = ArtworkShape.Circle) },
+                            artwork = { LibraryArtwork(artist, ArtworkPlaceholder.Artist, size = ArtworkSize.Small, shape = ArtworkShape.Circle) },
                         )
                     }
                 }
