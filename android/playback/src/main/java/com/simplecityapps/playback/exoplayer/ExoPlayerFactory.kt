@@ -149,6 +149,7 @@ class ExoPlayerFactory(
                 }
             }
         )
+        player.addAnalyticsListener(DropoutLogger())
         crossfade.attach()
         return player
     }
