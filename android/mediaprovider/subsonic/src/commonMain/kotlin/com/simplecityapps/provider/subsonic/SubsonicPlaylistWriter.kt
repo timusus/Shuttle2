@@ -120,8 +120,11 @@ class SubsonicPlaylistWriter(
         authenticationManager.request { address, auth -> service.playlists(address, auth) }
             .toWriteResult { playlists -> playlists.firstOrNull { it.id == playlistId } }
             .then { listed ->
-                val count = listed?.songCount ?: playlist.songCount ?: 0
-                val complete = listed != null && if (listed.songCount != null) count == playlist.entry.size else count <= playlist.entry.size
+                val complete = when {
+                    listed == null -> false
+                    listed.songCount != null -> listed.songCount == playlist.entry.size
+                    else -> (playlist.songCount ?: 0) <= playlist.entry.size
+                }
                 if (complete) PlaylistWriteResult.Success(playlist) else PlaylistWriteResult.Refused
             }
     }
