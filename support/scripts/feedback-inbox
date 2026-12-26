@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Turn new Play reviews and Discord messages about Shuttle Music into GitHub issues.
+#
+#   support/scripts/feedback-inbox [--dry-run] [--since <ISO-8601, UTC>]
+#
+# Sources: play (support/scripts/play-reviews; the API only returns about 7 days, so run it daily),
+# discord-music and discord-general (podcasts' scripts/discord-read, threads included). Each has its
+# own watermark-<source> in ~/.local/state/shuttle2/feedback-inbox/, 7 days back when absent. A source
+# that fails is skipped with a stderr line and keeps its watermark.
+# Writes digest-YYYY-MM-DD.md there with no names, ids, mentions, addresses or phone numbers.
+# --dry-run stops at the digest. --since replays from the given time and never writes a watermark.
+set -euo pipefail
+
+usage() { sed -n '2,/^set /{/^set /!p;}' "$0"; }
+
+dry_run=0 since_arg=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) dry_run=1 ;;
+    --since) since_arg="${2:?--since needs a value}"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+warn() { echo "feedback-inbox: $*" >&2; }
+
+# Prints a UTC time as YYYY-MM-DDTHH:MM:SSZ, or fails.
+normalise() {
+  local t=${1%Z}
+  [[ $t =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?)?$ ]] || return 1
+  t=${t%.*}
+  case ${#t} in
+    10) t+=T00:00:00 ;;
+    16) t+=:00 ;;
+  esac
+  echo "${t}Z"
+}
+
+if [ -n "$since_arg" ]; then
+  since_arg=$(normalise "$since_arg") || { warn "--since wants a UTC ISO-8601 time"; exit 2; }
+fi
+
+here=$(cd "$(dirname "$0")" && pwd)
+play_reviews=${FEEDBACK_INBOX_PLAY:-$here/play-reviews}
+discord_read=${FEEDBACK_INBOX_DISCORD:-/Users/tim/projects/simplecity-apps/podcasts/main/scripts/discord-read}
+render=${FEEDBACK_INBOX_RENDER:-$here/feedback-inbox.jq}
+guild_id=499448243491569673
+
+state="$HOME/.local/state/shuttle2/feedback-inbox"
+mkdir -p "$state"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+week_ago=$(date -u -v-7d +%Y-%m-%dT%H:%M:%SZ)
+
+since_for() {
+  if [ -n "$since_arg" ]; then echo "$since_arg"
+  elif [ -f "$state/watermark-$1" ]; then
+    normalise "$(<"$state/watermark-$1")" || { warn "bad watermark-$1"; return 1; }
+  else echo "$week_ago"
+  fi
+}
+
+# GET only, for what discord-read does not expose: the server owner and a thread's parent.
+discord_api() {
+  local token
+  token=$(secret get podcasts DISCORD_BOT_TOKEN) || return 1
+  # The token goes in via a config on stdin so it never shows in argv.
+  printf 'header = "Authorization: Bot %s"\n' "$token" \
+    | curl -sf --retry 3 --max-time 60 -K - "https://discord.com/api/v10/$1"
+}
+
+fetch_play() {
+  local from
+  from=$(since_for play) || return 1
+  "$play_reviews" list --json --no-stamp > "$work/play.raw" || return 1
+  # play-reviews prints a sentence instead of JSON for an empty list only without --json.
+  jq --arg since "$from" '
+    [ .[] | select((.lastEdited | tonumber) > ($since | fromdateiso8601))
+      | .ts = (.lastEdited | tonumber | todateiso8601) ] | sort_by(.ts)' "$work/play.raw" > "$work/play.json"
+}
+
+# Window is [watermark, now): discord-read compares timestamp strings, so both bounds drop the Z.
+fetch_channel() {
+  local name=$1 channel_id=$2 from text ids id parent thread=false
+  from=$(since_for "discord-$name") || return 1
+  text=$("$discord_read" --channel "$name" --limit 100 --since "${from%Z}") || return 1
+  ids=$(sed -nE 's/^Thread: .* \(([0-9]+)(, newest 100 only)?\)$/\1/p' <<<"$text")
+  : > "$work/$name.parts"
+  for id in "$channel_id" $ids; do
+    if [ "$id" != "$channel_id" ]; then
+      # A message can imitate a thread heading, so only real threads of this channel are read.
+      parent=$(discord_api "channels/$id" | jq -r '.parent_id // ""') || return 1
+      [ "$parent" = "$channel_id" ] || continue
+      thread=true
+    fi
+    "$discord_read" --channel "$id" --limit 100 --since "${from%Z}" --json > "$work/page.json" || return 1
+    [ "$(jq length "$work/page.json")" -lt 100 ] || warn "discord-$name: a page is full, older messages may be missing"
+    jq -c --arg channel "$name" --argjson thread "$thread" --arg now "${now%Z}" '
+      {channel: $channel, thread: $thread,
+       msgs: [ .[] | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
+                            and ((.content // "") != "" or (.attachments // [] | length) > 0)) ]}' \
+      "$work/page.json" >> "$work/$name.parts" || return 1
+  done
+  jq -s . "$work/$name.parts" > "$work/$name.json"
+}
+
+ok=()
+if fetch_play; then ok+=(play); else warn "play fetch failed, skipping"; rm -f "$work/play.json"; fi
+
+owner=$(discord_api "guilds/$guild_id" | jq -r '.owner_id // ""') || owner=
+if [ -n "$owner" ]; then
+  for pair in music:1566045721545809961 general:562234638781644800; do
+    name=${pair%:*}
+    if fetch_channel "$name" "${pair#*:}"; then ok+=("discord-$name")
+    else warn "discord-$name fetch failed, skipping"; rm -f "$work/$name.json"
+    fi
+  done
+else
+  warn "cannot read the Discord server owner, skipping discord"
+fi
+[ "${#ok[@]}" -gt 0 ] || { warn "every source failed"; exit 1; }
+
+[ -f "$work/play.json" ] || echo '[]' > "$work/play.json"
+for name in music general; do [ -f "$work/$name.json" ] || echo '[]' > "$work/$name.json"; done
+jq -n --slurpfile play "$work/play.json" --slurpfile music "$work/music.json" --slurpfile general "$work/general.json" \
+  '{play: $play[0], discord: ($music[0] + $general[0])}' > "$work/all.json"
+
+# Messages carry account names only; the server nickname is what others call someone.
+for id in $(jq -r --arg owner "$owner" '[.discord[].msgs[].author.id | select(. != $owner)] | unique[]' "$work/all.json"); do
+  # Fails for someone who has left the server, who then has no nickname.
+  discord_api "guilds/$guild_id/members/$id" | jq '.nick // empty' || true
+done | jq -s . > "$work/nicks.json"
+jq --slurpfile nicks "$work/nicks.json" '.nicks = $nicks[0]' "$work/all.json" > "$work/all.tmp"
+mv "$work/all.tmp" "$work/all.json"
+
+play_count=$(jq '.play | length' "$work/all.json")
+music_count=$(jq '[.[].msgs[]] | length' "$work/music.json")
+general_count=$(jq '[.[].msgs[]] | length' "$work/general.json")
+
+today=$(date +%Y-%m-%d)
+digest="$state/digest-$today.md"
+{
+  echo "# Shuttle Music feedback digest $today"
+  echo
+  echo "$play_count Play reviews, $music_count #music messages, $general_count #general messages."
+  echo
+  jq -r --arg owner "$owner" --arg mode digest -f "$render" "$work/all.json"
+} > "$work/digest.md"
+
+# Last line of defence: issues are public, so anything identifying stops the run.
+jq -r --arg owner "$owner" --arg mode names -f "$here/feedback-inbox.jq" "$work/all.json" > "$work/names"
+leak_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|<(@|#)[!&]?[0-9]+>|[0-9]{15,}'
+leak_re+='|([0-9]{1,3}\.){3}[0-9]{1,3}|\+[0-9][0-9 ().-]{7,}[0-9]|\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}'
+if grep -Eq "$leak_re" "$work/digest.md" \
+  || { [ -s "$work/names" ] && grep '^> ' "$work/digest.md" | grep -iwFf "$work/names" >/dev/null; }; then
+  rm -f "$digest"
+  warn "digest still holds a name, id, address or phone number, refusing to continue"
+  exit 1
+fi
+mv "$work/digest.md" "$digest"
+
+echo "feedback-inbox: $play_count play, $music_count discord-music, $general_count discord-general -> $digest"
+[ "$dry_run" = 0 ] || exit 0
+
+warn "triage is not wired up yet, use --dry-run"
+exit 1

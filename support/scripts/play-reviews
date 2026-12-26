@@ -134,9 +134,10 @@ def format_review(r: dict) -> dict:
 def cmd_list(args):
     creds = load_credentials()
     reviews = [format_review(r) for r in fetch_reviews(creds)]
-    os.makedirs(os.path.dirname(LAST_RUN_STAMP), exist_ok=True)
-    with open(LAST_RUN_STAMP, "w", encoding="utf-8"):
-        pass
+    if not args.no_stamp:
+        os.makedirs(os.path.dirname(LAST_RUN_STAMP), exist_ok=True)
+        with open(LAST_RUN_STAMP, "w", encoding="utf-8"):
+            pass
     if args.unreplied:
         reviews = [r for r in reviews if not r["reply"]]
 
@@ -236,6 +237,7 @@ def main():
     p_list = sub.add_parser("list", help="List reviews from the last 7 days")
     p_list.add_argument("--unreplied", action="store_true", help="Only show reviews without a developer reply")
     p_list.add_argument("--json", action="store_true", help="Print raw JSON instead of formatted text")
+    p_list.add_argument("--no-stamp", action="store_true", help="Don't count this run as a reply check")
     p_list.set_defaults(func=cmd_list)
 
     p_reply = sub.add_parser("reply", help="Post a reply to a single review")
