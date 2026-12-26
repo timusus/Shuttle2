@@ -1049,23 +1049,71 @@ class ServerSignInViewModelTest {
     }
 
     @Test
-    fun `the Quick Connect answer holds while the address is being typed`() = runTest {
-        quickConnect.enabled = false
+    fun `an offered Quick Connect stays while the address is being typed`() = runTest {
+        quickConnect.enabled = true
         val viewModel = viewModel()
         advanceTimeBy(501)
         runCurrent()
 
-        quickConnect.enabled = null
+        quickConnect.enabled = false
         viewModel.onAddressChange("http://ser")
         advanceTimeBy(400)
         viewModel.onAddressChange("http://serv")
         advanceTimeBy(400)
         runCurrent()
-        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.TurnedOff
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.Available
 
         advanceTimeBy(101)
         runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.TurnedOff
+    }
+
+    @Test
+    fun `the turned off reason goes as soon as the address changes`() = runTest {
+        quickConnect.enabled = false
+        val viewModel = viewModel()
+        advanceTimeBy(501)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.TurnedOff
+
+        viewModel.onAddressChange("http://other:8096")
+        runCurrent()
+
+        viewModel.uiState.value.quickConnect shouldBe null
+    }
+
+    @Test
+    fun `the no answer reason goes as soon as the address changes`() = runTest {
+        quickConnect.enabled = null
+        val viewModel = viewModel()
+        advanceTimeBy(501)
+        runCurrent()
         viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.NoAnswer
+
+        viewModel.onAddressChange("http://other:8096")
+        runCurrent()
+
+        viewModel.uiState.value.quickConnect shouldBe null
+    }
+
+    @Test
+    fun `filling in a header checks Quick Connect again`() = runTest {
+        quickConnect.enabled = null
+        val viewModel = viewModel()
+        advanceTimeBy(501)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.NoAnswer
+
+        quickConnect.enabled = true
+        viewModel.onAddHeader()
+        advanceTimeBy(501)
+        runCurrent()
+        quickConnect.enabledChecks shouldBe 1
+
+        viewModel.onHeaderChange(0, "CF-Access-Client-Id", "id")
+        advanceTimeBy(501)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.Available
     }
 
     @Test

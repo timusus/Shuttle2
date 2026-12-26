@@ -518,7 +518,7 @@ struct ServerSignInContent: View {
         if editable {
             switch state.quickConnect {
             case .available: quickConnectOffer
-            case .noAnswer: quickConnectReason("Quick Connect appears once Shuttle reaches your server")
+            case .noAnswer: quickConnectReason("Couldn't check for Quick Connect at this address")
             case .turnedOff: quickConnectReason("Quick Connect is turned off on this server")
             case nil: EmptyView()
             }

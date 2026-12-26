@@ -110,21 +110,27 @@ class ServerSignInViewModel @AssistedInject constructor(
 
     /** One search for a server at a time: each rewrites the headers stored for the origins it tries. */
     private val contacting = Mutex()
+
+    /** What a Quick Connect check depends on: a row without a name sends nothing, so adding one changes no answer. */
+    private fun ServerSignInForm.quickConnectCheck() = address to headers.filter { it.name.isNotBlank() }
+
+    /** Each answer with the address it's for, which the form may have left since. */
     private val quickConnect = form
-        .map { it.address }
+        .map { it.quickConnectCheck() }
         .distinctUntilChanged()
         .debounce(QUICK_CONNECT_CHECK_DEBOUNCE_MILLIS)
-        .mapLatest { address ->
+        .mapLatest { check ->
+            val (address, headers) = check
             serverAddress(address)?.let { url ->
                 // Only Jellyfin's probe reaches the server. A refused permission is a server that can't be reached
                 val reachable = type != MediaProviderType.Jellyfin || gate.await(localNetworkAccess.needsRequest(url))
                 if (!reachable) return@let QuickConnectAvailability.NoAnswer
                 contacting.withLock {
                     // A sign-in that held the lock may have replaced the address: checking the old one would undo its headers
-                    if (form.value.address != address) return@withLock null
-                    checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
+                    if (form.value.quickConnectCheck() != check) return@withLock null
+                    checkQuickConnectAvailable(type, address) { connections.prepare(it, headers, typedFor(address)) }
                 }
-            }
+            }?.let { address to it }
         }
         .onStart { emit(null) }
     private val discoveredServers = MutableStateFlow(emptyList<DiscoveredServer>())
@@ -162,7 +168,10 @@ class ServerSignInViewModel @AssistedInject constructor(
                 step,
                 events,
                 showProDisclosure = needsPro,
-                quickConnect = quickConnect,
+                // An offer lingers while the address is edited so the button doesn't flicker; a reason would describe another server
+                quickConnect = quickConnect?.let { (address, answer) ->
+                    answer.takeIf { it == QuickConnectAvailability.Available || address == form.address }
+                },
                 discoveredServers = discoveredServers,
                 localNetworkRequested = localNetworkRequested,
                 connectingTo = connectingTo.takeIf { step == ServerSignInStep.Authenticating },

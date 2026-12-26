@@ -1,1 +1,1 @@
-{ "type": "improvements", "text": "The Jellyfin sign-in screen now says why Quick Connect isn't offered: the server hasn't been reached yet, or Quick Connect is turned off on it." }
+{ "type": "improvements", "text": "The Jellyfin sign-in screen now says why Quick Connect isn't offered: Shuttle couldn't check for it at that address, or it is turned off on the server." }

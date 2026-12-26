@@ -61,6 +61,13 @@ struct ServerSignInViewTests {
         #expect(state.quickConnectEnabled)
     }
 
+    @Test(arguments: [QuickConnectAvailability.turnedOff, .noAnswer])
+    func mapsWhyQuickConnectIsMissing(reason: QuickConnectAvailability) {
+        let state = ServerSignInState(uiState(quickConnect: reason))
+        #expect(state.quickConnect == reason)
+        #expect(!state.quickConnectEnabled)
+    }
+
     @Test func plexSignsInWithAPin() {
         #expect(ServerSignInState(uiState(type: .plex)).signsInWithPin)
         #expect(!ServerSignInState(uiState(type: .jellyfin)).signsInWithPin)

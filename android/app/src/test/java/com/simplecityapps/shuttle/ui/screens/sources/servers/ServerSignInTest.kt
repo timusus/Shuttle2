@@ -333,7 +333,7 @@ class ServerSignInTest {
     fun `Quick Connect isn't offered until the server reports it enabled`() {
         robot.setContent(serverSignInForm())
         robot.assertTextNotDisplayed("Use Quick Connect")
-        robot.assertTextNotDisplayed("Quick Connect appears once Shuttle reaches your server")
+        robot.assertTextNotDisplayed("Couldn't check for Quick Connect at this address")
         robot.assertTextNotDisplayed("Quick Connect is turned off on this server")
     }
 
@@ -344,9 +344,9 @@ class ServerSignInTest {
     }
 
     @Test
-    fun `a server that hasn't answered says when Quick Connect appears`() {
+    fun `a server that hasn't answered says Quick Connect couldn't be checked`() {
         robot.setContent(serverSignInForm(quickConnect = QuickConnectAvailability.NoAnswer))
-        robot.assertTextDisplayed("Quick Connect appears once Shuttle reaches your server")
+        robot.assertTextDisplayed("Couldn't check for Quick Connect at this address")
         robot.assertTextNotDisplayed("Use Quick Connect")
     }
 
