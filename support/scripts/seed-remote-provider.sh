@@ -9,6 +9,9 @@
 # key or password is never printed and never appears on a command line: curl reads the auth header
 # from a process substitution and the device-side shell reads it from stdin.
 #
+#        support/scripts/seed-remote-provider.sh navidrome --type address|username|password
+# The second form only types that value into the focused field of any build's sign-in form.
+#
 # Requires the debug APK installed and ANDROID_SERIAL set -- run
 # `eval "$(support/scripts/remote-emu.sh env)"` first. Pairs with the debug-only receivers in
 # android/app/src/debug (DebugRemoteProviderReceiver, DebugMediaImportReceiver).
@@ -32,6 +35,12 @@ case "$server" in
         ;;
 esac
 
+type_field=""
+if [ "${2:-}" = --type ]; then
+    type_field="${3:-}"
+    [[ "$server" = navidrome && "$type_field" =~ ^(address|username|password)$ ]] || { echo "seed-remote-provider: navidrome --type address|username|password" >&2; exit 2; }
+fi
+
 env_file="$HOME/.config/s2-test/${server}.env"
 [ -f "$env_file" ] || { echo "seed-remote-provider: missing $env_file (URL=, API_KEY=)" >&2; exit 1; }
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "seed-remote-provider: ANDROID_SERIAL not set -- eval \"\$(support/scripts/remote-emu.sh env)\" first" >&2; exit 1; }
@@ -54,6 +63,19 @@ provider="$server"
 [ "$server" = navidrome ] && provider=subsonic
 
 radb() { adb -s "$ANDROID_SERIAL" "$@"; }
+
+# A release build has no debug receiver, so its sign-in form is filled in by typing into the focused field.
+if [ -n "$type_field" ]; then
+    case "$type_field" in
+        address) value="$URL" ;;
+        username) value="$USER_NAME" ;;
+        password) value="$PASSWORD" ;;
+    esac
+    # shellcheck disable=SC2016 # expanded by the device shell
+    # One character per call: Compose fields drop characters from a long `input text`.
+    printf '%s\n' "$value" | radb shell 'read -r v; while [ -n "$v" ]; do r="${v#?}"; c="${v%"$r"}"; [ "$c" = " " ] && c=%s; input text "$c"; v="$r"; done'
+    exit 0
+fi
 
 # Jellyfin 12 only accepts the MediaBrowser Authorization header; Emby takes X-Emby-Token.
 auth_header() {
