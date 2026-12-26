@@ -1,0 +1,16 @@
+{
+  "uniqueId": "com.atilika.kuromoji:kuromoji-ipadic",
+  "artifactVersion": "0.9.0",
+  "name": "Kuromoji",
+  "description": "Copyright 2010-2015 Atilika Inc. and contributors. Its Japanese readings made the app's kanji reading table.",
+  "website": "https://github.com/atilika/kuromoji",
+  "developers": [
+    {
+      "name": "Atilika Inc. and contributors",
+      "organisationUrl": "https://www.atilika.org"
+    }
+  ],
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

@@ -55,6 +55,9 @@ targets:
       - path: S2
       # The playback App Intents and the widgets' shared state, compiled into the widget extension as well (#758)
       - path: SystemSurfaces
+      # Shared.framework is static, so the kanji reading table it reads (#1305) is the app's resource
+      - path: ../android/domain/src/commonMain/resources/com/simplecityapps/shuttle/sorting/kanji-readings.bin
+        buildPhase: resources
     # PrivacyInfo.xcprivacy (#607) must be a resource in the app bundle, not compiled as source.
     resources:
       - path: S2/PrivacyInfo.xcprivacy

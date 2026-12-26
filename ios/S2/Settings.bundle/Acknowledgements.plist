@@ -54,6 +54,30 @@ SOFTWARE.</string>
 			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 		</dict>
+		<dict>
+			<key>FooterText</key>
+			<string>Shuttle Music files kanji titles with a reading table made from Kuromoji 0.9.0 (https://github.com/atilika/kuromoji), Copyright 2010-2015 Atilika Inc. and contributors, Apache License 2.0, and its dictionary IPADIC 2.7.0, Copyright 2000-2003 Nara Institute of Science and Technology.</string>
+			<key>Title</key>
+			<string>Kuromoji and IPADIC</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>Apache-2.0</string>
+			<key>Title</key>
+			<string>Apache License 2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>IPADIC</string>
+			<key>Title</key>
+			<string>IPADIC License</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
 	</array>
 </dict>
 </plist>

@@ -1,0 +1,16 @@
+{
+  "uniqueId": "jp.ac.naist:mecab-ipadic",
+  "artifactVersion": "2.7.0-20070801",
+  "name": "IPADIC",
+  "description": "Copyright 2000-2003 Nara Institute of Science and Technology. The dictionary behind the app's kanji reading table.",
+  "website": "https://github.com/taku910/mecab",
+  "developers": [
+    {
+      "name": "Nara Institute of Science and Technology",
+      "organisationUrl": "https://www.naist.jp"
+    }
+  ],
+  "licenses": [
+    "IPADIC"
+  ]
+}

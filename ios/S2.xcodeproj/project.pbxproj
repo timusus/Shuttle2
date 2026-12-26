@@ -11,6 +11,7 @@
 		090C3713C7D8C7CDF2ACBA76 /* RouteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9439F2E0407BF9275E4CEC04 /* RouteDestination.swift */; };
 		0A0ED6AEFA70CB99BE8A391F /* PlaylistSongSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 144E6F5E7947CCE468330C89 /* PlaylistSongSections.swift */; };
 		0A75C6D5EB544C26D613A424 /* SongInfoCopiesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED636E27C3675490BB319C85 /* SongInfoCopiesSection.swift */; };
+		0C0867A40BEF6A11136F7C7B /* kanji-readings.bin in Resources */ = {isa = PBXBuildFile; fileRef = 95E12504E711E1B7EBB20439 /* kanji-readings.bin */; };
 		0E0B027A3870445B18FC5012 /* Separator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E961F30A527AB450C8572B47 /* Separator.swift */; };
 		0E7907AA683D6400A21C379A /* PlaylistDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1758719EFAFB68F08639BC26 /* PlaylistDetailView.swift */; };
 		1291F58F0140DCD50A329777 /* NowPlayingQueueList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA536C6F52AF3AE4FCE7931 /* NowPlayingQueueList.swift */; };
@@ -448,6 +449,7 @@
 		93A7435F3E54B803C6E2C542 /* KotlinServerConnectionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KotlinServerConnectionPolicy.swift; sourceTree = "<group>"; };
 		9439F2E0407BF9275E4CEC04 /* RouteDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteDestination.swift; sourceTree = "<group>"; };
 		94CF6782E9CB3B9D69914E8C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		95E12504E711E1B7EBB20439 /* kanji-readings.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = "kanji-readings.bin"; sourceTree = "<group>"; };
 		9617DD31BA89B09F9D5E6DDE /* SourcesViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourcesViewTests.swift; sourceTree = "<group>"; };
 		969D7BE4B5B0AC1094B37103 /* AlbumArtistListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumArtistListView.swift; sourceTree = "<group>"; };
 		98568006B2C16F9BF1BC3830 /* ArtworkTint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkTint.swift; sourceTree = "<group>"; };
@@ -741,6 +743,15 @@
 			path = SystemSurfaces;
 			sourceTree = "<group>";
 		};
+		7F77BC2E08F5C724E7DDC356 /* sorting */ = {
+			isa = PBXGroup;
+			children = (
+				95E12504E711E1B7EBB20439 /* kanji-readings.bin */,
+			);
+			name = sorting;
+			path = ../android/domain/src/commonMain/resources/com/simplecityapps/shuttle/sorting;
+			sourceTree = "<group>";
+		};
 		8014A9F64992F3B55A584FFB /* Diagnostics */ = {
 			isa = PBXGroup;
 			children = (
@@ -786,6 +797,7 @@
 				FB42E849C186766B75983BC9 /* S2 */,
 				F168FECA40247360109283BC /* S2Tests */,
 				4906A4CF6B140A765CAABB3D /* S2Widgets */,
+				7F77BC2E08F5C724E7DDC356 /* sorting */,
 				7B1BF1C89C69D37FA5EAE18A /* SystemSurfaces */,
 				10C75F7A569EA40C21C3DF50 /* Products */,
 			);
@@ -1233,6 +1245,7 @@
 				D3F60B96084F2A27FEDB1EB9 /* PrivacyInfo.xcprivacy in Resources */,
 				52C29020D1D42E749E7EAC01 /* Settings.bundle in Resources */,
 				A204971796190252B0805D9F /* Settings.strings in Resources */,
+				0C0867A40BEF6A11136F7C7B /* kanji-readings.bin in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
