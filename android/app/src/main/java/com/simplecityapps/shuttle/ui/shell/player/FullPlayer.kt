@@ -79,6 +79,8 @@ import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
 import com.simplecityapps.shuttle.ui.screens.home.route
+import com.simplecityapps.shuttle.ui.text.label
+import com.simplecityapps.shuttle.ui.text.resId
 
 /**
  * The full-screen player of a compact sheet and the pane (docs/architecture/app-shell.md, section 1):
@@ -212,7 +214,7 @@ internal fun PlayerPanel(
 
             NowPlayingPanel.PlaybackSound -> PlaybackSoundPanel(player, actions, onOpenRoute, scrolling)
 
-            NowPlayingPanel.Lyrics -> LyricsPanel(player.lyrics.orEmpty(), scrolling)
+            NowPlayingPanel.Lyrics -> player.lyrics?.let { LyricsPanel(it, scrolling) }
         }
     }
 }
@@ -319,6 +321,7 @@ internal fun NowPlayingBar(
                 onClick = { onPanel(NowPlayingPanel.Lyrics) },
                 icon = Icons.Rounded.Lyrics,
                 enabled = { hasLyrics.value },
+                supporting = player.lyrics?.let { stringResource(it.source.label.resId) },
             )
             val extraActions = listOf(lyrics, clearQueue)
             val showMore = { player.current?.let { mediaActions.showActions(it.actionsTarget(extraActions = extraActions)) } ?: Unit }

@@ -118,6 +118,15 @@ struct SongInfoTests {
         #expect(path?.value == "Music/Album/01 Song.flac")
     }
 
+    @Test func lyricsSayWhereTheyCameFrom() {
+        let row = { (source: LyricsSource) in
+            SongInfoSections.make(for: song(), lyrics: Lyrics(text: "la la", source: source)).flatMap(\.rows).first { $0.label == "Lyrics" }
+        }
+        #expect(row(.embedded)?.note == "Embedded")
+        #expect(row(.online)?.note == "Fetched online")
+        #expect(row(.online)?.value == "la la")
+    }
+
     @Test func aFractionalSampleRateShowsTwoDecimals() {
         let rate = SongInfoSections.make(for: song(sampleRate: 22_050)).flatMap(\.rows).first { $0.label == "Sample rate" }
         #expect(rate?.value == "22.05 kHz")

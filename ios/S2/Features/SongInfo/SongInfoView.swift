@@ -74,7 +74,7 @@ struct SongInfoContent: View {
     let song: Song?
     var copies: SongCopyRows?
     var copyActions = SongCopyActions()
-    var lyrics: String?
+    var lyrics: Lyrics?
     var isLoading = false
 
     var body: some View {
@@ -127,7 +127,12 @@ private struct SongInfoRowView: View {
     }
 
     private var label: some View {
-        Text(row.label).font(.s2RowSubtitle).foregroundStyle(.s2TextSecondary)
+        VStack(alignment: .leading, spacing: Spacing.xsmall) {
+            Text(row.label).font(.s2RowSubtitle).foregroundStyle(.s2TextSecondary)
+            if let note = row.note {
+                Text(note).font(.s2Caption).foregroundStyle(.s2TextSecondary)
+            }
+        }
     }
 
     private var value: some View {

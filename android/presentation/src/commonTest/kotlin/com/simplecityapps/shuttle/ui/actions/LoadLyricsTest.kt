@@ -27,14 +27,14 @@ class LoadLyricsTest {
     fun `stored lyrics win and online is not asked`() = runTest {
         songRepository.lyrics[1] = "embedded"
 
-        loadLyrics(createSong(id = 1)) shouldBe "embedded"
+        loadLyrics(createSong(id = 1)) shouldBe Lyrics("embedded", LyricsSource.Embedded)
 
         asked shouldBe emptyList()
     }
 
     @Test
     fun `a song with none stored falls back to online`() = runTest {
-        loadLyrics(createSong(id = 2)) shouldBe "from online"
+        loadLyrics(createSong(id = 2)) shouldBe Lyrics("from online", LyricsSource.Online)
 
         asked shouldBe listOf(2L)
     }

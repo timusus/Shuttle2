@@ -30,6 +30,8 @@
     <string name="song_info_size">大小</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">歌词</string>
+    <string name="song_info_lyrics_embedded">内嵌</string>
+    <string name="song_info_lyrics_online">在线获取</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">歌曲信息</string>
     <!-- Shown in the song infor dialog. The song bit rate. -->

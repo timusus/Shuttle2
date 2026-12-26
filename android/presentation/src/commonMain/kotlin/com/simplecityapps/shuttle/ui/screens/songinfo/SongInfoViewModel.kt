@@ -10,6 +10,7 @@ import com.simplecityapps.shuttle.query.SongQuery
 import com.simplecityapps.shuttle.ui.actions.ClearPrimaryCopy
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
 import com.simplecityapps.shuttle.ui.actions.LoadSongs
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.ObserveCopyContext
 import com.simplecityapps.shuttle.ui.actions.ObserveSongs
@@ -22,6 +23,7 @@ import com.simplecityapps.shuttle.ui.common.PendingEvent
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.text.SongInfoString
 import com.simplecityapps.shuttle.ui.text.StringKey
+import com.simplecityapps.shuttle.ui.text.label
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -45,7 +47,7 @@ data class SongInfoUiState(
     // Null unless copies are merged and the song has two or more.
     val copies: SongCopyRows? = null,
     // Loaded apart from the song, which doesn't carry its lyrics.
-    val lyrics: String? = null,
+    val lyrics: Lyrics? = null,
     val loading: Boolean = true,
     // Failures to show once, as a snackbar.
     val events: List<PendingEvent<MediaActionMessage>> = emptyList(),
@@ -127,6 +129,8 @@ data class SongInfoRow(
     val label: StringKey,
     val value: String?,
     val valueKey: StringKey? = null,
+    /** Shown quietly beside the label: where the value came from. */
+    val noteKey: StringKey? = null,
 )
 
 /** A titled group of song info rows, shown as one card. */
@@ -136,7 +140,7 @@ data class SongInfoSection(
 )
 
 /** Everything song info shows about [this] song and its [lyrics], grouped into its cards, in order. */
-fun Song.infoSections(lyrics: String?): List<SongInfoSection> = listOf(
+fun Song.infoSections(lyrics: Lyrics?): List<SongInfoSection> = listOf(
     SongInfoSection(
         SongInfoString.SONG_INFO_SECTION_TAGS,
         listOf(
@@ -148,7 +152,7 @@ fun Song.infoSections(lyrics: String?): List<SongInfoSection> = listOf(
             SongInfoRow(SongInfoString.SONG_INFO_TRACK_NUMBER, track?.takeIf { it > 0 }?.toString()),
             SongInfoRow(SongInfoString.SONG_INFO_DISC, disc?.takeIf { it > 0 }?.toString()),
             SongInfoRow(SongInfoString.SONG_INFO_GENRES, genres.takeIf { it.isNotEmpty() }?.joinToString(", ")),
-            SongInfoRow(SongInfoString.SONG_INFO_LYRICS, lyrics),
+            SongInfoRow(SongInfoString.SONG_INFO_LYRICS, lyrics?.text, noteKey = lyrics?.source?.label),
         ),
     ),
     SongInfoSection(

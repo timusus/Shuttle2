@@ -74,10 +74,13 @@ import com.simplecityapps.shuttle.designsystem.component.SectionHeader
 import com.simplecityapps.shuttle.designsystem.component.SettingsGroup
 import com.simplecityapps.shuttle.designsystem.component.SwitchSetting
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import com.simplecityapps.shuttle.ui.common.utils.rememberMinutesFormat
 import com.simplecityapps.shuttle.ui.screens.settings.EqualizerRoute
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
+import com.simplecityapps.shuttle.ui.text.label
+import com.simplecityapps.shuttle.ui.text.resId
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -352,15 +355,22 @@ private fun speedAt(index: Int): Float = ((MinSpeed + index * SpeedStep) * 10).r
 /** The song's lyrics as plain text under the panel's heading; [modifier] scrolls them. */
 @Composable
 internal fun LyricsPanel(
-    lyrics: String,
+    lyrics: Lyrics,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().testTag(PlayerTestTags.LyricsPanel).padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small),
         verticalArrangement = Arrangement.spacedBy(S2Spacing.medium),
     ) {
-        PanelHeading(stringResource(R.string.player_bar_lyrics))
-        S2Text(text = lyrics, style = MaterialTheme.typography.bodyLarge)
+        Column {
+            PanelHeading(stringResource(R.string.player_bar_lyrics))
+            S2Text(
+                text = stringResource(lyrics.source.label.resId),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        S2Text(text = lyrics.text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

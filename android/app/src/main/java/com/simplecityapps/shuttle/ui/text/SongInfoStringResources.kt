@@ -18,6 +18,8 @@ val SongInfoString.resId: Int
         SongInfoString.SONG_INFO_DISC -> R.string.song_info_disc
         SongInfoString.SONG_INFO_GENRES -> R.string.song_info_genres
         SongInfoString.SONG_INFO_LYRICS -> R.string.song_info_lyrics
+        SongInfoString.SONG_INFO_LYRICS_EMBEDDED -> R.string.song_info_lyrics_embedded
+        SongInfoString.SONG_INFO_LYRICS_ONLINE -> R.string.song_info_lyrics_online
         SongInfoString.SONG_INFO_SOURCE -> R.string.song_info_source
         SongInfoString.SONG_INFO_SOURCE_THIS_DEVICE -> R.string.song_info_source_this_device
         SongInfoString.SONG_INFO_PATH -> R.string.song_info_path

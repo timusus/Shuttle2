@@ -5,6 +5,7 @@ import Shared
 struct SongInfoRow: Equatable, Identifiable {
     let label: String
     let value: String
+    var note: String?
     var id: String { label }
 }
 
@@ -18,7 +19,7 @@ struct SongInfoSection: Equatable, Identifiable {
 /// What Song Info shows for a song: the sections, labels and values of Android's, from the shared `infoSections()`,
 /// with the labels and the source's value localised, and the rows the song has no value for left out.
 enum SongInfoSections {
-    static func make(for song: Song, lyrics: String? = nil) -> [SongInfoSection] {
+    static func make(for song: Song, lyrics: Lyrics? = nil) -> [SongInfoSection] {
         make(from: song.infoSections(lyrics: lyrics))
     }
 
@@ -27,7 +28,7 @@ enum SongInfoSections {
             let rows = section.rows.compactMap { row -> SongInfoRow? in
                 let resolved = row.valueKey?.localized() ?? row.value
                 guard let value = resolved, !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-                return SongInfoRow(label: row.label.localized(), value: value)
+                return SongInfoRow(label: row.label.localized(), value: value, note: row.noteKey?.localized())
             }
             return rows.isEmpty ? nil : SongInfoSection(title: section.title.localized(), rows: rows)
         }

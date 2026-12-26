@@ -48,6 +48,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2TopBar
 import com.simplecityapps.shuttle.designsystem.component.SettingsGroup
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.model.Song
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import com.simplecityapps.shuttle.ui.actions.text
 import com.simplecityapps.shuttle.ui.common.ConsumeEvents
 import com.simplecityapps.shuttle.ui.screens.library.LibraryArtwork
@@ -136,7 +137,7 @@ fun SongInfoScreen(
 @Composable
 private fun SongInfoContent(
     song: Song,
-    lyrics: String?,
+    lyrics: Lyrics?,
     copies: SongCopyRows?,
     copyActions: SongCopyActions,
     modifier: Modifier = Modifier,
@@ -156,7 +157,8 @@ private fun SongInfoContent(
                     title = stringResource(section.title),
                     rows = section.rows.map { row ->
                         { shapes: ListItemShapes ->
-                            InfoSetting(title = stringResource(row.label), summary = row.valueKey?.let { stringResource(it) } ?: row.value?.takeIf { it.isNotBlank() } ?: unknown, shapes = shapes)
+                            val note = row.noteKey?.let { " · " + stringResource(it) }.orEmpty()
+                            InfoSetting(title = stringResource(row.label) + note, summary = row.valueKey?.let { stringResource(it) } ?: row.value?.takeIf { it.isNotBlank() } ?: unknown, shapes = shapes)
                         }
                     },
                 )

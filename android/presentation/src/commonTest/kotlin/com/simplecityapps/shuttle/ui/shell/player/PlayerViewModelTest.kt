@@ -48,6 +48,8 @@ import com.simplecityapps.shuttle.streaming.DeliveredFormat
 import com.simplecityapps.shuttle.streaming.DeliveredFormats
 import com.simplecityapps.shuttle.ui.actions.AvailableMediaActions
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
+import com.simplecityapps.shuttle.ui.actions.Lyrics
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.MediaActionResult
@@ -226,7 +228,7 @@ class PlayerViewModelTest {
         songRepository.lyrics[songs[0].id] = "Line one"
 
         queueOperations.queueStateFlow.value = queueOf(songs)
-        viewModel.uiState.value.player.lyrics shouldBe "Line one"
+        viewModel.uiState.value.player.lyrics shouldBe Lyrics("Line one", LyricsSource.Embedded)
 
         queueOperations.queueStateFlow.value = queueOf(songs, current = 1)
         viewModel.uiState.value.player.lyrics shouldBe null
@@ -271,7 +273,7 @@ class PlayerViewModelTest {
 
         onlineLyricsEnabled.value = true
 
-        viewModel.uiState.value.player.lyrics shouldBe "Online line"
+        viewModel.uiState.value.player.lyrics?.text shouldBe "Online line"
     }
 
     @Test
@@ -281,7 +283,7 @@ class PlayerViewModelTest {
         queueOperations.queueStateFlow.value = queueOf(songs("A"))
         val seen = mutableListOf<String?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect { seen += it.player.lyrics }
+            viewModel.uiState.collect { seen += it.player.lyrics?.text }
         }
         seen.last() shouldBe "Line one"
         seen.clear()
@@ -290,7 +292,7 @@ class PlayerViewModelTest {
         onlineLyricsEnabled.value = false
 
         seen.none { it == null } shouldBe true
-        viewModel.uiState.value.player.lyrics shouldBe "Line one"
+        viewModel.uiState.value.player.lyrics?.text shouldBe "Line one"
     }
 
     @Test
@@ -319,7 +321,7 @@ class PlayerViewModelTest {
         queueOperations.queueStateFlow.value = queueOf(songs, current = 1)
         queueOperations.queueStateFlow.value = queueOf(songs, current = 2)
 
-        viewModel.uiState.value.player.lyrics shouldBe "Line three"
+        viewModel.uiState.value.player.lyrics?.text shouldBe "Line three"
         viewModel.uiState.value.player.panel shouldBe null
     }
 
@@ -333,7 +335,7 @@ class PlayerViewModelTest {
 
         queueOperations.queueStateFlow.value = queueOf(listOf(songs[0].copy(playCount = 5)))
 
-        viewModel.uiState.value.player.lyrics shouldBe "Line one"
+        viewModel.uiState.value.player.lyrics?.text shouldBe "Line one"
         viewModel.uiState.value.player.panel shouldBe NowPlayingPanel.Lyrics
     }
 

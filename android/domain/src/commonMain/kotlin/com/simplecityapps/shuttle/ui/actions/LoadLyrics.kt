@@ -14,5 +14,8 @@ class LoadLyrics(
     /** Emits when looking online is turned on or off, which can change what [invoke] finds for the same song. */
     val onlineEnabled: Flow<Boolean> get() = onlineLyrics.enabled
 
-    suspend operator fun invoke(song: Song): String? = songRepository.loadLyrics(song.id) ?: onlineLyrics.lookup(song)
+    suspend operator fun invoke(song: Song): Lyrics? = songRepository.loadLyrics(song.id).from(LyricsSource.Embedded)
+        ?: onlineLyrics.lookup(song).from(LyricsSource.Online)
+
+    private fun String?.from(source: LyricsSource): Lyrics? = this?.takeIf { it.isNotBlank() }?.let { Lyrics(it, source) }
 }

@@ -8,6 +8,7 @@ import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.settings.NowPlayingImage
 import com.simplecityapps.shuttle.streaming.DeliveredFormat
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionResult
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
@@ -73,8 +74,8 @@ data class PlayerUiState(
     val nowPlayingImage: NowPlayingImage = NowPlayingImage.AlbumArt,
     /** The work the current song sits in (movement, performers, ribbon) when Classical display is on; null for any other song. */
     val work: NowPlayingWork? = null,
-    /** The current song's lyrics from its tags, or null when it has none; the bar offers the Lyrics panel only when set. */
-    val lyrics: String? = null,
+    /** The current song's lyrics, or null when it has none; the bar offers the Lyrics panel only when set. */
+    val lyrics: Lyrics? = null,
     /** The panel the bar has open, or null at rest. */
     val panel: NowPlayingPanel? = null,
     /** What the queue is playing from, shown and opened from the queue's header; null for none. */

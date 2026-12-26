@@ -1,5 +1,14 @@
 package com.simplecityapps.shuttle.ui.text
 
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
+
+/** How every surface that shows lyrics names where they came from. */
+val LyricsSource.label: SongInfoString
+    get() = when (this) {
+        LyricsSource.Embedded -> SongInfoString.SONG_INFO_LYRICS_EMBEDDED
+        LyricsSource.Online -> SongInfoString.SONG_INFO_LYRICS_ONLINE
+    }
+
 /** Song info labels. */
 enum class SongInfoString : StringKey {
     SONG_INFO_SECTION_TAGS,
@@ -14,6 +23,8 @@ enum class SongInfoString : StringKey {
     SONG_INFO_DISC,
     SONG_INFO_GENRES,
     SONG_INFO_LYRICS,
+    SONG_INFO_LYRICS_EMBEDDED,
+    SONG_INFO_LYRICS_ONLINE,
     SONG_INFO_SOURCE,
     SONG_INFO_SOURCE_THIS_DEVICE,
     SONG_INFO_PATH,

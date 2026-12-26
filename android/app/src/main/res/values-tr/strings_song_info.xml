@@ -30,6 +30,8 @@
     <string name="song_info_size">Boyut</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">Şarkı Sözleri</string>
+    <string name="song_info_lyrics_embedded">Dosyaya gömülü</string>
+    <string name="song_info_lyrics_online">Çevrimiçi alındı</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">Şarkı bilgisi</string>
     <!-- Shown in the song infor dialog. The song bit rate. -->

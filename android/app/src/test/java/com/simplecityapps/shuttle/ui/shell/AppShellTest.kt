@@ -9,6 +9,8 @@ import com.simplecityapps.createPlayerSong
 import com.simplecityapps.createPlaylist
 import com.simplecityapps.createSong
 import com.simplecityapps.shuttle.fixtures.SampleLibrary
+import com.simplecityapps.shuttle.ui.actions.Lyrics
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.MediaActionResult
@@ -1106,7 +1108,7 @@ class AppShellTest {
 
     @Test
     fun `a song with lyrics offers Lyrics in the More menu, which opens its lyrics`() {
-        robot.setContent(queue = shellQueue("First song").copy(lyrics = "Line one\nLine two"))
+        robot.setContent(queue = shellQueue("First song").copy(lyrics = Lyrics("Line one\nLine two", LyricsSource.Embedded)))
         robot.tapMiniPlayer()
         robot.tapPanelButton(NowPlayingPanel.Lyrics)
 

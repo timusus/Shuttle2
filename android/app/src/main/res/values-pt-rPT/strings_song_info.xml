@@ -30,6 +30,8 @@
     <string name="song_info_size">Tamanho</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">Letra da música</string>
+    <string name="song_info_lyrics_embedded">Incorporada</string>
+    <string name="song_info_lyrics_online">Obtida online</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">Informações da música</string>
     <!-- Shown in the song infor dialog. The song bit rate. -->

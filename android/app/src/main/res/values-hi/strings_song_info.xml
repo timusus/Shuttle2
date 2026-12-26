@@ -30,6 +30,8 @@
     <string name="song_info_size">आकार</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">बोल</string>
+    <string name="song_info_lyrics_embedded">फ़ाइल में शामिल</string>
+    <string name="song_info_lyrics_online">ऑनलाइन से लिए गए</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">गाने की जानकारी</string>
 </resources>

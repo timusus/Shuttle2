@@ -13,6 +13,8 @@ import com.simplecityapps.shuttle.ui.actions.ClearPrimaryCopy
 import com.simplecityapps.shuttle.ui.actions.FilterPlayableSongs
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
 import com.simplecityapps.shuttle.ui.actions.LoadSongs
+import com.simplecityapps.shuttle.ui.actions.Lyrics
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
 import com.simplecityapps.shuttle.ui.actions.MediaActionMessage
 import com.simplecityapps.shuttle.ui.actions.NoOnlineLyrics
 import com.simplecityapps.shuttle.ui.actions.ObserveSongs
@@ -175,14 +177,15 @@ class SongInfoViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        viewModel.uiState.value.lyrics shouldBe "la la la"
+        viewModel.uiState.value.lyrics shouldBe Lyrics("la la la", LyricsSource.Embedded)
     }
 
     @Test
     fun `the lyrics row shows the lyrics it is given`() {
-        val rows = createSong().infoSections(lyrics = "la la la").flatMap { it.rows }.associate { it.label to it.value }
+        val row = createSong().infoSections(lyrics = Lyrics("la la la", LyricsSource.Online)).flatMap { it.rows }.first { it.label == SongInfoString.SONG_INFO_LYRICS }
 
-        rows[SongInfoString.SONG_INFO_LYRICS] shouldBe "la la la"
+        row.value shouldBe "la la la"
+        row.noteKey shouldBe SongInfoString.SONG_INFO_LYRICS_ONLINE
     }
 
     @Test

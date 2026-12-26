@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.shell.player
 
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.ui.actions.LoadLyrics
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +28,7 @@ class ObserveLyrics @Inject constructor(
     operator fun invoke(
         songs: Flow<Song?>,
         onMissing: () -> Unit,
-    ): Flow<String?> = flow {
+    ): Flow<Lyrics?> = flow {
         var shownId: Any? = Any()
         emitAll(
             combine(
@@ -45,19 +46,19 @@ class ObserveLyrics @Inject constructor(
         song: Song?,
         resetFirst: Boolean,
         onMissing: () -> Unit,
-    ): Flow<String?> = if (song == null) {
+    ): Flow<Lyrics?> = if (song == null) {
         flowOf(null)
     } else {
         flow {
-            val text = try {
+            val lyrics = try {
                 loadLyrics(song)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 null
             }
-            if (text == null) onMissing()
-            emit(text)
+            if (lyrics == null) onMissing()
+            emit(lyrics)
         }.onStart { if (resetFirst) emit(null) }
     }
 }

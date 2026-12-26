@@ -18,6 +18,7 @@ import com.simplecityapps.shuttle.settings.ObserveSetting
 import com.simplecityapps.shuttle.settings.PlayerSettings
 import com.simplecityapps.shuttle.settings.SaveSetting
 import com.simplecityapps.shuttle.ui.actions.AvailableMediaActions
+import com.simplecityapps.shuttle.ui.actions.Lyrics
 import com.simplecityapps.shuttle.ui.actions.MediaAction
 import com.simplecityapps.shuttle.ui.actions.MediaActionHandler
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
@@ -123,7 +124,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val seed: Flow<ArtworkSeed> = observeNowPlayingDecor.seed(currentSong)
 
-    private val lyrics: Flow<String?> = observeLyrics(currentSong) {
+    private val lyrics: Flow<Lyrics?> = observeLyrics(currentSong) {
         if (savedStateHandle.get<NowPlayingPanel?>(PANEL_KEY) == NowPlayingPanel.Lyrics) savedStateHandle[PANEL_KEY] = null
     }
 

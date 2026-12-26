@@ -30,6 +30,8 @@
     <string name="song_info_size">Размер</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">Текст песни</string>
+    <string name="song_info_lyrics_embedded">Встроенный</string>
+    <string name="song_info_lyrics_online">Загружен из интернета</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">Информация о песне</string>
 </resources>

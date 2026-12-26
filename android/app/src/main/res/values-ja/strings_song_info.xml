@@ -30,6 +30,8 @@
     <string name="song_info_size">サイズ</string>
     <!-- Shown in the song info dialog. The song 'Lyrics'-->
     <string name="song_info_lyrics">歌詞</string>
+    <string name="song_info_lyrics_embedded">ファイルに埋め込み</string>
+    <string name="song_info_lyrics_online">オンラインで取得</string>
     <!-- The song info dialog heading -->
     <string name="song_info_dialog_title">曲情報</string>
     <!-- Shown in the song infor dialog. The song bit rate. -->
