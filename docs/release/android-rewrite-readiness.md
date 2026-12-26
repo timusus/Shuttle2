@@ -65,8 +65,9 @@ Halt (not roll back: Play can't) on any breach; fix forward with a new version c
 Advisor amendments (adopted): alpha, then open beta (9,940 testers, so gate it like production), then production.
 Hold 5% for 72 h (Play vitals lag at ~280 users). Replace the rating floor with "at most one lost-library/lost-Pro
 report". Add a lost-Pro gate: Pro share in `entitlementResolved` among upgraders vs the 1.0.x paid share. There is no
-way back: Room has no destructive downgrade, so once users are on schema 62 the 1.0.x line can't be re-shipped to
-them. Halting is the only brake.
+way back: the 1.0.x release build recreates a newer database empty (`fallbackToDestructiveMigration` at `v26121701`),
+so any 1.0.x build with a higher version code wipes the library of everyone on the rewrite (schema 64), beta testers
+included. Halting is the only brake.
 
 ## Findings log
 
