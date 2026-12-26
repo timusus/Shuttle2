@@ -18,6 +18,16 @@ struct PlayerNotice: Identifiable, Equatable {
     static let duration: Duration = .seconds(5)
 }
 
+/// The notice Now Playing has up. Setting another, or nil, ends the old one (`onDismiss`); which overlay draws it,
+/// the player's or the queue's, has no say.
+struct PlayerNoticeSlot {
+    var notice: PlayerNotice? {
+        didSet {
+            if oldValue != notice { oldValue?.onDismiss?() }
+        }
+    }
+}
+
 /// What Now Playing does with one of `PlayerViewModel`'s one-shot `PlayerUiEvent`s (Android's `ShellRoute`
 /// `PlayerEvents`): show a notice, or open a screen (Go to Album, Go to Artist).
 enum PlayerEventOutcome {
@@ -116,8 +126,9 @@ struct PlayerNoticeBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let title = notice.actionTitle, let action = notice.action {
                 Button(title) {
-                    onDismiss()
+                    // Before the notice goes: ending it gives up what the action takes back.
                     action()
+                    onDismiss()
                 }
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(.plain)
@@ -166,6 +177,5 @@ private struct PlayerNoticeOverlay: ViewModifier {
                 }
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.85), value: notice)
-            .onChange(of: notice) { previous, _ in previous?.onDismiss?() }
     }
 }

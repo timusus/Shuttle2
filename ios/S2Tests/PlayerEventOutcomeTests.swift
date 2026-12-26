@@ -1,7 +1,30 @@
 import Foundation
 import Shared
+import SwiftUI
 import Testing
+import ViewInspector
 @testable import S2
+
+@MainActor
+@Observable
+private final class QueueHandOver {
+    var showQueue = false
+    var shownQueue = false
+    var notice: PlayerNotice?
+
+    init(notice: PlayerNotice) { self.notice = notice }
+}
+
+/// The root overlay as `NowPlayingContent` binds it: nothing to show while the queue is open.
+private struct QueueHandOverView: View {
+    @Bindable var model: QueueHandOver
+
+    var body: some View {
+        Color.clear
+            .playerNotice(model.showQueue ? .constant(nil) : $model.notice)
+            .onChange(of: model.showQueue) { _, shown in model.shownQueue = shown }
+    }
+}
 
 /// How Now Playing turns the shared `PlayerViewModel`'s one-shot events into a notice or a screen to open.
 @MainActor
@@ -44,6 +67,45 @@ struct PlayerEventOutcomeTests {
         #expect(undone == 7)
         result.onDismiss?()
         #expect(dismissed == 7)
+    }
+
+    /// Hosted, so SwiftUI delivers the overlay's changes as it does on screen.
+    @Test func handingTheNoticeToTheQueueAndBackDoesNotDismissIt() async {
+        var dismissed = 0
+        let model = QueueHandOver(notice: PlayerNotice(message: "Removed from queue", onDismiss: { dismissed += 1 }))
+        ViewHosting.host(view: QueueHandOverView(model: model))
+        defer { ViewHosting.expel() }
+        for showQueue in [true, false] {
+            model.showQueue = showQueue
+            #expect(await waitUntil { model.shownQueue == showQueue })
+            await drainMainQueue()
+        }
+        #expect(dismissed == 0)
+    }
+
+    @Test func aReplacedOrClearedNoticeIsDismissedOnce() {
+        var dismissed: [String] = []
+        func named(_ name: String) -> PlayerNotice { PlayerNotice(message: name, onDismiss: { dismissed.append(name) }) }
+        var slot = PlayerNoticeSlot(notice: named("first"))
+
+        slot.notice = named("second")
+        #expect(dismissed == ["first"])
+        slot.notice = nil
+        slot.notice = nil
+        #expect(dismissed == ["first", "second"])
+    }
+
+    @Test func undoRunsBeforeItsNoticeIsDismissed() throws {
+        var calls: [String] = []
+        var slot = PlayerNoticeSlot(notice: PlayerNotice(
+            message: "Removed from queue", actionTitle: "Undo",
+            action: { calls.append("undo") }, onDismiss: { calls.append("dismiss") }
+        ))
+        let banner = PlayerNoticeBanner(notice: try #require(slot.notice)) { slot.notice = nil }
+
+        try banner.inspect().find(button: "Undo").tap()
+
+        #expect(calls == ["undo", "dismiss"])
     }
 
     @Test func anActionMessageShowsItsTextAndSendsItsSnackbarAction() throws {

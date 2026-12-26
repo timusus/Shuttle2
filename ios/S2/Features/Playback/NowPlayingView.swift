@@ -10,7 +10,7 @@ struct NowPlayingView: View {
     let binding: PlayerBinding
     let onOpen: (Route) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var notice: PlayerNotice?
+    @State private var slot = PlayerNoticeSlot()
 
     /// `binding` is the same `PlayerBinding` `MiniPlayerView` uses, so the two always show the same state. `onOpen`
     /// gets the route a song action opens, once Now Playing has been asked to close.
@@ -20,21 +20,18 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        NowPlayingContent(state: binding.nowPlaying, actions: actions, notice: $notice, onClose: { dismiss() })
+        NowPlayingContent(state: binding.nowPlaying, actions: actions, notice: $slot.notice, onClose: { dismiss() })
             .consumeEvents(binding.events, handled: { binding.eventHandled($0) }) { event in
                 switch binding.outcome(for: event) {
-                case .notice(let next): notice = next
+                case .notice(let next): slot.notice = next
                 case .open(let route):
                     dismiss()
                     onOpen(route)
                 case nil: break
                 }
             }
-            // The notice goes with the screen, and the overlay doesn't see that as a change.
-            .onDisappear {
-                notice?.onDismiss?()
-                notice = nil
-            }
+            // The notice goes with the screen.
+            .onDisappear { slot.notice = nil }
     }
 
     /// The binding's actions, with screens opened from inside Now Playing closing it first.
