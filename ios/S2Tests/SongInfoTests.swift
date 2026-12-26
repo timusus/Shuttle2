@@ -120,7 +120,7 @@ struct SongInfoTests {
 
     @Test func lyricsSayWhereTheyCameFrom() {
         let row = { (source: LyricsSource) in
-            SongInfoSections.make(for: song(), lyrics: Lyrics(text: "la la", source: source)).flatMap(\.rows).first { $0.label == "Lyrics" }
+            SongInfoSections.make(for: song(), lyrics: Lyrics(text: "la la", source: source, lines: nil)).flatMap(\.rows).first { $0.label == "Lyrics" }
         }
         #expect(row(.embedded)?.note == "Embedded")
         #expect(row(.online)?.note == "Fetched online")

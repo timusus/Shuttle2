@@ -1,5 +1,6 @@
 package com.simplecityapps.playback.lyrics
 
+import com.simplecityapps.shuttle.ui.actions.parseLrc
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.request.get
@@ -29,16 +30,15 @@ data class LrclibLyrics(
     val instrumental: Boolean,
     val durationSeconds: Int?,
 ) {
-    /** Text to show: the plain lyrics, else the synced ones without their stamps. Null for an instrumental or empty record. */
-    fun displayText(): String? {
+    /** The text to keep: the synced lyrics when they really are timed, else the plain ones. Null for an instrumental or empty record. */
+    fun lyricsText(): String? {
         if (instrumental) return null
-        return plain?.takeIf { it.isNotBlank() } ?: synced?.let(::stripTimestamps)?.takeIf { it.isNotBlank() }
+        val parsed = synced?.let(::parseLrc)
+        return synced?.takeIf { parsed?.lines != null && parsed.text.isNotBlank() }
+            ?: plain?.takeIf { it.isNotBlank() }
+            ?: synced?.takeIf { !parsed?.text.isNullOrBlank() }
     }
 }
-
-private val timestamp = Regex("""^\s*(\[\d+:\d+(?:[.:]\d+)?])+\s?""")
-
-internal fun stripTimestamps(lrc: String): String = lrc.lines().joinToString("\n") { it.replace(timestamp, "") }.trim()
 
 /** LRCLIB (https://lrclib.net/docs): free, keyless lyrics by artist, title, album and duration. */
 class LrclibClient(
@@ -99,7 +99,7 @@ class LrclibClient(
         internal fun parseSearch(body: String, durationSeconds: Int): LrclibLyrics? {
             val records = (Json.parseToJsonElement(body) as? JsonArray).orEmpty().map { parseRecord(it.jsonObject) }
             return records.firstOrNull { record ->
-                record.displayText() != null &&
+                record.lyricsText() != null &&
                     (durationSeconds <= 0 || record.durationSeconds?.let { kotlin.math.abs(it - durationSeconds) <= DURATION_TOLERANCE_SECONDS } == true)
             }
         }

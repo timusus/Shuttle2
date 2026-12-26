@@ -40,6 +40,14 @@ class LoadLyricsTest {
     }
 
     @Test
+    fun `synced lyrics carry timed lines and text without stamps`() = runTest {
+        online = "[00:01.00] la la\n[00:03.50] lo lo"
+
+        loadLyrics(createSong(id = 4)) shouldBe
+            Lyrics("la la\nlo lo", LyricsSource.Online, listOf(LyricLine(1_000, "la la"), LyricLine(3_500, "lo lo")))
+    }
+
+    @Test
     fun `nowhere to be found is null`() = runTest {
         online = null
 

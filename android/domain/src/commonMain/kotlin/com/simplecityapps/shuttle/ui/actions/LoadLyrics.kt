@@ -17,5 +17,7 @@ class LoadLyrics(
     suspend operator fun invoke(song: Song): Lyrics? = songRepository.loadLyrics(song.id).from(LyricsSource.Embedded)
         ?: onlineLyrics.lookup(song).from(LyricsSource.Online)
 
-    private fun String?.from(source: LyricsSource): Lyrics? = this?.takeIf { it.isNotBlank() }?.let { Lyrics(it, source) }
+    private fun String?.from(source: LyricsSource): Lyrics? = this?.let(::parseLrc)
+        ?.takeIf { it.text.isNotBlank() }
+        ?.let { Lyrics(it.text, source, it.lines) }
 }

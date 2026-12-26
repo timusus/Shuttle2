@@ -36,7 +36,7 @@ class OnlineLyrics(
         val title = song.name?.takeIf { it.isNotBlank() } ?: return null
         val artist = (song.artistDisplay ?: song.artists.firstOrNull() ?: song.albumArtist)?.takeIf { it.isNotBlank() } ?: return null
         val text = try {
-            client.find(LyricsQuery(artist, title, song.album, song.duration / 1000))?.displayText()
+            client.find(LyricsQuery(artist, title, song.album, song.duration / 1000))?.lyricsText()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

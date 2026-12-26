@@ -4,6 +4,8 @@ package com.simplecityapps.shuttle.ui.actions
 data class Lyrics(
     val text: String,
     val source: LyricsSource,
+    /** Timed lines in order, or null when the lyrics aren't synced. */
+    val lines: List<LyricLine>? = null,
 )
 
 enum class LyricsSource {

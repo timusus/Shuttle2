@@ -9,21 +9,25 @@ class LrclibParsingTest {
     private fun record(json: String) = LrclibClient.parseRecord(Json.parseToJsonElement(json).jsonObject)
 
     @Test
-    fun `plain lyrics are shown as they are`() {
-        record("""{"duration":200.0,"instrumental":false,"plainLyrics":"one\ntwo","syncedLyrics":null}""").displayText() shouldBe "one\ntwo"
+    fun `plain lyrics are kept as they are`() {
+        record("""{"duration":200.0,"instrumental":false,"plainLyrics":"one\ntwo","syncedLyrics":null}""").lyricsText() shouldBe "one\ntwo"
     }
 
     @Test
-    fun `synced lyrics are shown without their time stamps`() {
-        val parsed = record("""{"duration":200.0,"instrumental":false,"plainLyrics":null,"syncedLyrics":"[00:01.00] one\n[01:02.345][01:30.00] two\n[02:00]"}""")
+    fun `synced lyrics are preferred and kept with their time stamps`() {
+        val parsed = record("""{"duration":200.0,"instrumental":false,"plainLyrics":"one\ntwo","syncedLyrics":"[00:01.00] one\n[01:02.345] two"}""")
 
-        parsed.synced shouldBe "[00:01.00] one\n[01:02.345][01:30.00] two\n[02:00]"
-        parsed.displayText() shouldBe "one\ntwo"
+        parsed.lyricsText() shouldBe "[00:01.00] one\n[01:02.345] two"
+    }
+
+    @Test
+    fun `plain lyrics win over synced text that is not really timed`() {
+        record("""{"duration":200.0,"instrumental":false,"plainLyrics":"one\ntwo","syncedLyrics":"[00:01.00] one"}""").lyricsText() shouldBe "one\ntwo"
     }
 
     @Test
     fun `an instrumental has no text`() {
-        record("""{"duration":200.0,"instrumental":true,"plainLyrics":null,"syncedLyrics":null}""").displayText() shouldBe null
+        record("""{"duration":200.0,"instrumental":true,"plainLyrics":null,"syncedLyrics":null}""").lyricsText() shouldBe null
     }
 
     @Test
@@ -35,7 +39,7 @@ class LrclibParsingTest {
             {"duration":200.0,"plainLyrics":"later"}
         ]"""
 
-        LrclibClient.parseSearch(body, durationSeconds = 200)?.displayText() shouldBe "right"
+        LrclibClient.parseSearch(body, durationSeconds = 200)?.lyricsText() shouldBe "right"
     }
 
     @Test

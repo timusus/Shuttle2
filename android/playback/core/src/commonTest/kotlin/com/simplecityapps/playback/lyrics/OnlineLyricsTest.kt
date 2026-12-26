@@ -55,7 +55,7 @@ class OnlineLyricsTest {
 
     @Test
     fun `fetches by artist title album and duration`() = runTest {
-        onlineLyrics().lookup(song()) shouldBe "la la\nlo lo"
+        onlineLyrics().lookup(song()) shouldBe SYNCED
 
         val url = requests.single().url
         url.encodedPath shouldBe "/api/get"
@@ -70,7 +70,7 @@ class OnlineLyricsTest {
         val lyrics = onlineLyrics()
 
         lyrics.lookup(song())
-        lyrics.lookup(song()) shouldBe "la la\nlo lo"
+        lyrics.lookup(song()) shouldBe SYNCED
 
         requests.size shouldBe 1
     }
@@ -106,7 +106,7 @@ class OnlineLyricsTest {
             if (request.url.encodedPath.endsWith("/get")) HttpStatusCode.NotFound to "{}" else HttpStatusCode.OK to "[$FOUND]"
         }
 
-        onlineLyrics().lookup(song()) shouldBe "la la\nlo lo"
+        onlineLyrics().lookup(song()) shouldBe SYNCED
 
         requests.map { it.url.encodedPath } shouldBe listOf("/api/get", "/api/search")
     }
@@ -119,7 +119,7 @@ class OnlineLyricsTest {
         lyrics.lookup(song()) shouldBe null
         responder = { HttpStatusCode.OK to FOUND }
 
-        lyrics.lookup(song()) shouldBe "la la\nlo lo"
+        lyrics.lookup(song()) shouldBe SYNCED
     }
 
     @Test
@@ -128,7 +128,7 @@ class OnlineLyricsTest {
             if (request.url.encodedPath.endsWith("/get")) HttpStatusCode.BadRequest to "{}" else HttpStatusCode.OK to "[$FOUND]"
         }
 
-        onlineLyrics().lookup(song()) shouldBe "la la\nlo lo"
+        onlineLyrics().lookup(song()) shouldBe SYNCED
 
         requests.map { it.url.encodedPath } shouldBe listOf("/api/get", "/api/search")
     }
@@ -172,6 +172,7 @@ class OnlineLyricsTest {
     )
 
     private companion object {
+        const val SYNCED = "[00:01.00] la la\n[00:03.50] lo lo"
         const val FOUND = """{"id":1,"duration":215.0,"instrumental":false,"plainLyrics":"la la\nlo lo","syncedLyrics":"[00:01.00] la la\n[00:03.50] lo lo"}"""
     }
 }

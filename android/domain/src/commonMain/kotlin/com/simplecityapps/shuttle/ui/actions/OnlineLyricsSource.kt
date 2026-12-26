@@ -9,7 +9,7 @@ interface OnlineLyricsSource {
     /** Whether looking is on, so a screen can look again when the user turns it on. */
     val enabled: Flow<Boolean>
 
-    /** Plain lyrics for [song], or null when none were found or looking is off. */
+    /** Lyrics for [song], as LRC when synced, or null when none were found or looking is off. */
     suspend fun lookup(song: Song): String?
 }
 
