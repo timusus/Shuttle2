@@ -202,6 +202,24 @@ struct KitAudioPlayerTests {
         #expect(!rig.player.playWhenReady)
     }
 
+    @Test func aSkipMadeBeforeThePauseAtEndIsHeardOfIsNotTakenForTheEnd() async {
+        sut.setItems(order: entries([11, 12]), currentIndex: 0, startMs: 0, playWhenReady: true)
+        sut.setPauseAtEnd(enabled: true)
+        rig.settle()
+        rig.run(for: 12)
+        #expect(!rig.player.playWhenReady)
+
+        // No suspension since the player paused, so its event is still to be handled.
+        sut.skipTo(index: 1, startMs: 0, playWhenReady: false)
+        rig.settle()
+        sut.seek(positionMs: 2000)
+        rig.settle()
+
+        // Reported by an event sent after the pause's.
+        #expect(await pumpUntil { listener.positions.contains("12 2000") })
+        #expect(listener.pausedAtEnd.isEmpty)
+    }
+
     @Test func aMediaServicesResetRecoversPaused() async {
         sut.setItems(order: entries([11, 12]), currentIndex: 0, startMs: 0, playWhenReady: true)
         rig.settle()

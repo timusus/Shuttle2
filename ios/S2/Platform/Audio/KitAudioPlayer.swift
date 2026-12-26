@@ -200,7 +200,9 @@ final class KitAudioPlayer: NSObject, IosAudioPlayer {
         case .recoveredPaused:
             reportState()
         case let .playWhenReadyChanged(playing, reason):
-            if !playing, reason == .endOfItem, let uid = player.currentItem?.uid {
+            // The event names no item, and a skip or seek may have come in since the pause.
+            if !playing, reason == .endOfItem, let uid = player.currentItem?.uid,
+               let duration = player.duration, player.position >= duration {
                 listener?.onPausedAtEnd(trackId: "\(uid)")
             }
         case let .firstAudioRendered(ref, _):
