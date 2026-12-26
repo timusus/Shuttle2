@@ -5,11 +5,13 @@ import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.networking.retrofit.map as mapBody
 import com.simplecityapps.provider.subsonic.SubsonicAuth
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import kotlin.random.Random
@@ -65,6 +67,30 @@ class SubsonicService(
 
     suspend fun unstar(address: String, auth: SubsonicAuth, id: String): NetworkResult<SubsonicResponse> = get(address, "unstar", auth, "id" to id)
 
+    /**
+     * Edits playlist [id]: the entries at [songIndexesToRemove] are removed and [songIdsToAdd] appended. With [formPost] the
+     * parameters, credentials included, are sent as a form body (OpenSubsonic's `formPost`), which has no URL length limit.
+     */
+    suspend fun updatePlaylist(
+        address: String,
+        auth: SubsonicAuth,
+        id: String,
+        name: String?,
+        songIdsToAdd: List<String>,
+        songIndexesToRemove: List<Int>,
+        formPost: Boolean
+    ): NetworkResult<SubsonicResponse> = call(
+        address,
+        "updatePlaylist",
+        auth,
+        listOf("playlistId" to id, "name" to name) +
+            songIndexesToRemove.map { "songIndexToRemove" to it } +
+            songIdsToAdd.map { "songIdToAdd" to it },
+        formPost = formPost
+    )
+
+    suspend fun deletePlaylist(address: String, auth: SubsonicAuth, id: String): NetworkResult<SubsonicResponse> = get(address, "deletePlaylist", auth, "id" to id)
+
     /** A now-playing report ([submission] false) or a play ([submission] true, played at [timeMs], epoch millis). */
     suspend fun scrobble(address: String, auth: SubsonicAuth, id: String, submission: Boolean, timeMs: Long? = null): NetworkResult<SubsonicResponse> = get(
         address,
@@ -103,11 +129,17 @@ class SubsonicService(
         method: String,
         auth: SubsonicAuth,
         parameters: List<Pair<String, Any?>>,
-        body: ClientInfoDto? = null
+        body: ClientInfoDto? = null,
+        formPost: Boolean = false
     ): NetworkResult<SubsonicResponse> {
-        val url = buildUrl(address, method, auth, parameters + ("f" to "json"))
+        val signed = buildUrl(address, method, auth, parameters + ("f" to "json"))
+        // A form post carries the same parameters as the URL would, in its body instead
+        val form = if (formPost) Url(signed).parameters else null
+        val url = if (formPost) unsignedUrl(address, method) else signed
         val result = client.networkResult<SubsonicEnvelope> {
-            if (body == null) {
+            if (form != null) {
+                post(url) { setBody(FormDataContent(form)) }
+            } else if (body == null) {
                 get(url)
             } else {
                 post(url) {

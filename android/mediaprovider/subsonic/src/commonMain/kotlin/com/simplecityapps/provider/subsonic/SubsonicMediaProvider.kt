@@ -30,6 +30,7 @@ import com.simplecityapps.shuttle.model.Performer
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.musicBrainzIds
 import com.simplecityapps.shuttle.model.toTagYearDate
+import io.ktor.http.decodeURLPart
 import io.ktor.http.encodeURLPathPart
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -158,7 +159,12 @@ internal val SongDto.isSong: Boolean
  * The song's own URI. Its id is the server's, which Subsonic leaves opaque, so it's encoded to stay one path segment.
  * Nothing reads the id back from it: a song's stream is resolved from [Song.externalId].
  */
-internal fun songPath(id: String): String = "subsonic://song/${id.encodeURLPathPart()}"
+internal fun songPath(id: String): String = "$SONG_PATH_PREFIX${id.encodeURLPathPart()}"
+
+/** The server's id for the song at [path], a [songPath]. */
+internal fun subsonicSongId(path: String): String = path.removePrefix(SONG_PATH_PREFIX).decodeURLPart()
+
+private const val SONG_PATH_PREFIX = "subsonic://song/"
 
 internal fun SongDto.toSong(): Song {
     val artistNames = artists.names().ifEmpty { listOfNotNull(artist?.takeIf(String::isNotBlank)) }

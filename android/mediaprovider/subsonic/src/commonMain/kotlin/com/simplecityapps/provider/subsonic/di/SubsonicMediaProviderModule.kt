@@ -5,6 +5,7 @@ import com.simplecityapps.mediaprovider.FavouriteWriter
 import com.simplecityapps.mediaprovider.MediaProviderTypeKey
 import com.simplecityapps.mediaprovider.PlaybackReporter
 import com.simplecityapps.mediaprovider.RemoteArtworkProvider
+import com.simplecityapps.mediaprovider.ServerPlaylistWriter
 import com.simplecityapps.mediaprovider.StreamingPolicy
 import com.simplecityapps.mediaprovider.server.ServerAuthentication
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
@@ -15,6 +16,7 @@ import com.simplecityapps.provider.subsonic.SubsonicAuthenticationManager
 import com.simplecityapps.provider.subsonic.SubsonicFavouriteWriter
 import com.simplecityapps.provider.subsonic.SubsonicMediaProvider
 import com.simplecityapps.provider.subsonic.SubsonicPlaybackReporter
+import com.simplecityapps.provider.subsonic.SubsonicPlaylistWriter
 import com.simplecityapps.provider.subsonic.SubsonicRemoteArtworkProvider
 import com.simplecityapps.provider.subsonic.SubsonicServerAuthentication
 import com.simplecityapps.provider.subsonic.SubsonicServerProbe
@@ -87,6 +89,10 @@ class SubsonicMediaProviderModule {
     @Provides
     @IntoSet
     fun provideFavouriteWriter(writer: SubsonicFavouriteWriter): FavouriteWriter = writer
+
+    @Provides
+    @IntoSet
+    fun providePlaylistWriter(writer: SubsonicPlaylistWriter): ServerPlaylistWriter = writer
 
     @Provides
     @IntoSet

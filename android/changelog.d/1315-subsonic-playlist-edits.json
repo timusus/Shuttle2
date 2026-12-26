@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Changes you make to Subsonic and Navidrome playlists (adding, removing, reordering, renaming and deleting) are now sent to your server, so the next sync no longer undoes them.", "commits": [] }
