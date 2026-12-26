@@ -299,6 +299,43 @@ class ServerPlaylistSyncTest {
         refusals shouldBe listOf(MediaProviderType.Jellyfin)
     }
 
+    @Test
+    fun `refusals for two playlists are both delivered to a later listener`() = runTest {
+        server.playlists["p1"] = server.playlist(A)
+        server.playlists["p2"] = server.playlist(A)
+        server.refuse = true
+        val sync = sync()
+        val refusals = mutableListOf<MediaProviderType>()
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", listOf(B)))
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p2", listOf(B)))
+        runCurrent()
+
+        backgroundScope.launch { sync.refused.toList(refusals) }
+        runCurrent()
+
+        refusals shouldBe listOf(MediaProviderType.Jellyfin, MediaProviderType.Jellyfin)
+    }
+
+    @Test
+    fun `deleting a playlist while its add is being sent still deletes it - and keeps the other playlist's edit`() = runTest {
+        server.playlists["p1"] = server.playlist(A)
+        server.playlists["p2"] = server.playlist(A)
+        val sync = sync()
+        server.afterAdd = {
+            server.afterAdd = {}
+            sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p2", listOf(C)))
+            sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Delete("p1"))
+        }
+
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", listOf(B)))
+        runCurrent()
+
+        server.calls shouldBe listOf("add [$B]", "add [$C]", "delete")
+        server.playlists.keys shouldBe setOf("p2")
+        server.songs("p2") shouldBe listOf(A, C)
+        sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe emptySet()
+    }
+
     private class FakeServer : ServerPlaylistWriter {
         override val type = MediaProviderType.Jellyfin
         val playlists = mutableMapOf<String, MutableList<ServerPlaylistEntry>>()
@@ -312,6 +349,9 @@ class ServerPlaylistSyncTest {
         val faults = mutableMapOf<Int, PlaylistWriteResult<Nothing>>()
         private var writes = 0
 
+        /** Runs once the server has made an add, before the answer to it arrives. */
+        var afterAdd: suspend () -> Unit = {}
+
         fun playlist(vararg paths: String): MutableList<ServerPlaylistEntry> = paths.mapTo(mutableListOf()) { path -> ServerPlaylistEntry("e${nextEntry++}", path) }
 
         fun songs(playlistId: String): List<String> = playlists.getValue(playlistId).map { entry -> entry.songPath }
@@ -321,9 +361,13 @@ class ServerPlaylistSyncTest {
         override suspend fun add(
             playlistId: String,
             songPaths: List<String>
-        ): PlaylistWriteResult<Unit> = faults[++writes] ?: answer(playlistId, "add $songPaths") { entries ->
-            entries += playlist(*songPaths.toTypedArray())
-            Unit
+        ): PlaylistWriteResult<Unit> {
+            val result = faults[++writes] ?: answer(playlistId, "add $songPaths") { entries ->
+                entries += playlist(*songPaths.toTypedArray())
+                Unit
+            }
+            afterAdd()
+            return result
         }
 
         override suspend fun remove(

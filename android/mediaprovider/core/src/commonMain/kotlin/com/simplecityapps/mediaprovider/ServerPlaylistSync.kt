@@ -5,7 +5,6 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import com.simplecityapps.shuttle.ui.shell.PlaylistEditRefusals
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -61,7 +60,7 @@ class ServerPlaylistSync(
 ) : PlaylistEditRefusals {
     private val writers = writers.associateBy { writer -> writer.type }
 
-    private val refusals = Channel<MediaProviderType>(Channel.BUFFERED, BufferOverflow.DROP_OLDEST)
+    private val refusals = Channel<MediaProviderType>(Channel.BUFFERED)
     override val refused: Flow<MediaProviderType> = refusals.receiveAsFlow()
 
     /** Guards each read-modify-write of the queue: edits are added while it's being sent. */
