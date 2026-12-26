@@ -1,6 +1,7 @@
 package com.simplecityapps.playback.dsp.equalizer
 
 import com.simplecityapps.playback.equalizer.EqualizerBandGain
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlin.math.PI
 import kotlin.math.abs
@@ -48,12 +49,18 @@ class LowSampleRateBandTest {
         }
     }
 
+    /** Within a tolerance: the JVM's and Apple's maths libraries round the last digits differently. */
     @Test
     fun theBandIsUnchangedAtRatesThatHoldIt() {
-        EqualizerCascade(listOf(top), 44_100).coefficients.toList() shouldBe
-            listOf(1.3188173227013147, 0.8848375111112766, 0.040512739521962285, 0.8848375111112766, 0.35933006222327696)
-        EqualizerCascade(listOf(top), 48_000).coefficients.toList() shouldBe
-            listOf(1.298881795282494, 0.6996954563764025, 0.10050911747031145, 0.6996954563764025, 0.39939091275280564)
+        val expected = mapOf(
+            44_100 to listOf(1.3188173227013147, 0.8848375111112766, 0.040512739521962285, 0.8848375111112766, 0.35933006222327696),
+            48_000 to listOf(1.298881795282494, 0.6996954563764025, 0.10050911747031145, 0.6996954563764025, 0.39939091275280564)
+        )
+        expected.forEach { (rate, coefficients) ->
+            val actual = EqualizerCascade(listOf(top), rate).coefficients
+            actual.size shouldBe coefficients.size
+            coefficients.forEachIndexed { index, coefficient -> actual[index] shouldBe (coefficient plusOrMinus 1e-12) }
+        }
     }
 
     /** An impulse followed by a sine, so both the ringing and the steady state are compared. */
