@@ -192,6 +192,18 @@ class MediaBrowserStreamUrlProviderTest {
         server.requestsTo(path).size shouldBe 1
     }
 
+    @Test
+    fun `a song reopened under a lower cap gets the server's answer for that cap`() = eachServer {
+        server.respond(path, fixture = "direct", method = "POST")
+        provider.openStream(song).transcoded shouldBe false
+
+        streamingSettings.unmeteredQuality.value = StreamingQuality.Kbps128
+        server.respond(path, fixture = "transcode", method = "POST")
+
+        provider.openStream(song, startPositionMs = 205_000).transcoded shouldBe true
+        deliveredFormats.byPath.value[song.path] shouldBe DeliveredFormat("MP3", 128)
+    }
+
     private companion object {
         val FIXTURES = mapOf(
             "noSources" to """{"MediaSources":[]}""",

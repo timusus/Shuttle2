@@ -23,7 +23,7 @@ open class MediaBrowserStreamUrlProvider(
     private val streamingPolicy: StreamingPolicy
 ) : StreamUrlProvider {
     private val scheme = authenticationManager.server.songPathPrefix.substringBefore("://")
-    private val transcodeAnswers = AtomicReference(emptyMap<String, Boolean>())
+    private val transcodeAnswers = AtomicReference(emptyMap<TranscodeQuestion, Boolean>())
 
     override fun handles(scheme: String?): Boolean = scheme == this.scheme
 
@@ -42,7 +42,8 @@ open class MediaBrowserStreamUrlProvider(
     /**
      * The universal stream is a transcode, which starts at `StartTimeTicks`, wherever the server's `PlaybackInfo` says
      * it doesn't send the original; [delivered]'s guess stands in when the server can't say in [PLAYBACK_INFO_TIMEOUT_MS].
-     * The server's answer is kept per song, so a seek's reopen neither asks again nor flips the answer mid-song.
+     * The server's answer is kept per song, cap and format, so a seek's reopen neither asks again nor flips the answer
+     * mid-song, and a change of quality asks afresh.
      */
     override suspend fun openStream(
         song: Song,
@@ -54,11 +55,12 @@ open class MediaBrowserStreamUrlProvider(
         val format = streamingPolicy.transcodeFormat()
         val url = universalPath(song, authenticatedCredentials, maxBitrateKbps, startPositionMs, format, playId)
         val itemId = song.itemId()
-        val transcodes = transcodeAnswers.load()[itemId]
+        val question = TranscodeQuestion(itemId, maxBitrateKbps, format, song.isOverCap(maxBitrateKbps))
+        val transcodes = transcodeAnswers.load()[question]
             ?: withTimeoutOrNull(PLAYBACK_INFO_TIMEOUT_MS) {
-                authenticationManager.transcodes(itemId, authenticatedCredentials, maxBitrateKbps, format, song.isOverCap(maxBitrateKbps))
+                authenticationManager.transcodes(itemId, authenticatedCredentials, maxBitrateKbps, format, question.overCap)
             }?.also { answer ->
-                transcodeAnswers.update { answers -> (if (answers.size >= MAX_REMEMBERED_ANSWERS) emptyMap() else answers) + (itemId to answer) }
+                transcodeAnswers.update { answers -> (if (answers.size >= MAX_REMEMBERED_ANSWERS) emptyMap() else answers) + (question to answer) }
             }
         val delivered = when (transcodes) {
             true -> authenticationManager.streamTarget(format).codec.delivered(maxBitrateKbps)
@@ -154,6 +156,13 @@ open class MediaBrowserStreamUrlProvider(
     }
 
     private fun Song.itemId(): String = path.substringAfterLast('/')
+
+    private data class TranscodeQuestion(
+        val itemId: String,
+        val maxBitrateKbps: Int?,
+        val format: TranscodeFormat,
+        val overCap: Boolean
+    )
 
     private companion object {
         const val PLAYBACK_INFO_TIMEOUT_MS = 3_000L
