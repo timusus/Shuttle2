@@ -11,8 +11,10 @@ issues; its header has the sources and flags. Test it with `support/scripts/feed
 
 The model has no tools and no MCP servers, and only returns JSON: it reads strangers' text and this repo is public, so
 any tool (a file read, `gh --body-file <path>`, `--repo <other>`) could be talked into publishing something. Keep it
-that way. The script validates each item (`feedback-inbox-check.jq`) and alone runs `gh`; failures land in
-`held-<date>.json` in the state directory.
+that way. The script validates each item (`feedback-inbox-check.jq`) and alone runs `gh`. Whether an existing issue
+already covers a report is decided from the issue's dates and the named entries' timestamps, not by the model.
+Failures land in `held-<date>.json` in the state directory and fail the run; skips and their reasons are in
+`skipped-<date>.jsonl`.
 
 `support/scripts/launchd/install-feedback-inbox.sh` installs the daily agent `com.simplecity.music-feedback-inbox`, which
 runs the main checkout's script. Check it with `launchctl print gui/$(id -u)/com.simplecity.music-feedback-inbox`.

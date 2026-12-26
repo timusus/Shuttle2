@@ -1,5 +1,6 @@
 # Names the first check a model-proposed item fails, or prints nothing. Takes --slurpfile issues (the list the script
-# fetched), --rawfile digest and --slurpfile names, with -L <this directory>. Addresses are checked by the script.
+# fetched), --rawfile digest, --slurpfile names and --slurpfile refs (ref -> {ts, source}), with -L <this directory>.
+# Addresses are checked by the script. "handled" means an issue already covers the reports.
 include "feedback-inbox-names";
 
 def words: ascii_downcase | gsub("['’]"; "") | [scan("[\\p{L}\\p{N}]+")];
@@ -12,19 +13,38 @@ def messages:
 def allowed_url: "https://github\\.com/timusus/Shuttle2/[A-Za-z0-9_/#-]+([.][A-Za-z0-9_/#-]+)*";
 # Anything GitHub could turn into a link or an image elsewhere.
 def foreign_link:
-  gsub("\\]\\(" + allowed_url + "\\)"; "]") | gsub(allowed_url; "")
-  | test("://|www\\.|mailto:|xmpp:|\\]\\(|\\]:[ \t]*\\S|<[A-Za-z!/]|(^|[^A-Za-z0-9])//[A-Za-z0-9-]+\\."; "i");
+  # A path that climbs or is encoded can leave the repository.
+  test("https://github\\.com/timusus/Shuttle2/\\S*(\\.\\.|%|\\\\)"; "i")
+  or (gsub("\\]\\(" + allowed_url + "\\)"; "]") | gsub(allowed_url; "")
+    | test("://|www\\.|mailto:|xmpp:|\\]\\(|\\]:\\s*\\S|\\\\[/.:]|<[A-Za-z!/]|(^|[^A-Za-z0-9])//[A-Za-z0-9-]+\\."; "i")
+      # owner/repo#n links to another repository.
+      or ([scan("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]")] | any(ascii_downcase | startswith("timusus/shuttle2#") | not)));
+# Invisible characters and entities get past the checks above and still render.
+def disguised: test("\\p{Cf}|&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);");
 
 def issue($n): $issues[0][] | select(.number == $n);
+def known_reports: (.reports | type) == "array" and (.reports | length) > 0
+  and all(.reports[]; type == "string" and $refs[0][.] != null);
+def newest_report: [.reports[] | $refs[0][.].ts] | max;
+def follows: .follows // 0;
+# Timestamps decide, not the model. An open issue has no closedAt and covers every report.
+def handled:
+  newest_report as $newest
+  | if .action == "comment" then issue(.number) | $newest <= .createdAt
+    elif follows == 0 then false
+    else issue(follows) | .closedAt == null or $newest <= .closedAt
+    end;
 
 (.title // "") as $title | (.body // "") as $body
 | if (.action | IN("create", "comment") | not) then "unknown action"
-  elif (.source | IN("play", "discord") | not) then "source is not play or discord"
+  elif .action == "create" and (.source | IN("play", "discord") | not) then "source is not play or discord"
+  elif known_reports | not then "unknown or empty reports"
   elif ($title | type) != "string" or ($body | type) != "string" then "title or body is not text"
   # Parts of names count only against the item's own source.
-  elif ($names[0] as $n | [(.source // ("play", "discord")) as $s | $n[$s | tostring] // []] as $parts
-      | $title + "\n" + $body | holds_name($n.all + ($parts | add)))
+  elif ($names[0] as $n | ([.reports[] | $refs[0][.].source] + [.source] | map(strings) | unique) as $from
+      | $title + "\n" + $body | holds_name($n.all + [$from[] | $n[.] // [] | .[]]))
     then "holds a name"
+  elif ($title + "\n" + $body | disguised) then "hidden or encoded characters"
   elif ($body | test("\\S") | not) then "empty body"
   elif .action == "create" and ($title | test("\\S") | not) then "empty title"
   elif ($title | test("[\\x00-\\x1f]")) then "title is not one line"
@@ -37,6 +57,7 @@ def issue($n): $issues[0][] | select(.number == $n);
        | any($title, $body; any(runs; $said[.])) then "quotes a Discord message"
   elif .action == "comment" and ([issue(.number) | select(.state == "OPEN" and .author == "timusus")] == [])
     then "comment target is not an open issue by timusus"
-  elif .action == "create" and (.follows // 0) != 0 and ([issue(.follows)] == []) then "follows an unknown issue"
+  elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"
+  elif handled then "handled"
   else empty
   end

@@ -24,13 +24,15 @@ jq -n --slurpfile msgs "$FIX/$ch.json" --slurpfile thread "$thread" --slurpfile 
 echo '[]' > "$FIX/none.json"
 echo '{"333":"Barnaby","444":"Percival","900":"Timothy"}' > "$FIX/nicks.json"
 stub claude 'cat > "$FIX/prompt"; printf "%s\n" "$@" > "$FIX/claude.args"; [ ! -f "$FIX/claude.fail" ] || exit 1
-jq "{is_error: false, structured_output: {items: .}}" "$FIX/model.json"'
+err=false; [ ! -f "$FIX/error.fail" ] || err=true
+jq "{is_error: $err, structured_output: {items: .}}" "$FIX/model.json"'
 # Every call is logged; writes keep their arguments and stdin. $FIX/gh.allow is how many writes succeed.
 stub gh 'echo "$*" >> "$FIX/gh.calls"
 case "$1 $2" in
   "issue list") case "$*" in *"--state open"*) cat "$FIX/open.json" ;; *) cat "$FIX/closed.json" ;; esac ;;
   "label list") echo "[{\"name\":\"feedback\"}]" ;;
   "label create") ;;
+  "issue view") [ ! -f "$FIX/view.fail" ] && cat "$FIX/comments.json" ;;
   "issue create"|"issue comment")
     if [ -f "$FIX/gh.allow" ]; then
       n=$(cat "$FIX/gh.allow"); [ "$n" -gt 0 ] || exit 1; echo $((n - 1)) > "$FIX/gh.allow"
@@ -38,11 +40,15 @@ case "$1 $2" in
     { echo "== $*"; cat; } >> "$FIX/gh.writes" ;;
   *) exit 9 ;;
 esac'
-cat > "$FIX/open.json" <<'EOF'
-[{"number":10,"title":"Widget is blank","state":"OPEN","author":{"login":"timusus"}},
- {"number":11,"title":"Outside report","state":"OPEN","author":{"login":"someone"}}]
-EOF
-echo '[{"number":7,"title":"Old crash","state":"CLOSED","author":{"login":"timusus"}}]' > "$FIX/closed.json"
+old=2000-01-01T00:00:00Z future=2099-01-01T00:00:00Z
+issue() { # number title state author createdAt closedAt
+  jq -nc --argjson n "$1" --arg t "$2" --arg s "$3" --arg a "$4" --arg c "$5" --arg x "${6:-}" \
+    '{number: $n, title: $t, state: $s, author: {login: $a}, createdAt: $c, closedAt: (if $x == "" then null else $x end)}'
+}
+{ issue 10 'Widget is blank' OPEN timusus $old; issue 11 'Outside report' OPEN someone $old
+  issue 12 'Filed since' OPEN timusus $future; } | jq -s . > "$FIX/open.json"
+{ issue 7 'Old crash' CLOSED timusus $old $old; issue 8 'Fixed since' CLOSED timusus $old $future; } \
+  | jq -s . > "$FIX/closed.json"
 
 recent=$(date -u -v-1d +%Y-%m-%dT%H:%M:%S)
 epoch=$(($(date +%s) - 86400))
@@ -70,12 +76,17 @@ check() { # description, command...
 }
 absent() { ! grep -iE -- "$1" "$2"; }
 run() { "$here/feedback-inbox" "$@" > "$tmp/out" 2> "$tmp/err"; }
-reset() { rm -rf "$state" "$FIX/prompt" "$FIX/claude.args" "$FIX"/gh.* "$FIX"/*.fail; echo '[]' > "$FIX/model.json"; }
+skipped_item='{"action":"skip","reason":"chat"}'
+reset() {
+  rm -rf "$state" "$FIX/prompt" "$FIX/claude.args" "$FIX"/gh.* "$FIX"/*.fail
+  echo "[$skipped_item]" > "$FIX/model.json"
+  echo '{"comments":[]}' > "$FIX/comments.json"
+}
 digest() { echo "$state/digest-$(date +%Y-%m-%d).md"; }
 held() { echo "$state/held-$(date +%Y-%m-%d).json"; }
 # item <title> <body> [jq filter applied to a play "create" item]
 item() {
-  jq -nc --arg t "$1" --arg b "$2" '{action: "create", title: $t, body: $b, source: "play", reason: "r"}' \
+  jq -nc --arg t "$1" --arg b "$2" '{action: "create", title: $t, body: $b, source: "play", reports: ["p1"], reason: "r"}' \
     | jq -c "${3:-.}"
 }
 model() { printf '%s\n' "$@" | jq -s . > "$FIX/model.json"; }
@@ -125,7 +136,7 @@ check "guard refuses a name" bash -c '! FEEDBACK_INBOX_RENDER="$0" "$1" --dry-ru
 
 reset
 model "$(item 'Shuffle crashes' 'Crashes on shuffle, 1.2.3.' '.follows = 7')" \
-  "$(item 'x' 'Also on 1.2.3.' '.action = "comment" | .number = 10 | .source = "discord"')" \
+  "$(item 'x' 'Also on 1.2.3.' '.action = "comment" | .number = 10 | .reports = ["m1"] | del(.source)')" \
   "$(item '' '' '.action = "skip"')"
 check "triage run succeeds" run
 check "model has no tools" bash -c 'grep -A1 -x -- --tools "$0" | sed -n 2p | grep -qx ""' "$FIX/claude.args"
@@ -137,7 +148,21 @@ check "create is filed with fixed repo and labels" grep -qx \
   '== issue create --repo timusus/Shuttle2 --title Shuffle crashes --label feedback --label play --body-file -' "$FIX/gh.writes"
 check "script writes Follows" grep -qx 'Follows #7' "$FIX/gh.writes"
 check "comment is filed" grep -qx '== issue comment 10 --repo timusus/Shuttle2 --body-file -' "$FIX/gh.writes"
-check "comment is attributed" grep -qx 'Claude here, for Tim: Also on 1.2.3.' "$FIX/gh.writes"
+check "comment carries no prefix" grep -qx 'Also on 1.2.3.' "$FIX/gh.writes"
+check "model sees issue dates" grep -q '"createdAt":.*"closedAt":' "$FIX/prompt"
+check "model sees entry refs" grep -q '^### Play review p1,' "$FIX/prompt"
+check "model has safe mode" grep -qx -- --safe-mode "$FIX/claude.args"
+check "model has no slash commands" grep -qx -- --disable-slash-commands "$FIX/claude.args"
+fence=$(grep -o '^<digest-.*>' "$FIX/prompt")
+reset
+check "second triage run succeeds" run
+check "the fence is random" test -n "$fence" -a "$fence" != "$(grep -o '^<digest-.*>' "$FIX/prompt")"
+check "skips are saved with a reason" test "$(jq -r .why "$state/skipped-$(date +%Y-%m-%d).jsonl")" = chat
+reset
+model "$(item 'Shuffle crashes' 'Crashes on shuffle, 1.2.3.' '.follows = 7')" \
+  "$(item 'x' 'Also on 1.2.3.' '.action = "comment" | .number = 10 | .reports = ["m1"] | del(.source)')" \
+  "$(item '' '' '.action = "skip"')"
+check "triage run succeeds again" run
 check "only missing labels are created" test "$(grep -c '^label create' "$FIX/gh.calls")" = 2
 check "summary" grep -q 'filed 1, commented 1, skipped 1, held 0' "$tmp/out"
 check "play watermark is the newest review" test "$(cat "$state/watermark-play")" = "$(date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ)"
@@ -148,7 +173,7 @@ check "nothing left pending" test ! -f "$state/pending.json"
 held_for() {
   reset
   model "$2"
-  check "held run succeeds: $1" run
+  check "held run fails: $1" bash -c '! "$0" 2>"$1"' "$here/feedback-inbox" "$tmp/err"
   check "held: $1" test "$(jq -r '.[].check' "$(held)")" = "$1"
   check "not filed: $1" test "$(writes)" = 0
   check "counted: $1" grep -q 'held 1 items' "$tmp/err"
@@ -170,6 +195,96 @@ held_for "body over 4000 characters" "$(item t "$(printf 'a %.0s' {1..2001})")"
 held_for "comment target is not an open issue by timusus" "$(item t b '.action = "comment" | .number = 11')"
 held_for "comment target is not an open issue by timusus" "$(item t b '.action = "comment" | .number = 7')"
 held_for "follows an unknown issue" "$(item t b '.follows = 999')"
+for filter in 'del(.reports)' '.reports = []' '.reports = ["p9"]' '.reports = "p1"'; do
+  held_for "unknown or empty reports" "$(item t b "$filter")"
+done
+for text in 'https://github.com/timusus/Shuttle2/../../evil/x' 'see other/repo#1' '[x]: \\/\\/evil' 'a \\/evil'; do
+  held_for "link outside the repository" "$(item t "$text")"
+done
+held_for "hidden or encoded characters" "$(item t b '.body = "a\u200bb"')"
+for text in '&#64;someone' '&commat;someone' 'see &#35;1'; do
+  held_for "hidden or encoded characters" "$(item t "$text")"
+done
+check "held run ends on the count and file" bash -c 'tail -1 "$0" | grep -q "held 1 items, see $1"' "$tmp/err" "$(held)"
+
+# Reports the named issue already covers are dropped, whatever the model says.
+handled=("$(item t b '.follows = 8')" "$(item t b '.action = "comment" | .number = 12')" "$(item t b '.follows = 10')")
+reset
+model "${handled[@]}"
+check "handled run succeeds" run
+check "handled reports are not filed" test "$(writes)" = 0
+check "handled reports are recorded" test "$(grep -c 'already handled' "$state/skipped-$(date +%Y-%m-%d).jsonl")" = 3
+reset
+model "${handled[@]}"
+check "handled plan succeeds" run --plan
+check "plan names the covering issue" grep -q 'already handled by #8' "$tmp/out"
+
+reset
+model "$(item t 'See timusus/Shuttle2#10.')"
+check "own repo shorthand run" run
+check "own repo shorthand is filed" test "$(writes)" = 1
+
+reset
+model
+check "empty answer fails" bash -c '! "$0"' "$here/feedback-inbox"
+check "empty answer moves nothing" test -z "$(ls "$state" | grep watermark)"
+reset
+touch "$FIX/error.fail"
+check "is_error fails" bash -c '! "$0"' "$here/feedback-inbox"
+check "is_error moves nothing" test -z "$(ls "$state" | grep watermark)"
+
+reset
+mkdir -p "$state/lock"
+echo $$ > "$state/lock/pid"
+check "a held lock stops the run" bash -c '! "$0"' "$here/feedback-inbox"
+check "a held lock is kept" test -d "$state/lock"
+check "a held lock stops the model" test ! -f "$FIX/prompt"
+check "plan ignores the lock" run --plan
+bash -c 'echo $$' > "$state/lock/pid"
+check "a dead holder's lock is taken" run
+check "the lock is released" test ! -e "$state/lock"
+
+reset
+model "$(item t 'Also here.' '.action = "comment" | .number = 10')"
+echo 0 > "$FIX/gh.allow"
+check "failed comment fails the run" bash -c '! "$0"' "$here/feedback-inbox"
+rm "$FIX/gh.allow"
+touch "$FIX/view.fail"
+check "unreadable comments stop the retry" bash -c '! "$0"' "$here/feedback-inbox"
+rm "$FIX/view.fail"
+echo '{"comments":[{"body":"Also here.\r\n"}]}' > "$FIX/comments.json"
+model "$(item '' '' '.action = "skip"')"
+check "retry of a posted comment succeeds" run
+check "a posted comment is not repeated" test "$(writes)" = 0
+
+reset
+items=()
+for i in $(seq 1 31); do items+=("$(item t "Note $i" '.action = "comment" | .number = 10')"); done
+model "${items[@]}" "${items[0]}"
+check "over the comment cap fails" bash -c '! "$0"' "$here/feedback-inbox"
+check "at most 30 comments" test "$(writes)" = 30
+check "one held, the identical one dropped" test "$(jq -r '.[].check' "$(held)")" = "over 30 comments in one run"
+
+reset
+model "$(item Stuck b)"
+echo 0 > "$FIX/gh.allow"
+for try in 1 2; do check "try $try fails" bash -c '! "$0"' "$here/feedback-inbox"; done
+check "nothing held before the third try" test ! -f "$(held)"
+model "$(item '' '' '.action = "skip"')"
+check "third try ends held" bash -c '! "$0"' "$here/feedback-inbox"
+check "held after three tries" test "$(jq -r '.[].check' "$(held)")" = "gh failed 3 times"
+check "third try moves watermarks" test -f "$state/watermark-play" -a ! -f "$state/pending.json"
+
+reset
+cp "$FIX/play.json" "$FIX/play.keep"; cp "$FIX/closed.json" "$FIX/closed.keep"
+jq --arg long "$(printf 'word %.0s' {1..2000})" '.[0].text = $long' "$FIX/play.keep" > "$FIX/play.json"
+jq -n '[range(600) | {number: (1000 + .), title: ("x" * 400), state: "CLOSED", author: {login: "timusus"},
+  createdAt: "2000-01-01T00:00:00Z", closedAt: "2000-01-01T00:00:00Z"}]' > "$FIX/closed.json"
+check "large day succeeds" run
+check "a long entry is cut" bash -c 'grep -q " \[cut\]$" "$0" && [ "$(wc -c < "$0")" -lt 5000 ]' "$(digest)"
+check "the issue list is capped, open ones kept" bash -c 'sed -n "/^<issues-/{n;p;}" "$0" |
+  jq -e "length == 500 and ([.[].number] | index(10)) != null and all(.[]; .title | length <= 150)"' "$FIX/prompt"
+mv "$FIX/play.keep" "$FIX/play.json"; mv "$FIX/closed.keep" "$FIX/closed.json"
 
 reset
 model "$(item t 'A link to https://github.com/timusus/Shuttle2/issues/10 is fine.')"
@@ -182,7 +297,7 @@ model "$(item 'Read me' 'harmless' '.repo = "evil/repo" | .body_file = "/etc/pas
   "$(item t b '.action = "comment" | .number = "10 --repo evil/repo"')" \
   "$(item t b '.source = "play --repo evil/repo"')" \
   "$(item t b '.action = "close" | .number = 10')"
-check "hostile run succeeds" run
+check "hostile run ends held" bash -c '! "$0"' "$here/feedback-inbox"
 check "only the clean item is filed" test "$(writes)" = 1
 check "no other repo or file reaches gh" absent 'evil|passwd' "$FIX/gh.calls"
 check "every write is to this repo, body on stdin" bash -c \
@@ -193,7 +308,7 @@ reset
 items=()
 for i in $(seq 1 17); do items+=("$(item "Report $i" b)"); done
 model "${items[@]}"
-check "capped run succeeds" run
+check "capped run ends held" bash -c '! "$0"' "$here/feedback-inbox"
 check "at most 15 new issues" test "$(writes)" = 15
 check "the rest are held by the cap" test "$(jq -r '.[].check' "$(held)" | sort -u)" = "over 15 new issues in one run"
 check "two held" test "$(jq length "$(held)")" = 2
@@ -204,7 +319,7 @@ echo 1 > "$FIX/gh.allow"
 check "half-way failure fails the run" bash -c '! "$0"' "$here/feedback-inbox"
 check "half-way failure moves no watermark" test -z "$(ls "$state" | grep watermark)"
 rm "$FIX/gh.allow"
-model
+model "$(item '' '' '.action = "skip"')"
 check "retry succeeds" run
 check "retry files the rest once" test "$(writes)" = 3
 check "first item filed once" test "$(grep -c -- '--title One ' "$FIX/gh.writes")" = 1
