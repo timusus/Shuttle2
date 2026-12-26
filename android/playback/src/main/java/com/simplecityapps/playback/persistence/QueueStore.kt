@@ -179,7 +179,7 @@ class QueueStore(
         // position is saved for it, unless the move went to a place in it (a pause at an end readies the next so).
         // Playing on to the next item saves that item's start instead (onPositionDiscontinuity).
         if (uid != previousUid && previousUid != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !isSwitching()) {
-            playbackPreferenceManager.playbackPosition = player.currentPosition.toInt().takeIf { it > 0 }
+            playbackPreferenceManager.playbackPosition = player.currentPosition.toInt().takeIf { uid != null && it > 0 }
         }
     }
 

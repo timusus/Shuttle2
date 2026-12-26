@@ -1,5 +1,7 @@
 package com.simplecityapps.playback.spec
 
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaQueueItem
 import com.simplecityapps.playback.AppPlayer
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.chromecast.CastMediaItemConverter
@@ -414,6 +416,19 @@ class CastSpecTest {
         harness.idle()
 
         harness.playbackPreferenceManager.playbackPosition shouldBe left
+    }
+
+    @Test
+    fun `the place in an item another sender puts on the receiver is not saved as the queue song's`() {
+        start(count = 3)
+        connect()
+        val foreign = MediaQueueItem.Builder(MediaInfo.Builder("http://elsewhere/track.mp3").build()).build()
+
+        receiver.playingFromEarlierRun(listOf(foreign), index = 0, positionMs = 40_000)
+        receiver.deliver()
+        harness.idle()
+
+        harness.playbackPreferenceManager.playbackPosition shouldBe null
     }
 
     @Test
