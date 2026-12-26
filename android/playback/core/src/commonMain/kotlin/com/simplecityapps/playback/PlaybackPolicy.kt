@@ -22,8 +22,9 @@ object PlaybackPolicy {
 
     /** Where [song] itself says to start: podcasts and audiobooks a little before where they were left unless finished, else 0. */
     fun startOf(song: Song): Int {
-        val finished = song.duration > 0 && song.playbackPosition >= song.duration - FINISHED_MS
-        return if (song.keepsPlace && !finished) max(0, song.playbackPosition - SPOKEN_REWIND_MS) else 0
+        val place = song.sharedPlace
+        val finished = song.duration > 0 && place >= song.duration - FINISHED_MS
+        return if (song.keepsPlace && !finished) max(0, place - SPOKEN_REWIND_MS) else 0
     }
 
     /** Whether [positionMs] is within the last moments of a song [durationMs] long. */

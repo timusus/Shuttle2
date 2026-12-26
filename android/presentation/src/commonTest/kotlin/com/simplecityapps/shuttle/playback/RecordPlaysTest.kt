@@ -338,6 +338,37 @@ class RecordPlaysTest {
     }
 
     @Test
+    fun `a copy finished long ago doesn't hold back the place of the copy played since`() {
+        val finished = book.copy(playbackPosition = 200_000, lastPlayed = now - 5.minutes)
+        val since = bookCopy.copy(playbackPosition = 20_000, lastPlayed = now)
+        val merged = finished.copy(playbackPosition = 20_000, lastPlayed = now, copies = listOf(finished, since))
+        recordPlays.start()
+        setCurrent(uid = 1, finished.copy(copies = merged.copies))
+        play(20_000, 25_000)
+
+        pause(finished, 25_000)
+
+        songRepository.playbackPositions.toList() shouldBe listOf(10L to 25_000)
+    }
+
+    @Test
+    fun `a place saved again on a copy is the one the others are measured against`() {
+        recordPlays.start()
+        setCurrent(uid = 1, mergedBook.copy(playbackPosition = 0, copies = listOf(book, bookCopy)))
+        playTo(60_000)
+        setCurrent(uid = 2, fallbackBook.copy(copies = listOf(book, bookCopy)))
+        playTo(150_000)
+        setCurrent(uid = 3, book.copy(copies = listOf(book, bookCopy)))
+        playTo(40_000)
+        setCurrent(uid = 4, fallbackBook.copy(copies = listOf(book, bookCopy)))
+        play(45_000, 50_000)
+
+        pause(bookCopy, 50_000)
+
+        songRepository.playbackPositions.toList().last() shouldBe (12L to 50_000)
+    }
+
+    @Test
     fun `starting a finished audiobook again briefly leaves it finished`() {
         recordPlays.start()
         setCurrent(uid = 1, book)

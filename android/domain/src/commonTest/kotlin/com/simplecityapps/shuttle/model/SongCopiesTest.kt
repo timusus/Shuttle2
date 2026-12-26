@@ -194,6 +194,34 @@ class SongCopiesTest {
         merged.copies.map { it.playCount } shouldBe listOf(3, 2)
     }
 
+    /** A local copy and an Emby one, each last played at a time in seconds and left at a place. */
+    private fun mergedPlace(
+        localPlayed: Long?,
+        localPlace: Int,
+        embyPlayed: Long?,
+        embyPlace: Int
+    ) = merge(
+        listOf(
+            song(id = 1, track = 1, lastPlayed = localPlayed?.let(Instant::fromEpochSeconds), playbackPosition = localPlace),
+            song(id = 101, track = 1, provider = MediaProviderType.Emby, lastPlayed = embyPlayed?.let(Instant::fromEpochSeconds), playbackPosition = embyPlace)
+        )
+    ).single().playbackPosition
+
+    @Test
+    fun `a copy a server says was played but holds no place leaves the place shown`() {
+        mergedPlace(localPlayed = 1_000, localPlace = 150_000, embyPlayed = 2_000, embyPlace = 0) shouldBe 150_000
+    }
+
+    @Test
+    fun `a copy played through in Shuttle shows its end`() {
+        mergedPlace(localPlayed = 1_000, localPlace = 150_000, embyPlayed = 2_000, embyPlace = 241_000) shouldBe 241_000
+    }
+
+    @Test
+    fun `an early place on the last played copy wins over a later one on an older play`() {
+        mergedPlace(localPlayed = 2_000, localPlace = 5_000, embyPlayed = 1_000, embyPlace = 150_000) shouldBe 5_000
+    }
+
     @Test
     fun `a copy made primary stands for its song until it can't play`() {
         val emby = emby(1..1).single()

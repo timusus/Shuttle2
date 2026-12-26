@@ -103,7 +103,7 @@ class SongCopyGrouping(
                 playCount = copies.sumOf { it.playCount },
                 lastPlayed = copies.mapNotNull { it.lastPlayed }.maxOrNull(),
                 lastCompleted = copies.mapNotNull { it.lastCompleted }.maxOrNull(),
-                playbackPosition = copies.filter { it.lastPlayed != null }.maxByOrNull { it.lastPlayed!! }?.playbackPosition ?: copies.first().playbackPosition,
+                playbackPosition = copies.sharedPlace(),
                 favouritedAt = copies.mapNotNull { it.favouritedAt }.minOrNull(),
                 dateAdded = copies.mapNotNull { it.dateAdded }.minOrNull(),
                 copies = copies

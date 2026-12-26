@@ -108,9 +108,13 @@ data class Song(
             }
         }
 
-    /** Whether the listener's place in it is kept: a podcast or audiobook. */
+    /** Whether the listener's place in it is kept: any copy is a podcast or audiobook, as a server's path doesn't say. */
     val keepsPlace: Boolean
-        get() = type == Type.Podcast || type == Type.Audiobook
+        get() = type != Type.Audio || copies.any { it.type != Type.Audio }
+
+    /** Where the listener got to, one place for all its copies. */
+    val sharedPlace: Int
+        get() = copies.ifEmpty { listOf(this) }.sharedPlace()
 
     /** [albumIdentity], or for a song read on its own, the identity it has as its album's only song. */
     // Memoised in a plain field, not a lazy delegate (an object per song): a song without an identity would otherwise
@@ -163,6 +167,13 @@ data class Song(
     val isInLibrary: Boolean
         get() = id >= 0
 }
+
+/**
+ * The place of the most recently played of these copies that holds one: a server sync raises a copy's last play without
+ * giving it a place. With none, the first copy's.
+ */
+fun List<Song>.sharedPlace(): Int = filter { it.lastPlayed != null && it.playbackPosition > 0 }.maxByOrNull { it.lastPlayed!! }?.playbackPosition
+    ?: first().playbackPosition
 
 /** The tags [AlbumIdentityRule] reads from this song. */
 val Song.identityTags: AlbumIdentityTags
