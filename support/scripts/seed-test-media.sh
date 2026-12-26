@@ -55,10 +55,8 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CACHE_ROOT="${REPO_ROOT}/build/test-media"
 REMOTE_ROOT="/sdcard/Music/s2-seed"
 
-# Debug app id + default SharedPreferences file (android/app/build.gradle.kts applicationIdSuffix
-# ".dev"; PreferenceManager.getDefaultSharedPreferences() names the file "<applicationId>_preferences.xml").
+# Debug app id (android/app/build.gradle.kts applicationIdSuffix ".dev").
 DEBUG_APP_ID="com.simplecityapps.shuttle.dev"
-PREFS_FILE="${DEBUG_APP_ID}_preferences.xml"
 
 usage() {
     cat <<'EOF'
@@ -120,6 +118,8 @@ command -v ffmpeg >/dev/null 2>&1 || { echo "seed-test-media: ffmpeg not found o
 [ "$GENERATE_ONLY" = "1" ] || [ -n "${ANDROID_SERIAL:-}" ] || { echo "seed-test-media: ANDROID_SERIAL not set -- eval \"\$(support/scripts/remote-emu.sh env)\" first" >&2; exit 1; }
 
 radb() { adb -s "$ANDROID_SERIAL" "$@"; }
+# shellcheck source=support/scripts/_skip-onboarding.sh
+source "${SCRIPT_DIR}/_skip-onboarding.sh"
 
 # generate_track <outfile> <ext> <title> <artist> <album_artist> <album> <track> <tracktotal> <disc> <disctotal> <date> <genre> [seconds] [track_gain_db] [album_gain_db]
 generate_track() {
@@ -402,23 +402,7 @@ fi
 # MediaImporter.import() directly.
 if [ "$SKIP_ONBOARDING" = "1" ] && [ "$APP_STATE_MATCHES" != "1" ]; then
     echo "seed-test-media: writing debug-app prefs to skip onboarding (local provider) ..."
-    # Granted up front: the import below reads MediaStore, and the welcome that would ask is skipped.
-    radb shell pm grant "$DEBUG_APP_ID" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
-    radb shell "run-as ${DEBUG_APP_ID} mkdir -p shared_prefs" \
-        || { echo "seed-test-media: run-as failed -- is the debug APK installed?" >&2; exit 1; }
-    radb shell "run-as ${DEBUG_APP_ID} sh -c 'cat > shared_prefs/${PREFS_FILE}'" <<EOF
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <string name="media_providers">${PROVIDER_TYPES}</string>
-    <boolean name="changelog_show_on_launch" value="false" />
-    <!-- An earlier launch, so InstallDefaults doesn't queue the first-run welcome (#1040); its analytics notice too -->
-    <int name="previous_version_code" value="1" />
-    <boolean name="pref_analytics_notice_shown" value="true" />
-</map>
-EOF
-    echo "seed-test-media: launching the app ..."
-    radb shell am start -n "${DEBUG_APP_ID}/com.simplecityapps.shuttle.ui.MainActivity" >/dev/null
-    sleep 3
+    skip_onboarding "$PROVIDER_TYPES"
 elif [ "$SKIP_ONBOARDING" = "1" ]; then
     echo "seed-test-media: app-side manifest matches (prefs already set), skipping onboarding prefs"
 fi

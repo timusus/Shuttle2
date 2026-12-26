@@ -28,6 +28,7 @@ import java.util.concurrent.Executor
  * `move --ei from --ei to`, `remove --ei index`, `clear`, `browse-root`, `browse-children --es parent`.
  * Legacy-session commands (MediaControllerCompat): `compat-play-id --es mediaId`, `compat-search --es query`
  * (empty: resume the queue).
+ * `hold` connects a Media3 browser and a legacy controller and leaves both connected, as Android Auto stays.
  */
 class ControllerActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -45,6 +46,7 @@ class ControllerActivity : Activity() {
             when (cmd) {
                 "compat-play-id", "compat-search" -> runCompat(component)
                 "browse-root", "browse-children" -> runBrowse(component)
+                "hold" -> hold(component)
                 else -> runController(component)
             }
         } catch (e: Exception) {
@@ -55,6 +57,32 @@ class ControllerActivity : Activity() {
     override fun onDestroy() {
         cleanups.forEach { it() }
         super.onDestroy()
+    }
+
+    // Never released: held in the companion until this process or Shuttle's dies.
+    private fun hold(component: ComponentName) {
+        val context = applicationContext
+        val future = MediaBrowser.Builder(context, SessionToken(context, component)).buildAsync()
+        future.then {
+            val items = it.get().mediaItemCount
+            lateinit var legacy: MediaBrowserCompat
+            legacy = MediaBrowserCompat(
+                context,
+                component,
+                object : MediaBrowserCompat.ConnectionCallback() {
+                    override fun onConnected() {
+                        val controller = MediaControllerCompat(context, legacy.sessionToken)
+                        controller.registerCallback(object : MediaControllerCompat.Callback() {}, main)
+                        held = listOf(future, legacy, controller)
+                        report("ok", "items" to items, "legacyQueue" to controller.queue?.size)
+                    }
+
+                    override fun onConnectionFailed() = report("error", "reason" to "connection failed")
+                },
+                null
+            )
+            legacy.connect()
+        }
     }
 
     private fun runController(component: ComponentName) {
@@ -152,6 +180,8 @@ class ControllerActivity : Activity() {
     }
 
     companion object {
+        private var held: List<Any> = emptyList()
+
         private const val TAG = "S2CTRL"
         private const val SHUTTLE_PACKAGE = "com.simplecityapps.shuttle.dev"
         private const val SERVICE_CLASS = "com.simplecityapps.playback.PlaybackService"

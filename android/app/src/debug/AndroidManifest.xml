@@ -46,6 +46,7 @@
                 <action android:name="com.simplecityapps.shuttle.debug.SPEED" />
                 <action android:name="com.simplecityapps.shuttle.debug.SLEEP_TIMER" />
                 <action android:name="com.simplecityapps.shuttle.debug.DUMP_STATE" />
+                <action android:name="com.simplecityapps.shuttle.debug.MEASURE_PREP" />
             </intent-filter>
         </receiver>
 

@@ -35,6 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import leakcanary.LeakCanary
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -233,12 +234,18 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
                 (if (result.skippedBytes > 0) ", ${result.skippedBytes} bytes skipped (format change)" else "")
         }
 
-        "DUMP_STATE" -> dumpState().toString()
+        "DUMP_STATE" -> dumpState(includeQueue = !intent.getBooleanExtra("no_queue", false)).toString()
+
+        "MEASURE_PREP" -> {
+            // LeakCanary dumps and analyses the heap in this process, which would swamp a memory measurement.
+            LeakCanary.config = LeakCanary.config.copy(dumpHeap = false)
+            "leak dumps off, maxMemory=${Runtime.getRuntime().maxMemory()}"
+        }
 
         else -> throw IllegalArgumentException("unknown action")
     }
 
-    private suspend fun dumpState(): JSONObject {
+    private suspend fun dumpState(includeQueue: Boolean): JSONObject {
         val currentSong = queueOperations.getCurrentItem()?.song
         return JSONObject().apply {
             put("state", playbackStateSource.playbackState().toString())
@@ -259,8 +266,10 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             put("libraryImporting", mediaImporter.isImporting)
             put("librarySongCount", songRepository.countSongs().first())
             put("libraryPlaylistCount", playlistRepository.loadPlaylists(PlaylistQuery.All(mediaProviderType = null)).size)
-            val queue = queueOperations.getQueue()
-            StateDumpQueue.putQueue(this, queue.map { it.song.name }, queue.map { it.song.id }, queueOperations.getCurrentPosition())
+            if (includeQueue) {
+                val queue = queueOperations.getQueue()
+                StateDumpQueue.putQueue(this, queue.map { it.song.name }, queue.map { it.song.id }, queueOperations.getCurrentPosition())
+            }
         }
     }
 

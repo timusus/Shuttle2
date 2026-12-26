@@ -32,7 +32,8 @@ failing.
 | `REPEAT` | `[--es mode off\|all\|one]` | Toggle (Off → All → One), or set, the repeat mode |
 | `SPEED` | `--ef multiplier 1.5` | `PlaybackOperations.setPlaybackSpeed(multiplier)` |
 | `SLEEP_TIMER` | `--el seconds 3 [--ez play_to_end true\|false]` | `SleepTimer.startTimer`, the same timer the Sleep Timer dialog starts |
-| `DUMP_STATE` | | Print the state as one JSON line (below) |
+| `DUMP_STATE` | `[--ez no_queue true]` | Print the state as one JSON line (below). `no_queue` leaves out the queue lists and doesn't read the queue for them: use it when polling a large queue |
+| `MEASURE_PREP` | | Stop LeakCanary dumping the heap (until the process dies) and reply with `maxMemory`; send it before measuring memory (`measure-large-queue.sh`) |
 | `DOWNLOAD_SONG` | `[--el song_id N]` | `DebugDownloadReceiver`: download a song for offline use (default: the first remote song) from its current stream URI, keyed by `song.path` |
 | `REMOVE_DOWNLOAD` | `[--el song_id N]` | Remove that song's download |
 | `DOWNLOAD_WIFI_ONLY` | `--ez enabled true\|false` | Set the Wi-Fi-only download preference (default true); pushed to the DownloadManager's requirements |
