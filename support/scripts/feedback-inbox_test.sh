@@ -128,11 +128,66 @@ check "one failed source is skipped" run --dry-run
 check "skip is reported" grep -q 'play fetch failed' "$tmp/err"
 
 reset
-printf 'def x: 1; if $mode == "names" then empty else "> mail priya@example.com" end\n' > "$tmp/leaky.jq"
-check "guard refuses a leak" bash -c '! FEEDBACK_INBOX_RENDER="$0" "$1" --dry-run' "$tmp/leaky.jq" "$here/feedback-inbox"
-check "guard leaves no digest" test ! -f "$(digest)"
-printf '"> hello Priya"\n' > "$tmp/leaky.jq"
-check "guard refuses a name" bash -c '! FEEDBACK_INBOX_RENDER="$0" "$1" --dry-run' "$tmp/leaky.jq" "$here/feedback-inbox"
+cat > "$tmp/leaky.jq" <<'EOF'
+[ {ref: "m1", text: "m1\n> mail priya@example.com"}, {ref: "m2", text: "m2\n> hello Barnaby"}, {ref: "m3", text: "m3\n> all fine"} ]
+| map(. + {source: "discord", channel: "music", group: 1, heading: "### #music", ts: "2026-01-01T00:00:00Z"})
+EOF
+check "a leaking entry does not stop the run" env FEEDBACK_INBOX_RENDER="$tmp/leaky.jq" "$here/feedback-inbox" --dry-run
+check "leaking entries are left out" bash -c 'grep -q "all fine" "$0" && ! grep -iqE "priya|barnaby" "$0"' "$(digest)"
+reset
+cp "$FIX/play.json" "$FIX/play.keep"
+jq '.[0].device = "10.0.0.1"' "$FIX/play.keep" > "$FIX/play.json"
+check "an entry the redactor misses is dropped" run
+check "the drop is counted" grep -q 'dropped 1,' "$tmp/out"
+check "the dropped entry is not sent" absent '10\.0\.0\.1|### Play review' "$FIX/prompt"
+check "watermarks pass a dropped entry" test -f "$state/watermark-play" -a -f "$state/watermark-discord-music"
+mv "$FIX/play.keep" "$FIX/play.json"
+
+reset
+cp "$FIX/general.json" "$FIX/general.keep"
+printf '[%s,%s]' "$(msg 555 dots 'see <#!5> and <#&123> here' ',"global_name":"..."')" "$(msg 556 xm 'it stops....... then')" \
+  > "$FIX/general.json"
+check "odd mentions and punctuation names run" run --dry-run
+d=$(digest)
+check "channel mentions of every form go" bash -c 'grep -q "see .redacted. and .redacted. here" "$0"' "$d"
+check "a punctuation name matches nothing" grep -q 'it stops\.\.\.\.\.\.\. then' "$d"
+check "nothing dropped for them" grep -q 'dropped 0,' "$tmp/out"
+
+printf '[%s,%s,%s,%s]' "$(msg 601 john_smith 'x' ',"global_name":"JS"')" "$(msg 602 kate.jones99 'x')" \
+  "$(msg 603 mary-ann 'x')" "$(msg 604 js 'John Smith, smith, Kate Jones, Mary and the 1999 music')" > "$FIX/general.json"
+reset
+check "joined names run" run --dry-run
+check "parts of joined names go" absent 'john|smith|kate|jones|mary' "$(digest)"
+check "numbers and ordinary words stay" grep -q 'the 1999 music' "$(digest)"
+model "$(item t 'Smith reports it' '.source = "discord" | .reports = ["m1"]')"
+check "parts of joined names hold output" bash -c '! "$0"' "$here/feedback-inbox"
+check "held for the part" test "$(jq -r '.[].check' "$(held)")" = "holds a name"
+mv "$FIX/general.keep" "$FIX/general.json"
+
+# The oldest entries fill the cap, and the watermarks stop where the rest begin.
+reset
+cp "$FIX/general.json" "$FIX/general.keep"
+at() { msg 333 zebedee "$2" | sed "s/$recent/$1/"; }
+printf '[%s,%s]' "$(at 2026-01-02T00:00:00 "$(printf '語%.0s' {1..300})")" \
+  "$(at 2026-01-03T00:00:00 "$(printf '語%.0s' {1..300})")" > "$FIX/general.json"
+check "capped digest runs" env FEEDBACK_INBOX_MAX_BYTES=1500 "$here/feedback-inbox"
+check "the digest is within the cap in bytes" test "$(wc -c < "$(digest)")" -le 1500
+check "the oldest entry is sent" grep -q '2026-01-02' "$(digest)"
+check "the watermark stops at what was not sent" test "$(cat "$state/watermark-discord-general")" = 2026-01-03T00:00:00Z
+check "a channel with nothing sent keeps its place" test "$(cat "$state/watermark-discord-music")" = "${recent}Z"
+mv "$FIX/general.keep" "$FIX/general.json"
+
+# A failed jq (a full disk) must not empty the pending file.
+reset
+real_jq=$(command -v jq)
+stub jq 'if [ -f "$FIX/jq.fail" ]; then case "$*" in *".done = true"*) exit 1 ;; esac; fi
+exec '"$real_jq"' "$@"'
+model "$(item One b)"
+touch "$FIX/jq.fail"
+check "failed pending write fails the run" bash -c '! "$0"' "$here/feedback-inbox"
+check "pending survives" test -s "$state/pending.json"
+check "watermarks stay" test -z "$(ls "$state" | grep watermark)"
+rm "$bin/jq"
 
 reset
 model "$(item 'Shuffle crashes' 'Crashes on shuffle, 1.2.3.' '.follows = 7')" \
@@ -235,7 +290,10 @@ check "is_error moves nothing" test -z "$(ls "$state" | grep watermark)"
 
 reset
 mkdir -p "$state/lock"
-echo $$ > "$state/lock/pid"
+bash -c 'exec -a feedback-inbox sleep 60' &
+runner=$!
+sleep 1
+echo "$runner" > "$state/lock/pid"
 check "a held lock stops the run" bash -c '! "$0"' "$here/feedback-inbox"
 check "a held lock is kept" test -d "$state/lock"
 check "a held lock stops the model" test ! -f "$FIX/prompt"
@@ -243,6 +301,10 @@ check "plan ignores the lock" run --plan
 bash -c 'echo $$' > "$state/lock/pid"
 check "a dead holder's lock is taken" run
 check "the lock is released" test ! -e "$state/lock"
+kill "$runner"
+mkdir -p "$state/lock"
+echo $$ > "$state/lock/pid"
+check "a lock whose pid is some other process is taken" run
 
 reset
 model "$(item t 'Also here.' '.action = "comment" | .number = 10')"

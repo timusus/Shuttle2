@@ -20,8 +20,13 @@ def discord_people:
 def usable:
   (length >= 3 or (length == 2 and test("[^\\x00-\\x7f]"))) and (ascii_downcase as $n | common | index($n) | not);
 def whole: [.[] | strings | gsub("^\\s+|\\s+$"; "") | select(usable)] | unique;
-def parts:
-  [.[] | strings | splits("[\\s()\\[\\]{}|/,]+") | gsub("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$"; "") | select(usable)] | unique;
+def trimmed: gsub("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$"; "");
+# Handles join names with punctuation or digits: john_smith, john.smith, john99. Bare numbers are not names.
+def pieces:
+  splits("[\\s()\\[\\]{}|/,]+") | trimmed
+  | ., (gsub("(?<a>\\p{L})(?=\\p{N})"; .a + " ") | gsub("(?<b>\\p{N})(?=\\p{L})"; .b + " ")
+        | splits("[\\s_.\\-]+") | trimmed);
+def parts: [.[] | strings | pieces | select(test("\\p{L}") and usable)] | unique;
 def names:
   [.play[] | .authorName] as $play | [discord_people] as $discord
   | {all: (($play + $discord) | whole), play: ($play | parts), discord: ($discord | parts)};
@@ -39,39 +44,37 @@ def redact:
   | gsub("\\+[0-9][0-9 ().-]{7,}[0-9]"; "[phone]")
   | gsub("\\(?[0-9]{3}\\)?[ .-][0-9]{3}[ .-][0-9]{4}"; "[phone]")
   | gsub("(?<p>^|[^0-9.])0[0-9]{2,4}[ -][0-9]{3,4}[ -]?[0-9]{3,4}(?![0-9.])"; .p + "[phone]")
-  | gsub("[0-9]{9,}"; "[number]");
+  | gsub("[0-9]{9,}"; "[number]")
+  # Whatever the guard would still reject.
+  | gsub(leak; "[redacted]");
 
 # Cut after redacting, so a cut cannot leave half a name.
-def quoted($names; $max):
-  redact | redact_names($names) | (if length > $max then .[0:$max] + " [cut]" else . end)
+def quoted($names):
+  redact | redact_names($names) | (if length > 1500 then .[0:1500] + " [cut]" else . end)
   | split("\n") | map("> " + .) | join("\n");
 def meta($label): if . == null or . == "" then "" else ", " + $label + " " + (tostring | gsub("[\n\r]"; " ")) end;
 
 names as $names
 | if $mode == "names" then $names
   else
-    # A busy day shortens each entry, so the model's input stays bounded.
-    ([.play[], .discord[].msgs[]] | length | if . == 0 then 1 else . end) as $count
-    | ([1500, ([80, (300000 / $count | floor)] | max)] | min) as $max
+    # One block an entry, so that the assembly can leave any one out.
     # "user N" follows order of first appearance, shared by every channel.
-    | (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
+    (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
        ({}; if has($id) then . else .[$id] = "user \(length + 1)" end)) as $who
-    | "## Play reviews",
-      "",
-      (if .play == [] then "None.", "" else
-        (.play[]
-         | "### Play review \(.ref), \(.ts), \(.starRating) stars" + (.appVersionName | meta("version")) + (.device | meta("device")),
-           (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($names.all + $names.play; $max)),
-           "") end),
-      "## Discord",
-      "",
-      (if all(.discord[]; .msgs == []) then "None.", "" else
-        (.discord[] | select(.msgs != [])
-         | "### #\(.channel)" + (if .thread then " (thread)" else "" end),
-           (.msgs[]
-            | (.attachments // [] | length) as $files
-            | "\(.ref) \(.timestamp[0:16])Z " + (if .author.id == $owner then "Tim" else $who[.author.id] end)
-              + (if $files > 0 then " (\($files) attachment\(if $files > 1 then "s" else "" end))" else "" end),
-              (.content // "" | quoted($names.all + $names.discord; $max))),
-           "") end)
+    | [ (.play[]
+         | {ref, source: "play", channel: "play", group: 0, ts,
+            text: ([ "### Play review \(.ref), \(.ts), \(.starRating) stars" + (.appVersionName | meta("version"))
+                       + (.device | meta("device")),
+                     (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($names.all + $names.play)) ]
+                   | join("\n"))}),
+        (.discord | to_entries[] | .key as $group | .value
+         | .channel as $channel | ("### #\($channel)" + (if .thread then " (thread)" else "" end)) as $heading
+         | .msgs[]
+         | (.attachments // [] | length) as $files
+         | {ref, source: "discord", channel: $channel, group: ($group + 1), heading: $heading,
+            ts: (.timestamp[0:19] + "Z"),
+            text: ([ "\(.ref) \(.timestamp[0:16])Z " + (if .author.id == $owner then "Tim" else $who[.author.id] end)
+                       + (if $files > 0 then " (\($files) attachment\(if $files > 1 then "s" else "" end))" else "" end),
+                     (.content // "" | quoted($names.all + $names.discord)) ]
+                   | join("\n"))}) ]
   end
