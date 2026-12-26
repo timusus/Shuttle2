@@ -31,7 +31,8 @@ export ADB_CALL_TIMEOUT=600
 
 state() {
     "${SCRIPT_DIR}/s2-debug.sh" DUMP_STATE --ez no_queue true 2>/dev/null \
-        | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s["librarySongCount"], s["libraryImporting"])'
+        | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s["librarySongCount"], s["libraryImporting"])' 2>/dev/null \
+        || echo "? ?"
 }
 
 media_count() {
@@ -78,10 +79,11 @@ read -r songs importing <<<"$(state)"
 if [ "$songs" != "$COUNT" ]; then
     echo "seed-large-library: importing (library has ${songs}) ..."
     started=$(date +%s)
-    "${SCRIPT_DIR}/s2-debug.sh" IMPORT >/dev/null
+    # "?" means no answer, which is what a running import looks like, so a rerun only polls it.
+    [ "$importing" != "False" ] || "${SCRIPT_DIR}/s2-debug.sh" IMPORT >/dev/null
     while :; do
         sleep 10
-        read -r songs importing <<<"$(state || echo "? ?")"
+        read -r songs importing <<<"$(state)"
         [ "$songs" = "$COUNT" ] && [ "$importing" = "False" ] && break
         if radb logcat -d -b main,system,crash | grep -E "Process: ${APP_ID}|ANR in ${APP_ID}" | head -5 | grep .; then
             echo "seed-large-library: the app failed while importing" >&2
