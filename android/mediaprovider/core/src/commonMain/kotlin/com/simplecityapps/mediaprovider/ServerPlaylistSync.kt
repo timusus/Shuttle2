@@ -3,7 +3,12 @@ package com.simplecityapps.mediaprovider
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SourceStateStore
+import com.simplecityapps.shuttle.ui.shell.PlaylistEditRefusals
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,8 +58,11 @@ class ServerPlaylistSync(
     private val scope: CoroutineScope,
     /** Held by an edit in S2 from making it until it's queued, and by an import while it reads the queue and writes playlists. Taken before [queueLock]. Tests pass one that reports waiters. */
     private val editLock: Mutex = Mutex()
-) {
+) : PlaylistEditRefusals {
     private val writers = writers.associateBy { writer -> writer.type }
+
+    private val refusals = Channel<MediaProviderType>(Channel.BUFFERED, BufferOverflow.DROP_OLDEST)
+    override val refused: Flow<MediaProviderType> = refusals.receiveAsFlow()
 
     /** Guards each read-modify-write of the queue: edits are added while it's being sent. */
     private val queueLock = Mutex()
@@ -120,13 +128,15 @@ class ServerPlaylistSync(
 
     private suspend fun sendQueued(type: MediaProviderType) {
         val writer = writers[type] ?: return
+        val refusedPlaylists = mutableSetOf<String>()
         while (true) {
-            // Only this sender removes edits, and new ones go on the end, so the head is still this edit when it's dropped
             val edit = queueLock.withLock { pending(type).firstOrNull() } ?: return
-            when (val result = writer.write(edit)) {
+            // One batch at a time, as a request naming hundreds of songs is too long for a server to accept
+            val (batch, unsent) = edit.batched()
+            when (val result = writer.write(batch)) {
                 is PlaylistWriteResult.Success -> {
-                    updateServerSongs(type, edit.playlistId) { songs -> songs.after(edit, result.value) }
-                    queueLock.withLock { save(type, pending(type).drop(1)) }
+                    updateServerSongs(type, edit.playlistId) { songs -> songs.after(batch, result.value) }
+                    replaceHead(type, edit, unsent)
                 }
 
                 PlaylistWriteResult.Failed -> {
@@ -141,9 +151,26 @@ class ServerPlaylistSync(
 
                 PlaylistWriteResult.Refused -> {
                     logger.debug { "$type refused an edit to playlist ${edit.playlistId}; dropping it" }
-                    queueLock.withLock { save(type, pending(type).drop(1)) }
+                    replaceHead(type, edit, null)
+                    // So the next import reads the playlist again, though the server hasn't changed it
+                    sourceState.setPlaylistVersions(type.name, sourceState.playlistVersions(type.name) - edit.playlistId)
+                    if (refusedPlaylists.add(edit.playlistId)) {
+                        refusals.trySend(type)
+                    }
                 }
             }
+        }
+    }
+
+    /** Puts [rest] where [sent] was at the head of the queue, unless a delete has dropped [sent] since. */
+    private suspend fun replaceHead(
+        type: MediaProviderType,
+        sent: PlaylistEdit,
+        rest: PlaylistEdit?
+    ) = queueLock.withLock {
+        val queued = pending(type)
+        if (queued.firstOrNull() == sent) {
+            save(type, listOfNotNull(rest) + queued.drop(1))
         }
     }
 
@@ -208,6 +235,13 @@ class ServerPlaylistSync(
         type: MediaProviderType,
         edits: List<PlaylistEdit>
     ) = sourceState.setPendingPlaylistEdits(type.name, edits.joinToString("\n") { edit -> edit.encode() })
+}
+
+/** The first request's worth of this edit, and what's left of it to send after that. */
+private fun PlaylistEdit.batched(): Pair<PlaylistEdit, PlaylistEdit?> = when {
+    this is PlaylistEdit.Add && songPaths.size > BATCH_SIZE -> copy(songPaths = songPaths.take(BATCH_SIZE)) to copy(songPaths = songPaths.drop(BATCH_SIZE))
+    this is PlaylistEdit.Remove && songPaths.size > BATCH_SIZE -> copy(songPaths = songPaths.take(BATCH_SIZE)) to copy(songPaths = songPaths.drop(BATCH_SIZE))
+    else -> this to null
 }
 
 /** The entries [edit] removes: the first not yet removed for each of its songs, or every one of them when it removes every entry. */
@@ -283,6 +317,8 @@ private fun String.decodeEdit(): PlaylistEdit? {
         else -> null
     }
 }
+
+private const val BATCH_SIZE = 100
 
 private const val ADD = "add"
 private const val REMOVE = "remove"

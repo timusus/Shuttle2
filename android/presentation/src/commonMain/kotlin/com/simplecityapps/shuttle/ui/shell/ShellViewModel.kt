@@ -34,14 +34,18 @@ data class ShellUiState(
 sealed interface ShellEvent {
     /** The server rejected [type]'s session and it was cleared, so the user must sign in again. */
     data class ServerSignedOut(val type: MediaProviderType) : ShellEvent
+
+    /** [type] wouldn't accept an edit to one of its playlists, so the server doesn't have the change. */
+    data class PlaylistEditRefused(val type: MediaProviderType) : ShellEvent
 }
 
-/** The shell's launch state, from Settings, the server sign-outs it tells the user about, and the local-network prompt. */
+/** The shell's launch state, from Settings, what it tells the user about their servers, and the local-network prompt. */
 @ViewModelKey(ShellViewModel::class)
 @ContributesIntoMap(AppScope::class)
 class ShellViewModel @Inject constructor(
     readSetting: ReadSetting,
     serverSessions: ServerSessions,
+    playlistEditRefusals: PlaylistEditRefusals,
     private val connectServer: ConnectServer,
     private val takeLocalNetworkPrompt: TakeLocalNetworkPrompt,
 ) : ViewModel() {
@@ -57,6 +61,9 @@ class ShellViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             serverSessions.expired.collect { events.post(ShellEvent.ServerSignedOut(it)) }
+        }
+        viewModelScope.launch {
+            playlistEditRefusals.refused.collect { events.post(ShellEvent.PlaylistEditRefused(it)) }
         }
     }
 

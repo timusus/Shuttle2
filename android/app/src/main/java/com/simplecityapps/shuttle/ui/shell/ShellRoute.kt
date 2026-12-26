@@ -72,7 +72,7 @@ fun ShellRoute(
     }
 }
 
-/** Tells the user a server signed them out, with Sign in to open that server's dialog. */
+/** Tells the user a server signed them out, with Sign in to open that server's dialog, or wouldn't take a playlist change. */
 @Composable
 internal fun ShellEventsEffect(
     events: List<PendingEvent<ShellEvent>>,
@@ -91,6 +91,11 @@ internal fun ShellEventsEffect(
                 )
                 if (result == SnackbarResult.ActionPerformed) onSignIn(event.type)
             }
+
+            is ShellEvent.PlaylistEditRefused -> snackbarHostState.showSnackbar(
+                resources.getString(R.string.shell_playlist_edit_refused, resources.getString(event.type.titleRes)),
+                duration = SnackbarDuration.Long,
+            )
         }
     }
 }

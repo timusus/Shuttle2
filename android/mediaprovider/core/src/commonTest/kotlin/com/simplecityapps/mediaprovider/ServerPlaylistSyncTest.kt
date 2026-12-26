@@ -5,6 +5,8 @@ import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -221,6 +223,82 @@ class ServerPlaylistSyncTest {
         sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe emptySet()
     }
 
+    @Test
+    fun `a large add that fails part-way sends only the unsent songs next time`() = runTest {
+        server.playlists["p1"] = server.playlist()
+        server.faults[2] = PlaylistWriteResult.Failed
+        val sync = sync()
+
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", MANY))
+        runCurrent()
+        server.songs("p1") shouldBe MANY.take(100)
+        sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe setOf("p1")
+
+        sync().send(MediaProviderType.Jellyfin)
+
+        server.songs("p1") shouldBe MANY
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to MANY)
+        sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe emptySet()
+    }
+
+    @Test
+    fun `a large remove that fails part-way doesn't take a second copy of a song`() = runTest {
+        val held = MANY + MANY.first()
+        server.playlists["p1"] = server.playlist(*held.toTypedArray())
+        preferences.setPlaylistServerSongs(source, mapOf("p1" to held))
+        server.faults[2] = PlaylistWriteResult.Failed
+        val sync = sync()
+
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Remove("p1", MANY))
+        runCurrent()
+        server.songs("p1") shouldBe held.drop(100)
+
+        sync.send(MediaProviderType.Jellyfin)
+
+        server.songs("p1") shouldBe listOf(MANY.first())
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(MANY.first()))
+    }
+
+    @Test
+    fun `a batch the server refuses drops the rest - forgets the playlist's version and is published once`() = runTest {
+        server.playlists["p1"] = server.playlist()
+        preferences.setPlaylistVersions(source, mapOf("p1" to "1", "p2" to "1"))
+        server.faults[2] = PlaylistWriteResult.Refused
+        val sync = sync()
+        val refusals = mutableListOf<MediaProviderType>()
+        backgroundScope.launch { sync.refused.toList(refusals) }
+
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", MANY))
+        runCurrent()
+
+        server.songs("p1") shouldBe MANY.take(100)
+        server.calls.size shouldBe 1
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to MANY.take(100))
+        preferences.playlistVersions(source) shouldBe mapOf("p2" to "1")
+        sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe emptySet()
+        refusals shouldBe listOf(MediaProviderType.Jellyfin)
+    }
+
+    @Test
+    fun `several refused edits to one playlist are published once`() = runTest {
+        server.playlists["p1"] = server.playlist(A)
+        server.offline = true
+        val sync = sync()
+        val refusals = mutableListOf<MediaProviderType>()
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", listOf(B)))
+        sync.enqueue(MediaProviderType.Jellyfin, PlaylistEdit.Add("p1", listOf(C)))
+        runCurrent()
+
+        server.offline = false
+        server.refuse = true
+        sync.send(MediaProviderType.Jellyfin)
+        // Collected only now: a refusal from before anyone listened is still delivered
+        backgroundScope.launch { sync.refused.toList(refusals) }
+        runCurrent()
+
+        refusals shouldBe listOf(MediaProviderType.Jellyfin)
+    }
+
     private class FakeServer : ServerPlaylistWriter {
         override val type = MediaProviderType.Jellyfin
         val playlists = mutableMapOf<String, MutableList<ServerPlaylistEntry>>()
@@ -229,6 +307,10 @@ class ServerPlaylistSyncTest {
         var offline = false
         var refuse = false
         private var nextEntry = 0
+
+        /** The answer to the n-th add or remove, instead of doing it. */
+        val faults = mutableMapOf<Int, PlaylistWriteResult<Nothing>>()
+        private var writes = 0
 
         fun playlist(vararg paths: String): MutableList<ServerPlaylistEntry> = paths.mapTo(mutableListOf()) { path -> ServerPlaylistEntry("e${nextEntry++}", path) }
 
@@ -239,7 +321,7 @@ class ServerPlaylistSyncTest {
         override suspend fun add(
             playlistId: String,
             songPaths: List<String>
-        ): PlaylistWriteResult<Unit> = answer(playlistId, "add $songPaths") { entries ->
+        ): PlaylistWriteResult<Unit> = faults[++writes] ?: answer(playlistId, "add $songPaths") { entries ->
             entries += playlist(*songPaths.toTypedArray())
             Unit
         }
@@ -247,7 +329,7 @@ class ServerPlaylistSyncTest {
         override suspend fun remove(
             playlistId: String,
             entryIds: List<String>
-        ): PlaylistWriteResult<Unit> = answer(playlistId, "remove $entryIds") { entries ->
+        ): PlaylistWriteResult<Unit> = faults[++writes] ?: answer(playlistId, "remove $entryIds") { entries ->
             entries.removeAll { entry -> entry.entryId in entryIds }
             Unit
         }
@@ -297,5 +379,6 @@ class ServerPlaylistSyncTest {
         const val B = "jellyfin://item/b"
         const val C = "jellyfin://item/c"
         const val UNKNOWN = "jellyfin://item/video"
+        val MANY = List(250) { index -> "jellyfin://item/$index" }
     }
 }

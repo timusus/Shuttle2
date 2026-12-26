@@ -47,6 +47,7 @@ import com.simplecityapps.shuttle.settings.DebugSettings
 import com.simplecityapps.shuttle.settings.StreamingSettings
 import com.simplecityapps.shuttle.ui.actions.DownloadStatusSource
 import com.simplecityapps.shuttle.ui.actions.OfflineModeSource
+import com.simplecityapps.shuttle.ui.shell.PlaylistEditRefusals
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
@@ -160,6 +161,9 @@ abstract class LibraryModule {
             @AppCoroutineScope appCoroutineScope: CoroutineScope,
             @IoDispatcher ioDispatcher: CoroutineDispatcher
         ): ServerPlaylistSync = ServerPlaylistSync(writers, sourceState, appCoroutineScope + ioDispatcher)
+
+        @Provides
+        fun providePlaylistEditRefusals(sync: ServerPlaylistSync): PlaylistEditRefusals = sync
 
         /** Each provider module contributes its writer to the set. */
         @Provides

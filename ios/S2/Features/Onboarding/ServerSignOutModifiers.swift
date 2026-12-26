@@ -25,6 +25,8 @@ private struct ServerSignOutModifier: ViewModifier {
                     case .serverSignedOut(let signedOut):
                         let prompt = ServerSignOutPrompt(type: signedOut.type)
                         if !navigator.signOutPrompts.contains(prompt) { navigator.signOutPrompts.append(prompt) }
+                    case .playlistEditRefused(let refused):
+                        navigator.playlistRefusals.append(refused.type)
                     }
                 }
         }
@@ -59,6 +61,24 @@ private struct ServerSignOutAlertModifier: ViewModifier {
             }
             .sheet(item: $signIn) { start in
                 SourceSetupFlow(start: start, navigator: navigator, onClose: { signIn = nil })
+            }
+            // A view takes one alert, so the refusals hang off their own, and wait behind any sign-out prompt.
+            .background {
+                Color.clear.alert(
+                    "Playlist Change Not Accepted",
+                    isPresented: Binding(
+                        get: {
+                            isTopmost && !navigator.sourceSetupLive && signIn == nil && navigator.signOutPrompts.isEmpty
+                                && !navigator.playlistRefusals.isEmpty
+                        },
+                        set: { if !$0, !navigator.playlistRefusals.isEmpty { navigator.playlistRefusals.removeFirst() } }
+                    ),
+                    presenting: navigator.playlistRefusals.first
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { type in
+                    Text("\(type.title) didn’t accept a playlist change.")
+                }
             }
     }
 }

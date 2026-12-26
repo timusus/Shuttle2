@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.shell
 
 import com.simplecityapps.fakes.FakeLocalNetworkAccess
 import com.simplecityapps.fakes.FakeMediaSources
+import com.simplecityapps.fakes.FakePlaylistEditRefusals
 import com.simplecityapps.fakes.FakeServerAuthentication
 import com.simplecityapps.fakes.FakeServerSessions
 import com.simplecityapps.mediaprovider.server.SavedServerLogin
@@ -33,6 +34,7 @@ class ShellViewModelTest {
     private val settings = AppearanceSettings(store)
     private val serverSessions = FakeServerSessions()
     private val mediaSources = FakeMediaSources()
+    private val refusals = FakePlaylistEditRefusals()
 
     private val network = FakeLocalNetworkAccess(enforced = true)
     private val jellyfin = FakeServerAuthentication(SavedServerLogin(address = "http://192.168.1.2:8096"))
@@ -40,6 +42,7 @@ class ShellViewModelTest {
     private fun viewModel() = ShellViewModel(
         ReadSetting(store),
         serverSessions,
+        refusals,
         ConnectServer(mediaSources),
         TakeLocalNetworkPrompt(mediaSources, ServerNeedsLocalNetwork(mapOf(MediaProviderType.Jellyfin to jellyfin), network), SourcesSettings(store)),
     )
@@ -106,5 +109,16 @@ class ShellViewModelTest {
         viewModel.onEventHandled(pending.id)
 
         states.last().events shouldBe emptyList()
+    }
+
+    @Test
+    fun `a server refusing a playlist edit posts an event naming it`() = runTest(UnconfinedTestDispatcher()) {
+        val viewModel = viewModel()
+        val states = mutableListOf<ShellUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.toList(states) }
+
+        refusals.refuse(MediaProviderType.Jellyfin)
+
+        states.last().events.single().value shouldBe ShellEvent.PlaylistEditRefused(MediaProviderType.Jellyfin)
     }
 }

@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Adding or removing hundreds of songs in a server playlist now works, and you're told if the server won't accept a change.", "commits": [] }
