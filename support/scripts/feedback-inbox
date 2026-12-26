@@ -14,7 +14,7 @@
 # is public, so it gets no tools: this script checks each item and does the filing itself. Items that
 # fail a check, entries no item accounts for, and new issues past 15 or comments past 30, go to
 # held-<date>.json and fail the run. Skip reasons go to skipped-<date>.jsonl. filed.json records which
-# reports went to which issue. Watermarks move once every item is filed, skipped or held; a run that stops
+# reports went to which issue: a new issue for reports already filed is skipped, or held if only some are. Watermarks move once every item is filed, skipped or held; a run that stops
 # half way is finished by the next from pending.json. When the model fails three runs on the same
 # watermarks, all their entries are held.
 # A failed run sends one notification through houston (FEEDBACK_INBOX_HOUSTON overrides the command).
@@ -356,13 +356,14 @@ jq -n --slurpfile play "$work/play.json" --slurpfile music "$work/music.json" --
         | .n += ($group.msgs | length)) | .out),
     nicks: $nicks[0] }' > "$work/all.json"
 
-digest="$state/digest-$today.md"
 jq -L "$here" --arg owner "$owner" --arg mode names -f "$here/feedback-inbox.jq" "$work/all.json" > "$work/names.json"
 jq -L "$here" --arg owner "$owner" --arg mode digest -f "$render" "$work/all.json" > "$work/blocks.json"
 jq -L "$here" --slurpfile names "$work/names.json" --argjson max "${FEEDBACK_INBOX_MAX_BYTES:-300000}" \
   --arg now "$now" --arg day "$today" -f "$here/feedback-inbox-assemble.jq" "$work/blocks.json" > "$work/built.json"
 jq -j .digest "$work/built.json" > "$work/digest.md"
-mv "$work/digest.md" "$digest"
+# The copy is for people to read: a dry run takes no lock and may replace it, so the run only reads its own.
+digest="$state/digest-$today.md"
+cp "$work/digest.md" "$digest"
 
 read -r play_count music_count general_count dropped deferred \
   < <(jq -r '[.counts.play, .counts.music, .counts.general, .dropped, .deferred] | join(" ")' "$work/built.json")
@@ -480,7 +481,7 @@ fence=$(uuidgen)
     | (map(select(.state == "OPEN")) + (map(select(.state != "OPEN")) | sort_by(.closedAt) | reverse)) | .[0:500]' \
     "$work/issues.json"
   printf '</issues-%s>\n<digest-%s>\n' "$fence" "$fence"
-  cat "$digest"
+  cat "$work/digest.md"
   printf '</digest-%s>\n' "$fence"
 } > "$work/input"
 
@@ -512,7 +513,7 @@ skip() {
 
 # failed_check <item JSON>: the name of the first check it fails, or nothing.
 failed_check() {
-  jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$digest" \
+  jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$work/digest.md" \
     --slurpfile names "$work/names.json" --slurpfile refs "$work/refs.json" \
     --slurpfile ledger "$work/ledger.json" -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
 }
@@ -530,7 +531,8 @@ while IFS= read -r item; do
   if [ "$action" = skip ]; then skip "$item" "$(jq -r '.reason | tostring' <<<"$item")"; continue; fi
   check=$(failed_check "$item")
   if [ "$check" = handled ]; then
-    [ "$plan" = 0 ] || echo "skipped $action, already handled by #$(jq -r '.follows // .number' <<<"$item")"
+    [ "$plan" = 0 ] || echo "skipped $action, already handled$(jq -r \
+      '(if .action == "comment" then .number else .follows end) // 0 | if . == 0 then "" else " by #\(.)" end' <<<"$item")"
     skip "$item" "already handled"
     continue
   fi

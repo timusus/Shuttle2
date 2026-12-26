@@ -36,6 +36,7 @@ echo '{"333":"Barnaby","444":"Percival","900":"Timothy"}' > "$FIX/nicks.json"
 # Entries no item names are added to the first skip, unless $FIX/nofill says to leave them out.
 stub claude 'cat > "$FIX/prompt"; printf "%s\n" "$@" > "$FIX/claude.args"; [ ! -f "$FIX/claude.fail" ] || exit 1
 echo "${CLAUDE_CODE_OAUTH_TOKEN:-}" > "$FIX/claude.token"
+[ ! -f "$FIX/meanwhile" ] || bash "$FIX/meanwhile" > "$FIX/meanwhile.log" 2>&1
 err=false; [ ! -f "$FIX/error.fail" ] || err=true
 refs=$(grep -oE "^(### Play review p|m)[0-9]+[, ]" "$FIX/prompt" | grep -oE "[pm][0-9]+" | jq -Rn "[inputs]")
 [ ! -f "$FIX/nofill" ] || refs="[]"
@@ -676,6 +677,36 @@ for s in play discord-music discord-general; do date -u +%Y-%m-%dT%H:%M:%SZ > "$
 echo '[]' > "$FIX/music.json"; echo '[]' > "$FIX/general.json"; echo '[]' > "$FIX/777.json"
 check "quiet run succeeds" run
 check "nothing new starts no model" test ! -f "$FIX/prompt"
+}
+
+# A dry run takes no lock, so it can finish while a real run waits for its model.
+t_overlap() {
+reset
+printf '[%s]' "$(msg 333 zebedee 'the whole queue vanishes after I rotate my tablet')" > "$FIX/general.json"
+cat > "$FIX/meanwhile" <<EOF
+for f in music general 777; do echo '[]' > "$FIX/\$f.json"; done
+"$here/feedback-inbox" --dry-run
+EOF
+model "$(item t 'The whole queue vanishes after I rotate my tablet.' '.source = "discord" | .reports = ["m1"]')"
+check "a quote is held despite the other run" fails
+check "the other run finished" grep -q '0 discord-general' "$FIX/meanwhile.log"
+check "nothing is filed" test "$(writes)" = 0
+}
+
+t_refiled() {
+reset
+model "$(item 'First title' b '.reports = ["m1"]')"
+check "the report is filed" run
+model "$(item 'Second title' b '.reports = ["m1"]')"
+check "a replay runs" run --since 1970-01-01
+check "one issue in total" test "$(writes)" = 1
+check "the replay is logged" jq -se 'any(.[]; .why == "already handled")' "$state/skipped-$(date +%Y-%m-%d).jsonl"
+check "a plan replay runs" run --plan --since 1970-01-01
+check "the plan says it is handled" grep -qx 'skipped create, already handled' "$tmp/out"
+model "$(item 'Third title' b '.reports = ["m1", "m3"]')"
+check "a partly filed create fails the run" fails --since 1970-01-01
+check "it is held" jq -e 'map(.check) == ["mixes new reports with ones already filed"]' "$(held)"
+check "it is not filed" test "$(writes)" = 1
 }
 
 t_install() {

@@ -60,6 +60,8 @@ def handled:
         else issue($target) | .closedAt == null or $newest <= .closedAt
         end
     end;
+# Whether each report was filed at any issue: a replayed window must not open a second one.
+def in_ledger: [$ledger[0][][]] as $all | [.reports | unique[] | $refs[0][.].key | IN($all[])];
 
 (.title // "") as $title | (.body // "") as $body
 | if (.action | IN("create", "comment") | not) then "unknown action"
@@ -93,6 +95,8 @@ def handled:
   elif .action == "comment" and ([issue(.number) | select(.state == "OPEN" and .author == "timusus")] == [])
     then "comment target is not an open issue by timusus"
   elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"
+  elif .action == "create" and (in_ledger | all) then "handled"
+  elif .action == "create" and (in_ledger | any) then "mixes new reports with ones already filed"
   elif handled then "handled"
   elif .action == "comment" and (filed_at(.number) // [] | length) > 0
     then "mixes new reports with ones already filed there"
