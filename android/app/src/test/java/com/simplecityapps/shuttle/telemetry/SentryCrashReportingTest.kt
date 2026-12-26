@@ -1,6 +1,8 @@
 package com.simplecityapps.shuttle.telemetry
 
+import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import io.kotest.matchers.shouldBe
+import io.ktor.http.HttpStatusCode
 import io.sentry.Breadcrumb
 import io.sentry.SentryEvent
 import io.sentry.protocol.Message
@@ -64,6 +66,14 @@ class SentryCrashReportingTest {
         val crumb = SentryCrashReporting.scrub(Breadcrumb("GET api_key=KEY from Tims-NAS.local"))
 
         crumb.message shouldBe "GET api_key=<redacted> from <host>"
+    }
+
+    @Test
+    fun `a failed server request keeps its status and route through the scrubber`() {
+        val error = RemoteServiceHttpError(HttpStatusCode.InternalServerError, path = "/tims-plex/playlists/*/items")
+        val event = SentryEvent().apply { error.tags().forEach(::setTag) }
+
+        SentryCrashReporting.scrub(event).tags shouldBe mapOf("http_status" to "500", "http_route" to "* playlists * items")
     }
 
     @Test

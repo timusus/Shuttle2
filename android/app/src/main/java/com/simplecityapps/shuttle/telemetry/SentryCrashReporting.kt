@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.telemetry
 import android.app.Application
 import android.os.Build
 import android.util.Log
+import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import com.simplecityapps.shuttle.BuildConfig
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -170,7 +171,10 @@ class SentryBreadcrumbTree : Timber.Tree() {
     ) {
         if (t == null) return
         if (priority >= Log.ERROR) {
-            Sentry.captureException(t) { scope -> scope.setExtra("log_message", message) }
+            Sentry.captureException(t) { scope ->
+                scope.setExtra("log_message", message)
+                (t as? RemoteServiceHttpError)?.tags()?.forEach(scope::setTag)
+            }
         } else {
             Sentry.addBreadcrumb(
                 Breadcrumb.error(TelemetryScrubber.scrub("tag: $tag, message: $message, throwable: ${t.message}"))
@@ -178,3 +182,20 @@ class SentryBreadcrumbTree : Timber.Tree() {
         }
     }
 }
+
+/** The status and route of a failed server request, as tags: the scrubber takes a path in the text for a file's. */
+internal fun RemoteServiceHttpError.tags(): Map<String, String> = buildMap {
+    put("http_status", httpStatusCode.value.toString())
+    path?.let { put("http_route", route(it)) }
+}
+
+// Only known words are kept, since a server's base path is the user's own naming. No slashes, or it would be scrubbed.
+private fun route(path: String): String = path.split('/').filter { it.isNotEmpty() }
+    .joinToString(" ") { segment -> segment.takeIf { it.lowercase() in ROUTE_WORDS } ?: "*" }
+
+private val ROUTE_WORDS = setOf(
+    "all", "audio", "authenticatebyname", "authenticatewithquickconnect", "download", "emby", "favoriteitems", "identity",
+    "images", "info", "instantmix", "items", "library", "metadata", "move", "music", "playbackinfo", "playeditems", "playing",
+    "playlists", "progress", "public", "quickconnect", "sections", "sessions", "stopped", "stream", "system", "timeline",
+    "transcode", "universal", "userplayeditems", "users", "views",
+)
