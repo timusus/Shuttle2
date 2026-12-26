@@ -235,6 +235,9 @@ targets:
     platform: iOS
     sources:
       - path: S2Tests
+      # StoreKitTest loads the app's product configuration from the test bundle
+      - path: S2.storekit
+        buildPhase: resources
     dependencies:
       - target: S2
       - package: ViewInspector

@@ -494,6 +494,15 @@ struct NowPlayingViewTests {
         #expect(NowPlayingPresentationStyle.resolve(for: .wide) == .formSheet)
     }
 
+    // The flag is global: no await while it is set, so no other main actor test sees it.
+    @Test func theScreenshotHookForcesFullScreenInEveryTier() {
+        NowPlayingPresentationStyle.forcesFullScreenCover = true
+        defer { NowPlayingPresentationStyle.forcesFullScreenCover = false }
+
+        #expect(NowPlayingPresentationStyle.resolve(for: .regular) == .fullScreenCover)
+        #expect(NowPlayingPresentationStyle.resolve(for: .wide) == .fullScreenCover)
+    }
+
     @Test func subSheetsAreSheetsInCompactAndPopoversOtherwise() {
         #expect(PlayerSubSheetStyle.resolve(for: .compact) == .sheet)
         #expect(PlayerSubSheetStyle.resolve(for: .regular) == .popover)
