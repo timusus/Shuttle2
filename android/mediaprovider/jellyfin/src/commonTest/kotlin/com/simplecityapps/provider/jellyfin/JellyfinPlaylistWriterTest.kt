@@ -85,7 +85,8 @@ class JellyfinPlaylistWriterTest {
     fun `moves an entry to its new index`() = runTest {
         server.respond("$items/entry-3/Move/0", code = 204, method = "POST")
 
-        writer.move("pl1", "entry-3", index = 0, after = null) shouldBe PlaylistWriteResult.Success(Unit)
+        val (first, third) = listOf("entry-1", "entry-3").map { id -> ServerPlaylistEntry(id, "jellyfin://item/$id") }
+        writer.reorder("pl1", listOf(first, third), listOf(third, first)) shouldBe PlaylistWriteResult.Success(Unit)
 
         server.requestsTo("$items/entry-3/Move/0").single().method shouldBe HttpMethod.Post
     }

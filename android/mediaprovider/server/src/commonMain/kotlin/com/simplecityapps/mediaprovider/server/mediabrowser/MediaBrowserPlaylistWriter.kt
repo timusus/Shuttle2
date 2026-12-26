@@ -4,6 +4,7 @@ import com.simplecityapps.mediaprovider.ClientIdentity
 import com.simplecityapps.mediaprovider.PlaylistWriteResult
 import com.simplecityapps.mediaprovider.ServerPlaylistEntry
 import com.simplecityapps.mediaprovider.ServerPlaylistWriter
+import com.simplecityapps.mediaprovider.reorderByMoving
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.toPlaylistWriteResult
 import com.simplecityapps.mediaprovider.then
@@ -67,19 +68,19 @@ class MediaBrowserPlaylistWriter(
         }
     }.toPlaylistWriteResult()
 
-    /** Moves the entry so it ends up at [index]. */
-    override suspend fun move(
+    override suspend fun reorder(
         playlistId: String,
-        entryId: String,
-        index: Int,
-        after: String?
-    ): PlaylistWriteResult<Unit> = request { address, credentials ->
-        client.networkResult {
-            post("$address/Playlists/$playlistId/Items/$entryId/Move/$index") {
-                server.authorizeSession(this, credentials.accessToken, clientIdentity)
+        current: List<ServerPlaylistEntry>,
+        target: List<ServerPlaylistEntry>
+    ): PlaylistWriteResult<Unit> = reorderByMoving(current, target) { entryId, index, _ ->
+        request { address, credentials ->
+            client.networkResult {
+                post("$address/Playlists/$playlistId/Items/$entryId/Move/$index") {
+                    server.authorizeSession(this, credentials.accessToken, clientIdentity)
+                }
             }
-        }
-    }.toPlaylistWriteResult()
+        }.toPlaylistWriteResult()
+    }
 
     override suspend fun rename(
         playlistId: String,

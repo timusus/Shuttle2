@@ -611,12 +611,11 @@ class PlaylistImportTest {
             entryIds: List<String>
         ) = edit(playlistId) { paths -> paths.filterIndexed { index, _ -> "$index" !in entryIds } to Unit }
 
-        override suspend fun move(
+        override suspend fun reorder(
             playlistId: String,
-            entryId: String,
-            index: Int,
-            after: String?
-        ) = edit(playlistId) { paths -> paths.toMutableList().apply { add(index, removeAt(entryId.toInt())) } to Unit }
+            current: List<ServerPlaylistEntry>,
+            target: List<ServerPlaylistEntry>
+        ) = edit(playlistId) { paths -> target.map { entry -> paths[entry.entryId.toInt()] } to Unit }
 
         override suspend fun rename(
             playlistId: String,

@@ -97,8 +97,9 @@ class PlexPlaylistWriterTest {
     fun `moves an entry after another - or to the top without one`() = runTest {
         server.respond("$items/5002/move", code = 200, method = "PUT")
 
-        writer.move("77", "5002", index = 1, after = "5001") shouldBe PlaylistWriteResult.Success(Unit)
-        writer.move("77", "5002", index = 0, after = null) shouldBe PlaylistWriteResult.Success(Unit)
+        val (first, second, third) = listOf("5001", "5002", "5003").map { id -> ServerPlaylistEntry(id, "plex://$id") }
+        writer.reorder("77", listOf(first, third, second), listOf(first, second, third)) shouldBe PlaylistWriteResult.Success(Unit)
+        writer.reorder("77", listOf(first, second), listOf(second, first)) shouldBe PlaylistWriteResult.Success(Unit)
 
         server.requestsTo("$items/5002/move").map { request -> request.url.parameters["after"] } shouldBe listOf("5001", null)
     }

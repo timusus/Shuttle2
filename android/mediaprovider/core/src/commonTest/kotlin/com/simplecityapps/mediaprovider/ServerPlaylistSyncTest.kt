@@ -378,7 +378,13 @@ class ServerPlaylistSyncTest {
             Unit
         }
 
-        override suspend fun move(
+        override suspend fun reorder(
+            playlistId: String,
+            current: List<ServerPlaylistEntry>,
+            target: List<ServerPlaylistEntry>
+        ): PlaylistWriteResult<Unit> = reorderByMoving(current, target) { entryId, index, after -> move(playlistId, entryId, index, after) }
+
+        private fun move(
             playlistId: String,
             entryId: String,
             index: Int,

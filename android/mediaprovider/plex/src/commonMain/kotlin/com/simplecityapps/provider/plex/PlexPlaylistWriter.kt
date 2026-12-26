@@ -3,6 +3,7 @@ package com.simplecityapps.provider.plex
 import com.simplecityapps.mediaprovider.PlaylistWriteResult
 import com.simplecityapps.mediaprovider.ServerPlaylistEntry
 import com.simplecityapps.mediaprovider.ServerPlaylistWriter
+import com.simplecityapps.mediaprovider.reorderByMoving
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.toPlaylistWriteResult
 import com.simplecityapps.networking.retrofit.NetworkResult
@@ -53,14 +54,13 @@ constructor(
         return PlaylistWriteResult.Success(Unit)
     }
 
-    override suspend fun move(
+    override suspend fun reorder(
         playlistId: String,
-        entryId: String,
-        index: Int,
-        after: String?
-    ): PlaylistWriteResult<Unit> = request { address, credentials ->
-        playlistService.move(address, credentials.accessToken, playlistId, entryId, after)
-    }.toPlaylistWriteResult()
+        current: List<ServerPlaylistEntry>,
+        target: List<ServerPlaylistEntry>
+    ): PlaylistWriteResult<Unit> = reorderByMoving(current, target) { entryId, _, after ->
+        request { address, credentials -> playlistService.move(address, credentials.accessToken, playlistId, entryId, after) }.toPlaylistWriteResult()
+    }
 
     override suspend fun rename(
         playlistId: String,

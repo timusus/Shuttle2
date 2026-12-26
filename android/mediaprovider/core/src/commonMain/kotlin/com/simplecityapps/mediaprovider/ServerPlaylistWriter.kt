@@ -20,12 +20,11 @@ interface ServerPlaylistWriter {
         entryIds: List<String>
     ): PlaylistWriteResult<Unit>
 
-    /** Moves the entry [entryId] to [index] in the playlist, which puts it straight after the entry [after] (null: first). */
-    suspend fun move(
+    /** Puts the playlist's entries, [current] as just read from [entries], into [target]'s order. */
+    suspend fun reorder(
         playlistId: String,
-        entryId: String,
-        index: Int,
-        after: String?
+        current: List<ServerPlaylistEntry>,
+        target: List<ServerPlaylistEntry>
     ): PlaylistWriteResult<Unit>
 
     suspend fun rename(
@@ -36,7 +35,30 @@ interface ServerPlaylistWriter {
     suspend fun delete(playlistId: String): PlaylistWriteResult<Unit>
 }
 
-/** One entry of a server's playlist: the server's own id for it, which a removal or a move names, and its song's path. */
+/**
+ * [ServerPlaylistWriter.reorder] for a server that moves one entry per request: [move]s each entry that's out of place,
+ * front to back, to its index, which puts it straight after the entry `after` (null: first). Stops at the first failure.
+ */
+suspend fun reorderByMoving(
+    current: List<ServerPlaylistEntry>,
+    target: List<ServerPlaylistEntry>,
+    move: suspend (entryId: String, index: Int, after: String?) -> PlaylistWriteResult<Unit>
+): PlaylistWriteResult<Unit> {
+    val order = current.toMutableList()
+    target.forEachIndexed { index, entry ->
+        if (order[index] != entry) {
+            val moved = move(entry.entryId, index, target.getOrNull(index - 1)?.entryId)
+            if (moved !is PlaylistWriteResult.Success) {
+                return moved
+            }
+            order.remove(entry)
+            order.add(index, entry)
+        }
+    }
+    return PlaylistWriteResult.Success(Unit)
+}
+
+/** One entry of a server's playlist: the server's own id for it, which a removal or a reorder names, and its song's path. */
 data class ServerPlaylistEntry(
     val entryId: String,
     val songPath: String

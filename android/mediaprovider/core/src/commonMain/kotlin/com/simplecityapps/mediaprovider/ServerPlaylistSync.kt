@@ -186,31 +186,13 @@ class ServerPlaylistSync(
             }
         }
 
-        is PlaylistEdit.Reorder -> entries(edit.playlistId).then { entries -> reorder(edit.playlistId, entries, entries.reordered(edit.songPaths)) }
+        is PlaylistEdit.Reorder -> entries(edit.playlistId).then { entries ->
+            reorder(edit.playlistId, entries, entries.reordered(edit.songPaths)).then { PlaylistWriteResult.Success(emptyList()) }
+        }
 
         is PlaylistEdit.Rename -> rename(edit.playlistId, edit.name).then { PlaylistWriteResult.Success(emptyList()) }
 
         is PlaylistEdit.Delete -> delete(edit.playlistId).then { PlaylistWriteResult.Success(emptyList()) }
-    }
-
-    /** Moves the entries from [current] into [target]'s order, one entry at a time, front to back. */
-    private suspend fun ServerPlaylistWriter.reorder(
-        playlistId: String,
-        current: List<ServerPlaylistEntry>,
-        target: List<ServerPlaylistEntry>
-    ): PlaylistWriteResult<List<String>> {
-        val order = current.toMutableList()
-        target.forEachIndexed { index, entry ->
-            if (order[index] != entry) {
-                val moved = move(playlistId, entry.entryId, index, after = target.getOrNull(index - 1)?.entryId)
-                if (moved !is PlaylistWriteResult.Success) {
-                    return moved.then { PlaylistWriteResult.Success(emptyList()) }
-                }
-                order.remove(entry)
-                order.add(index, entry)
-            }
-        }
-        return PlaylistWriteResult.Success(emptyList())
     }
 
     /** Sets the songs [playlistId] holds on the server to [update] of those it held: none at all, once it's deleted (null). */
