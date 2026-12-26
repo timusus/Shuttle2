@@ -12,6 +12,10 @@ label=com.simplecity.music-feedback-inbox
 here=$(cd "$(dirname "$0")" && pwd)
 common=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)
 repo=${common%/.git}
+if [ ! -x "$repo/support/scripts/feedback-inbox" ]; then
+  echo "not installed: $repo has no support/scripts/feedback-inbox yet; land it and update that checkout first" >&2
+  exit 1
+fi
 
 dest="$HOME/Library/LaunchAgents/$label.plist"
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.local/state/shuttle2/feedback-inbox"

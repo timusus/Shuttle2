@@ -432,5 +432,36 @@ echo '[]' > "$FIX/music.json"; echo '[]' > "$FIX/general.json"; echo '[]' > "$FI
 check "quiet run succeeds" run
 check "nothing new starts no model" test ! -f "$FIX/prompt"
 
+# A stalled Play connection would hold the lock for ever; google-auth is faked, as only urlopen is under test.
+check "play requests time out" python3 -I - "$here/play-reviews" <<'EOF'
+import io, sys, types, urllib.request
+from importlib.machinery import SourceFileLoader
+for name in ("google", "google.auth", "google.auth.transport", "google.auth.transport.requests", "google.oauth2"):
+    sys.modules[name] = types.ModuleType(name)
+sys.modules["google.auth.transport.requests"].Request = object
+sys.modules["google.oauth2"].service_account = None
+sys.dont_write_bytecode = True
+module = types.ModuleType("play_reviews")
+SourceFileLoader("play_reviews", sys.argv[1]).exec_module(module)
+seen = []
+urllib.request.urlopen = lambda req, timeout=None: seen.append(timeout) or io.BytesIO(b"{}")
+module.api_request(types.SimpleNamespace(token="t"), "GET", "https://example.invalid/")
+assert seen == [30], seen
+EOF
+
+# The installer never reaches the real launchd here: launchctl is a stub and HOME is temporary.
+stub launchctl 'echo "$*" >> "$FIX/launchctl.calls"'
+git init -q "$tmp/checkout"
+mkdir -p "$tmp/checkout/support/scripts"
+cp -R "$here/launchd" "$tmp/checkout/support/scripts/launchd"
+install() { PATH="$bin:$PATH" bash "$tmp/checkout/support/scripts/launchd/install-feedback-inbox.sh"; }
+check "install refuses a checkout without the script" bash -c '! "$@" 2>"$0"' "$tmp/err" \
+  env PATH="$bin:$PATH" bash "$tmp/checkout/support/scripts/launchd/install-feedback-inbox.sh"
+check "the refusal says why" grep -q 'has no support/scripts/feedback-inbox' "$tmp/err"
+check "nothing is loaded" test ! -f "$FIX/launchctl.calls"
+cp "$here/feedback-inbox" "$tmp/checkout/support/scripts/"
+check "install succeeds once it is there" install
+check "the job is loaded" grep -q '^bootstrap ' "$FIX/launchctl.calls"
+
 [ "$failures" = 0 ] || { echo "$failures failed"; cat "$tmp/err"; exit 1; }
 echo "feedback-inbox tests passed"
