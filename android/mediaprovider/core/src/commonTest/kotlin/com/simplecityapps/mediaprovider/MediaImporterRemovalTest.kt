@@ -11,6 +11,18 @@ import kotlinx.coroutines.test.runTest
 
 class MediaImporterRemovalTest : MediaImporterTestBase() {
     @Test
+    fun `songs are stored as listed from when the import began - not from when it stored them`() = runTest {
+        importer.mediaProviders -= provider
+        importer.mediaProviders += server
+        val began = clock.time
+        server.duringListing = { clock.time += 1.hours }
+
+        importer.sync(SyncTrigger.Periodic)
+
+        songRepository.importStartedAt shouldBe began
+    }
+
+    @Test
     fun `a listing that came up short deletes nothing and makes the next sync full - which deletes as usual`() = runTest {
         importer.mediaProviders -= provider
         importer.mediaProviders += server

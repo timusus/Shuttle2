@@ -221,6 +221,23 @@ class FavouriteSenderTest {
     }
 
     @Test
+    fun `adding favourites again in bulk leaves the ratings of those held or from an upgrade`() = runTest {
+        open()
+        val held = insertSong("a")
+        val upgraded = insertSong("b")
+        val added = insertSong("c")
+        dao.favourite(listOf(held.id, upgraded.id), at(1))
+        dao.enqueuePendingFavourite(PendingFavouriteData(held.id, true, at(1), PendingFavouriteState.Held))
+        dao.enqueuePendingFavourite(PendingFavouriteData(upgraded.id, true, at(1), PendingFavouriteState.Upgrade))
+
+        dao.setFavourite(listOf(held, upgraded, added), true, at(2))
+        sender()
+        runCurrent()
+
+        writer.calls shouldBe listOf("b ifUnrated", "c true")
+    }
+
+    @Test
     fun `a tap on a held favourite is sent as an ordinary tap`() = runTest {
         open()
         val song = insertSong("a")

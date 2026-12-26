@@ -287,6 +287,9 @@ class FakeSongRepository : SongRepository {
     /** The inserts, updates and deletes of the last [insertUpdateAndDelete]. */
     var changes = Triple(0, 0, 0)
 
+    /** When the last [insertUpdateAndDelete] was told its import began. */
+    var importStartedAt: Instant? = null
+
     override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(stored)
 
     override fun countSongs(): Flow<Int> = flowOf(stored.size)
@@ -314,6 +317,7 @@ class FakeSongRepository : SongRepository {
         mediaProviderType: MediaProviderType,
         importStartedAt: Instant
     ): Triple<Int, Int, Int> {
+        this.importStartedAt = importStartedAt
         writes += inserts.size + updates.size + deletes.size
         deleted[mediaProviderType] = deleted[mediaProviderType].orEmpty() + deletes
         return Triple(inserts.size, updates.size, deletes.size).also { changes = it }

@@ -621,7 +621,8 @@ abstract class SongDataDao {
      * statement. A song that already carries a [Song.favouritedAt] (an Undo restoring one just removed) is set to that
      * exact time rather than now, so it keeps its original place in the list. Every remote-provider song among
      * [songs] also gets a `pending_favourites` row recording the desired state, in the same transaction, for
-     * `FavouriteSender` to push to its server; local songs never enqueue.
+     * `FavouriteSender` to push to its server; local songs never enqueue. A favourite whose row leaves the server's own
+     * rating alone keeps that row when it's added again with others: only a tap on its own heart replaces the rating.
      */
     @Transaction
     open suspend fun setFavourite(
@@ -629,6 +630,12 @@ abstract class SongDataDao {
         favourite: Boolean,
         now: Instant = Clock.System.now()
     ): Int {
+        // Read before the hearts change, so a song that isn't a favourite yet is still sent
+        val keepingRating = if (favourite) {
+            songs.map { it.id }.distinct().chunked(MAX_BOUND_VARIABLES - 1).flatMap { chunk -> favouritesKeepingRating(chunk) }.toSet()
+        } else {
+            emptySet()
+        }
         val count = if (!favourite) {
             songs.map { it.id }.distinct().chunked(MAX_BOUND_VARIABLES - 1).sumOf { chunk -> unfavourite(chunk) }
         } else {
@@ -637,7 +644,7 @@ abstract class SongDataDao {
             val stamped = toStamp.map { it.id }.chunked(MAX_BOUND_VARIABLES - 1).sumOf { chunk -> favourite(chunk, now) }
             restored + stamped
         }
-        enqueuePendingFavourites(songs, favourite, now)
+        enqueuePendingFavourites(songs.filterNot { it.id in keepingRating }, favourite, now)
         return count
     }
 
@@ -655,6 +662,10 @@ abstract class SongDataDao {
             enqueuePendingFavourite(PendingFavouriteData(song.id, favourite, changedAt))
         }
     }
+
+    /** Which of [songIds] are favourites whose `pending_favourites` row mustn't replace the server's own rating. */
+    @Query("SELECT songId FROM pending_favourites JOIN songs ON songs.id = songId WHERE songId IN (:songIds) AND state IN ('Upgrade', 'Held') AND favourite = 1 AND favouritedAt IS NOT NULL")
+    abstract suspend fun favouritesKeepingRating(songIds: List<Long>): List<Long>
 
     @Insert(onConflict = REPLACE)
     abstract suspend fun enqueuePendingFavourite(pendingFavourite: PendingFavouriteData)
