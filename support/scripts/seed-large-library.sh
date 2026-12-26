@@ -63,6 +63,7 @@ import_files() {
 
     read -r songs importing <<<"$(state)"
     started=$(date +%s)
+    radb logcat -c
     [ "$importing" != "False" ] || "${SCRIPT_DIR}/s2-debug.sh" IMPORT >/dev/null
     until [ "$songs" = "$FILES" ] && [ "$importing" = "False" ]; do
         sleep 5
@@ -87,6 +88,7 @@ add_rows() {
     radb push "$db" "$REMOTE_DB" >/dev/null
     radb shell "chmod 644 ${REMOTE_DB} && cat ${REMOTE_DB} | run-as ${APP_ID} sh -c 'cat > databases/song.db' && rm ${REMOTE_DB}"
     rm -rf "$work"
+    radb logcat -c
     radb shell am start -W -n "${APP_ID}/com.simplecityapps.shuttle.ui.MainActivity" >/dev/null
     # Long enough for anything the launch starts to have removed rows.
     sleep 20
