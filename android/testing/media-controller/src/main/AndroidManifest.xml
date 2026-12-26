@@ -3,6 +3,8 @@
 
     <queries>
         <package android:name="com.simplecityapps.shuttle.dev" />
+        <!-- A release build, targeted with the `pkg` extra. -->
+        <package android:name="com.simplecityapps.shuttle" />
     </queries>
 
     <application android:label="S2 test controller">
