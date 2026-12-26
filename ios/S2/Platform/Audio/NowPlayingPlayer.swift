@@ -47,7 +47,7 @@ final class NowPlayingPlayer: ForwardingNowPlayingControllable {
     }
 
     var skipIntervals: SkipIntervals? {
-        guard let key = player.currentItem, let song = song(for: key), song.type != .audio else { return nil }
+        guard let key = player.currentItem, let song = song(for: key), song.keepsPlace else { return nil }
         return Self.skipIntervals
     }
 

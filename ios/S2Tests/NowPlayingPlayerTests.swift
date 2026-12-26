@@ -19,6 +19,8 @@ struct NowPlayingPlayerTests {
 
     private static let audiobook = TestSongs.song(9, "Chapter One", artist: "Narrator", album: "The Book", durationMs: 600_000, path: "demo://audiobooks/9.m4b")
     private static let podcast = TestSongs.song(10, "Episode One", artist: "Host", album: "The Show", durationMs: 600_000, path: "demo://podcasts/10")
+    /// A server copy whose path doesn't say it is a book, merged with one that does.
+    private static let mergedBook = TestSongs.song(11, "Chapter Two", artist: "Narrator", album: "The Book", durationMs: 600_000, copies: [audiobook])
 
     init() {
         graph = makeTestGraph(rig: rig)
@@ -47,7 +49,7 @@ struct NowPlayingPlayerTests {
         #expect(commands.intervals == nil)
     }
 
-    @Test(arguments: [audiobook, podcast])
+    @Test(arguments: [audiobook, podcast, mergedBook])
     func spokenWordSkipsWithinTheSong(_ song: Song) async throws {
         try await loadQueue([song])
 

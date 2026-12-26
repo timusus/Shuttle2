@@ -32,7 +32,7 @@ package's `NowPlayingSession`, tested here on its `FakeNowPlayingInfoCenter`/`Fa
 - `PlaybackSystemCoordinator` runs a `NowPlayingSession` over `NowPlayingPlayer` (a `ForwardingNowPlayingControllable`
   over the `Player`) and keeps the widgets' snapshot. The session reads the Player (elapsed, rate, seekability) and
   `NowPlayingPlayer`'s overrides: play/pause shown is `PlayIntent.isPlayIntended`, duration is the song's, next stays
-  enabled (Kotlin wraps the queue), and audiobook/podcast songs (`Song.type != .audio`) skip 30 s / back 10 s. Every
+  enabled (Kotlin wraps the queue), and audiobook/podcast songs (`Song.keepsPlace`) skip 30 s / back 10 s. Every
   remote command goes through `IosPlayerController`/`PlayIntent`, never the Player, so Kotlin's policy decides
   (restart-vs-previous). Metadata is read once per item; the clock shows rate 0 until audio flows; scrub and skip are
   enabled once the item is seekable. `AppGraph.initialize()` (from `S2App.init`) builds `KitAudioPlayer`, the graph and
