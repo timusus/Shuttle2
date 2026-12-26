@@ -12,7 +12,7 @@ import SwiftUI
 ///     tab?name=home|library|search           select a root tab (pops it to its root)
 ///     library?category=albums|songs|...      show a library category (selected in the iPad's sidebar, or in the
 ///                                            iPhone's Library tab as its chip would, so there's no back button)
-///     route?to=sources|equalizer             push onto the current stack (Settings' stack while it is up)
+///     route?to=sources|equalizer|scrobbling  push onto the current stack (Settings' stack while it is up)
 ///     settings?open=1|0                      the Settings sheet
 ///     player?open=1|0[&fullScreen=1]         Now Playing; fullScreen=1 covers the screen on iPad too, rather than
 ///                                            a form sheet over a dimmed library
@@ -21,6 +21,7 @@ import SwiftUI
 ///     reset                                  close every sheet and pop the selected root
 ///
 /// What a hook can't reach (the queue sheet, the first album) the capture flows tap through Maestro.
+
 /// What a hook switches that the screens read as they are built.
 @MainActor
 enum ScreenshotState {
