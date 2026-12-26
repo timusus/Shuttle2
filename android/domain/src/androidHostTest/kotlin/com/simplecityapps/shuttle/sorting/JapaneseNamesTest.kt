@@ -11,6 +11,7 @@ import com.simplecityapps.mediaprovider.repository.genres.from
 import com.simplecityapps.mediaprovider.repository.songs.SongComparators
 import com.simplecityapps.mediaprovider.repository.songs.from
 import com.simplecityapps.shuttle.model.AlbumArtist
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.Genre
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
@@ -157,6 +158,17 @@ class JapaneseNamesTest {
         japaneseArtists(before) shouldBe emptySet()
         listOf(song("ｻｸﾗ", "山下", "花火"), song("桜", "山下", "ワルツ"), song("桜", "山下", "花火", artist = "あおい")).forEach { added ->
             japaneseArtists(before + added) shouldBe setOf(before.single().albumArtistGroupKey)
+        }
+    }
+
+    @Test
+    fun `a Japanese artist's joint credit is Japanese but the other artist's own albums aren't`() {
+        val own = song("すみれ", "中島", "花")
+        val joint = song("東京", "中島 feat. 林", "大阪")
+        val guestsOwn = song("北京", "林", "上海")
+
+        listOf(own, joint, guestsOwn).let { listOf(it, it.reversed()) }.forEach { songs ->
+            japaneseArtists(songs) shouldBe setOf(AlbumArtistGroupKey("中島"), AlbumArtistGroupKey("中島 feat 林"))
         }
     }
 

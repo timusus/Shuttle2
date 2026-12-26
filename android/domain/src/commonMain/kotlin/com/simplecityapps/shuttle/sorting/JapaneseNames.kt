@@ -28,7 +28,7 @@ data class JapaneseNames(
     }
 }
 
-/** The album artists of [songs] with kana in any song's title, album or artist. */
+/** The album artists of [songs] with kana in any song's title, album or artist, and the joint credits they share. */
 fun japaneseArtists(songs: List<Song>): Set<AlbumArtistGroupKey> {
     val artists = HashSet<AlbumArtistGroupKey>()
     songs.forEach { song ->
@@ -38,7 +38,9 @@ fun japaneseArtists(songs: List<Song>): Set<AlbumArtistGroupKey> {
             artists += song.albumArtistKeys
         }
     }
-    return artists
+    if (artists.isEmpty()) return artists
+    // A joint credit files with its Japanese artist. Only its own key is added, or the guest's albums would follow.
+    return songs.filter { song -> song.albumArtistKeys.any { it in artists } }.mapTo(HashSet(artists)) { it.albumArtistGroupKey }
 }
 
 private fun String?.hasKana(): Boolean = this != null && any { kanaRow(it) != null }

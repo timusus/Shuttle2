@@ -597,6 +597,7 @@ class AlbumArtistDetailViewModelTest {
             shuffleAlbums = ShuffleAlbums(shuffleQueueOperations, shufflePlaybackOperations, Random(0)),
             readSetting = ReadLibraryViewSetting(libraryViewPreferences),
             saveSetting = SaveLibraryViewSetting(libraryViewPreferences),
+            ioDispatcher = UnconfinedTestDispatcher(),
         )
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistQuery
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
+import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.AlbumArtist
 import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
@@ -33,11 +34,13 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
@@ -56,6 +59,7 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
     private val shuffleAlbums: ShuffleAlbums,
     readSetting: ReadLibraryViewSetting,
     private val saveSetting: SaveLibraryViewSetting,
+    @IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -71,7 +75,7 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
     private val events = PendingEvents<AlbumArtistDetailEvent>()
 
     /** The artist's own albums, newest first, and their songs (theirs and those crediting them) in that order. */
-    private val artistAlbums = observeArtistAlbums(groupKey).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val artistAlbums = observeArtistAlbums(groupKey).flowOn(ioDispatcher).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val albumsAndSongs: Flow<Pair<List<Album>, List<Song>>> = combine(
         artistAlbums.map { it.albums },
@@ -81,7 +85,7 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
         albums to songs.sortedWith(compareBy<Song> { albumOrder[it.albumGroupKey] ?: Int.MAX_VALUE }.then(ArtistSongComparator.trackOrder))
     }.onEach { (albums, songs) ->
         if (albums.isNotEmpty() || songs.isNotEmpty()) expandedAlbums.onLoaded(albums)
-    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    }.flowOn(ioDispatcher).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val songList: Flow<SongList> = combine(albumsAndSongs, sortOrder, songRepository.observeJapaneseNames()) { (albums, songs), order, names ->
         val sections = songSections(songs, order.sort, albums, names).map { SongSection(it.album, it.songs) }
@@ -90,7 +94,7 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
             sections = sections,
             songs = sections.flatMap { it.songs },
         )
-    }
+    }.flowOn(ioDispatcher)
 
     private val artist: Flow<AlbumArtist?> = observeArtists(AlbumArtistQuery.AlbumArtistGroupKey(key = groupKey))
         .map { it.firstOrNull() }
