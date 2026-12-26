@@ -66,7 +66,7 @@ class IosPlayerController(
 
     private val feeder = IosEngineFeeder(player, itemResolver, queue, flows, loads, classicalDisplay)
 
-    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, scope, resumePosition, sourceState, sessionChecker)
+    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, scope, sourceState, sessionChecker)
 
     /** [IosPlaybackFlows.playWhenReady], for system surfaces. Collectors read this flow; they don't keep their own copy. */
     val playWhenReadyFlow: StateFlow<Boolean> = flows.playWhenReadyFlow.asStateFlow()

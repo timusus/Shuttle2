@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.shared.playback
 
 import com.simplecityapps.fakes.FakePlayHistoryRepository
 import com.simplecityapps.fakes.FakeSongRepository
+import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.sleeptimer.SleepTimer
@@ -95,6 +96,20 @@ class IosPlayerControllerPauseAtEndTest : IosPlayerControllerTestBase() {
         engine.settle()
         controller.currentSong shouldBe book
         controller.progressFlow.value?.position shouldBe 145_000
+    }
+
+    @Test
+    fun `the next song starts from its own start whatever position is saved`() = run {
+        var saved: Int? = null
+        test(resumePosition = { saved ?: PlaybackPolicy.startOf(it) }) { controller ->
+            controller.start(listOf(a, b))
+            saved = 90_000
+
+            playOutWithPause(controller)
+
+            controller.currentSong shouldBe b
+            controller.progressFlow.value?.position shouldBe 0
+        }
     }
 
     @Test

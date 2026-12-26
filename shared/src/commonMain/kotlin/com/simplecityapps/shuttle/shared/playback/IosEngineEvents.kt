@@ -8,7 +8,6 @@ import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.shuttle.logging.Logger
-import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -23,7 +22,6 @@ internal class IosEngineEvents(
     private val flows: IosPlaybackFlows,
     private val loads: IosPendingLoads,
     private val scope: CoroutineScope,
-    private val resumePosition: (Song) -> Int,
     private val sourceState: SourceStateStore? = null,
     private val sessionChecker: StreamSessionChecker = StreamSessionChecker {}
 ) : IosAudioPlayerListener {
@@ -118,7 +116,8 @@ internal class IosEngineEvents(
             feeder.publishState()
         } else {
             queue.setCurrent(following.uid)
-            feeder.startLoad(following, resumePosition(following.song))
+            // Not resumePosition: the saved position is the finished song's until the queue's change is saved
+            feeder.startLoad(following, PlaybackPolicy.startOf(following.song))
         }
     }
 

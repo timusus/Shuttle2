@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.shared.playback
 
 import com.simplecityapps.mediaprovider.StreamRefusedException
+import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.shuttle.entitlement.ServerAccess
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
@@ -78,6 +79,7 @@ abstract class IosPlayerControllerTestBase {
      */
     protected fun test(
         unconfined: Boolean = true,
+        resumePosition: (Song) -> Int = PlaybackPolicy::startOf,
         block: suspend TestScope.(IosPlayerController) -> Unit
     ): TestResult = runTest {
         val dispatcher = if (unconfined) UnconfinedTestDispatcher(testScheduler) else StandardTestDispatcher(testScheduler)
@@ -117,6 +119,7 @@ abstract class IosPlayerControllerTestBase {
                 }
             },
             scope = CoroutineScope(dispatcher),
+            resumePosition = resumePosition,
             random = Random(1),
             classicalDisplay = { classicalDisplay },
             sourceState = sourceState,
