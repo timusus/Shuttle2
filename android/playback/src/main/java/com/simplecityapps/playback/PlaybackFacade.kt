@@ -194,7 +194,11 @@ class PlaybackFacade(
             playWhenReady: Boolean,
             reason: Int
         ) {
-            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) _endOfItemPauses.tryEmit(Unit)
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                // Before the queue moves, which would cancel a sleep timer waiting on the current song
+                _endOfItemPauses.tryEmit(Unit)
+                moveOnFromPauseAtEnd()
+            }
             Breadcrumbs.record(if (playWhenReady) "play" else "pause", "reason $reason")
             publishState()
         }
@@ -244,6 +248,22 @@ class PlaybackFacade(
 
     private val currentEntry: QueueEntry?
         get() = player.currentMediaItem?.queueEntryOrNull
+
+    /**
+     * The player pauses on the finished item: its end is reported and the item that follows becomes current, paused.
+     * With none following the player ends, and [onPlayedOut] reports it.
+     */
+    private fun moveOnFromPauseAtEnd() {
+        val entry = currentEntry ?: return
+        // Media3's next index skips past a repeating item, as a user's skip does
+        val repeats = player.repeatMode == Player.REPEAT_MODE_ONE
+        val next = if (repeats) player.currentMediaItemIndex else player.nextMediaItemIndex
+        if (next == C.INDEX_UNSET) return
+        _trackEndedFlow.tryEmit(TrackEnd(entry.uid, entry.song))
+        val song = player.getMediaItemAt(next).queueEntryOrNull?.song
+        val start = if (song == null || next == player.currentMediaItemIndex) 0 else PlaybackPolicy.startOf(song)
+        player.seekTo(next, start.toLong())
+    }
 
     private fun currentPlay(): Play? = currentEntry?.let { entry -> Play(entry.playId, entry.uid) }
 
@@ -384,6 +404,7 @@ class PlaybackFacade(
 
     /**
      * Sets the local player to pause at the end of each item until the next pause there, then puts its setting back.
+     * The item that follows the finished one is left current, paused.
      * Waiting calls share the setting, so one cancelled while another waits leaves it set. A Cast receiver can't pause
      * at the end of an item, so while casting playback pauses as the receiver moves on instead.
      */

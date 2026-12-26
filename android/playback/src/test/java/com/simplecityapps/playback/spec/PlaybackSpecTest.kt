@@ -717,8 +717,9 @@ class PlaybackSpecTest {
         harness.runUntil { pausedAtEnd }
 
         playback.playbackStateFlow.value shouldBe PlaybackState.Paused
-        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 1L
-        ended.shouldBeEmpty()
+        queue.queueStateFlow.value.currentItem?.song?.id shouldBe 2L
+        playback.progressFlow.value?.position shouldBe 0
+        ended shouldBe listOf(1L)
 
         playback.play()
         harness.runUntil { ended.size == 2 }

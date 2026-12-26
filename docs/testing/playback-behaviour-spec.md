@@ -122,9 +122,11 @@ the current song in both the shuffled and the unshuffled queue, in the order cho
 2 seconds, then the song before it becomes current; after 2 seconds, the song restarts instead. (#345) — JVM.
 
 **RS-69: the sleep timer's play to end pauses before the next song.** Given a song playing with a pause at its end
-asked for (the sleep timer playing to the end), when it plays to its end, then playback pauses there, still on it,
-before the next song starts (gapless would otherwise have started it); play moves on and carries on as before.
-Cancelled before then (the timer stopped), playback moves on without pausing. (#345) — JVM.
+asked for (the sleep timer playing to the end), when it plays to its end, then playback pauses before the next song
+starts (gapless would otherwise have started it), the finished song counts as played, and the song that follows is
+current, paused at its start (an audiobook or podcast at its stored place); play carries on from there. Under repeat
+one the same song stays, back at its start; with nothing following it stays on the finished song. Cancelled before then
+(the timer stopped), playback moves on without pausing. (#345, #1316) — JVM.
 
 **RS-34: a song reached by playing on is playing, not loading.** Given a song that playback moved on to by playing
 out the one before, when the user seeks in it (or it rebuffers), then it shows as playing, not loading; and when it
