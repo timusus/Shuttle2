@@ -5,7 +5,7 @@ set -euo pipefail
 python3 -I - "$(cd "$(dirname "$0")" && pwd)/release-status" <<'PY'
 import contextlib, importlib.machinery, importlib.util, io, json, os, subprocess, sys, tempfile
 import urllib.error, urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -101,12 +101,12 @@ class FakeOpener:
         return io.BytesIO(json.dumps(body).encode())
 
 
-def invoke(data, argv=("--json",)):
+def invoke(data, argv=("--json",), now=NOW):
     rs.OPENER = FakeOpener(data)
     requests.clear()
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = rs.main(list(argv), now=NOW)
+        code = rs.main(list(argv), now=now)
     text = out.getvalue() + err.getvalue()
     check("nothing secret printed", any(s in text for s in [*TOKENS.values(), "secret detail", "secret body"]), False)
     check("exit 0", code, 0)
@@ -167,6 +167,19 @@ def android_of(*edits, reviews):
 with tempfile.TemporaryDirectory() as tmp:
     repo = Path(tmp) / "repo"
     repo.mkdir()
+    state_file = Path(tmp) / "rollout-steps.json"
+    os.environ["SHUTTLE2_ROLLOUT_STATE"] = str(state_file)  # read when play_gate is first imported
+    gate, vitals = rs.gate_modules()
+    healthy = {"crash": {"26112001": 0.002}, "anr": {"26112001": 0.001}}
+    rates, vitals_reads = [healthy], []
+
+    def fake_rates():
+        vitals_reads.append(1)
+        if isinstance(rates[0], Exception):
+            raise rates[0]
+        return rates[0]
+
+    vitals.rates_by_code = fake_rates
     git("init", "-q")
     commit("android/a", "ios/a")
     git("update-ref", "refs/remotes/origin/main", "HEAD")
@@ -214,7 +227,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("full rollout", full["android"], {
         "production": summary("2026.11.19", "completed", None, "PUBLISHED"),
         "tracks": [row(26111901, "2026.11.19", "completed", None, "PUBLISHED")],
-        "review_state_unavailable": None})
+        "review_state_unavailable": None, "actions": []})
     check("ios on sale", full["ios"], {
         "on_sale_version": "1.0", "live_version": "1.0", "phased": None, "review_state": None, "review": [],
         "testflight": [{"version": "2026.10.06", "build": "26100601", "state": "VALID", "beta_review_state": None,
@@ -240,8 +253,8 @@ with tempfile.TemporaryDirectory() as tmp:
                      reviews=[listed(26112001, "IN_REVIEW", "2026.11.20"),
                               listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
     check("a release in review is not live", (got["production"], got["tracks"]), (
-        summary("2026.11.20", None, None, "IN_REVIEW"),
-        [row(26112001, "2026.11.20", None, None, "IN_REVIEW"),
+        summary("2026.11.20", "completed", None, "IN_REVIEW"),
+        [row(26112001, "2026.11.20", "completed", None, "IN_REVIEW"),
          row(26111901, "2026.11.19", None, None, "PUBLISHED")]))
 
     for name, code, version_name, fraction, state in [("a held raise", 26112001, "2026.11.20", 0.5, "IN_REVIEW"),
@@ -261,18 +274,19 @@ with tempfile.TemporaryDirectory() as tmp:
     for state in ("IN_REVIEW", "APPROVED_NOT_PUBLISHED", "NOT_APPROVED", "NOT_SENT_FOR_REVIEW", "SOMETHING_NEW"):
         pair = [listed(26112001, state, "2026.11.20"), listed(26112001, "PUBLISHED", "2026.11.20")]
         for reviews in (pair, pair[::-1]):
-            for status, fraction, shown in (("inProgress", 0.2, "inProgress"), ("halted", 0.2, "halted"),
-                                            ("completed", None, None)):
+            for status, fraction in (("inProgress", 0.2), ("halted", 0.2), ("completed", None)):
                 got = android_of(edit_release(26112001, status, fraction, "2026.11.20"), reviews=reviews)["android"]
+                check(f"{state} change to {status}: production", got["production"],
+                      summary("2026.11.20", status, fraction, state))
                 check(f"{state} change to {status}", got["tracks"],
-                      [row(26112001, "2026.11.20", shown, fraction, state),
+                      [row(26112001, "2026.11.20", status, fraction, state),
                        row(26112001, "2026.11.20", None, None, "PUBLISHED")])
 
     got = android_of(edit_release(26111901, "completed"), reviews=429)
     check("no review states", (got["android"], got["errors"]), (
         {"production": summary("2026.11.19", None, None, None),
          "tracks": [row(26111901, None, None, None, None)],
-         "review_state_unavailable": "Play releases: HTTP 429"}, []))
+         "review_state_unavailable": "Play releases: HTTP 429", "actions": []}, []))
     check("no review states, as text", invoke(recorded(releases=429), argv=()).splitlines()[1:3],
           ["android  production 2026.11.19", "         review state unavailable: Play releases: HTTP 429"])
 
@@ -363,6 +377,73 @@ with tempfile.TemporaryDirectory() as tmp:
         summary("2026.11.20", "halted", 0.1, "PUBLISHED"),
         [row(26112001, "2026.11.20", "halted", 0.1, "PUBLISHED"),
          row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
+
+    def staged(fraction=0.2, states=("PUBLISHED",), status="inProgress", after=0, argv=("--json",)):
+        """A run `after` hours past NOW with 26112001 at `fraction`; `states` None is a failed releases.list."""
+        production = [edit_release(26112001, status, fraction, "2026.11.20"),
+                      edit_release(26111901, "completed", name="2026.11.19")]
+        reviews = 429 if states is None else {"releases": [
+            *(listed(26112001, s, "2026.11.20") for s in states), listed(26111901, "PUBLISHED", "2026.11.19")]}
+        data = recorded(tracks={"tracks": [{"track": "production", "releases": production}]}, releases=reviews)
+        vitals_reads.clear()
+        out = invoke(data, argv, NOW + timedelta(hours=after))
+        return json.loads(out) if argv else out.splitlines()
+
+    def acted(got):
+        return got["android"]["actions"], got["errors"]
+
+    def fresh():
+        state_file.unlink(missing_ok=True)
+        rates[0] = healthy
+
+    at20 = "Android 2026.11.20 production at 20%"
+
+    fresh()
+    got = staged()
+    check("first sight: waiting, vitals unread", (acted(got), len(vitals_reads)), (([], []), 0))
+    check("one releases.list call a run", sum(p.endswith("/releases") for _, _, p, _ in requests), 1)
+    check("first sight is recorded", json.loads(state_file.read_text())["26112001"],
+          {"fraction": 0.2, "live_at": NOW.isoformat()})
+    check("still waiting", (acted(staged(after=47)), len(vitals_reads)), (([], []), 0))
+    check("due at 20%", acted(staged(after=49)), ([at20, "  next 50%: play rollout 0.5"], []))
+    check("due, as text", [line.strip() for line in staged(after=49, argv=()) if "rollout" in line or at20 in line],
+          [at20, "next 50%: play rollout 0.5"])
+
+    check("raise in review", (acted(staged(0.5, ("PUBLISHED", "IN_REVIEW"), after=99)), len(vitals_reads)),
+          (([], []), 0))
+
+    staged(0.5, after=100)
+    rates[0] = healthy
+    check("due for 100%", acted(staged(0.5, after=149)),
+          (["Android 2026.11.20 production at 50%", "  next 100%: play rollout complete"], []))
+
+    rates[0] = {"crash": {"26112001": 0.02}, "anr": {"26112001": 0.001}}
+    check("unhealthy", acted(staged(0.5, after=149)),
+          (["Android 2026.11.20 production at 50%: play crash 2.00% is not under 1.09%"], []))
+    rates[0] = {"crash": {}, "anr": {}}
+    check("no vitals yet", acted(staged(0.5, after=149)),
+          (["Android 2026.11.20 production at 50%: play vitals: no data for the staged code yet"], []))
+    rates[0] = RuntimeError("secret detail")
+    check("vitals unreadable", acted(staged(0.5, after=149)),
+          (["Android 2026.11.20 production at 50%: play vitals unreadable"],
+           [{"section": "android.actions", "message": "RuntimeError"}]))
+
+    rates[0] = healthy
+    check("review unread", (acted(staged(0.5, None, after=149)), len(vitals_reads)),
+          (([f"Android 2026.11.20 production at 50%: review state unreadable: cannot tell whether this percentage is "
+             "live"], []), 0))
+
+    check("halted", acted(staged(0.5, status="halted", after=150)), ([], []))
+    check("a halt restarts the wait", "live_at" in json.loads(state_file.read_text())["26112001"], False)
+    check("resumed: waiting again", acted(staged(0.5, after=151)), ([], []))
+
+    fresh()
+    state_file.mkdir()
+    got = staged()
+    check("gate failure", (got["android"]["actions"], got["android"]["production"], got["errors"]),
+          ([], summary("2026.11.20", "inProgress", 0.2, "PUBLISHED"),
+           [{"section": "android.actions", "message": "IsADirectoryError"}]))
+    state_file.rmdir()
 
     before = subprocess.run(["git", "-C", str(repo), "rev-parse", "refs/remotes/origin/main"],
                                        check=True, capture_output=True, text=True).stdout.strip()

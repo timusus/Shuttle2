@@ -2,7 +2,7 @@
 # /// script
 # dependencies = ["google-auth", "requests"]
 # ///
-"""What Shuttle Music has on the stores and what is waiting to ship, read-only.
+"""What Shuttle Music has on the stores and what is waiting to ship. Changes nothing on either store.
 
   scripts/release-status [--json]
 
@@ -12,6 +12,11 @@ cannot be read is null with an entry in errors [{section, message}], and the exi
               edit shows; tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
               Only review_state PUBLISHED means status and user_fraction are live; null means unread. A held
               change to the live code is its own row, and the PUBLISHED row beside it has neither.
+              actions: what `play rollout-gate` says of a staged release. Due: "Android <version> production at <n>%"
+              and "  next <m>%: play rollout <fraction or complete>"; unhealthy or unknown: the first line with the
+              reason, no next; waiting, unpublished or nothing staged: none. Like the gate, a run notes in its state
+              file when it first saw a step published (the dwell starts there) or saw a halt. A gate failure is an
+              android.actions error.
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
   unreleased  per platform {tag, commits, changelog_fragments, prepared}: commits on the local origin/main
               (not fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on
@@ -40,6 +45,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # loading asc must not leave a __pycache__ in support/scripts
 
 ROOT = Path(__file__).resolve().parent.parent
+SUPPORT = ROOT / "support/scripts"
 PACKAGE = "com.simplecityapps.shuttle"
 IOS_BUNDLE = "com.simplecityapps.shuttle"
 PLAY_API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
@@ -143,8 +149,8 @@ def production_rows(edit_releases, listed):
         state, listed_name = min(found, key=lambda f: (f[0] != "NOT_APPROVED", f[0] == "PUBLISHED"),
                                  default=(None, None))
         status = r.get("status")
-        # The edit calls a release completed once it is submitted; only PUBLISHED says users have it.
-        if status == "completed" and state != "PUBLISHED":
+        # The edit calls a release completed once it is submitted: with no review state, that could read as live.
+        if status == "completed" and state is None:
             status = None
         rows.append(release_row(r.get("name") or listed_name, code, status, r.get("userFraction"), state))
         # Users keep the published release beside a held change, at a percentage the edit no longer says.
@@ -153,7 +159,7 @@ def production_rows(edit_releases, listed):
                           for c in codes if "PUBLISHED" in reviews.get(c, {})]
     rows += published
     # A newer full release in review drops the one on sale from the edit, and with it its status.
-    if not any(row["status"] == "completed" for row in rows):
+    if not any(row["status"] == "completed" and row["review_state"] == "PUBLISHED" for row in rows):
         older = [(code, states["PUBLISHED"]) for code, states in reviews.items()
                  if code and code not in seen and "PUBLISHED" in states]
         if older:
@@ -184,7 +190,39 @@ def play(what, url, token, method="GET"):
         raise Unanswered(f"Play {what}: {type(e).__name__}") from None
 
 
-def android_section():
+def gate_modules():
+    if str(SUPPORT) not in sys.path:
+        sys.path.insert(0, str(SUPPORT))
+    import play_gate
+    import play_vitals
+    return play_gate, play_vitals
+
+
+def rollout_actions(releases, listed, rows, now):
+    """(action lines, why the vitals could not be read or None), by play_gate's rules."""
+    gate, vitals = gate_modules()
+    step = gate.staged_step(releases, listed or [], now)
+    if step is None:
+        return [], None
+    status, reasons = gate.before_vitals(step, now)
+    if status == "blocked":  # still dwelling, or an unpublished change
+        return [], None
+    version = next(r["name"] or r["version_name"] for r in rows if r["version_code"] == step["code"])
+    first = f"Android {version} production at {step['fraction'] * 100:g}%"
+    if status == "due":
+        try:
+            rates = vitals.rates_by_code()
+        except Exception as e:  # said on the line too: a staged release must not look merely waiting
+            return [f"{first}: play vitals unreadable"], failure_reason(e)
+        status, reasons, _, _ = gate.decide(step, rates, now)
+    if status != "due":
+        return [f"{first}: {'; '.join(reasons)}"], None
+    after = gate.step_for(step["fraction"])[0]
+    percent, argument = (100, after) if after == "complete" else (f"{after * 100:g}", f"{after:g}")
+    return [first, f"  next {percent}%: play rollout {argument}"], None
+
+
+def android_section(now, errors):
     token = play_token()
     edit = play("open edit", f"{PLAY_API}/edits", token, "POST").get("id")
     if not edit:
@@ -205,7 +243,12 @@ def android_section():
         unavailable = str(e)
     releases = production.get("releases", [])
     rows = production_rows(releases, listed)
-    return {"production": production_summary(releases, rows), "tracks": rows, "review_state_unavailable": unavailable}
+    found, failed = attempt(lambda: rollout_actions(releases, listed, rows, now))
+    actions, unread = found or ([], None)
+    if failed or unread:
+        errors.append({"section": "android.actions", "message": failed or unread})
+    return {"production": production_summary(releases, rows), "tracks": rows, "review_state_unavailable": unavailable,
+            "actions": actions}
 
 
 # ---- iOS ----
@@ -358,14 +401,15 @@ def attempt(collect):
 
 
 def build_report(now):
-    sections = {"android": android_section, "ios": ios_section}
+    gate_errors = []
+    sections = {"android": lambda: android_section(now, gate_errors), "ios": ios_section}
     with ThreadPoolExecutor(len(sections)) as pool:
         results = dict(zip(sections, pool.map(attempt, sections.values())))
     unreleased, unreleased_errors = unreleased_section()
     errors = [{"section": name, "message": why} for name, (_, why) in results.items() if why]
     return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             **{name: data for name, (data, _) in results.items()},
-            "unreleased": unreleased, "errors": errors + unreleased_errors}
+            "unreleased": unreleased, "errors": errors + gate_errors + unreleased_errors}
 
 
 def text_lines(report):
@@ -381,6 +425,7 @@ def text_lines(report):
             lines.append(f"         review state unavailable: {android['review_state_unavailable']}")
         lines += [f"         {r['name'] or r['version_name']} {r['review_state']}" for r in android["tracks"]
                   if r["review_state"] not in (None, "PUBLISHED")]
+        lines += [f"         {action}" for action in android["actions"]]
     if ios:
         phased = ios["phased"]
         suffix = f" phased {phased['state']} day {phased['day']}/{phased['total_days']}" if phased else ""

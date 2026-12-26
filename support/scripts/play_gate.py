@@ -11,9 +11,9 @@ Steps: 5% -> 20% after 24h, 20% -> 50% after 48h, 50% -> 100% after 48h. Play us
 the staged version code must be under 1.09% and ANR under 0.47%, and its crash rate no more than 0.3 points
 above the previous production version code. Sentry is not readable yet: its half prints "Sentry: unavailable".
 A step is never due while Play lists its code with an unpublished change (exit 1), or while its review state
-cannot be read (exit 2). Play gives no publish time, so dwell starts at the first `check` that saw the step
-PUBLISHED; `record` (a new step was sent) restarts it, as does a `check` that sees the release halted.
-A halt and resume between two `check` runs goes unseen. Credentials as play_vitals.py.
+cannot be read (exit 2). Play gives no publish time, so dwell starts at the first `check` or
+scripts/release-status run that saw the step PUBLISHED; `record` (a new step was sent) restarts it, as does a run
+that sees the release halted. A halt and resume between two runs goes unseen. Credentials as play_vitals.py.
 """
 import argparse
 import json
@@ -151,6 +151,39 @@ def listed_releases(token):
         return []
 
 
+def staged_step(releases, listed, now):
+    """What the gate knows of the staged release without Play vitals; None when nothing is staged.
+
+    `releases` is the edit's production releases, `listed` releases.list's answer (empty when unread). Notes in STATE
+    a halt, or the first sight of a published step."""
+    for halted in (r for r in releases if r.get("status") == "halted"):
+        restart_wait(max(int(c) for c in halted["versionCodes"]))
+    release = next((r for r in releases if r.get("status") == "inProgress"), None)
+    if release is None:
+        return None
+    codes = {str(c) for c in release["versionCodes"]}
+    code, fraction = max(codes, key=int), release["userFraction"]
+    done = [r for r in releases if r.get("status") == "completed"]
+    previous = str(max(int(c) for r in done for c in r["versionCodes"])) if done else None
+    review = review_of(listed, codes)
+    return {"code": code, "fraction": fraction, "previous_code": previous, "review": review,
+            "since": step_started(code, fraction, review, now)}
+
+
+def before_vitals(step, now):
+    """evaluate's answer for healthy rates: unless it is "due", the vitals need not be read."""
+    return evaluate(step["fraction"], step["since"], now, (0.0, 0.0), None, step["review"])
+
+
+def decide(step, rates, now):
+    """(status, reasons, new, previous) for `rates`, as play_vitals.rates_by_code answers."""
+    def rate(c):
+        return (rates["crash"].get(c), rates["anr"].get(c)) if c else (None, None)
+
+    new, previous = rate(step["code"]), rate(step["previous_code"])
+    return (*evaluate(step["fraction"], step["since"], now, new, previous, step["review"]), new, previous)
+
+
 def check():
     import play_vitals
     from google.auth.transport.requests import Request
@@ -159,28 +192,14 @@ def check():
         play_vitals.service_account_info(), scopes=["https://www.googleapis.com/auth/androidpublisher"])
     creds.refresh(Request())
     releases = production_releases(creds.token)
-    for halted in (r for r in releases if r.get("status") == "halted"):
-        restart_wait(max(int(c) for c in halted["versionCodes"]))
-    staged = [r for r in releases if r.get("status") == "inProgress"]
-    if not staged:
+    listed = listed_releases(creds.token) if any(r.get("status") == "inProgress" for r in releases) else []
+    now = datetime.now(timezone.utc)
+    step = staged_step(releases, listed, now)
+    if step is None:
         print("no staged production release: nothing to roll out")
         return 1
-    release = staged[0]
-    code = str(max(int(c) for c in release["versionCodes"]))
-    fraction = release["userFraction"]
-    done = [r for r in releases if r.get("status") == "completed"]
-    prev_code = str(max(int(c) for r in done for c in r["versionCodes"])) if done else None
-    rates = play_vitals.rates_by_code()
-
-    def rate(c):
-        return (rates["crash"].get(c), rates["anr"].get(c)) if c else (None, None)
-
-    new, previous = rate(code), rate(prev_code)
-    review = review_of(listed_releases(creds.token), {str(c) for c in release["versionCodes"]})
-    now = datetime.now(timezone.utc)
-    since = step_started(code, fraction, review, now)
-    status, reasons = evaluate(fraction, since, now, new, previous, review)
-    print(f"production {code} at {fraction * 100:g}%, previous {prev_code or 'none'}")
+    status, reasons, new, previous = decide(step, play_vitals.rates_by_code(), now)
+    print(f"production {step['code']} at {step['fraction'] * 100:g}%, previous {step['previous_code'] or 'none'}")
     print(f"play: crash {play_vitals.pct(new[0])} ANR {play_vitals.pct(new[1])}"
           f" (previous {play_vitals.pct(previous[0])} / {play_vitals.pct(previous[1])})")
     print("Sentry: unavailable")
