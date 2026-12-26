@@ -81,9 +81,16 @@ EOF
 
 app_pid() { adb_retry shell pidof "$APP_ID" | tr -d '\r'; }
 
+# A busy app can miss dumpsys's fixed 5 s reply window, so ask again.
 meminfo() {
-    adb_retry shell dumpsys meminfo "$(app_pid)" \
-        | awk '/Dalvik Heap/ && !h {h=$(NF-1)} /TOTAL PSS:/ {t=$3} END {print h, t}'
+    local out attempt
+    for attempt in 1 2 3 4 5; do
+        out="$(adb_retry shell dumpsys meminfo "$(app_pid)" \
+            | awk '/Dalvik Heap/ && !h {h=$(NF-1)} /TOTAL PSS:/ {t=$3} END {if (h && t) print h, t}')"
+        [ -z "$out" ] || break
+        echo "meminfo attempt ${attempt} timed out" >&2
+    done
+    echo "$out"
 }
 
 s2_field() {
