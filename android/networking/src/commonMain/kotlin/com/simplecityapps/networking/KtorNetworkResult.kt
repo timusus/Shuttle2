@@ -41,8 +41,15 @@ internal suspend fun HttpResponse.toHttpError(): RemoteServiceHttpError {
     } catch (e: Exception) {
         null
     }
-    return RemoteServiceHttpError(status, body, retryAfterSeconds = headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.coerceAtLeast(0))
+    return RemoteServiceHttpError(
+        status,
+        body,
+        retryAfterSeconds = headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.coerceAtLeast(0),
+        path = digitSegmentsMasked(call.request.url.encodedPath)
+    )
 }
+
+private fun digitSegmentsMasked(encodedPath: String): String = encodedPath.split('/').joinToString("/") { if (it.any(Char::isDigit)) "*" else it }
 
 /** What a request that threw [throwable] failed with. */
 @PublishedApi

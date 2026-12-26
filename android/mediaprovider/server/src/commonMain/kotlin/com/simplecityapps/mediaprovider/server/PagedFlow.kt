@@ -39,6 +39,11 @@ private const val MAX_RETRY_AFTER_SECONDS = 30L
 /** 501 and 505 are 5xx a server answers the same way every time. */
 private val NOT_RETRIABLE_SERVER_ERRORS = setOf(501, 505)
 
+private fun Throwable.describe(): String = when (this) {
+    is RemoteServiceHttpError -> "HTTP ${httpStatusCode.value} on ${path ?: "unknown path"}"
+    else -> "$message"
+}
+
 /** Whether a request that failed with this is worth repeating: the server couldn't be reached, errored, or asked us to slow down. */
 private fun Throwable.isTransient(): Boolean = when (this) {
     is NetworkError -> true
@@ -59,7 +64,7 @@ private suspend fun <T> retrying(random: Random, fetchPage: suspend () -> Networ
             val backoff = BACKOFF_BASE_MS shl (attempt - 1)
             backoff + random.nextLong(backoff / 2 + 1)
         }
-        logger.warn { "Page request failed (attempt $attempt of $MAX_ATTEMPTS), retrying in ${wait}ms: ${result.error.message}" }
+        logger.warn { "Page request failed (attempt $attempt of $MAX_ATTEMPTS), retrying in ${wait}ms: ${result.error.describe()}" }
         delay(wait)
         attempt++
     }

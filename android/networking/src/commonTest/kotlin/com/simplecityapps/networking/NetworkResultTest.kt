@@ -5,6 +5,7 @@ import com.simplecityapps.networking.retrofit.error.NetworkError
 import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
 import com.simplecityapps.networking.retrofit.error.UnexpectedError
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -89,6 +90,17 @@ class NetworkResultTest {
         error.isServerError shouldBe true
         error.body shouldBe null
         error.userDescription() shouldBe "A server error occurred. (503)"
+    }
+
+    @Test
+    fun `a failed request reports its route with no host or ids`() = runTest {
+        val error = client(respond = responding(HttpStatusCode.InternalServerError))
+            .networkResult<User> { get("https://user:secret@server.example/playlists/4821/items?X-Plex-Token=abc") }
+            .error()
+
+        (error as RemoteServiceHttpError).path shouldBe "/playlists/*/items"
+        val logged = error.toString()
+        listOf("server.example", "secret", "4821", "abc").forEach { logged shouldNotContain it }
     }
 
     @Test
