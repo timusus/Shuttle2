@@ -549,3 +549,8 @@ Play all on a library of over 400 songs.
 - [ ] Android: add a folder under Settings > Sources > This device, scan, then rename the folder in Files and reopen Sources: the folder reads "Folder not found. Tap to fix". "Pick folder again" on the renamed folder replaces the old entry and its songs play.
 - [ ] Android: a folder on an SD card, card ejected: the folder is not listed as missing and its songs stay in the library.
 - [ ] Android: turn off music access in system settings and return to Sources: This device says "Needs access to your music". Allowing it, from the prompt or (after refusing twice) through system settings, clears the message without leaving the screen.
+
+## Synced lyrics panel (#995)
+- [ ] With TalkBack on, open Lyrics on a song with timed lyrics while it plays, and move through the lines: note whether the list following the song pulls focus or the reading position away. Only a finger drag pauses the following today.
+- [ ] Scroll the lyrics back to the top and keep pulling down: the panel closes, and an ordinary scroll up does not close it.
+- [ ] With animations removed in accessibility settings, the list jumps to the next line without scrolling.

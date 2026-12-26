@@ -79,10 +79,10 @@ class SyncedLyricsTest {
     }
 
     @Test
-    fun `tapping a line plays from there`() {
+    fun `tapping a line skips to it`() {
         openLyrics(positionMs = 205_000)
 
-        line(21).fetchSemanticsNode().config[SemanticsActions.OnClick].label shouldBe "Play from here"
+        line(21).fetchSemanticsNode().config[SemanticsActions.OnClick].label shouldBe "Skip to this line"
         line(21).performClick()
 
         robot.calls shouldContain "seekTo(210000)"

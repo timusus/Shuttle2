@@ -46,8 +46,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 private const val ResumeFollowingMs = 4_000L
 
 /**
- * Timed lyrics: the line being sung is picked out and kept a third of the way down, and a line plays
- * from its time when tapped. Scrolling stops the following until a few seconds pass or a line is tapped.
+ * Timed lyrics: the line being sung is picked out and kept a third of the way down, and tapping a line
+ * skips to it. Scrolling stops the following until a few seconds pass or a line is tapped.
  */
 @Composable
 internal fun SyncedLyricsPanel(
@@ -91,7 +91,7 @@ internal fun SyncedLyricsPanel(
             }
     }
 
-    val playFromHere = stringResource(R.string.player_lyrics_play_from_here)
+    val skipToLine = stringResource(R.string.player_lyrics_skip_to_line)
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
@@ -109,7 +109,7 @@ internal fun SyncedLyricsPanel(
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClickLabel = playFromHere, role = Role.Button) {
+                        .clickable(onClickLabel = skipToLine, role = Role.Button) {
                             following = true
                             onSeek(line.timeMs)
                         }
