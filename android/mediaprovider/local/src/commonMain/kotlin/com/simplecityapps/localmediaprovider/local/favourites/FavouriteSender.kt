@@ -81,7 +81,7 @@ class FavouriteSender(
             val song = songs[row.songId]
             if (song == null || !writer.handles(song)) {
                 // Nothing to send it to; the row would otherwise sit in the outbox for ever.
-                dao.ackPendingFavourite(row)
+                dao.deletePendingFavourite(row.songId, row.favourite, row.changedAt)
                 continue
             }
             attempted = true

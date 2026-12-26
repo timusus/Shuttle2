@@ -75,7 +75,7 @@ internal class FakeSongRepository(private val songs: List<Song>) : SongRepositor
 
     override suspend fun removeAll(mediaProviderType: MediaProviderType) = error("not called")
 
-    override suspend fun insertUpdateAndDelete(inserts: List<Song>, updates: List<Song>, deletes: List<Song>, mediaProviderType: MediaProviderType): Triple<Int, Int, Int> = error("not called")
+    override suspend fun insertUpdateAndDelete(inserts: List<Song>, updates: List<Song>, deletes: List<Song>, mediaProviderType: MediaProviderType, importStartedAt: kotlin.time.Instant): Triple<Int, Int, Int> = error("not called")
 
     override suspend fun remapPaths(remaps: List<SongPathRemap>, mediaProviderType: MediaProviderType): List<SongPathRemap> = error("not called")
 

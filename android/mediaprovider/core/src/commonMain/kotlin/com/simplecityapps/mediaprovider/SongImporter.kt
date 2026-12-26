@@ -143,7 +143,8 @@ internal class SongImporter(
                     inserts = songDiff.inserts,
                     updates = songDiff.updates,
                     deletes = guarded.apply,
-                    mediaProviderType = mediaProvider.type
+                    mediaProviderType = mediaProvider.type,
+                    importStartedAt = start
                 )
             timings.dbWrite = dbWriteMark.elapsedNow()
             mediaProvider.songsStored()

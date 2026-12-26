@@ -262,40 +262,60 @@ class MediaImportWorkerTest {
 
     private object FakeStrings : MediaImportStrings {
         override fun connecting(provider: String) = "Connecting to $provider"
+
         override val fetching = "Fetching"
+
         override fun fetchingSongs(
             count: Int,
             total: Int
         ) = "Fetching $count of $total"
+
         override fun saving(count: Int) = "Saving $count"
+
         override val importError = "Import failed"
+
         override fun libraryUnavailable(names: String) = "Library $names unavailable"
     }
 
     private object EmptySongRepository : SongRepository {
         override fun observeSongs(query: SongQuery): Flow<List<Song>> = flowOf(emptyList())
+
         override fun countSongs(): Flow<Int> = flowOf(0)
 
         override fun countSongsByProvider(): Flow<Map<MediaProviderType, Int>> = flowOf(emptyMap())
 
         override suspend fun loadLyrics(songId: Long): String? = null
+
         override val updatedSongIds: Flow<Set<Long>> = flowOf(emptySet())
+
         override suspend fun insert(songs: List<Song>, mediaProviderType: MediaProviderType) = unused()
+
         override suspend fun update(song: Song): Int = unused()
+
         override suspend fun update(songs: List<Song>) = unused()
+
         override suspend fun remove(song: Song) = unused()
+
         override suspend fun removeAll(mediaProviderType: MediaProviderType) = unused()
+
         override suspend fun insertUpdateAndDelete(
             inserts: List<Song>,
             updates: List<Song>,
             deletes: List<Song>,
-            mediaProviderType: MediaProviderType
+            mediaProviderType: MediaProviderType,
+            importStartedAt: kotlin.time.Instant
         ): Triple<Int, Int, Int> = Triple(inserts.size, updates.size, deletes.size)
+
         override suspend fun remapPaths(remaps: List<SongPathRemap>, mediaProviderType: MediaProviderType): List<SongPathRemap> = unused()
+
         override suspend fun setPlaybackPosition(song: Song, playbackPosition: Int) = unused()
+
         override suspend fun recordPlayedThrough(song: Song) = unused()
+
         override suspend fun setExcluded(songs: List<Song>, excluded: Boolean) = unused()
+
         override suspend fun clearExcludeList() = unused()
+
         override suspend fun setFavourite(songs: List<Song>, favourite: Boolean) = unused()
 
         private fun unused(): Nothing = error("SongRepository call isn't faked")

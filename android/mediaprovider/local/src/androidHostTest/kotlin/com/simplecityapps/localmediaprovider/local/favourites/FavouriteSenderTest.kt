@@ -212,7 +212,7 @@ class FavouriteSenderTest {
         sender()
         runCurrent()
         // The server's rating isn't a 10, so it lists the song as no favourite
-        dao.insertUpdateAndDelete(emptyList(), dao.get().map { it.copy(favouritedAt = null) }, emptyList())
+        dao.insertUpdateAndDelete(emptyList(), dao.get().map { stored -> stored.copy(favouritedAt = null).apply { id = stored.id } }, emptyList())
         runCurrent()
 
         dao.get().single().favouritedAt shouldBe at(1)

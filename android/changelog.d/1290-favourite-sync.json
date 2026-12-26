@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "A sync no longer removes a heart you added to a server song while the sync was running.", "commits": [] }

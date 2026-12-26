@@ -93,20 +93,27 @@ class FakeSongRepository : SongRepository {
     override suspend fun remove(song: Song) {
         removed += song
     }
+
     override suspend fun insert(songs: List<Song>, mediaProviderType: MediaProviderType) {}
+
     override suspend fun update(song: Song): Int = 0
+
     override suspend fun update(songs: List<Song>) {
         updatedSongs += songs
     }
 
     /** Every song passed to [update], in order. */
     val updatedSongs: MutableList<Song> = threadSafeList()
+
     override suspend fun removeAll(mediaProviderType: MediaProviderType) {}
-    override suspend fun insertUpdateAndDelete(inserts: List<Song>, updates: List<Song>, deletes: List<Song>, mediaProviderType: MediaProviderType): Triple<Int, Int, Int> = Triple(0, 0, 0)
+
+    override suspend fun insertUpdateAndDelete(inserts: List<Song>, updates: List<Song>, deletes: List<Song>, mediaProviderType: MediaProviderType, importStartedAt: kotlin.time.Instant): Triple<Int, Int, Int> = Triple(0, 0, 0)
+
     override suspend fun remapPaths(
         remaps: List<SongPathRemap>,
         mediaProviderType: MediaProviderType
     ): List<SongPathRemap> = remaps
+
     override suspend fun setPlaybackPosition(song: Song, playbackPosition: Int) {
         playbackPositions += song.id to playbackPosition
     }

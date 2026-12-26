@@ -12,7 +12,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
-/** #497 slice 1: a remote-provider song's favourite/unfavourite enqueues a `pending_favourites` row, in the same transaction, and acking deletes it. */
+/** #497 slice 1: a remote-provider song's favourite/unfavourite enqueues a `pending_favourites` row, in the same transaction, and acking takes it out of the outbox. */
 class SongDataDaoFavouriteOutboxTest : InMemoryDatabaseTest() {
     private val database = inMemoryMediaDatabaseBuilder().build()
     private val dao = database.songDataDao()
@@ -80,7 +80,7 @@ class SongDataDaoFavouriteOutboxTest : InMemoryDatabaseTest() {
     }
 
     @Test
-    fun `acking a pending favourite deletes its row`() = runTest {
+    fun `acking a pending favourite takes it out of the outbox`() = runTest {
         val song = insertSong(MediaProviderType.Jellyfin, externalId = "item-5")
         dao.setFavourite(listOf(song), true)
 
@@ -114,6 +114,22 @@ class SongDataDaoFavouriteOutboxTest : InMemoryDatabaseTest() {
         dao.ackPendingFavourite(dao.getPendingFavourites().first())
         dao.observePendingFavourites().first().map { it.songId } shouldBe listOf(second.id)
     }
+
+    @Test
+    fun `a heart sent while a sync was listing survives it - and a later listing without it clears it`() = runTest {
+        val song = insertSong(MediaProviderType.Jellyfin, externalId = "item-7")
+        dao.setFavourite(listOf(song), true, at(1))
+        dao.ackPendingFavourite(dao.getPendingFavourites().single(), sentAt = at(3))
+        val listedWithoutIt = dao.get().map { stored -> stored.copy(favouritedAt = null).apply { id = stored.id } }
+
+        dao.insertUpdateAndDelete(emptyList(), listedWithoutIt, emptyList(), importStartedAt = at(2))
+        dao.get().single().favouritedAt shouldBe at(1)
+
+        dao.insertUpdateAndDelete(emptyList(), listedWithoutIt, emptyList(), importStartedAt = at(4))
+        dao.get().single().favouritedAt shouldBe null
+    }
+
+    private fun at(millis: Long) = Instant.fromEpochMilliseconds(millis)
 
     private suspend fun insertSong(
         mediaProvider: MediaProviderType,

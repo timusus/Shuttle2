@@ -14,10 +14,16 @@ enum class PendingFavouriteState {
     Upgrade,
 
     /** Never to be sent: the server's own rating stays, and the heart is kept here. */
-    Held
+    Held,
+
+    /** The server has taken it, but a sync that was already listing its songs may not show it. */
+    Sent
 }
 
-/** A favourite toggle on a remote song the server doesn't show; a sync's merge skips songs with one, so it isn't undone. */
+/**
+ * A favourite toggle on a remote song that a sync may not show yet; its merge skips songs with one, so it isn't undone.
+ * [changedAt] is when the listener toggled, or for [PendingFavouriteState.Sent] when the server took it.
+ */
 @Entity(
     tableName = "pending_favourites",
     foreignKeys = [

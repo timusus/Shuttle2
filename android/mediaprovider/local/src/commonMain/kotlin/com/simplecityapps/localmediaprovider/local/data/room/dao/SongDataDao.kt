@@ -190,12 +190,14 @@ abstract class SongDataDao {
      * [SongDataUpdate]); a remote-provider song's favourite and play stats, as its server reports them, are then merged in
      * by [mergeServerFavourites] and [mergeServerPlayStats]. An
      * insert is a song new to the library, so it has no `pending_favourites` row and is stored with the server's state.
+     * A toggle the server took before [importStartedAt] is in what the import listed, so its row no longer holds the merge off.
      */
     @Transaction
     open suspend fun insertUpdateAndDelete(
         inserts: List<SongData>,
         updates: List<SongData>,
         deletes: List<SongData>,
+        importStartedAt: Instant = Clock.System.now(),
         now: Instant = Clock.System.now()
     ): Triple<Int, Int, Int> {
         // Tombstoned before the delete cascades the history away; an inserted song matching one gets it back below.
@@ -206,6 +208,7 @@ abstract class SongDataDao {
         val insertIds = insert(inserts)
         val updateCount = update(updates.map { it.toSongDataUpdate() })
         val remoteUpdates = updates.filter { it.mediaProvider.remote }
+        remoteUpdates.map { it.id }.chunked(MAX_BOUND_VARIABLES - 1).forEach { chunk -> dropSentFavourites(chunk, importStartedAt) }
         mergeServerFavourites(remoteUpdates)
         mergeServerPlayStats(remoteUpdates)
         val deleteCount = delete(deletes)
@@ -243,7 +246,7 @@ abstract class SongDataDao {
             blacklisted, favouritedAt, dateAdded, pendingFavourite, pendingChangedAt, pendingState)
         SELECT s.mediaProvider, s.path, s.externalId, :removedAt, s.playCount, s.lastPlayed, s.lastCompleted, s.playbackPosition,
             s.blacklisted, s.favouritedAt, s.dateAdded, p.favourite, p.changedAt, p.state
-        FROM songs s LEFT JOIN pending_favourites p ON p.songId = s.id
+        FROM songs s LEFT JOIN pending_favourites p ON p.songId = s.id AND p.state != 'Sent'
         WHERE s.id IN (:ids)
         """
     )
@@ -657,11 +660,11 @@ abstract class SongDataDao {
     abstract suspend fun enqueuePendingFavourite(pendingFavourite: PendingFavouriteData)
 
     /** The outbox (the rows still to send), oldest change first, so the writer sends in the order the user made them. */
-    @Query("SELECT * FROM pending_favourites WHERE state != 'Held' ORDER BY changedAt, songId")
+    @Query("SELECT * FROM pending_favourites WHERE state IN ('Unsent', 'Upgrade') ORDER BY changedAt, songId")
     abstract suspend fun getPendingFavourites(): List<PendingFavouriteData>
 
     /** The outbox, re-emitted whenever a row is added, replaced, acked or held. */
-    @Query("SELECT * FROM pending_favourites WHERE state != 'Held' ORDER BY changedAt, songId")
+    @Query("SELECT * FROM pending_favourites WHERE state IN ('Unsent', 'Upgrade') ORDER BY changedAt, songId")
     abstract fun observePendingFavourites(): Flow<List<PendingFavouriteData>>
 
     /** Takes [pendingFavourite] out of the outbox but keeps its row, so a sync leaves the song alone; a newer toggle wins. */
@@ -674,13 +677,30 @@ abstract class SongDataDao {
     )
 
     /**
-     * Acks [pendingFavourite] once the server has taken it: deletes its row, but only while the row is still that exact
-     * entry. A toggle made while it was being sent replaced the row with a newer [PendingFavouriteData.changedAt], and
-     * that newer state hasn't been sent yet, so it stays. Returns whether a row was deleted.
+     * Acks [pendingFavourite] once the server has taken it: takes it out of the outbox as sent at [sentAt], but only while
+     * the row is still that exact entry. A toggle made while it was being sent replaced the row with a newer
+     * [PendingFavouriteData.changedAt], and that newer state hasn't been sent yet, so it stays. Returns whether it was acked.
      */
-    @Transaction
-    open suspend fun ackPendingFavourite(pendingFavourite: PendingFavouriteData): Boolean = deletePendingFavourite(pendingFavourite.songId, pendingFavourite.favourite, pendingFavourite.changedAt) > 0
+    suspend fun ackPendingFavourite(
+        pendingFavourite: PendingFavouriteData,
+        sentAt: Instant = Clock.System.now()
+    ): Boolean = markPendingFavouriteSent(pendingFavourite.songId, pendingFavourite.favourite, pendingFavourite.changedAt, sentAt) > 0
 
+    @Query("UPDATE pending_favourites SET state = 'Sent', changedAt = :sentAt WHERE songId = :songId AND favourite = :favourite AND changedAt = :changedAt")
+    abstract suspend fun markPendingFavouriteSent(
+        songId: Long,
+        favourite: Boolean,
+        changedAt: Instant,
+        sentAt: Instant
+    ): Int
+
+    @Query("DELETE FROM pending_favourites WHERE state = 'Sent' AND changedAt < :importStartedAt AND songId IN (:songIds)")
+    abstract suspend fun dropSentFavourites(
+        songIds: List<Long>,
+        importStartedAt: Instant
+    )
+
+    /** Removes [pendingFavourite]'s row altogether, for a song no server takes it for; a newer toggle wins. */
     @Query("DELETE FROM pending_favourites WHERE songId = :songId AND favourite = :favourite AND changedAt = :changedAt")
     abstract suspend fun deletePendingFavourite(
         songId: Long,

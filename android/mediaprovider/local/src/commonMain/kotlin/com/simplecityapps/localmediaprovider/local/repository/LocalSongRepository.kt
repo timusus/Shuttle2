@@ -17,6 +17,7 @@ import com.simplecityapps.shuttle.model.MinTrackLength
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.withAlbumIdentities
 import com.simplecityapps.shuttle.query.SongQuery
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -191,9 +192,10 @@ class LocalSongRepository(
         inserts: List<Song>,
         updates: List<Song>,
         deletes: List<Song>,
-        mediaProviderType: MediaProviderType
+        mediaProviderType: MediaProviderType,
+        importStartedAt: Instant
     ): Triple<Int, Int, Int> = songDataDao
-        .insertUpdateAndDelete(inserts.toSongData(mediaProviderType), updates.toSongData(mediaProviderType), deletes.toSongData(mediaProviderType))
+        .insertUpdateAndDelete(inserts.toSongData(mediaProviderType), updates.toSongData(mediaProviderType), deletes.toSongData(mediaProviderType), importStartedAt)
         .also { (inserted, updated) -> logger.info { "insertUpdateAndDelete(inserts: $inserted inserted, $updated updated)" } }
         .also { publishUpdated(updates) }
 

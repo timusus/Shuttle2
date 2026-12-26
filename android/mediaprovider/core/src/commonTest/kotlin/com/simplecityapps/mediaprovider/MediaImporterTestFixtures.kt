@@ -311,7 +311,8 @@ class FakeSongRepository : SongRepository {
         inserts: List<Song>,
         updates: List<Song>,
         deletes: List<Song>,
-        mediaProviderType: MediaProviderType
+        mediaProviderType: MediaProviderType,
+        importStartedAt: Instant
     ): Triple<Int, Int, Int> {
         writes += inserts.size + updates.size + deletes.size
         deleted[mediaProviderType] = deleted[mediaProviderType].orEmpty() + deletes

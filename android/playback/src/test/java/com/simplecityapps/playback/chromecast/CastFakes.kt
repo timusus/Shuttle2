@@ -82,7 +82,8 @@ class FakeSongRepository(private var songs: List<Song>, private val arrivesLate:
         inserts: List<Song>,
         updates: List<Song>,
         deletes: List<Song>,
-        mediaProviderType: MediaProviderType
+        mediaProviderType: MediaProviderType,
+        importStartedAt: kotlin.time.Instant
     ): Triple<Int, Int, Int> = error("not called")
 
     override suspend fun remapPaths(

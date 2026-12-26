@@ -40,7 +40,8 @@ internal class FakeSongRepository(private val songs: List<Song>, private val arr
         inserts: List<Song>,
         updates: List<Song>,
         deletes: List<Song>,
-        mediaProviderType: MediaProviderType
+        mediaProviderType: MediaProviderType,
+        importStartedAt: kotlin.time.Instant
     ): Triple<Int, Int, Int> = Triple(0, 0, 0)
 
     override suspend fun remapPaths(

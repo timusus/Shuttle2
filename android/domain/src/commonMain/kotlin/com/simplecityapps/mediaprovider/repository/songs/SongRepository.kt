@@ -4,6 +4,8 @@ import com.simplecityapps.mediaprovider.SongPathRemap
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,11 +70,16 @@ interface SongRepository {
 
     suspend fun removeAll(mediaProviderType: MediaProviderType)
 
+    /**
+     * Stores an import's changes. [importStartedAt] is when it began listing: a favourite sent to a server since then may
+     * be missing from [updates], so theirs is ignored for that song.
+     */
     suspend fun insertUpdateAndDelete(
         inserts: List<Song>,
         updates: List<Song>,
         deletes: List<Song>,
-        mediaProviderType: MediaProviderType
+        mediaProviderType: MediaProviderType,
+        importStartedAt: Instant = Clock.System.now()
     ): Triple<Int, Int, Int>
 
     /**
