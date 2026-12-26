@@ -170,9 +170,9 @@ data class Song(
 
 /**
  * The place of the most recently played of these copies that holds one: a server sync raises a copy's last play without
- * giving it a place. With none, the first copy's.
+ * giving it a place. A copy last played to its end counts even at 0, as one of unknown length stores. With none, the first copy's.
  */
-fun List<Song>.sharedPlace(): Int = filter { it.lastPlayed != null && it.playbackPosition > 0 }.maxByOrNull { it.lastPlayed!! }?.playbackPosition
+fun List<Song>.sharedPlace(): Int = filter { it.lastPlayed != null && (it.playbackPosition > 0 || it.lastCompleted == it.lastPlayed) }.maxByOrNull { it.lastPlayed!! }?.playbackPosition
     ?: first().playbackPosition
 
 /** The tags [AlbumIdentityRule] reads from this song. */

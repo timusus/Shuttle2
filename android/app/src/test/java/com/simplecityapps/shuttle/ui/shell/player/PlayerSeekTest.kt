@@ -40,16 +40,22 @@ class PlayerSeekTest {
 
     @Test
     fun `an audio song is not seekable`() {
-        createSong(path = "/music/track.mp3").type.isSeekable shouldBe false
+        createSong(path = "/music/track.mp3").isSeekable shouldBe false
     }
 
     @Test
     fun `an audiobook song is seekable`() {
-        createSong(path = "/audiobook/chapter-one.mp3").type.isSeekable shouldBe true
+        createSong(path = "/audiobook/chapter-one.mp3").isSeekable shouldBe true
     }
 
     @Test
     fun `a podcast song is seekable`() {
-        createSong(path = "/podcast/episode-one.mp3").type.isSeekable shouldBe true
+        createSong(path = "/podcast/episode-one.mp3").isSeekable shouldBe true
+    }
+
+    @Test
+    fun `a book represented by a copy that reads as music is seekable`() {
+        val local = createSong(id = 2, path = "/audiobook/chapter-one.m4b")
+        createSong(id = 1, path = "/library/chapter-one.mp3").copy(copies = listOf(local)).isSeekable shouldBe true
     }
 }

@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.actions
 import com.simplecityapps.createSong
 import com.simplecityapps.fakes.FakePlaybackOperations
 import com.simplecityapps.fakes.FakeQueueOperations
+import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueState
 import com.simplecityapps.playback.queue.ShuffleMode
@@ -43,6 +44,46 @@ class PlayFromCopyTest {
         playback.loadedPlayWhenReady shouldBe listOf(true)
     }
 
+    // Where the player starts the current item: where a load says, else where the policy does. A bare skip starts at 0.
+    private fun startedAt(): Int? = playback.loadedPositions.lastOrNull()
+        ?: queue.queueStateFlow.value.currentItem?.song?.takeIf { playback.loadedPositions.isNotEmpty() }?.let(PlaybackPolicy::startOf)
+
+    @Test
+    fun `with a queue the chosen copy of a book resumes its place`() = runTest {
+        val book = createSong(id = 1, path = "/audiobook/1.mp3", duration = 200_000).copy(playbackPosition = 60_000)
+        val server = createSong(id = 2, path = "emby://2", duration = 200_000, mediaProvider = MediaProviderType.Emby, lastPlayed = null, lastCompleted = null)
+        queueOf(item(0, createSong(id = 9), current = true))
+        playback.onPlayNext = insertAt(1, uid = 10)
+
+        playFromCopy(book.copy(copies = listOf(book, server)), server)
+
+        queue.queueStateFlow.value.currentItem?.uid shouldBe 10
+        startedAt() shouldBe 55_000
+        playback.loadedPlayWhenReady shouldBe listOf(true)
+    }
+
+    @Test
+    fun `with a queue the chosen copy of a music track starts from the beginning`() = runTest {
+        val played = local.copy(duration = 200_000, playbackPosition = 60_000)
+        queueOf(item(0, createSong(id = 9), current = true))
+        playback.onPlayNext = insertAt(1, uid = 10)
+
+        playFromCopy(played.copy(copies = listOf(played, emby)), emby)
+
+        queue.queueStateFlow.value.currentItem?.uid shouldBe 10
+        startedAt() shouldBe 0
+        playback.loadedPlayWhenReady shouldBe listOf(true)
+    }
+
+    @Test
+    fun `with a queue a copy that fails to load is a failure`() = runTest {
+        queueOf(item(0, createSong(id = 9), current = true))
+        playback.onPlayNext = insertAt(1, uid = 10)
+        playback.loadResult = Result.failure(IllegalStateException("unreachable"))
+
+        playFromCopy(merged, emby) shouldBe PlaySongs.Result.Failure("unreachable")
+    }
+
     @Test
     fun `while another song plays the chosen copy is queued after it and skipped to`() = runTest {
         val current = item(0, createSong(id = 9), current = true)
@@ -53,7 +94,7 @@ class PlayFromCopyTest {
 
         result shouldBe PlaySongs.Result.Success
         playback.playedNext.single().copies.map { it.id } shouldBe listOf(2L, 1L)
-        playback.calls shouldBe listOf("skipTo(1)")
+        queue.queueStateFlow.value.currentPosition shouldBe 1
     }
 
     @Test
@@ -65,7 +106,7 @@ class PlayFromCopyTest {
 
         playFromCopy(merged, emby)
 
-        playback.calls shouldBe listOf("skipTo(2)")
+        queue.queueStateFlow.value.currentPosition shouldBe 2
     }
 
     @Test
@@ -76,7 +117,8 @@ class PlayFromCopyTest {
 
         playFromCopy(merged, emby)
 
-        playback.calls shouldBe listOf("skipTo(1)", "removeQueueItem(0)")
+        queue.queueStateFlow.value.currentItem?.uid shouldBe 10
+        playback.calls shouldBe listOf("removeQueueItem(0)", "play()")
     }
 
     @Test
@@ -87,7 +129,8 @@ class PlayFromCopyTest {
 
         playFromCopy(merged, local)
 
-        playback.calls shouldBe listOf("skipTo(1)", "removeQueueItem(0)")
+        queue.queueStateFlow.value.currentItem?.uid shouldBe 10
+        playback.calls shouldBe listOf("removeQueueItem(0)", "play()")
     }
 
     @Test
@@ -100,7 +143,7 @@ class PlayFromCopyTest {
         result shouldBe PlaySongs.Result.Success
         queue.lastSetQueue shouldBe null
         playback.addedToQueue.single().id shouldBe 2
-        playback.calls shouldBe listOf("skipTo(2)")
+        queue.queueStateFlow.value.currentPosition shouldBe 2
     }
 
     @Test

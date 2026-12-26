@@ -30,8 +30,9 @@ class PlayFromCopy(
         val position = queueOperations.queueStateFlow.value.items.indexOfFirst { it.uid !in known }
         if (position < 0) return PlaySongs.Result.Failure(null)
 
-        playbackOperations.skipTo(position)
+        // Moved and then loaded, as a skip starts at 0 and would lose a book's place.
+        queueOperations.skipTo(position)
         if (current != null && current.song.id in song.allCopies.map { it.id }) playbackOperations.removeQueueItem(current)
-        return PlaySongs.Result.Success
+        return playbackOperations.loadAndPlay()
     }
 }

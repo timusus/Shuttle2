@@ -47,7 +47,12 @@ class FakeQueueOperations : QueueOperations {
     override fun getPrevious(): QueueItem? = null
     override fun skipToNext(ignoreRepeat: Boolean): Boolean = false
     override fun skipToPrevious() {}
-    override fun skipTo(position: Int) {}
+    override fun skipTo(position: Int) {
+        val state = queueStateFlow.value
+        if (position !in state.items.indices) return
+        val items = state.items.mapIndexed { index, item -> QueueItem(item.uid, item.song, index == position, item.addedOutsideContext) }
+        queueStateFlow.value = state.copy(items = items, currentItem = items[position], currentPosition = position)
+    }
     override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = false
     override suspend fun addToNext(songs: List<Song>): Boolean = false
     override fun updateSongs(songs: List<Song>) {}

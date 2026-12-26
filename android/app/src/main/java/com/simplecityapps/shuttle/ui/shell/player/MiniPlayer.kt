@@ -57,7 +57,7 @@ internal fun MiniPlayer(
         val current = player.current
         if (interactive && current != null) {
             val previousLabel = stringResource(DesignR.string.ds_previous)
-            val seekable = current.song.type.isSeekable
+            val seekable = current.song.isSeekable
             S2MiniPlayer(
                 title = player.work?.miniTitle ?: current.title,
                 subtitle = player.loadFailure?.message() ?: player.work?.miniSubtitle ?: current.artist.orEmpty(),

@@ -42,6 +42,31 @@ class PlaybackPolicyTest {
     }
 
     @Test
+    fun `a book finished on its newest copy starts over`() {
+        val older = song(1, path = "/audiobook/1.mp3", playbackPosition = 60_000).copy(lastPlayed = Instant.fromEpochSeconds(1_000))
+        val finished = song(2, path = "plex://item/2", playbackPosition = 200_000).copy(lastPlayed = Instant.fromEpochSeconds(2_000))
+
+        PlaybackPolicy.startOf(older.copy(copies = listOf(older, finished))) shouldBe 0
+    }
+
+    @Test
+    fun `a book finished on a copy of unknown length starts over`() {
+        val older = song(1, path = "/audiobook/1.mp3", playbackPosition = 60_000).copy(lastPlayed = Instant.fromEpochSeconds(1_000))
+        val finishedAt = Instant.fromEpochSeconds(2_000)
+        val finished = song(2, path = "plex://item/2", duration = 0).copy(lastPlayed = finishedAt, lastCompleted = finishedAt)
+
+        PlaybackPolicy.startOf(older.copy(copies = listOf(older, finished))) shouldBe 0
+    }
+
+    @Test
+    fun `music with several copies and a stored place starts from the beginning`() {
+        val played = song(1, playbackPosition = 60_000).copy(lastPlayed = Instant.fromEpochSeconds(1_000))
+        val other = song(2, path = "plex://item/2")
+
+        PlaybackPolicy.startOf(other.copy(copies = listOf(other, played))) shouldBe 0
+    }
+
+    @Test
     fun `the last moments of a song count as its end`() {
         PlaybackPolicy.isNearEnd(positionMs = 199_900, durationMs = 200_000) shouldBe true
         PlaybackPolicy.isNearEnd(positionMs = 199_800, durationMs = 200_000) shouldBe false

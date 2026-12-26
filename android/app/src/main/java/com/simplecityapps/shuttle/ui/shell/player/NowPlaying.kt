@@ -406,7 +406,7 @@ internal fun Transport(
         player.work?.let { WorkRibbonBar(it, player, progress, actions, Modifier.padding(bottom = S2Spacing.medium)) }
         Box(Modifier.pullUp(SeekTitleOverlap)) { SeekBar(player, progress, actions) }
         Box(Modifier.padding(horizontal = S2Spacing.small), contentAlignment = Alignment.Center) {
-            val seekable = player.current?.song?.type?.isSeekable == true
+            val seekable = player.current?.song?.isSeekable == true
             // The play disc keeps primary; the skips and toggles take the artwork's controls colour.
             CompositionLocalProvider(LocalContentColor provides PlayerControlsColor) {
                 S2PlayerControls(

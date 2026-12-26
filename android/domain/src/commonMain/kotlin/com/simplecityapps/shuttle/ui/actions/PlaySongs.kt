@@ -24,14 +24,17 @@ class PlaySongs(
         if (!queueOperations.setQueue(songs, position = position, context = context)) {
             return Result.Failure(null)
         }
-        return suspendCancellableCoroutine { cont ->
-            playbackOperations.load(playWhenReady = true) { result ->
-                result.onSuccess { cont.resume(Result.Success) }
-                result.onFailure { error ->
-                    // A later load replaced this one: the play it was for was dropped, not failed.
-                    if (error is CancellationException) cont.cancel(error) else cont.resume(Result.Failure(error.message))
-                }
-            }
+        return playbackOperations.loadAndPlay()
+    }
+}
+
+/** Plays the queue's current item from where it starts, suspending until it has loaded. */
+internal suspend fun PlaybackOperations.loadAndPlay(): PlaySongs.Result = suspendCancellableCoroutine { cont ->
+    load(playWhenReady = true) { result ->
+        result.onSuccess { cont.resume(PlaySongs.Result.Success) }
+        result.onFailure { error ->
+            // A later load replaced this one: the play it was for was dropped, not failed.
+            if (error is CancellationException) cont.cancel(error) else cont.resume(PlaySongs.Result.Failure(error.message))
         }
     }
 }
