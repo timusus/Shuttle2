@@ -23,7 +23,7 @@
 # switch, which swaps every cover for a muted placeholder-style tile.
 #
 # Simulators: the iPhone comes from the devtools `sim` pool (held until this script exits); the iPad is
-# the project's own "S2 iPad", never created. Every status-bar override is cleared by the EXIT trap.
+# the project's own "S2 iPad", never created. The EXIT trap puts back what the run changed on each.
 # The iPhone 16 is 1179x2556 and the iPad Pro 11-inch is 1668x2420: render.py frames them for the 6.9", 6.5" and
 # 13" canvases, so the raw size only needs to be at least as large as the framed screen.
 #
@@ -56,14 +56,15 @@ done
 
 log() { printf '[capture] %s\n' "$*" >&2; }
 
-# Whatever happened — success, a failed step, Ctrl-C — clear every status-bar and entitlement override this run set.
-# The pool simulator frees itself when this shell exits.
-STATUS_BAR_UDIDS=()
+# Whatever happened (success, a failed step, Ctrl-C), put back the status bar, appearance and entitlement override of
+# every simulator this run touched. The pool simulator frees itself when this shell exits.
+TOUCHED_UDIDS=()
 
 cleanup() {
   local udid
-  for udid in ${STATUS_BAR_UDIDS[@]+"${STATUS_BAR_UDIDS[@]}"}; do
+  for udid in ${TOUCHED_UDIDS[@]+"${TOUCHED_UDIDS[@]}"}; do
     xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+    xcrun simctl ui "$udid" appearance light >/dev/null 2>&1 || true
     # The paywall slot's Free override lives in the simulator's own defaults, which outlive the app and Maestro's
     # clearState: left behind, every later debug run on this pool simulator refuses server streams (#502)
     xcrun simctl spawn "$udid" defaults delete "$BUNDLE_ID" debug.entitlementOverride >/dev/null 2>&1 || true
@@ -84,8 +85,8 @@ sys.exit('no simulator named $IPAD_NAME')"
 boot_sim() {
   local udid="$1"
   sim boot "$udid" || { echo "capture: sim boot $udid failed (exit $?; 75 = no boot slot in 20 min)" >&2; exit 1; }
+  TOUCHED_UDIDS+=("$udid")
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-  STATUS_BAR_UDIDS+=("$udid")
 }
 
 container() { xcrun simctl get_app_container "$1" "$BUNDLE_ID" data; }
@@ -168,7 +169,6 @@ for s in ([] if $PAYWALL_ONLY else data['slots']) + extras:
     done
     xcrun simctl io "$udid" screenshot --type png "$RAW/$device/$n.png" >/dev/null 2>&1
   done
-  xcrun simctl ui "$udid" appearance light
 }
 
 BUILT=0
