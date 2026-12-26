@@ -24,6 +24,8 @@ def short_messages:
     (unspaced | select(length >= 5 and length <= 11) | {unspaced: .});
 def holds_short($m): if $m.spaced then spaced | contains($m.spaced) else unspaced | contains($m.unspaced) end;
 def set: map({(.): true}) | add // {};
+# A placeholder, such as an emoji's, must not hide the words either side of it.
+def said_runs: runs, (gsub(placeholder; " ") | runs);
 def section: $digest | split("\n## Discord\n");
 
 def allowed_url: "https://github\\.com/timusus/Shuttle2/[A-Za-z0-9_/#-]+([.][A-Za-z0-9_/#-]+)*";
@@ -87,8 +89,8 @@ def in_ledger: [$ledger[0][][]] as $all | [.reports | unique[] | $refs[0][.].key
   elif (section[1:] | join("\n")) as $private
        # Play reviews are public, so words they share with a message may be quoted from them.
        | (if .source != "discord" and all(.reports[]; $refs[0][.].source == "play") then section[0] else "" end) as $public
-       | ([$private | messages[] | runs] | set) as $said
-       | ([$public | messages[] | runs] | set) as $open
+       | ([$private | messages[] | said_runs] | set) as $said
+       | ([$public | messages[] | said_runs] | set) as $open
        | any($title, $body; any(runs; $said[.] and ($open[.] | not)))
          or any($private | short_messages; . as $m
                 | any($title, $body; holds_short($m)) and ($public | holds_short($m) | not))

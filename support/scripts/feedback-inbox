@@ -5,7 +5,8 @@
 #
 # Sources: play (support/scripts/play-reviews; the API only returns about 7 days, so run it daily),
 # discord-music and discord-general (podcasts' scripts/discord-read, threads included). Each has its
-# own watermark-<source> in ~/.local/state/shuttle2/feedback-inbox/, 7 days back when absent. A source
+# own watermark-<source> in ~/.local/state/shuttle2/feedback-inbox/, 7 days back when absent. Play is read
+# from a day before its watermark, as a review can arrive late; play-seen.json stops it being taken twice. A source
 # that fails keeps its watermark; the others are still processed and the run then fails.
 # Writes digest-YYYY-MM-DD.md there with no names, ids, mentions, addresses, phone numbers or credentials; an entry
 # still holding one is dropped and logged. The digest is capped in bytes, oldest first, and the rest wait
@@ -109,6 +110,9 @@ created=0
 pending="$state/pending.json"
 # {issue number: [report keys]}: what this script has filed where.
 ledger="$state/filed.json"
+# [{key, ts}] of the play reviews already dealt with, and how far behind the watermark they are read again.
+play_seen="$state/play-seen.json"
+play_overlap=86400
 
 # Nobody watches a run, so a stalled connection must not hold the lock for ever.
 github() { timeout 60 gh "$@"; }
@@ -210,6 +214,17 @@ record_filed() {
       .[$item.filed | tostring] |= ((. // []) + ($item.keys // []) | unique))' "$ledger"
 }
 
+# Adds the run's play reviews to the seen list, which only needs to reach as far back as the next run reads.
+record_seen() {
+  local mark
+  [ -s "$play_seen" ] || echo '[]' > "$play_seen"
+  mark=$(cat "$state/watermark-play" 2>/dev/null) || mark=
+  replace "$play_seen" jq --slurpfile pending "$pending" --arg mark "$mark" --argjson back "$play_overlap" '
+    . + ($pending[0].seen // []) | unique_by(.key)
+    | if $mark == "" then . else ($mark | fromdateiso8601 - $back | todateiso8601) as $from | map(select(.ts > $from)) end' \
+    "$play_seen"
+}
+
 # count_try <index> <check>: fails until the third failure of an item, which holds it so that it stops blocking.
 count_try() {
   local i=$1 item
@@ -243,6 +258,7 @@ file_pending() {
   for src in $todo; do
     replace "$state/watermark-$src" jq -r --arg src "$src" '.watermarks[$src]' "$pending" || return 1
   done
+  record_seen || return 1
   rm "$pending"
 }
 
@@ -304,14 +320,28 @@ since_for() {
 }
 
 fetch_play() {
-  local from
+  local from back=$play_overlap filed=/dev/null taken=/dev/null
   from=$(since_for play) || return 1
+  [ -z "$since_arg" ] || back=0
   timeout 300 "$play_reviews" list --json --no-stamp > "$work/play.raw" || return 1
   # play-reviews prints a sentence instead of JSON for an empty list only without --json.
-  jq --arg since "$from" '
-    [ .[] | select((.lastEdited | tonumber) > ($since | fromdateiso8601))
-      | .ts = (.lastEdited | tonumber | todateiso8601) ] | sort_by(.ts)' "$work/play.raw" > "$work/play.json"
+  jq --arg since "$from" --argjson back "$back" '
+    [ .[] | select((.lastEdited | tonumber) > ($since | fromdateiso8601) - $back)
+      | .ts = (.lastEdited | tonumber | todateiso8601) ] | sort_by(.ts)' "$work/play.raw" > "$work/play.json" || return 1
+  [ -z "$since_arg" ] || return 0
+  jq -c '.[] | ["play", (.reviewId | tostring), (.lastEdited | tostring)]' "$work/play.json" \
+    | hash_lines > "$work/play.keys" || return 1
+  [ ! -s "$ledger" ] || filed=$ledger
+  [ ! -s "$play_seen" ] || taken=$play_seen
+  jq --rawfile keys "$work/play.keys" --slurpfile filed "$filed" --slurpfile taken "$taken" '
+    ($keys | split("\n")) as $k
+    | ([($filed[0] // {})[][]] + [($taken[0] // [])[].key]) as $old
+    | [to_entries[] | select($k[.key] | IN($old[]) | not) | .value]' "$work/play.json" > "$work/play.new" || return 1
+  mv "$work/play.new" "$work/play.json"
 }
+
+# Each line's SHA-256.
+hash_lines() { perl -MDigest::SHA=sha256_hex -ne 'chomp; print sha256_hex($_), "\n"'; }
 
 # Window is [watermark, now): timestamps compare as strings, so the upper bound drops the Z.
 fetch_channel() {
@@ -319,8 +349,14 @@ fetch_channel() {
   from=$(since_for "discord-$name") || return 1
   timeout 300 "$discord_read" --channel "$name" --dump --since "$from" > "$work/$name.dump" || return 1
   jq --arg channel "$name" --arg now "${now%Z}" '
-    [ .messages[] | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
-                           and ((.content // "") != "" or (.attachments // [] | length) > 0)) ]
+    # A forwarded message has its text, files and mentions in a snapshot.
+    [ .messages[]
+      | [.message_snapshots // [] | .[].message] as $forwarded
+      | .content = ([.content, $forwarded[].content] | map(select(. != null and . != "")) | join("\n"))
+      | .attachments = (.attachments // []) + [$forwarded[].attachments // [] | .[]]
+      | .mentions = (.mentions // []) + [$forwarded[].mentions // [] | .[]]
+      | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
+               and (.content != "" or (.attachments | length) > 0)) ]
     | group_by(.thread.id // "")
     | map({channel: $channel, thread: (.[0].thread != null), msgs: sort_by(.timestamp)})' \
     "$work/$name.dump" > "$work/$name.json"
@@ -383,21 +419,28 @@ jq -c --arg owner "$owner" '
   (.discord[] | .channel as $channel | .msgs[]
    | [.ref, .author.id == $owner] + (if .id then ["discord", .id] else [$channel, .timestamp, .author.id, .content] end))' \
   "$work/all.json" > "$work/identities"
-jq -c '.[2:]' "$work/identities" | perl -MDigest::SHA=sha256_hex -ne 'chomp; print sha256_hex($_), "\n"' > "$work/hashes"
+jq -c '.[2:]' "$work/identities" | hash_lines > "$work/hashes"
 jq -n --slurpfile built "$work/built.json" --slurpfile ids "$work/identities" --rawfile hashes "$work/hashes" '
   ($hashes | split("\n")) as $h
   | (reduce range($ids | length) as $i ({}; .[$ids[$i][0]] = {tim: $ids[$i][1], key: $h[$i]})) as $extra
   | $built[0].refs | with_entries(.value += $extra[.key])' > "$work/refs.json"
 
 fetched=$([ -n "$since_arg" ] || printf '%s\n' "${ok[@]}")
-# Only fetched sources move.
-marks=$(jq -c --arg fetched "$fetched" \
-  '($fetched | split("\n")) as $ok | .marks | with_entries(select(.key | IN($ok[])))' "$work/built.json")
+# Only fetched sources move, and a late review never takes the play watermark back.
+marks=$(jq -c --arg fetched "$fetched" --arg play "$(cat "$state/watermark-play" 2>/dev/null)" \
+  '($fetched | split("\n")) as $ok | .marks | with_entries(select(.key | IN($ok[])))
+   | if .play and .play < $play then del(.play) else . end' "$work/built.json")
+# The play reviews this run deals with, so that the overlap does not take them again. Deferred ones are not among them.
+jq -n --slurpfile built "$work/built.json" --slurpfile ids "$work/identities" --rawfile hashes "$work/hashes" '
+  ($hashes | split("\n")) as $h
+  | (($built[0].refs | keys) + [$built[0].dropped_entries[].ref]) as $done
+  | [range($ids | length) as $i | $ids[$i] | select(.[2] == "play" and (.[0] | IN($done[])))
+     | {key: $h[$i], ts: (.[4] | tonumber | todateiso8601)}]' > "$work/seen.json"
 
 # save_pending <file of items, one a line>
 save_pending() {
   replace "$pending" jq -s --argjson marks "$marks" --arg written "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '{items: ., watermarks: $marks, written: $written}' "$1"
+    --slurpfile seen "$work/seen.json" '{items: ., watermarks: $marks, seen: $seen[0], written: $written}' "$1"
 }
 
 if [ $((play_count + music_count + general_count)) -eq 0 ]; then

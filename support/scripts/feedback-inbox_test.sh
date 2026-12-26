@@ -427,7 +427,7 @@ reset
 model "$(item 'Filed here' b '.reports = ["m1"]')"
 check "first run files" run
 check "the ledger holds one report" test "$(jq '.["101"] | length' "$state/filed.json")" = 1
-check "the ledger holds no id or name" absent '111|quokka|marguerite' "$state/filed.json"
+check "the ledger holds no id or name" jq -e '[.[][]] | length > 0 and all(test("^[0-9a-f]{64}$"))' "$state/filed.json"
 issue 101 'Filed here' OPEN timusus $future | jq -s --slurpfile o "$FIX/open.keep" '$o[0] + .' > "$FIX/open.json"
 model "$(on101 'Another voice.' '["p1"]')"
 check "an unseen older report run" run --since 1970-01-01
@@ -741,6 +741,46 @@ printf '[%s,%s,%s]' "$(msg 601 Cut 'x')" "$(msg 602 Redacted 'x' ',"global_name"
   "$(msg 333 zebedee 'the cut host was redacted')" > "$FIX/general.json"
 check "members named like placeholders run" run --dry-run
 check "their names leave others' words alone" grep -q 'the cut host was redacted' "$(digest)"
+}
+
+t_forwarded() {
+reset
+printf '[{"type":0,"timestamp":"%s.000000+00:00","author":{"id":"333","username":"zebedee"},"content":"",
+  "message_snapshots":[{"message":{"content":"forwarded crackle from <@123456789012345678>, says Corwin",
+  "mentions":[{"id":"777","username":"Corwin"}]}}]}]' "$recent" > "$FIX/general.json"
+check "a forwarded message renders" run --dry-run
+check "its text is read and scrubbed" grep -q '> forwarded crackle from .mention., says .name.' "$(digest)"
+}
+
+t_placeholder_quote() {
+reset
+printf '[%s]' "$(msg 333 zebedee 'The queue <:sad:123456789012345678> resets on launch')" > "$FIX/general.json"
+model "$(item t 'The queue resets on launch.' '.source = "discord" | .reports = ["m1"]')"
+check "a quote across a placeholder is held" fails
+check "for quoting" jq -e 'map(.check) == ["quotes a Discord message"]' "$(held)"
+}
+
+# A review can reach the API after a newer one, or share its second.
+t_late_review() {
+reset
+review() { jq -nc --arg id "$1" --arg at "$2" --arg text "$3" '{reviewId: $id, lastEdited: $at, starRating: 3, text: $text}'; }
+model "$skipped_item"
+check "the first review is taken" run
+mark=$(cat "$state/watermark-play")
+jq --argjson a "$(review r-same "$epoch" 'same second')" --argjson b "$(review r-late $((epoch - 3600)) 'arrived late')" \
+  '. + [$a, $b]' "$FIX/play.json" > "$FIX/play.new" && mv "$FIX/play.new" "$FIX/play.json"
+check "a second run" run
+check "late and same-second reviews are read" bash -c 'grep -q "same second" "$0" && grep -q "arrived late" "$0"' "$(digest)"
+check "a seen review is not read again" absent 'crashes on shuffle' "$(digest)"
+check "the watermark never goes back" test "$(cat "$state/watermark-play")" = "$mark"
+check "a third run" run
+check "skipped reviews stay seen" grep -q '^0 Play reviews' "$(digest)"
+check "the seen list holds only hashes and times" jq -e \
+  'length == 3 and all((keys == ["key", "ts"]) and (.key | test("^[0-9a-f]{64}$")))' "$state/play-seen.json"
+jq --argjson c "$(review r-new $((epoch + 90000)) 'much newer')" '. + [$c]' "$FIX/play.json" > "$FIX/play.new" \
+  && mv "$FIX/play.new" "$FIX/play.json"
+check "a newer review run" run
+check "the seen list is trimmed to the overlap" jq -e 'length == 1' "$state/play-seen.json"
 }
 
 t_install() {

@@ -13,7 +13,7 @@ The model has no tools and no MCP servers, and only returns JSON: it reads stran
 any tool (a file read, `gh --body-file <path>`, `--repo <other>`) could be talked into publishing something. Keep it
 that way. The script validates each item (`feedback-inbox-check.jq`) and alone runs `gh`. Whether an existing issue
 already covers a report is not the model's call: for issues the script wrote to, `filed.json` in the state directory says
-which reports went there; for others, the issue's dates and the entries' timestamps decide.
+which reports went there, and no new issue is opened for one of them; for others, the issue's dates and the entries' timestamps decide.
 
 Every entry must end up filed, commented, skipped with a reason (`skipped-<date>.jsonl`), dropped with a log line or held
 (`held-<date>.json`). Held items, an unread source and any other failure exit non-zero and send one Houston notification,
