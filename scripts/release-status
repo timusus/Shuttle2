@@ -10,6 +10,8 @@
 cannot be read is null with an entry in errors [{section, message}], and the exit status is still 0.
   android     production: {version_name, status, user_fraction} of the production track's current release;
               tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
+              Only review_state PUBLISHED means a row's status and user_fraction are live; production has no
+              review_state of its own.
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
   unreleased  per platform {tag, commits, changelog_fragments, prepared}: commits on the local origin/main
               (not fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on
@@ -130,14 +132,17 @@ def production_rows(edit_releases, listed):
     reviews = {}
     for r in listed or []:
         code = newest_code(a["versionCode"] for a in r.get("activeArtifacts", []) if "versionCode" in a)
-        state = r.get("releaseLifecycleState", "").removeprefix("RELEASE_LIFECYCLE_STATE_") or None
-        reviews[code] = (r.get("releaseName"), state)
+        state = r.get("releaseLifecycleState", "").removeprefix("RELEASE_LIFECYCLE_STATE_") or "UNSPECIFIED"
+        # A change to a published code is a second row, and users do not have it yet.
+        if code not in reviews or reviews[code][1] == "PUBLISHED":
+            reviews[code] = (r.get("releaseName"), state)
     rows, seen = [], set()
     for r in edit_releases:
         codes = [str(c) for c in r.get("versionCodes", [])]
         code = newest_code(codes)
         seen.update(codes)
-        listed_name, state = next((reviews[c] for c in codes if c in reviews), (None, None))
+        found = [reviews[c] for c in codes if c in reviews]
+        listed_name, state = next((f for f in found if f[1] != "PUBLISHED"), found[0] if found else (None, None))
         status = r.get("status")
         # The edit calls a release completed once it is submitted; until Play publishes it, it is not live.
         if status == "completed" and state not in (None, "PUBLISHED"):

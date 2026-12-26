@@ -12,7 +12,7 @@
 #                                  replace them for testers: refused unless --over-testers.
 #   play rollout <F|complete|halt> [--dry-run] [--yes]
 #                                  change the live production rollout in place; halt keeps the fraction
-#   play rollout-gate              is the next step due? dwell, Play vitals (Sentry: unavailable); exit 0 due, 1 not, 2 unknown
+#   play rollout-gate              is the next step due? published, dwell, Play vitals (Sentry: unavailable); exit 0 due, 1 not, 2 unknown
 #   play confirm-managed-publishing  record that Play Console shows "Managed publishing on"
 #   play version-exists --version-code N   exit 0 if Play holds that uploaded build, 1 if not, 2 on error
 #   play notes --version-code N [--dry-run]

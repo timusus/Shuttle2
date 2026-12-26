@@ -49,6 +49,20 @@ class TrackRowsTest(unittest.TestCase):
         self.assertEqual([r["version_code"] for r in rows], ["9"])
         self.assertEqual(attention, [])
 
+    def test_unpublished_change_to_the_live_code(self):
+        tags = {"26122001": NOW - timedelta(days=9)}
+        edits = ({"status": "inProgress", "userFraction": 0.2}, {"status": "completed"},
+                 {"status": "halted", "userFraction": 0.05})
+        for state in ("IN_REVIEW", "APPROVED_NOT_PUBLISHED", "NOT_APPROVED", "NOT_SENT_FOR_REVIEW", "UNSPECIFIED"):
+            for edit in edits:
+                releases = [rel(26122001, state), rel(26122001, "PUBLISHED")]
+                rows, attention = play_status.track_rows("production", releases, {"26122001": edit}, tags, NOW)
+                self.assertEqual([(r["review_state"], r["live"], r["status"], r["user_fraction"]) for r in rows],
+                                 [("PUBLISHED", True, None, None),
+                                  (state, False, edit["status"], edit.get("userFraction"))])
+                self.assertIsNone(rows[1]["in_review_since"])
+                self.assertFalse(any("over 48h" in a for a in attention))
+
     def test_empty_track(self):
         self.assertEqual(play_status.track_rows("internal", [], {}, {}, NOW), ([], []))
 

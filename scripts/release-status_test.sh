@@ -239,6 +239,15 @@ with tempfile.TemporaryDirectory() as tmp:
         [row(26112001, "2026.11.20", None, None, "IN_REVIEW"),
          row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
 
+    for state in ("IN_REVIEW", "APPROVED_NOT_PUBLISHED", "NOT_APPROVED", "NOT_SENT_FOR_REVIEW", "SOMETHING_NEW"):
+        pair = [listed(26112001, state, "2026.11.20"), listed(26112001, "PUBLISHED", "2026.11.20")]
+        for reviews in (pair, pair[::-1]):
+            for status, fraction, shown in (("inProgress", 0.2, "inProgress"), ("halted", 0.2, "halted"),
+                                            ("completed", None, None)):
+                got = android_of(edit_release(26112001, status, fraction, "2026.11.20"), reviews=reviews)["android"]
+                check(f"{state} change to {status}", got["tracks"],
+                      [row(26112001, "2026.11.20", shown, fraction, state)])
+
     got = android_of(edit_release(26111901, "completed"), reviews=429)
     check("no review states", (got["android"], got["errors"]), (
         {"production": {"version_name": "2026.11.19", "status": "completed", "user_fraction": None},

@@ -9,6 +9,9 @@
 The edits API reports an in-review release as completed; only tracks.releases.list carries
 IN_REVIEW / APPROVED_NOT_PUBLISHED / NOT_APPROVED / NOT_SENT_FOR_REVIEW. Play gives no submission time, so
 review age counts from the git tag v<versionCode>. Credentials: PLAY_CREDENTIALS_FILE.
+
+A change to the live code (fraction, completed, halted) gets its own unpublished row carrying the edit's status
+and fraction; the PUBLISHED row then has neither, as what users have is unknown.
 """
 import argparse
 import json
@@ -55,19 +58,22 @@ def track_rows(track, releases, edit_releases, tag_times, now):
     published = [r for r in releases if state_of(r) == "PUBLISHED"]
     live = max(published, key=lambda r: int(code_of(r) or 0), default=None)
     live_code = int(code_of(live) or 0) if live else 0
-    pending = [r for r in releases if r is not live and state_of(r) != "PUBLISHED"
-               and (int(code_of(r) or 0) > live_code
-                    or (state_of(r) == "NOT_SENT_FOR_REVIEW" and int(code_of(r) or 0) == live_code))]
+    pending = [r for r in releases if state_of(r) != "PUBLISHED" and int(code_of(r) or 0) >= live_code]
+    changing = any(int(code_of(r) or 0) == live_code for r in pending)
     rows, attention = [], []
     for r in ([live] if live else []) + sorted(pending, key=lambda r: int(code_of(r) or 0)):
         code = code_of(r)
         edit = edit_releases.get(code, {})
         state = state_of(r)
-        since = tag_times.get(code) if state == "IN_REVIEW" else None
-        text, warn = review_text(state, tag_times.get(code), now)
+        # A change to the live code was sent long after its tag, so the tag cannot age it.
+        tagged = None if live and r is not live and int(code or 0) == live_code else tag_times.get(code)
+        since = tagged if state == "IN_REVIEW" else None
+        text, warn = review_text(state, tagged, now)
         name = r.get("releaseName") or edit.get("name") or version_name(code) or "?"
-        rows.append({"track": track, "version_code": code, "name": name, "status": edit.get("status"),
-                     "user_fraction": edit.get("userFraction"), "review_state": state, "review": text,
+        # The edit holds the change, not what users have, while the live code has one unpublished.
+        shown = {} if r is live and changing else edit
+        rows.append({"track": track, "version_code": code, "name": name, "status": shown.get("status"),
+                     "user_fraction": shown.get("userFraction"), "review_state": state, "review": text,
                      "in_review_since": since.isoformat() if since else None, "live": r is live})
         if warn and r is not live:
             attention.append(f"{track} {name} ({code}) {warn}")

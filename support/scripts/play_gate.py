@@ -10,15 +10,18 @@
 Steps: 5% -> 20% after 24h, 20% -> 50% after 48h, 50% -> 100% after 48h. Play user-perceived crash rate of
 the staged version code must be under 1.09% and ANR under 0.47%, and its crash rate no more than 0.3 points
 above the previous production version code. Sentry is not readable yet: its half prints "Sentry: unavailable".
-Dwell starts when `record` last noted the step, else at the commit time of the v<code> tag. Credentials as play_vitals.py.
+A step is never due while Play lists its code with an unpublished change (exit 1), or while its review state
+cannot be read (exit 2). Play gives no publish time, so dwell starts at the first `check` that saw the step
+PUBLISHED; `record` (a new step was sent) restarts it. Credentials as play_vitals.py.
 """
 import argparse
 import json
 import os
-import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from play_status import state_of
 
 PACKAGE = "com.simplecityapps.shuttle"
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
@@ -28,6 +31,8 @@ STEPS = {0.05: (0.2, timedelta(hours=24)), 0.2: (0.5, timedelta(hours=48)), 0.5:
 MAX_CRASH = 0.0109
 MAX_ANR = 0.0047
 MAX_CRASH_WORSE = 0.003
+UNPUBLISHED = {"NOT_APPROVED": "rejected", "NOT_SENT_FOR_REVIEW": "not sent for review",
+               "IN_REVIEW": "in review", "APPROVED_NOT_PUBLISHED": "approved, not published", "DRAFT": "a draft"}
 
 
 def step_for(fraction):
@@ -37,17 +42,30 @@ def step_for(fraction):
     return None
 
 
-def evaluate(fraction, since, now, new, previous):
+def review_of(listed, codes):
+    """PUBLISHED, an UNPUBLISHED state, or None when releases.list does not say."""
+    states = {state_of(r) for r in listed
+              if codes & {str(a.get("versionCode")) for a in r.get("activeArtifacts", [])}}
+    held = next((s for s in UNPUBLISHED if s in states), None)
+    return held or ("PUBLISHED" if states == {"PUBLISHED"} else None)
+
+
+def evaluate(fraction, since, now, new, previous, review="PUBLISHED"):
     """(status, reasons): status is "due", "blocked" or "unknown".
 
-    new and previous are (crash, anr) rates, None while Play has no data; since is when the fraction went live."""
+    new and previous are (crash, anr) rates, None while Play has no data; since is when the fraction went live;
+    review is what review_of answered."""
     step = step_for(fraction)
-    if step is None:
+    if step is None and review == "PUBLISHED":
         return "unknown", [f"no step defined after {fraction * 100:g}%"]
-    nxt, dwell = step
+    nxt, dwell = step or (None, None)
     reasons, unknown = [], []
-    if since is None:
-        unknown.append("dwell start unknown (no recorded step and no tag)")
+    if review in UNPUBLISHED:
+        reasons.append(f"not published: the change at {fraction * 100:g}% is {UNPUBLISHED[review]}")
+    elif review != "PUBLISHED":
+        unknown.append("review state unreadable: cannot tell whether this percentage is live")
+    elif since is None:
+        unknown.append("dwell start unknown")
     elif now - since < dwell:
         left = dwell - (now - since)
         reasons.append(f"dwell: {left.total_seconds() / 3600:.1f}h left of {dwell.total_seconds() / 3600:g}h")
@@ -76,21 +94,32 @@ def load_state():
         return {}
 
 
-def record(code, fraction, now=None):
-    state = load_state()
-    state[str(code)] = {"fraction": fraction, "at": (now or datetime.now(timezone.utc)).isoformat()}
+def save_state(state):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, indent=2) + "\n")
 
 
-def step_started(code, fraction):
-    entry = load_state().get(str(code))
-    if entry and abs(entry["fraction"] - fraction) < 1e-6:
-        return datetime.fromisoformat(entry["at"])
-    if entry or abs(fraction - 0.05) > 1e-6:
-        return None  # a later step than the tag: only a record can say when it began
-    tag = subprocess.run(["git", "log", "-1", "--format=%cI", f"v{code}"], capture_output=True, text=True)
-    return datetime.fromisoformat(tag.stdout.strip()) if tag.returncode == 0 and tag.stdout.strip() else None
+def record(code, fraction, now=None):
+    state = load_state()
+    state[str(code)] = {"fraction": fraction, "at": (now or datetime.now(timezone.utc)).isoformat()}
+    save_state(state)
+
+
+def step_started(code, fraction, review, now):
+    """When this step was first seen published, noting it if this is the first time; None while it is not."""
+    state = load_state()
+    entry = state.get(str(code), {})
+    same = abs(entry.get("fraction", -1) - fraction) < 1e-6
+    if review != "PUBLISHED":
+        # Seen held after being seen live: the next publication starts the wait again.
+        if review in UNPUBLISHED and entry.pop("live_at", None):
+            save_state(state)
+        return None
+    if same and "live_at" in entry:
+        return datetime.fromisoformat(entry["live_at"])
+    state[str(code)] = {**(entry if same else {"fraction": fraction}), "live_at": now.isoformat()}
+    save_state(state)
+    return now
 
 
 def production_releases(token):
@@ -103,6 +132,16 @@ def production_releases(token):
             call(token, "DELETE", f"{API}/edits/{edit}")
         except BaseException:
             pass
+
+
+def listed_releases(token):
+    """releases.list's answer, the only one that says whether a change is published; empty when it fails."""
+    from play_rollout import PlayError, call
+    try:
+        return call(token, "GET", f"{API}/tracks/production/releases").get("releases", [])
+    except PlayError as e:
+        print(e.code, file=sys.stderr)
+        return []
 
 
 def check():
@@ -128,8 +167,10 @@ def check():
         return (rates["crash"].get(c), rates["anr"].get(c)) if c else (None, None)
 
     new, previous = rate(code), rate(prev_code)
-    since = step_started(code, fraction)
-    status, reasons = evaluate(fraction, since, datetime.now(timezone.utc), new, previous)
+    review = review_of(listed_releases(creds.token), {str(c) for c in release["versionCodes"]})
+    now = datetime.now(timezone.utc)
+    since = step_started(code, fraction, review, now)
+    status, reasons = evaluate(fraction, since, now, new, previous, review)
     print(f"production {code} at {fraction * 100:g}%, previous {prev_code or 'none'}")
     print(f"play: crash {play_vitals.pct(new[0])} ANR {play_vitals.pct(new[1])}"
           f" (previous {play_vitals.pct(previous[0])} / {play_vitals.pct(previous[1])})")
