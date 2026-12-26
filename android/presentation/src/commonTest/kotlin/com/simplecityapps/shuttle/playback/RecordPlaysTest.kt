@@ -155,6 +155,68 @@ class RecordPlaysTest {
     }
 
     @Test
+    fun `leaving just after a jump back to the start keeps the place from before the jump`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(150_000, from = 100_000)
+        playTo(1_000, step = 1_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `pausing just after a jump back to the start keeps the place from before the jump`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(150_000, from = 100_000)
+        playTo(1_000, step = 1_000)
+
+        pause(book, 1_000)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `a periodic save waits for 30 seconds of play after a jump back`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(150_000, from = 100_000)
+
+        playTo(20_000)
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+
+        playTo(30_000, from = 20_000)
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 30_000)
+    }
+
+    @Test
+    fun `pausing straight after a forward seek saves where it was sought to`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(40_000)
+        play(150_000)
+
+        pause(book, 150_000)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `a pause after playback falls back to another copy records that copy's position`() {
+        val copy = createSong(id = 3, duration = 200_000)
+        recordPlays.start()
+        setCurrent(uid = 1, first)
+        playTo(40_000)
+        setCurrent(uid = 1, copy)
+
+        pause(copy, 42_000)
+
+        songRepository.playbackPositions.toList() shouldBe listOf(3L to 42_000)
+    }
+
+    @Test
     fun `starting a finished audiobook again briefly leaves it finished`() {
         recordPlays.start()
         setCurrent(uid = 1, book)
@@ -339,7 +401,8 @@ class RecordPlaysTest {
         song: Song
     ) {
         val item = QueueItem(uid, song, isCurrent = true)
-        queueOperations.queueStateFlow.value = QueueState(items = listOf(item), currentItem = item, currentPosition = 0)
+        // Items compare by uid, so the real queue bumps this to publish a replaced song.
+        queueOperations.queueStateFlow.value = QueueState(items = listOf(item), currentItem = item, currentPosition = 0, songDataVersion = song.id)
     }
 
     private fun pause(

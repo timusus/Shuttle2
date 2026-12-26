@@ -51,7 +51,7 @@ class RecordPlays(
 
     private class Listen(
         val uid: Long,
-        val song: Song,
+        var song: Song,
         val startedAt: Instant,
         val context: PlayContext
     ) {
@@ -63,6 +63,9 @@ class RecordPlays(
 
         /** [listenedMs] as the place was last saved for playing on. */
         var placeSavedAtMs: Long = 0
+
+        /** [listenedMs] at the last backward jump. */
+        var jumpedBackAtMs: Long = 0
 
         /** Whether a progress tick was before the threshold: only then does reaching it count. */
         var wasBeforeThreshold = false
@@ -97,11 +100,14 @@ class RecordPlays(
             }
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
-            queueOperations.queueStateFlow.distinctUntilChangedBy { it.currentItem?.uid }.collect { state ->
+            queueOperations.queueStateFlow.distinctUntilChangedBy { it.currentItem?.let { item -> item.uid to item.song.id } }.collect { state ->
                 val item = state.currentItem
                 if (item?.uid != listen?.uid) {
                     endListen()
                     listen = item?.let { Listen(it.uid, it.song, now(), queueOperations.playContext) }
+                } else if (item != null) {
+                    // Playback fell back to another copy under the same entry.
+                    listen?.song = item.song
                 }
             }
         }
@@ -118,6 +124,11 @@ class RecordPlays(
                         current.placeSavedAtMs = current.listenedMs
                         savePlace(current, position)
                     }
+                } else if (step != null && step < 0) {
+                    // Saved before the count restarts: this may be the next file's 0, ahead of the queue moving on.
+                    if (current.song.keepsPlace) current.heardMs?.let { savePlace(current, it) }
+                    current.jumpedBackAtMs = current.listenedMs
+                    current.placeSavedAtMs = current.listenedMs
                 }
                 current.lastPositionMs = position
                 val durationMs = progress.duration.takeIf { it > 0 } ?: current.song.duration
@@ -141,7 +152,8 @@ class RecordPlays(
                 val current = listen?.takeIf { it.song.id == songPosition.song.id } ?: return@collect
                 val heardMs = current.heardMs ?: return@collect
                 if (current.song.keepsPlace) {
-                    savePlace(current, heardMs)
+                    // Later than heard is a seek not yet played from; earlier waits to be heard.
+                    savePlace(current, maxOf(heardMs, songPosition.positionMs))
                 } else {
                     write(songPosition.song, songPosition.positionMs)
                 }
@@ -149,13 +161,13 @@ class RecordPlays(
         }
     }
 
-    /** Saves a podcast or audiobook's place, going back from the stored one only once enough has been heard. */
+    /** Saves a podcast or audiobook's place, going back from the stored one only once enough has been heard since any jump back. */
     private fun savePlace(
         listen: Listen,
         positionMs: Int
     ) {
         val storedMs = places[listen.song.id] ?: listen.song.playbackPosition
-        if (positionMs < storedMs && listen.listenedMs < PLACE_INTERVAL_MS) return
+        if (positionMs < storedMs && listen.listenedMs - listen.jumpedBackAtMs < PLACE_INTERVAL_MS) return
         write(listen.song, positionMs)
     }
 
