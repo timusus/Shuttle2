@@ -141,6 +141,7 @@ class SongListViewModelTest {
         val testMediaActions = TestMediaActions(fakeSongRepository, FakeGenreRepository(), fakePlaylistRepository, FakeQueueOperations(), playbackOperations = FakePlaybackOperations())
         return SongListViewModel(
             observeSongs = testMediaActions.observeSongs,
+            songRepository = fakeSongRepository,
             readSetting = ReadLibraryViewSetting(preferences),
             saveSetting = SaveLibraryViewSetting(preferences),
             ioDispatcher = testDispatcher,

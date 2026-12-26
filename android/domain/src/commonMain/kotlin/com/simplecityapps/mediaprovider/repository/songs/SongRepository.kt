@@ -1,6 +1,7 @@
 package com.simplecityapps.mediaprovider.repository.songs
 
 import com.simplecityapps.mediaprovider.SongPathRemap
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
@@ -121,6 +122,9 @@ interface SongRepository {
 
 /** One snapshot of the songs a library holds in memory, so the queue shares them rather than holding a second copy of each. */
 interface LoadedSongs {
+    /** The album artists whose kanji names are Japanese: [com.simplecityapps.shuttle.sorting.japaneseArtists] of every song. */
+    val japaneseArtists: Set<AlbumArtistGroupKey>
+
     /** The song with [songId] as the library lists it, else as its exact copy, or null if the library doesn't hold it. */
     operator fun get(songId: Long): Song?
 

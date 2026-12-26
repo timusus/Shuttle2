@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.Progress
 import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.SongImportStateProvider
+import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.songs.comparator
+import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
@@ -51,6 +53,7 @@ data class SongListUiState(
 @ContributesIntoMap(AppScope::class)
 class SongListViewModel @Inject constructor(
     observeSongs: ObserveSongs,
+    songRepository: SongRepository,
     readSetting: ReadLibraryViewSetting,
     private val saveSetting: SaveLibraryViewSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -66,9 +69,13 @@ class SongListViewModel @Inject constructor(
 
     // The repository only sorts by the order it was queried with at construction, so a later sort
     // change must be re-sorted here; one sort, off the main thread (localized compares are slow on iOS).
-    private val sortedSongs = combine(observeSongs(SongQuery.All(sortOrder = _sortOrder.value)), _sortOrder) { songs, sortOrder ->
-        val sorted = songs.sortedWith(sortOrder.comparator)
-        IndexedList(sorted, sortOrder, songLetterIndex(sorted, sortOrder))
+    private val sortedSongs = combine(
+        observeSongs(SongQuery.All(sortOrder = _sortOrder.value)),
+        _sortOrder,
+        songRepository.observeJapaneseNames(),
+    ) { songs, sortOrder, names ->
+        val sorted = songs.sortedWith(sortOrder.comparator(names))
+        IndexedList(sorted, sortOrder, songLetterIndex(sorted, sortOrder, names))
     }.flowOn(ioDispatcher)
 
     // Selection is filtered only when the list or selection changes, not on every import progress tick.

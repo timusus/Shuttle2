@@ -3,6 +3,8 @@ package com.simplecityapps.shuttle.ui.screens.library.albumartists.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistQuery
+import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.AlbumArtist
 import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
@@ -48,6 +50,7 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
     observeArtists: ObserveArtists,
     observeArtistAlbums: ObserveArtistAlbums,
     observeSongs: ObserveSongs,
+    songRepository: SongRepository,
     observeCurrentSong: ObserveCurrentSong,
     observeArtistArtworkSeed: ObserveArtistArtworkSeed,
     private val shuffleAlbums: ShuffleAlbums,
@@ -80,8 +83,8 @@ class AlbumArtistDetailViewModel @AssistedInject constructor(
         if (albums.isNotEmpty() || songs.isNotEmpty()) expandedAlbums.onLoaded(albums)
     }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-    private val songList: Flow<SongList> = combine(albumsAndSongs, sortOrder) { (albums, songs), order ->
-        val sections = songSections(songs, order.sort, albums).map { SongSection(it.album, it.songs) }
+    private val songList: Flow<SongList> = combine(albumsAndSongs, sortOrder, songRepository.observeJapaneseNames()) { (albums, songs), order, names ->
+        val sections = songSections(songs, order.sort, albums, names).map { SongSection(it.album, it.songs) }
         SongList(
             order = order,
             sections = sections,

@@ -591,6 +591,7 @@ class AlbumArtistDetailViewModelTest {
             observeArtists = testMediaActions.observeArtists,
             observeArtistAlbums = testMediaActions.observeArtistAlbums,
             observeSongs = testMediaActions.observeSongs,
+            songRepository = fakeSongRepository,
             observeCurrentSong = ObserveCurrentSong(fakeQueueOperations),
             observeArtistArtworkSeed = ObserveArtistArtworkSeed(seedSource, ObserveSetting(settingsStore)),
             shuffleAlbums = ShuffleAlbums(shuffleQueueOperations, shufflePlaybackOperations, Random(0)),

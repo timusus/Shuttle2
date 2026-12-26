@@ -2,40 +2,45 @@ package com.simplecityapps.mediaprovider.repository.albums
 
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.sorting.AlbumSortOrder
-import com.simplecityapps.shuttle.sorting.librarySortCollator
+import com.simplecityapps.shuttle.sorting.JapaneseNames
+import com.simplecityapps.shuttle.sorting.NameOrder
 import com.simplecityapps.shuttle.sorting.splitMix64
 
 // Takes a seed so Random can't be forgotten: every caller must supply one, even though only
 // Random uses it. Callers that reshuffle on reselect (rather than every re-emission) generate
 // the seed once at selection time and pass the same value back in on each call.
-fun AlbumSortOrder.comparator(seed: Long): Comparator<Album> = when (this) {
-    AlbumSortOrder.Default -> AlbumComparator.defaultComparator
-    AlbumSortOrder.AlbumName -> AlbumComparator.albumNameComparator
-    AlbumSortOrder.ArtistGroupKey -> AlbumComparator.artistGroupKeyComparator
-    AlbumSortOrder.PlayCount -> AlbumComparator.playCountComparator
-    AlbumSortOrder.Year -> AlbumComparator.yearComparator
-    AlbumSortOrder.RecentlyPlayed -> AlbumComparator.recentlyPlayedComparator
-    AlbumSortOrder.DateAdded -> AlbumComparator.dateAddedComparator
-    AlbumSortOrder.Random -> AlbumComparator.random(seed)
+fun AlbumSortOrder.comparator(seed: Long): Comparator<Album> = from(AlbumComparator, seed)
+
+/** For one sort: see [com.simplecityapps.mediaprovider.repository.songs.comparator]. */
+fun AlbumSortOrder.comparator(
+    seed: Long,
+    names: JapaneseNames
+): Comparator<Album> = from(if (names.isEmpty) AlbumComparator else AlbumComparators(NameOrder(names)), seed)
+
+internal fun AlbumSortOrder.from(
+    comparators: AlbumComparators,
+    seed: Long
+): Comparator<Album> = when (this) {
+    AlbumSortOrder.Default -> comparators.defaultComparator
+    AlbumSortOrder.AlbumName -> comparators.albumNameComparator
+    AlbumSortOrder.ArtistGroupKey -> comparators.artistGroupKeyComparator
+    AlbumSortOrder.PlayCount -> comparators.playCountComparator
+    AlbumSortOrder.Year -> comparators.yearComparator
+    AlbumSortOrder.RecentlyPlayed -> comparators.recentlyPlayedComparator
+    AlbumSortOrder.DateAdded -> comparators.dateAddedComparator
+    AlbumSortOrder.Random -> comparators.random(seed)
 }
 
-object AlbumComparator {
-    private val collator by lazy { librarySortCollator() }
+open class AlbumComparators internal constructor(order: NameOrder) {
+    private val albumKey: Comparator<Album> = order.by(albumArtist = { it.groupKey?.albumArtistGroupKey }) { it.groupKey?.key ?: "zzz" }
 
-    val defaultComparator: Comparator<Album> by lazy {
-        Comparator<Album> { a, b -> collator.compare(a.groupKey?.key ?: "zzz", b.groupKey?.key ?: "zzz") }
-            .then { a, b -> collator.compare(a.groupKey?.albumArtistGroupKey?.key ?: "zzz", b.groupKey?.albumArtistGroupKey?.key ?: "zzz") }
-    }
+    private val artistKey: Comparator<Album> = order.by(albumArtist = { it.groupKey?.albumArtistGroupKey }) { it.groupKey?.albumArtistGroupKey?.key ?: "zzz" }
 
-    val albumNameComparator: Comparator<Album> by lazy {
-        Comparator<Album> { a, b -> collator.compare(a.groupKey?.key ?: "zzz", b.groupKey?.key ?: "zzz") }
-            .then(defaultComparator)
-    }
+    val defaultComparator: Comparator<Album> by lazy { albumKey.then(artistKey) }
 
-    val artistGroupKeyComparator: Comparator<Album> by lazy {
-        Comparator<Album> { a, b -> collator.compare(a.groupKey?.albumArtistGroupKey?.key ?: "zzz", b.groupKey?.albumArtistGroupKey?.key ?: "zzz") }
-            .then(defaultComparator)
-    }
+    val albumNameComparator: Comparator<Album> by lazy { albumKey.then(defaultComparator) }
+
+    val artistGroupKeyComparator: Comparator<Album> by lazy { artistKey.then(defaultComparator) }
 
     val yearComparator: Comparator<Album> by lazy {
         compareByDescending<Album, Int?>(nullsFirst(), { album -> album.year })
@@ -63,3 +68,5 @@ object AlbumComparator {
     // share between concurrent flow collectors without a memo to synchronize.
     fun random(seed: Long): Comparator<Album> = compareBy { album -> splitMix64(album.groupKey.hashCode().toLong() xor seed) }
 }
+
+object AlbumComparator : AlbumComparators(NameOrder(JapaneseNames.None))

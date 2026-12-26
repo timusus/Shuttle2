@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.SongImportStateProvider
 import com.simplecityapps.mediaprovider.repository.albums.comparator
+import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.sorting.AlbumSortOrder
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
 @ContributesIntoMap(AppScope::class)
 class AlbumListViewModel @Inject constructor(
     observeAlbums: ObserveAlbums,
+    songRepository: SongRepository,
     private val loadSongs: LoadSongs,
     private val shuffleAlbums: ShuffleAlbums,
     readSetting: ReadLibraryViewSetting,
@@ -58,9 +61,14 @@ class AlbumListViewModel @Inject constructor(
     // re-emissions (scans, play counts) while on this screen don't reshuffle the list.
     private val _randomSeed = MutableStateFlow(random.nextLong())
 
-    private val sortedAlbums = combine(observeAlbums(), _sortOrder, _randomSeed) { albums, sortOrder, randomSeed ->
-        val sorted = albums.sortedWith(sortOrder.comparator(randomSeed))
-        IndexedList(sorted, sortOrder, albumLetterIndex(sorted, sortOrder))
+    private val sortedAlbums = combine(
+        observeAlbums(),
+        _sortOrder,
+        _randomSeed,
+        songRepository.observeJapaneseNames(),
+    ) { albums, sortOrder, randomSeed, names ->
+        val sorted = albums.sortedWith(sortOrder.comparator(randomSeed, names))
+        IndexedList(sorted, sortOrder, albumLetterIndex(sorted, sortOrder, names))
     }.flowOn(ioDispatcher)
 
     val uiState: StateFlow<AlbumListUiState> = combine(

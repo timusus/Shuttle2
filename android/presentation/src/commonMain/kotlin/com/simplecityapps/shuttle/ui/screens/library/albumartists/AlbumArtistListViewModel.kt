@@ -7,6 +7,8 @@ import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.SongImportStateProvider
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistQuery
 import com.simplecityapps.mediaprovider.repository.artists.comparator
+import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.AlbumArtist
 import com.simplecityapps.shuttle.settings.ArtistSettings
@@ -56,6 +58,7 @@ data class AlbumArtistListUiState(
 @ContributesIntoMap(AppScope::class)
 class AlbumArtistListViewModel @Inject constructor(
     observeArtists: ObserveArtists,
+    songRepository: SongRepository,
     observeSetting: ObserveSetting,
     readSetting: ReadLibraryViewSetting,
     private val saveSetting: SaveLibraryViewSetting,
@@ -75,9 +78,9 @@ class AlbumArtistListViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { showCredited -> observeArtists(if (showCredited) AlbumArtistQuery.Credited() else AlbumArtistQuery.All()) }
 
-    private val sortedArtists = combine(artists, _sortOrder) { albumArtists, sortOrder ->
-        val sorted = albumArtists.sortedWith(sortOrder.comparator)
-        IndexedList(sorted, sortOrder, albumArtistLetterIndex(sorted, sortOrder))
+    private val sortedArtists = combine(artists, _sortOrder, songRepository.observeJapaneseNames()) { albumArtists, sortOrder, names ->
+        val sorted = albumArtists.sortedWith(sortOrder.comparator(names))
+        IndexedList(sorted, sortOrder, albumArtistLetterIndex(sorted, sortOrder, names))
     }.flowOn(ioDispatcher)
 
     val uiState: StateFlow<AlbumArtistListUiState> = combine(

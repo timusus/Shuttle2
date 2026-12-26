@@ -16,6 +16,7 @@ import com.simplecityapps.playback.spec.PlaybackHarness.Companion.longSong
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.song
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.unreadableSong
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.unresolvableSong
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
@@ -515,6 +516,8 @@ class QueueStoreTest {
 
     private class Snapshot(songs: List<Song>) : LoadedSongs {
         private val byId = songs.associateBy { it.id }
+
+        override val japaneseArtists = emptySet<AlbumArtistGroupKey>()
 
         override fun get(songId: Long) = byId[songId]
 

@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.sorting
 
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.Song
+import kotlin.time.Instant
 
 /**
  * The sorts an artist's detail screen offers, a subset of [SongListSort]. The album orders group songs under
@@ -29,10 +30,13 @@ enum class ArtistSongSortOrder(val sort: SongListSort) {
     }
 }
 
-object ArtistSongComparator {
-    private val collator: Comparator<String> by lazy { librarySortCollator() }
+open class ArtistSongComparators internal constructor(order: NameOrder) {
+    private val albumName: Comparator<Album> = order.by(albumArtist = { it.groupKey?.albumArtistGroupKey }) { it.name }
 
-    private val albumName: Comparator<Album> by lazy { compareBy(nullsLast(collator)) { album: Album -> album.name } }
+    /** Most recently added first; albums without a date last, then by title. */
+    val albumNewestAdded: Comparator<Album> by lazy {
+        compareBy<Album, Instant?>(nullsLast(reverseOrder())) { it.dateAdded }.then(albumTitle)
+    }
 
     /** Newest first; albums without a year last, then by title. */
     val albumNewest: Comparator<Album> by lazy {
@@ -49,7 +53,9 @@ object ArtistSongComparator {
         albumName.then(compareBy(nullsLast()) { album: Album -> album.year })
     }
 
-    private val songName: Comparator<Song> by lazy { compareBy(nullsLast(collator)) { song: Song -> song.name } }
+    private val songName: Comparator<Song> = order.by(albumArtist = { it.albumArtistGroupKey }) { it.name }
+
+    private val songAlbum: Comparator<Song> = order.by(albumArtist = { it.albumArtistGroupKey }) { it.album }
 
     /** Disc, then track, then title; a missing disc or track sorts first, as in the album's own track list. */
     val trackOrder: Comparator<Song> by lazy {
@@ -60,7 +66,7 @@ object ArtistSongComparator {
     /** A–Z by title, then by album and track order. */
     val songTitle: Comparator<Song> by lazy {
         songName
-            .then(compareBy(nullsLast(collator)) { song: Song -> song.album })
+            .then(songAlbum)
             .then(trackOrder)
     }
 
@@ -69,3 +75,5 @@ object ArtistSongComparator {
         compareByDescending<Song> { it.playCount }.then(songTitle)
     }
 }
+
+object ArtistSongComparator : ArtistSongComparators(NameOrder(JapaneseNames.None))

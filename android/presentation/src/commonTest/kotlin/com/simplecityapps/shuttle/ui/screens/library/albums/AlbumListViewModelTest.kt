@@ -211,6 +211,7 @@ class AlbumListViewModelTest {
         )
         return AlbumListViewModel(
             observeAlbums = testMediaActions.observeAlbums,
+            songRepository = fakeSongRepository,
             loadSongs = testMediaActions.loadSongs,
             shuffleAlbums = ShuffleAlbums(fakeQueueOperations, fakePlaybackOperations, Random(0)),
             readSetting = ReadLibraryViewSetting(preferences),

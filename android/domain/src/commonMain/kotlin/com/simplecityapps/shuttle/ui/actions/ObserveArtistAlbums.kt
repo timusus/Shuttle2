@@ -3,11 +3,13 @@ package com.simplecityapps.shuttle.ui.actions
 import com.simplecityapps.mediaprovider.repository.albums.AlbumQuery
 import com.simplecityapps.mediaprovider.repository.albums.AlbumRepository
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
+import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.model.Album
 import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.isAlbumArtist
 import com.simplecityapps.shuttle.query.SongQuery
-import com.simplecityapps.shuttle.sorting.ArtistSongComparator
+import com.simplecityapps.shuttle.sorting.ArtistSongComparators
+import com.simplecityapps.shuttle.sorting.NameOrder
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,8 +39,10 @@ class ObserveArtistAlbums(
     ): Flow<ArtistAlbums> = combine(
         albumRepository.getAlbums(AlbumQuery.ArtistGroupKey(key)),
         if (settled) appearsOn(key) else appearsOn(key).onStart { emit(emptyList()) },
-    ) { albums, appearsOn ->
-        ArtistAlbums(albums = albums.sortedWith(ArtistSongComparator.albumNewest), appearsOn = appearsOn.sortedWith(ArtistSongComparator.albumNewest))
+        songRepository.observeJapaneseNames(),
+    ) { albums, appearsOn, names ->
+        val newest = ArtistSongComparators(NameOrder(names)).albumNewest
+        ArtistAlbums(albums = albums.sortedWith(newest), appearsOn = appearsOn.sortedWith(newest))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

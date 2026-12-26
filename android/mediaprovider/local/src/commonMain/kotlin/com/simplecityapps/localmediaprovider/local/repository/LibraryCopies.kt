@@ -1,10 +1,12 @@
 package com.simplecityapps.localmediaprovider.local.repository
 
 import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.model.SongCopyAvailability
 import com.simplecityapps.shuttle.model.SongCopyGrouping
 import com.simplecityapps.shuttle.model.SongCopyPreferences
+import com.simplecityapps.shuttle.sorting.japaneseArtists
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,6 +115,9 @@ class CopyLibrary(
     val groups: Map<Long, List<Song>>,
     val merging: Boolean = true
 ) : LoadedSongs {
+    // Eager, so the scan runs where the snapshot is built rather than on a screen's collector.
+    override val japaneseArtists: Set<AlbumArtistGroupKey> = japaneseArtists(raw)
+
     val standIns: Map<Long, Song> by lazy { songs.flatMap { song -> song.copies.map { copy -> copy.id to song } }.toMap() }
 
     private val rawById: Map<Long, Song> by lazy { raw.associateBy { song -> song.id } }

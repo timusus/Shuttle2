@@ -9,6 +9,7 @@ import com.simplecityapps.mediaprovider.repository.genres.comparator
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.Genre
 import com.simplecityapps.shuttle.sorting.GenreSortOrder
+import com.simplecityapps.shuttle.sorting.JapaneseNames
 import com.simplecityapps.shuttle.sorting.LetterSection
 import com.simplecityapps.shuttle.sorting.genreLetterIndex
 import com.simplecityapps.shuttle.ui.actions.ObserveGenres
@@ -53,8 +54,9 @@ class GenreListViewModel @Inject constructor(
     private val _sortOrder = MutableStateFlow(readSetting(LibraryViewSetting.GenreSort))
 
     private val sortedGenres = combine(observeGenres(), _sortOrder) { genres, sortOrder ->
-        val sorted = genres.sortedWith(sortOrder.comparator)
-        IndexedList(sorted, sortOrder, genreLetterIndex(sorted, sortOrder))
+        val names = JapaneseNames.ofDevice()
+        val sorted = genres.sortedWith(sortOrder.comparator(names))
+        IndexedList(sorted, sortOrder, genreLetterIndex(sorted, sortOrder, names))
     }.flowOn(ioDispatcher)
 
     val uiState: StateFlow<GenreListUiState> = combine(

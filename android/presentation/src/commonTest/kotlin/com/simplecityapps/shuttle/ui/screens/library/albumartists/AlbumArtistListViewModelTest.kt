@@ -54,6 +54,7 @@ class AlbumArtistListViewModelTest {
 
     private fun viewModel() = AlbumArtistListViewModel(
         observeArtists = ObserveArtists(repository, FakeOfflineSongs().groups(FakeSongRepository())),
+        songRepository = FakeSongRepository(),
         observeSetting = ObserveSetting(settingsStore),
         readSetting = ReadLibraryViewSetting(preferences),
         saveSetting = SaveLibraryViewSetting(preferences),

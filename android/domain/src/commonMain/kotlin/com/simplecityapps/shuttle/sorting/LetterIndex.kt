@@ -46,15 +46,15 @@ fun <T> letterSections(items: List<T>, key: (T) -> String?): List<LetterSection>
 }
 
 /**
- * The name the songs list indexes by first letter under [sortOrder], the same one the sort compares; null for a sort
- * that isn't by name, which has no letter index.
+ * The name the songs list indexes by first letter under [sortOrder], the same one the sort compares under [names]; null
+ * for a sort that isn't by name, which has no letter index.
  */
-fun songLetterKey(sortOrder: SongSortOrder): ((Song) -> String?)? = when (sortOrder) {
-    SongSortOrder.SongName -> { song -> song.name }
+fun songLetterKey(sortOrder: SongSortOrder, names: JapaneseNames = JapaneseNames.None): ((Song) -> String?)? = when (sortOrder) {
+    SongSortOrder.SongName -> { song -> song.name?.let { names.sortKey(it, song.albumArtistGroupKey) } }
 
-    SongSortOrder.ArtistGroupKey -> { song -> song.albumArtistGroupKey.key }
+    SongSortOrder.ArtistGroupKey -> { song -> song.albumArtistGroupKey.let { artist -> artist.key?.let { names.sortKey(it, artist) } } }
 
-    SongSortOrder.AlbumGroupKey, SongSortOrder.Default -> { song -> song.albumGroupKey.key }
+    SongSortOrder.AlbumGroupKey, SongSortOrder.Default -> { song -> song.albumGroupKey.key?.let { names.sortKey(it, song.albumArtistGroupKey) } }
 
     SongSortOrder.Year, SongSortOrder.Duration, SongSortOrder.Track, SongSortOrder.PlayCount, SongSortOrder.LastModified,
     SongSortOrder.DateAdded, SongSortOrder.LastCompleted, SongSortOrder.Favourited,
@@ -62,15 +62,15 @@ fun songLetterKey(sortOrder: SongSortOrder): ((Song) -> String?)? = when (sortOr
 }
 
 /** The name the albums list indexes by first letter under [sortOrder]; null for a sort that isn't by name. */
-fun albumLetterKey(sortOrder: AlbumSortOrder): ((Album) -> String?)? = when (sortOrder) {
-    AlbumSortOrder.AlbumName, AlbumSortOrder.Default -> { album -> album.groupKey?.key }
-    AlbumSortOrder.ArtistGroupKey -> { album -> album.groupKey?.albumArtistGroupKey?.key }
+fun albumLetterKey(sortOrder: AlbumSortOrder, names: JapaneseNames = JapaneseNames.None): ((Album) -> String?)? = when (sortOrder) {
+    AlbumSortOrder.AlbumName, AlbumSortOrder.Default -> { album -> album.groupKey?.run { key?.let { names.sortKey(it, albumArtistGroupKey) } } }
+    AlbumSortOrder.ArtistGroupKey -> { album -> album.groupKey?.albumArtistGroupKey?.let { artist -> artist.key?.let { names.sortKey(it, artist) } } }
     AlbumSortOrder.Year, AlbumSortOrder.PlayCount, AlbumSortOrder.RecentlyPlayed, AlbumSortOrder.DateAdded, AlbumSortOrder.Random -> null
 }
 
 /** The name the genres list indexes by first letter under [sortOrder]; null for a sort that isn't by name. */
-fun genreLetterKey(sortOrder: GenreSortOrder): ((Genre) -> String?)? = when (sortOrder) {
-    GenreSortOrder.Default -> { genre -> genre.name }
+fun genreLetterKey(sortOrder: GenreSortOrder, names: JapaneseNames = JapaneseNames.None): ((Genre) -> String?)? = when (sortOrder) {
+    GenreSortOrder.Default -> { genre -> names.sortKey(genre.name, albumArtist = null) }
     GenreSortOrder.SongCount -> null
 }
 
@@ -78,23 +78,33 @@ fun genreLetterKey(sortOrder: GenreSortOrder): ((Genre) -> String?)? = when (sor
  * The name the album artists list indexes by first letter under [sortOrder]. The name and play count sorts compare it
  * first (play count only breaks ties); the album count sort doesn't, so it has no index.
  */
-fun albumArtistLetterKey(sortOrder: AlbumArtistSortOrder): ((AlbumArtist) -> String?)? = when (sortOrder) {
-    AlbumArtistSortOrder.Default, AlbumArtistSortOrder.PlayCount -> { albumArtist -> albumArtist.groupKey.key }
+fun albumArtistLetterKey(sortOrder: AlbumArtistSortOrder, names: JapaneseNames = JapaneseNames.None): ((AlbumArtist) -> String?)? = when (sortOrder) {
+    AlbumArtistSortOrder.Default, AlbumArtistSortOrder.PlayCount -> { albumArtist -> albumArtist.groupKey.key?.let { names.sortKey(it, albumArtist.groupKey) } }
     AlbumArtistSortOrder.AlbumCount -> null
 }
 
 // Each list's index, for [songs] (and so on) already in [sortOrder]; null for a sort that isn't by name. One pass over
-// the list: the list screens compute it when the list or its sort changes, not on every state they publish.
+// the list: the list screens compute it when the list or its sort changes, not on every state they publish. The
+// overloads without names are for Swift, which doesn't see default arguments.
 
-fun songLetterIndex(songs: List<Song>, sortOrder: SongSortOrder): List<LetterSection>? = songLetterKey(sortOrder)?.let { letterSections(songs, it) }
+fun songLetterIndex(songs: List<Song>, sortOrder: SongSortOrder, names: JapaneseNames): List<LetterSection>? = songLetterKey(sortOrder, names)?.let { letterSections(songs, it) }
 
-fun albumLetterIndex(albums: List<Album>, sortOrder: AlbumSortOrder): List<LetterSection>? = albumLetterKey(sortOrder)?.let { letterSections(albums, it) }
+fun songLetterIndex(songs: List<Song>, sortOrder: SongSortOrder): List<LetterSection>? = songLetterIndex(songs, sortOrder, JapaneseNames.None)
 
-fun genreLetterIndex(genres: List<Genre>, sortOrder: GenreSortOrder): List<LetterSection>? = genreLetterKey(sortOrder)?.let { letterSections(genres, it) }
+fun albumLetterIndex(albums: List<Album>, sortOrder: AlbumSortOrder, names: JapaneseNames): List<LetterSection>? = albumLetterKey(sortOrder, names)?.let { letterSections(albums, it) }
 
-fun albumArtistLetterIndex(albumArtists: List<AlbumArtist>, sortOrder: AlbumArtistSortOrder): List<LetterSection>? = albumArtistLetterKey(sortOrder)?.let { letterSections(albumArtists, it) }
+fun albumLetterIndex(albums: List<Album>, sortOrder: AlbumSortOrder): List<LetterSection>? = albumLetterIndex(albums, sortOrder, JapaneseNames.None)
 
-private fun kanaRow(char: Char): String? {
+fun genreLetterIndex(genres: List<Genre>, sortOrder: GenreSortOrder, names: JapaneseNames): List<LetterSection>? = genreLetterKey(sortOrder, names)?.let { letterSections(genres, it) }
+
+fun genreLetterIndex(genres: List<Genre>, sortOrder: GenreSortOrder): List<LetterSection>? = genreLetterIndex(genres, sortOrder, JapaneseNames.None)
+
+fun albumArtistLetterIndex(albumArtists: List<AlbumArtist>, sortOrder: AlbumArtistSortOrder, names: JapaneseNames): List<LetterSection>? = albumArtistLetterKey(sortOrder, names)?.let { letterSections(albumArtists, it) }
+
+fun albumArtistLetterIndex(albumArtists: List<AlbumArtist>, sortOrder: AlbumArtistSortOrder): List<LetterSection>? = albumArtistLetterIndex(albumArtists, sortOrder, JapaneseNames.None)
+
+/** The gojuon row a hiragana or katakana letter belongs to, half-width ones too; null for any other character. */
+internal fun kanaRow(char: Char): String? {
     val code = char.code
     // Katakana repeats the hiragana block 0x60 higher.
     val hiragana = if (code in 0x30A1..0x30F6) code - 0x60 else code

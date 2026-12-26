@@ -1,10 +1,12 @@
 package com.simplecityapps.fakes
 
 import com.simplecityapps.mediaprovider.SongPathRemap
+import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.query.SongQuery
+import com.simplecityapps.shuttle.sorting.japaneseArtists
 import com.simplecityapps.threadSafeList
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
@@ -19,8 +21,19 @@ class FakeSongRepository : SongRepository {
     /** The lyrics [loadLyrics] returns, by song id. */
     val lyrics: MutableMap<Long, String> = mutableMapOf()
 
+    override val loadedSongs = MutableStateFlow<LoadedSongs?>(null)
+
     fun setSongs(value: List<Song>) {
         songs.value = value
+        loadedSongs.value = Loaded(value)
+    }
+
+    private class Loaded(private val songs: List<Song>) : LoadedSongs {
+        override val japaneseArtists = japaneseArtists(songs)
+
+        override fun get(songId: Long): Song? = songs.find { it.id == songId }
+
+        override fun shared(song: Song): Song = songs.find { it == song } ?: song
     }
 
     /** Every [setPlaybackPosition] call as (song id, position), in order. Written from whichever thread calls it. */

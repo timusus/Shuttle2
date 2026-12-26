@@ -2,22 +2,24 @@ package com.simplecityapps.mediaprovider.repository.artists
 
 import com.simplecityapps.shuttle.model.AlbumArtist
 import com.simplecityapps.shuttle.sorting.AlbumArtistSortOrder
-import com.simplecityapps.shuttle.sorting.librarySortCollator
+import com.simplecityapps.shuttle.sorting.JapaneseNames
+import com.simplecityapps.shuttle.sorting.NameOrder
 
 val AlbumArtistSortOrder.comparator: Comparator<AlbumArtist>
-    get() {
-        return when (this) {
-            AlbumArtistSortOrder.Default -> AlbumArtistComparator.defaultComparator
-            AlbumArtistSortOrder.PlayCount -> AlbumArtistComparator.playCountComparator
-            AlbumArtistSortOrder.AlbumCount -> AlbumArtistComparator.albumCountComparator
-        }
-    }
+    get() = from(AlbumArtistComparator)
 
-object AlbumArtistComparator {
-    private val collator by lazy { librarySortCollator() }
+/** For one sort: see [com.simplecityapps.mediaprovider.repository.songs.comparator]. */
+fun AlbumArtistSortOrder.comparator(names: JapaneseNames): Comparator<AlbumArtist> = from(if (names.isEmpty) AlbumArtistComparator else AlbumArtistComparators(NameOrder(names)))
 
+internal fun AlbumArtistSortOrder.from(comparators: AlbumArtistComparators): Comparator<AlbumArtist> = when (this) {
+    AlbumArtistSortOrder.Default -> comparators.defaultComparator
+    AlbumArtistSortOrder.PlayCount -> comparators.playCountComparator
+    AlbumArtistSortOrder.AlbumCount -> comparators.albumCountComparator
+}
+
+open class AlbumArtistComparators internal constructor(order: NameOrder) {
     val defaultComparator: Comparator<AlbumArtist> by lazy {
-        Comparator { a, b -> collator.compare(a.groupKey.key ?: "zzz", b.groupKey.key ?: "zzz") }
+        order.by(albumArtist = { it.groupKey }) { it.groupKey.key ?: "zzz" }
     }
 
     val playCountComparator: Comparator<AlbumArtist> by lazy {
@@ -28,3 +30,5 @@ object AlbumArtistComparator {
         compareByDescending<AlbumArtist> { albumArtist -> albumArtist.albumCount }.then(defaultComparator)
     }
 }
+
+object AlbumArtistComparator : AlbumArtistComparators(NameOrder(JapaneseNames.None))

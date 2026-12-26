@@ -27,8 +27,6 @@ import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.sorting.SongSortOrder
-import com.simplecityapps.shuttle.sorting.letterSections
-import com.simplecityapps.shuttle.sorting.songLetterKey
 import com.simplecityapps.shuttle.ui.common.components.rememberFastScrollableState
 import com.simplecityapps.shuttle.ui.screens.library.songs.SongListUiState
 import com.simplecityapps.shuttle.ui.screens.library.songs.songThumbLabel
@@ -74,10 +72,12 @@ fun SongsPage(
                     }
                 }
             }
-            // Indexed over the entries rather than state.letterIndex: the album headers of a by-album sort shift each
-            // song's position in the list.
-            val sections = remember(entries, state.sortOrder) {
-                songLetterKey(state.sortOrder)?.let { key -> letterSections(entries) { entry -> key(entry.song) } }
+            // The album headers of a by-album sort shift each song's position in the list.
+            val sections = remember(entries, state.letterIndex) {
+                state.letterIndex?.let { letters ->
+                    val positions = entries.indices.distinctBy { entries[it].song.id }
+                    letters.map { it.copy(firstIndex = positions[it.firstIndex]) }
+                }
             }
             LibraryFastScroller(
                 items = entries,
