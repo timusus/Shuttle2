@@ -50,6 +50,7 @@ export UNIT_TEST_CHANGED_FILES="$paths_file"
 
 failed=0
 failed_phases=" "
+marked=" "
 
 # failures LOG: one stable line per failure. Line/column numbers and the tree's own path are
 # dropped; Gradle's "What went wrong" text has its numbers replaced.
@@ -112,7 +113,11 @@ last_marker() {
 }
 
 # mark TEXT: a verify: line always starts on its own line, even after unterminated tool output.
-mark() { printf '\nverify: %s\n' "$*"; }
+# `== <phase>` lines are recorded in $marked, so skip_unreached knows which phases a run reached.
+mark() {
+    case "$*" in "== "*) marked+=" ${*#== } " ;; esac
+    printf '\nverify: %s\n' "$*"
+}
 
 # LAND_PHASES (space-separated) narrows a rerun to the phases that failed in the batch; empty runs all.
 # wanted PHASE: true when PHASE is listed or no list is set.
@@ -181,6 +186,17 @@ skip_phase() {  # skip_phase PHASE WHY: a phase that cannot run on what an earli
     mark "== $1"
     failed=1
     mark "-- $1 failed: $2"
+}
+
+# skip_unreached: a listed phase that no run reached does not apply to these paths, so it is skipped, not left out.
+skip_unreached() {
+    local p
+    [ -n "${LAND_PHASES// /}" ] || return 0
+    for p in $LAND_PHASES; do
+        case "$marked" in *" $p "*) continue ;; esac
+        mark "== skip $p"
+        marked+=" $p "
+    done
 }
 
 # Test names in `!!` lines: test:<pkg.Class.method> and ios-test:<Class.method()>, spaces as %20.
@@ -408,6 +424,7 @@ if [ "${ios_wanted:-0}" = 1 ]; then
     [ "$ios_pkg" = 1 ] && run_phase ios-package ios/scripts/test.sh --package
 fi
 
+skip_unreached
 mark "== end"
 [ -n "${LAND_ARTIFACT_DIR:-}" ] || printf 'land-verify: logs in %s\n' "$artifacts"
 exit "$failed"

@@ -122,4 +122,57 @@ expect "failures: went-wrong block and a test failure give one line each" \
   "$(failures "$log")"
 rm -f "$log"
 
+# Phase marks under LAND_PHASES: every listed phase ends with one `== <phase>` or `== skip <phase>`.
+eval "$(awk '/^(wanted|needed_by_wanted|mark|run_phase|skip_phase|skip_unreached|failures|last_marker)\(\) \{/{p=1} p{print} p&&/^\}/{p=0}' "$SCRIPT")"
+phase_out=$(mktemp)
+phase_case() { # phase_case LAND_PHASES: fresh state for one run of the phase functions
+  [ -n "${artifacts:-}" ] && rm -rf "$artifacts"
+  LAND_PHASES=$1 marked=" " failed=0 failed_phases=" "
+  artifacts=$(mktemp -d)
+  root=/nonexistent
+  : >"$phase_out"
+}
+
+phase_case ""
+skip_unreached >"$phase_out"
+expect "LAND_PHASES unset: skip_unreached prints nothing" "" "$(cat "$phase_out")"
+
+phase_case "ios-tests"
+skip_unreached >"$phase_out"
+expect "listed phase no run reached: skipped" "$(printf '\nverify: == skip ios-tests')" "$(cat "$phase_out")"
+expect "listed phase no run reached: not a failure" "0" "$failed"
+
+phase_case "ios-tests"
+skip_phase ios-tests "no simulator" >"$phase_out"
+skip_unreached >>"$phase_out"
+expect "could not run: == phase and failure, never skip" \
+  "$(printf '\nverify: == ios-tests\n\nverify: -- ios-tests failed: no simulator')" "$(cat "$phase_out")"
+expect "could not run: stays a failure" "1" "$failed"
+
+phase_case "compile-dependents"
+run_phase compile-dependents true >"$phase_out" 2>/dev/null
+skip_unreached >>"$phase_out"
+expect "runs that find nothing to do still count as run" \
+  "$(printf '\nverify: == compile-dependents')" "$(cat "$phase_out")"
+
+phase_case "ios-tests"
+run_phase ios-framework true >"$phase_out" 2>/dev/null
+run_phase ios-tests true >>"$phase_out" 2>/dev/null
+skip_unreached >>"$phase_out"
+expect "passing prerequisite is silent; listed phase run counts as run" \
+  "$(printf '\nverify: == ios-tests')" "$(cat "$phase_out")"
+
+phase_case "ios-tests"
+run_phase ios-framework false >"$phase_out" 2>/dev/null
+expect "failing prerequisite is reported as a failure" "1" \
+  "$(grep -c '^verify: -- ios-framework failed: exit 1' "$phase_out")"
+expect "failing prerequisite is not marked as skipped" "0" "$(grep -c 'skip ios-framework' "$phase_out")"
+
+phase_case "lint lint"
+skip_unreached >"$phase_out"
+expect "a name listed twice gets one line" "$(printf '\nverify: == skip lint')" "$(cat "$phase_out")"
+
+[ -n "${artifacts:-}" ] && rm -rf "$artifacts"
+rm -f "$phase_out"
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
