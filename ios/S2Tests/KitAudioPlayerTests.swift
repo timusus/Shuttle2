@@ -220,6 +220,43 @@ struct KitAudioPlayerTests {
         #expect(listener.pausedAtEnd.isEmpty)
     }
 
+    @Test func pauseAtEndOfAnItemOfUnknownLengthTellsKotlin() async {
+        let (rig, sut, listener) = await playingToAPauseAtTheEndOfAnItemOfUnknownLength()
+
+        #expect(await pumpUntil(rig) { listener.pausedAtEnd == ["11"] })
+        withExtendedLifetime(sut) {}
+    }
+
+    @Test func aSkipIntoAnItemOfUnknownLengthBeforeThePauseAtEndIsHeardOfIsNotTakenForTheEnd() async {
+        let (rig, sut, listener) = await playingToAPauseAtTheEndOfAnItemOfUnknownLength()
+
+        // No suspension since the player paused, so its event is still to be handled.
+        sut.skipTo(index: 1, startMs: 2000, playWhenReady: false)
+        rig.settle()
+        sut.seek(positionMs: 5000)
+
+        // The item refuses the seek, reported by an event sent after the pause's.
+        #expect(await pumpUntil(rig) { listener.positions.contains { $0.hasPrefix("12 ") } })
+        #expect(listener.pausedAtEnd.isEmpty)
+    }
+
+    /// Returns without suspending once the player has paused at the end of item 11, with 12 after it.
+    private func playingToAPauseAtTheEndOfAnItemOfUnknownLength() async
+        -> (PlayerTestRig<KitAudioPlayer.QueueKey>, KitAudioPlayer, RecordingListener) {
+        let rig = PlayerTestRig<KitAudioPlayer.QueueKey> { _ in UnseekableItemSource() }
+        let sut = KitAudioPlayer(player: rig.player)
+        let listener = RecordingListener()
+        sut.setListener(listener: listener)
+        sut.setItems(order: entries([11, 12]), currentIndex: 0, startMs: 0, playWhenReady: true)
+        sut.setPauseAtEnd(enabled: true)
+        rig.settle()
+        #expect(await pumpUntil(rig) { listener.lastState == "11 playing" })
+        rig.run(for: 12)
+        #expect(!rig.player.playWhenReady)
+        #expect(rig.player.duration == nil)
+        return (rig, sut, listener)
+    }
+
     @Test func aMediaServicesResetRecoversPaused() async {
         sut.setItems(order: entries([11, 12]), currentIndex: 0, startMs: 0, playWhenReady: true)
         rig.settle()

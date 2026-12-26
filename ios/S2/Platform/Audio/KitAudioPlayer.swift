@@ -38,6 +38,8 @@ final class KitAudioPlayer: NSObject, IosAudioPlayer {
     private var startRequested: UInt64?
     /// Whether the last load, skip or seek is still to be heard; a resume of audio already heard isn't timed.
     private var awaitingFirstAudio = false
+    /// The player's `discontinuityCount` when it was last seen playing.
+    private var movesWhenLastPlaying = 0
     private struct Times {
         var positionMs: Int64 = -1
         var durationMs: Int64 = -1
@@ -152,6 +154,7 @@ final class KitAudioPlayer: NSObject, IosAudioPlayer {
 
     @MainActor
     private func reportState() {
+        noteMovesIfPlaying()
         guard let uid = player.currentItem?.uid, player.error == nil else { return }
         let state: IosAudioPlayerState = switch player.state {
         case .idle: .idle
@@ -200,9 +203,7 @@ final class KitAudioPlayer: NSObject, IosAudioPlayer {
         case .recoveredPaused:
             reportState()
         case let .playWhenReadyChanged(playing, reason):
-            // The event names no item, and a skip or seek may have come in since the pause.
-            if !playing, reason == .endOfItem, let uid = player.currentItem?.uid,
-               let duration = player.duration, player.position >= duration {
+            if !playing, reason == .endOfItem, let uid = player.currentItem?.uid, isStillAtPausedEnd {
                 listener?.onPausedAtEnd(trackId: "\(uid)")
             }
         case let .firstAudioRendered(ref, _):
@@ -214,8 +215,22 @@ final class KitAudioPlayer: NSObject, IosAudioPlayer {
         }
     }
 
+    /// The pause's event names no item, and a skip or seek may have come in since the pause. An item of unknown length
+    /// has no end to compare with, so there the player must not have moved since it was last playing.
+    @MainActor
+    private var isStillAtPausedEnd: Bool {
+        if let duration = player.duration { return player.position >= duration }
+        return !player.playWhenReady && player.discontinuityCount == movesWhenLastPlaying
+    }
+
+    @MainActor
+    private func noteMovesIfPlaying() {
+        if player.isPlaying { movesWhenLastPlaying = player.discontinuityCount }
+    }
+
     @MainActor
     private func tick() {
+        noteMovesIfPlaying()
         guard player.isPlaying, let uid = player.currentItem?.uid else { return }
         listener?.onPosition(trackId: "\(uid)", positionMs: Int64(player.position * 1000))
     }
