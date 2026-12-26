@@ -6,14 +6,18 @@
 # Sources: play (support/scripts/play-reviews; the API only returns about 7 days, so run it daily),
 # discord-music and discord-general (podcasts' scripts/discord-read, threads included). Each has its
 # own watermark-<source> in ~/.local/state/shuttle2/feedback-inbox/, 7 days back when absent. A source
-# that fails is skipped with a stderr line and keeps its watermark.
+# that fails keeps its watermark; the others are still processed and the run then fails.
 # Writes digest-YYYY-MM-DD.md there with no names, ids, mentions, addresses or phone numbers; an entry
-# still holding one is dropped. The digest is capped in bytes, oldest first, and the rest wait for the next run.
+# still holding one is dropped and logged. The digest is capped in bytes, oldest first, and the rest wait
+# for the next run.
 # A small model then proposes issues and comments as JSON. It reads strangers' text and the repository
 # is public, so it gets no tools: this script checks each item and does the filing itself. Items that
-# fail a check, and new issues past 15 or comments past 30, go to held-<date>.json and fail the run.
-# Skip reasons go to skipped-<date>.jsonl. Watermarks move once every item is filed, skipped or held;
-# a run that stops half way is finished by the next from pending.json.
+# fail a check, entries no item accounts for, and new issues past 15 or comments past 30, go to
+# held-<date>.json and fail the run. Skip reasons go to skipped-<date>.jsonl. filed.json records which
+# reports went to which issue. Watermarks move once every item is filed, skipped or held; a run that stops
+# half way is finished by the next from pending.json. When the model fails three runs on the same
+# watermarks, all their entries are held.
+# A failed run sends one notification through houston (FEEDBACK_INBOX_HOUSTON overrides the command).
 # --dry-run stops at the digest. --plan also runs the model and the checks and prints what would be
 # filed, with no GitHub write and no watermark. --since replays from a time and never writes a watermark.
 set -euo pipefail
@@ -59,23 +63,62 @@ play_reviews=${FEEDBACK_INBOX_PLAY:-$here/play-reviews}
 discord_read=${FEEDBACK_INBOX_DISCORD:-/Users/tim/projects/simplecity-apps/podcasts/main/scripts/discord-read}
 render=${FEEDBACK_INBOX_RENDER:-$here/feedback-inbox.jq}
 
+houston=${FEEDBACK_INBOX_HOUSTON:-$HOME/projects/simplecity-apps/houston/bin/houston}
+
 state="$HOME/.local/state/shuttle2/feedback-inbox"
+today=$(date +%Y-%m-%d)
+work='' lock=''
+problem='' held=0 failed_sources=''
+
+# fail <what went wrong>: counts, source names and paths only, as the notification repeats it.
+fail() {
+  problem=$*
+  warn "$*"
+  exit 1
+}
+
+held_note() { [ "$held" = 0 ] || echo "held $held items, see $state/held-$today.json"; }
+sources_note() { [ -z "$failed_sources" ] || echo "could not read $failed_sources; the next run tries again"; }
+
+on_exit() {
+  local status=$? text
+  set +e
+  trap - EXIT
+  if [ "$status" != 0 ] && [ "$dry_run$plan" = 00 ]; then
+    text=$( { [ -z "$problem" ] || echo "$problem"; sources_note; held_note; } | sed 's/$/./')
+    [ -n "$text" ] || text="stopped early; the next run tries again."
+    timeout 30 "$houston" send "$text
+Log: $state/launchd.log" --project music --title "Feedback inbox run failed" </dev/null >/dev/null 2>&1 \
+      || warn "could not send a notification"
+  fi
+  [ -z "$work" ] || rm -rf "$work"
+  [ -z "$lock" ] || rm -rf "$lock"
+  exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 mkdir -p "$state"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 
 gh_repo=timusus/Shuttle2
 max_new=15
 created=0
 pending="$state/pending.json"
-today=$(date +%Y-%m-%d)
+# {issue number: [report keys]}: what this script has filed where.
+ledger="$state/filed.json"
+
+# Nobody watches a run, so a stalled connection must not hold the lock for ever.
+github() { timeout 60 gh "$@"; }
 
 # Open issues, and those closed in the last 180 days.
 fetch_issues() {
   local since fields=number,title,state,author,createdAt,closedAt
   since=$(date -u -v-180d +%Y-%m-%d)
-  gh issue list --repo "$gh_repo" --state open --limit 1000 --json "$fields" > "$work/open.json" || return 1
-  gh issue list --repo "$gh_repo" --state closed --search "closed:>=$since" --limit 1000 --json "$fields" \
+  github issue list --repo "$gh_repo" --state open --limit 1000 --json "$fields" > "$work/open.json" || return 1
+  github issue list --repo "$gh_repo" --state closed --search "closed:>=$since" --limit 1000 --json "$fields" \
     > "$work/closed.json" || return 1
   jq -s 'add | map(.author = .author.login)' "$work/open.json" "$work/closed.json" > "$work/issues.json"
 }
@@ -86,6 +129,20 @@ hold() {
   held=$((held + 1))
   [ -f "$file" ] || echo '[]' > "$file"
   replace "$file" jq --argjson item "$1" --arg check "$2" '. + [{check: $check, item: $item}]' "$file"
+}
+
+# hold_entries <file with a list of refs> <reason>: holds digest entries themselves, with their redacted text, as a
+# later digest reuses the refs.
+hold_entries() {
+  local file="$state/held-$today.json" count
+  count=$(jq length "$1") || return 1
+  held=$((held + count))
+  [ "$plan" = 0 ] && [ "$count" -gt 0 ] || return 0
+  [ -f "$file" ] || echo '[]' > "$file"
+  replace "$file" jq --slurpfile refs "$1" --slurpfile entries "$work/refs.json" --slurpfile blocks "$work/blocks.json" \
+    --arg check "$2" '
+      ($blocks[0] | map({(.ref): .text}) | add) as $text
+      | . + [$refs[0][] | {check: $check, item: ({ref: .} + ($entries[0][.] | {source, ts}) + {text: $text[.]})}]' "$file"
 }
 
 # replace <file> <command...>: the command's output becomes the file, unless it failed or wrote nothing.
@@ -105,56 +162,83 @@ update_pending() {
 
 ensure_labels() {
   local have label
-  have=$(gh label list --repo "$gh_repo" --limit 500 --json name | jq -r '.[].name') || return 1
+  have=$(github label list --repo "$gh_repo" --limit 500 --json name | jq -r '.[].name') || return 1
   for label in feedback play discord; do
-    grep -qx "$label" <<<"$have" || gh label create "$label" --repo "$gh_repo" >/dev/null || return 1
+    grep -qx "$label" <<<"$have" || github label create "$label" --repo "$gh_repo" >/dev/null || return 1
   done
 }
 
 # A comment can reach GitHub although gh reported failure.
 already_commented() {
   local item=$1
-  gh issue view "$(jq -r .number <<<"$item")" --repo "$gh_repo" --json comments > "$work/comments.json" || return 2
+  github issue view "$(jq -r .number <<<"$item")" --repo "$gh_repo" --json comments > "$work/comments.json" || return 2
   jq -e --argjson item "$item" 'def tidy: gsub("\r"; "") | sub("\\s+$"; "");
     any(.comments[]; (.body | tidy) == ($item.body | tidy))' "$work/comments.json" >/dev/null
 }
 
-# Ends a filing run: held items wait for a person, so they fail it.
+# Ends a run. Held items wait for a person and a source was not read, so either fails it.
 finish() {
-  [ "$held" = 0 ] || { warn "held $held items, see $state/held-$today.json"; exit 1; }
-  exit 0
+  local note status=0
+  for note in "$(sources_note)" "$(held_note)"; do
+    [ -z "$note" ] || { warn "$note"; status=1; }
+  done
+  exit "$status"
 }
 
+# Prints the number of the issue it wrote to.
 file_item() {
-  local item=$1 body
+  local item=$1 body url
   body=$(jq -r '.body' <<<"$item")
   if [ "$(jq -r .action <<<"$item")" = create ]; then
-    printf '%s\n' "$body" | gh issue create --repo "$gh_repo" --title "$(jq -r .title <<<"$item")" \
-      --label feedback --label "$(jq -r .source <<<"$item")" --body-file -
+    url=$(printf '%s\n' "$body" | github issue create --repo "$gh_repo" --title "$(jq -r .title <<<"$item")" \
+      --label feedback --label "$(jq -r .source <<<"$item")" --body-file -) || return 1
+    # Without its number the ledger would miss the issue; the retry finds it by title.
+    [[ $url =~ /issues/([0-9]+)[[:space:]]*$ ]] || return 1
+    echo "${BASH_REMATCH[1]}"
   else
-    printf '%s\n' "$body" | gh issue comment "$(jq -r .number <<<"$item")" --repo "$gh_repo" --body-file -
+    printf '%s\n' "$body" | github issue comment "$(jq -r .number <<<"$item")" --repo "$gh_repo" --body-file - >/dev/null \
+      || return 1
+    jq -r .number <<<"$item"
   fi
+}
+
+# Adds the filed items of pending.json to the ledger. Safe to repeat.
+record_filed() {
+  [ -s "$ledger" ] || echo '{}' > "$ledger"
+  replace "$ledger" jq --slurpfile pending "$pending" '
+    reduce ($pending[0].items[] | select(.filed)) as $item (.;
+      .[$item.filed | tostring] |= ((. // []) + ($item.keys // []) | unique))' "$ledger"
+}
+
+# count_try <index> <check>: fails until the third failure of an item, which holds it so that it stops blocking.
+count_try() {
+  local i=$1 item
+  update_pending --argjson i "$i" '.items[$i].tries += 1' || return 1
+  item=$(jq -c --argjson i "$i" '.items[$i]' "$pending") || return 1
+  [ "$(jq .tries <<<"$item")" -ge 3 ] || { warn "gh failed, the next run retries what is left"; return 1; }
+  hold "$item" "$2" || return 1
+  update_pending --argjson i "$i" '.items[$i].done = true'
 }
 
 # Files what pending.json still holds, then moves its watermarks. Each success is recorded at once,
 # so a retry never files it again.
 file_pending() {
-  local i item src todo
+  local i item src todo number
   if jq -e 'any(.items[]; .action == "create" and (.done | not))' "$pending" >/dev/null; then
     ensure_labels || { warn "cannot set up labels"; return 1; }
   fi
   todo=$(jq -r '.items | to_entries[] | select(.value.done | not) | .key' "$pending") || return 1
   for i in $todo; do
     item=$(jq -c --argjson i "$i" '.items[$i]' "$pending") || return 1
-    if file_item "$item"; then
+    if number=$(file_item "$item"); then
       [ "$(jq -r .action <<<"$item")" != create ] || created=$((created + 1))
+      echo "feedback-inbox: $(jq -r .action <<<"$item") #$number"
+      update_pending --argjson i "$i" --argjson n "$number" '.items[$i].filed = $n | .items[$i].done = true' || return 1
     else
-      update_pending --argjson i "$i" '.items[$i].tries += 1' || return 1
-      [ "$(jq .tries <<<"$item")" -ge 2 ] || { warn "gh failed, the next run retries what is left"; return 1; }
-      hold "$item" "gh failed 3 times" || return 1
+      count_try "$i" "gh failed 3 times" || return 1
     fi
-    update_pending --argjson i "$i" '.items[$i].done = true' || return 1
   done
+  record_filed || return 1
   todo=$(jq -r '.watermarks | keys[]' "$pending") || return 1
   for src in $todo; do
     replace "$state/watermark-$src" jq -r --arg src "$src" '.watermarks[$src]' "$pending" || return 1
@@ -162,40 +246,50 @@ file_pending() {
   rm "$pending"
 }
 
-held=0
+unfiled="could not file everything; the next run retries what is left"
+
 if [ "$dry_run$plan" = 00 ]; then
-  # Two runs at once would file everything twice.
-  lock="$state/lock"
-  if ! mkdir "$lock" 2>/dev/null; then
-    holder=$(cat "$lock/pid" 2>/dev/null) || holder=
+  # Two runs at once would file everything twice. $lock is set once it is ours, as the exit trap removes it.
+  lock_dir="$state/lock"
+  if ! mkdir "$lock_dir" 2>/dev/null; then
+    holder=$(cat "$lock_dir/pid" 2>/dev/null) || holder=
     # Without a pid the lock is either just taken or abandoned; a minute tells which.
     # A pid is reused after a reboot, so the process must also be a run of this script.
     run_re='feedback-inbox([[:space:]]|$)'
     if { [ -n "$holder" ] && [[ $(ps -p "$holder" -o command= 2>/dev/null) =~ $run_re ]]; } \
-      || { [ -z "$holder" ] && [ -z "$(find "$lock" -maxdepth 0 -mmin +1)" ]; }; then
-      warn "another run holds $lock"
-      exit 1
+      || { [ -z "$holder" ] && [ -z "$(find "$lock_dir" -maxdepth 0 -mmin +1)" ]; }; then
+      fail "another run holds $lock_dir"
     fi
-    rm -rf "$lock"
-    mkdir "$lock"
+    rm -rf "$lock_dir"
+    mkdir "$lock_dir"
   fi
+  lock=$lock_dir
   echo $$ > "$lock/pid"
-  trap 'rm -rf "$work" "$lock"' EXIT
 fi
 
 if [ "$dry_run$plan" = 00 ] && [ -f "$pending" ]; then
-  fetch_issues || { warn "cannot list issues"; exit 1; }
+  fetch_issues || fail "cannot list issues"
+  unread=0
   for i in $(jq -r '.items | to_entries[] | select((.value.done | not) and .value.action == "comment") | .key' "$pending"); do
     status=0
     already_commented "$(jq -c --argjson i "$i" '.items[$i]' "$pending")" || status=$?
-    [ "$status" != 2 ] || { warn "cannot read an issue's comments"; exit 1; }
-    [ "$status" != 0 ] || update_pending --argjson i "$i" '.items[$i].done = true'
+    case $status in
+      0) update_pending --argjson i "$i" '.items[$i] |= (.filed = .number | .done = true)' ;;
+      2) count_try "$i" "cannot read the issue's comments" || unread=$((unread + 1)) ;;
+    esac
   done
-  # gh can fail after GitHub has taken the issue, so one already open under the same title counts as filed.
+  [ "$unread" = 0 ] || fail "cannot read the comments of $unread issues; the next run tries again"
+  # gh can fail after GitHub has taken the issue, so one opened since under the same title counts as filed, once.
   update_pending --slurpfile issues "$work/issues.json" '
-    [$issues[0][] | select(.state == "OPEN" and .author == "timusus") | .title] as $titles
-    | .items |= map(if .action == "create" and (.title | IN($titles[])) then .done = true else . end)'
-  file_pending || exit 1
+    def trim: gsub("^\\s+|\\s+$"; "");
+    (.written // "") as $written
+    | [$issues[0][] | select(.state == "OPEN" and .author == "timusus" and .createdAt >= $written)] as $new
+    | reduce (.items | to_entries[] | select(.value.action == "create" and (.value.done | not))) as $e (.;
+        [.items[].filed] as $taken
+        | ([$new[] | select((.title | trim) == ($e.value.title | trim) and (.number | IN($taken[]) | not)) | .number] | min)
+          as $n
+        | if $n then .items[$e.key] |= (.filed = $n | .done = true) else . end)'
+  file_pending || fail "$unfiled"
 fi
 
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -212,7 +306,7 @@ since_for() {
 fetch_play() {
   local from
   from=$(since_for play) || return 1
-  "$play_reviews" list --json --no-stamp > "$work/play.raw" || return 1
+  timeout 300 "$play_reviews" list --json --no-stamp > "$work/play.raw" || return 1
   # play-reviews prints a sentence instead of JSON for an empty list only without --json.
   jq --arg since "$from" '
     [ .[] | select((.lastEdited | tonumber) > ($since | fromdateiso8601))
@@ -223,7 +317,7 @@ fetch_play() {
 fetch_channel() {
   local name=$1 from
   from=$(since_for "discord-$name") || return 1
-  "$discord_read" --channel "$name" --dump --since "$from" > "$work/$name.dump" || return 1
+  timeout 300 "$discord_read" --channel "$name" --dump --since "$from" > "$work/$name.dump" || return 1
   jq --arg channel "$name" --arg now "${now%Z}" '
     [ .messages[] | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
                            and ((.content // "") != "" or (.attachments // [] | length) > 0)) ]
@@ -233,15 +327,19 @@ fetch_channel() {
 }
 
 ok=()
-if fetch_play; then ok+=(play); else warn "play fetch failed, skipping"; rm -f "$work/play.json"; fi
+source_failed() {
+  warn "$1 fetch failed, skipping"
+  failed_sources+="${failed_sources:+, }$1"
+}
+if fetch_play; then ok+=(play); else source_failed play; rm -f "$work/play.json"; fi
 
 : > "$work/dumps"
 for name in music general; do
   if fetch_channel "$name"; then ok+=("discord-$name"); cat "$work/$name.dump" >> "$work/dumps"
-  else warn "discord-$name fetch failed, skipping"; rm -f "$work/$name.json"
+  else source_failed "discord-$name"; rm -f "$work/$name.json"
   fi
 done
-[ "${#ok[@]}" -gt 0 ] || { warn "every source failed"; exit 1; }
+[ "${#ok[@]}" -gt 0 ] || finish
 owner=$(jq -rs '.[0].owner_id // ""' "$work/dumps")
 
 [ -f "$work/play.json" ] || echo '[]' > "$work/play.json"
@@ -268,11 +366,27 @@ mv "$work/digest.md" "$digest"
 
 read -r play_count music_count general_count dropped deferred \
   < <(jq -r '[.counts.play, .counts.music, .counts.general, .dropped, .deferred] | join(" ")' "$work/built.json")
-[ "$dropped" = 0 ] || warn "dropped $dropped entries that still held a name, id, address or phone number"
+if [ "$dropped" != 0 ]; then
+  warn "dropped $dropped entries that still held a name, id, address or phone number"
+  jq -r '.dropped_entries[] | "feedback-inbox: dropped \(.ref) (\(.source), \(.ts))"' "$work/built.json" >&2
+fi
 [ "$deferred" = 0 ] || warn "$deferred entries did not fit, the next run takes them"
 echo "feedback-inbox: $play_count play, $music_count discord-music, $general_count discord-general," \
   "dropped $dropped, deferred $deferred -> $digest"
-[ "$dry_run" = 0 ] || exit 0
+[ "$dry_run" = 0 ] || finish
+
+# One key a report, the same on every run and hashed so that it holds no id: a play review by its last edit, a message
+# by its id. Then {ref: {ts, source, tim, key}} for each entry in the digest.
+jq -c --arg owner "$owner" '
+  (.play[] | [.ref, false, "play", (.reviewId | tostring), (.lastEdited | tostring)]),
+  (.discord[] | .channel as $channel | .msgs[]
+   | [.ref, .author.id == $owner] + (if .id then ["discord", .id] else [$channel, .timestamp, .author.id, .content] end))' \
+  "$work/all.json" > "$work/identities"
+jq -c '.[2:]' "$work/identities" | perl -MDigest::SHA=sha256_hex -ne 'chomp; print sha256_hex($_), "\n"' > "$work/hashes"
+jq -n --slurpfile built "$work/built.json" --slurpfile ids "$work/identities" --rawfile hashes "$work/hashes" '
+  ($hashes | split("\n")) as $h
+  | (reduce range($ids | length) as $i ({}; .[$ids[$i][0]] = {tim: $ids[$i][1], key: $h[$i]})) as $extra
+  | $built[0].refs | with_entries(.value += $extra[.key])' > "$work/refs.json"
 
 fetched=$([ -n "$since_arg" ] || printf '%s\n' "${ok[@]}")
 # Only fetched sources move.
@@ -281,16 +395,46 @@ marks=$(jq -c --arg fetched "$fetched" \
 
 # save_pending <file of items, one a line>
 save_pending() {
-  replace "$pending" jq -s --argjson marks "$marks" '{items: ., watermarks: $marks}' "$1"
+  replace "$pending" jq -s --argjson marks "$marks" --arg written "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{items: ., watermarks: $marks, written: $written}' "$1"
 }
 
 if [ $((play_count + music_count + general_count)) -eq 0 ]; then
   echo "feedback-inbox: nothing new"
-  [ "$plan" = 0 ] || exit 0
+  [ "$plan" = 0 ] || finish
   save_pending /dev/null
-  file_pending || exit 1
+  file_pending || fail "$unfiled"
   finish
 fi
+
+# The watermarks a run starts from. Only a run that would move them counts its model failures.
+failures="$state/model-failures"
+window=
+for src in play discord-music discord-general; do
+  window+="$src=$(cat "$state/watermark-$src" 2>/dev/null || echo none),"
+done
+
+# model_failed <what>: ends the run. The third time on one window holds every entry and moves on, or no later run
+# would get past a digest the model cannot take.
+model_failed() {
+  local count=0 seen=
+  [ "$plan" = 0 ] && [ -z "$since_arg" ] || fail "$1"
+  [ ! -f "$failures" ] || read -r count seen < "$failures" || true
+  [ "$seen" = "$window" ] && [[ $count =~ ^[0-9]+$ ]] || count=0
+  count=$((count + 1))
+  if [ "$count" -lt 3 ]; then
+    echo "$count $window" > "$failures"
+    fail "$1, time $count of 3; the next run tries again"
+  fi
+  warn "$1 3 times"
+  jq keys "$work/refs.json" > "$work/all_refs.json"
+  hold_entries "$work/all_refs.json" "triage failed 3 times"
+  save_pending /dev/null
+  file_pending || fail "$unfiled"
+  rm -f "$failures"
+  problem="$1 3 times, so its entries need triage by hand"
+  finish
+}
 
 read -r -d '' prompt <<'EOF' || true
 You triage feedback for Shuttle Music, a music player for Android and iOS, into GitHub issues. You have no tools: answer
@@ -307,7 +451,8 @@ one. No "@" and no links, except to https://github.com/timusus/Shuttle2/.
 - Messages marked Tim are the maintainer's own: use them as context (a question answered, a fix already made).
 
 One item for each actionable bug or feature request; several people reporting one thing make one item. Each digest entry
-has a ref such as p1 or m3. Every create and comment lists in "reports" the refs of the entries it comes from.
+has a ref such as p1 or m3. Every item, skips included, lists in "reports" the refs of the entries it comes from. Every
+entry not by Tim must be in at least one item; one skip may list many.
 - create: no OPEN issue matches. "title" is a short summary of at most 120 characters, "body" at most 4000, "source"
   is play or discord. Whenever a CLOSED issue covers the report, you must put its number in "follows"; do not write it
   in the body.
@@ -320,12 +465,12 @@ Give a short "reason" for every item.
 EOF
 
 schema='{"type":"object","additionalProperties":false,"required":["items"],"properties":{"items":{"type":"array","items":{
-"type":"object","additionalProperties":false,"required":["action","reason"],"properties":{
+"type":"object","additionalProperties":false,"required":["action","reason","reports"],"properties":{
 "action":{"enum":["create","comment","skip"]},"number":{"type":["integer","null"]},"title":{"type":"string"},
 "body":{"type":"string"},"source":{"enum":["play","discord"]},"follows":{"type":["integer","null"]},
 "reports":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}}}}}}'
 
-fetch_issues || { warn "cannot list issues"; exit 1; }
+fetch_issues || fail "cannot list issues"
 # A random fence, so text inside a block cannot close it.
 fence=$(uuidgen)
 {
@@ -342,13 +487,14 @@ fence=$(uuidgen)
 # Run from the empty work directory, so no project settings or files come with it.
 (cd "$work" && timeout 600 claude -p --safe-mode --tools "" --strict-mcp-config --disable-slash-commands \
   --no-session-persistence --permission-mode dontAsk --model haiku --system-prompt "$prompt" \
-  --output-format json --json-schema "$schema" < input > model.json) || { warn "triage model failed"; exit 1; }
+  --output-format json --json-schema "$schema" < input > model.json) || model_failed "triage model failed"
 # An empty answer to a digest with entries would lose them behind the watermark.
 jq -e 'select(.is_error | not) | .structured_output.items
   | select(type == "array" and length > 0 and all(.[]; type == "object"))' \
-  "$work/model.json" > "$work/items.json" || { warn "triage model returned no items"; exit 1; }
+  "$work/model.json" > "$work/items.json" || model_failed "triage model returned no items"
+[ "$plan" = 1 ] || [ -n "$since_arg" ] || rm -f "$failures"
 
-jq .refs "$work/built.json" > "$work/refs.json"
+if [ -s "$ledger" ]; then cp "$ledger" "$work/ledger.json"; else echo '{}' > "$work/ledger.json"; fi
 
 # skip <item JSON> <reason>
 skip() {
@@ -363,7 +509,7 @@ failed_check() {
   else
     jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$digest" \
       --slurpfile names "$work/names.json" --slurpfile refs "$work/refs.json" \
-      -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
+      --slurpfile ledger "$work/ledger.json" -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
   fi
 }
 
@@ -371,6 +517,10 @@ failed_check() {
 : > "$work/skipped.jsonl"
 max_comments=30
 new=$created resumed=$created comments=0 skipped=0
+# "entries" says later which reports an item was about; "keys" are for the ledger.
+jq -c --slurpfile refs "$work/refs.json" '.[]
+  | [.reports | arrays | unique[] | strings | . as $ref | $refs[0][.] | values | {ref: $ref, source, ts, key}] as $from
+  | .entries = ($from | map(del(.key))) | .keys = [$from[].key]' "$work/items.json" > "$work/items.jsonl"
 while IFS= read -r item; do
   action=$(jq -r '.action | tostring' <<<"$item")
   if [ "$action" = skip ]; then skip "$item" "$(jq -r '.reason | tostring' <<<"$item")"; continue; fi
@@ -385,6 +535,10 @@ while IFS= read -r item; do
   elif [ -z "$check" ]; then
     if jq -se --argjson item "$item" 'any(.[]; .action == "comment" and .number == $item.number and .body == $item.body)' \
       "$work/accepted.jsonl" >/dev/null; then
+      # The comment already accepted now stands for these reports too.
+      replace "$work/accepted.jsonl" jq -c --argjson item "$item" '
+        if .action == "comment" and .number == $item.number and .body == $item.body then .keys += $item.keys else . end' \
+        "$work/accepted.jsonl"
       skip "$item" "identical comment"
       continue
     fi
@@ -394,7 +548,7 @@ while IFS= read -r item; do
   if [ -z "$check" ]; then
     jq -c '
       (.follows // 0) as $follows
-      | {action, number, source, title, body, follows: $follows, tries: 0, done: false}
+      | {action, number, source, title, body, follows: $follows, entries, keys, tries: 0, done: false}
       | if .action == "create" and $follows != 0 then .body += "\n\nFollows #\($follows)" else . end' <<<"$item" \
       >> "$work/accepted.jsonl"
   elif [ "$plan" = 0 ]; then
@@ -404,17 +558,30 @@ while IFS= read -r item; do
     # The title is left out: it may be what failed.
     echo "held $action: $check"
   fi
-done < <(jq -c '.[]' "$work/items.json")
+done < "$work/items.jsonl"
+
+# What the model left out. The maintainer's own messages are context, so those are only logged.
+jq --slurpfile refs "$work/refs.json" '
+  ($refs[0] | keys) - [.[].reports? | arrays[] | strings]
+  | group_by($refs[0][.].tim) | {tim: (map(select($refs[0][.[0]].tim)) | add // []),
+                                 lost: (map(select($refs[0][.[0]].tim | not)) | add // [])}' \
+  "$work/items.json" > "$work/left.json"
+jq .lost "$work/left.json" > "$work/lost.json"
+hold_entries "$work/lost.json" "no item accounts for it"
+jq -c --slurpfile refs "$work/refs.json" '.tim | select(. != [])
+  | {why: "the maintainer'"'"'s own, used as context", item: {reports: ., entries: map({ref: .} + ($refs[0][.] | {source, ts}))}}' \
+  "$work/left.json" >> "$work/skipped.jsonl"
 
 if [ "$plan" = 1 ]; then
   jq -r '"\nwould \(.action) " + (if .action == "comment" then "on #\(.number)" else "[feedback, \(.source)] \(.title)" end)
     + "\n\(.body | gsub("(?m)^"; "    "))"' "$work/accepted.jsonl"
   echo "feedback-inbox: would create $((new - resumed)), comment $comments, skip $skipped, hold $held"
-  exit 0
+  held=0
+  finish
 fi
 
 [ ! -s "$work/skipped.jsonl" ] || cat "$work/skipped.jsonl" >> "$state/skipped-$today.jsonl"
 save_pending "$work/accepted.jsonl"
-file_pending || exit 1
+file_pending || fail "$unfiled"
 echo "feedback-inbox: filed $((new - resumed)), commented $comments, skipped $skipped, held $held"
 finish

@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
-# Tests feedback-inbox on made-up fixtures with every outside command stubbed.
+# Tests feedback-inbox on made-up fixtures with every outside command stubbed. Each t_* function is a group with
+# its own HOME; groups run a few at a time. Name groups to run only those: feedback-inbox_test.sh t_retry t_lock
+# shellcheck disable=SC2010,SC2016 # File names are the script's own, and stub bodies expand later.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+real_timeout=$(command -v timeout)
+unset CLAUDE_CODE_OAUTH_TOKEN
+
+stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$bin/$1"; chmod +x "$bin/$1"; }
+
+setup() { # group
+tmp="$root/$1"
 export HOME="$tmp/home" FIX="$tmp/fix"
 bin="$HOME/.local/bin"
 state="$HOME/.local/state/shuttle2/feedback-inbox"
 mkdir -p "$bin" "$FIX"
-export FEEDBACK_INBOX_PLAY="$bin/play-reviews" FEEDBACK_INBOX_DISCORD="$bin/discord-read"
-
-stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$bin/$1"; chmod +x "$bin/$1"; }
+export FEEDBACK_INBOX_PLAY="$bin/play-reviews" FEEDBACK_INBOX_DISCORD="$bin/discord-read" FEEDBACK_INBOX_HOUSTON="$bin/houston"
+stub houston 'printf "%s\n" "$@" >> "$FIX/houston.args"; [ ! -f "$FIX/houston.fail" ]'
+stub secret 'echo "$*" >> "$FIX/secret.args"; [ ! -f "$FIX/secret.fail" ] && echo invented-login'
+stub timeout 'echo "$1 $2 $3" >> "$FIX/timeout.calls"; exec '"$real_timeout"' "$@"'
 stub play-reviews 'echo "$*" >> "$FIX/play.args"; [ ! -f "$FIX/play.fail" ] && cat "$FIX/play.json"'
 stub discord-read 'echo "$*" >> "$FIX/discord.args"
 ch= dump=0
@@ -23,9 +33,17 @@ jq -n --slurpfile msgs "$FIX/$ch.json" --slurpfile thread "$thread" --slurpfile 
    + [(\$thread[0] // [])[] + {thread: {id: \"777\", name: \"Zelda\"}}])}"'
 echo '[]' > "$FIX/none.json"
 echo '{"333":"Barnaby","444":"Percival","900":"Timothy"}' > "$FIX/nicks.json"
+# Entries no item names are added to the first skip, unless $FIX/nofill says to leave them out.
 stub claude 'cat > "$FIX/prompt"; printf "%s\n" "$@" > "$FIX/claude.args"; [ ! -f "$FIX/claude.fail" ] || exit 1
+echo "${CLAUDE_CODE_OAUTH_TOKEN:-}" > "$FIX/claude.token"
 err=false; [ ! -f "$FIX/error.fail" ] || err=true
-jq "{is_error: $err, structured_output: {items: .}}" "$FIX/model.json"'
+refs=$(grep -oE "^(### Play review p|m)[0-9]+[, ]" "$FIX/prompt" | grep -oE "[pm][0-9]+" | jq -Rn "[inputs]")
+[ ! -f "$FIX/nofill" ] || refs="[]"
+jq --argjson refs "$refs" "($refs - [.[].reports? | arrays[]]) as \$left
+  | if length == 0 or \$left == [] then .
+    elif any(.[]; .action == \"skip\") then ([.[].action] | index(\"skip\")) as \$i | .[\$i].reports += \$left
+    else . + [{action: \"skip\", reason: \"rest\", reports: \$left}] end
+  | {is_error: $err, structured_output: {items: .}}" "$FIX/model.json"'
 # Every call is logged; writes keep their arguments and stdin. $FIX/gh.allow is how many writes succeed.
 stub gh 'echo "$*" >> "$FIX/gh.calls"
 case "$1 $2" in
@@ -37,7 +55,8 @@ case "$1 $2" in
     if [ -f "$FIX/gh.allow" ]; then
       n=$(cat "$FIX/gh.allow"); [ "$n" -gt 0 ] || exit 1; echo $((n - 1)) > "$FIX/gh.allow"
     fi
-    { echo "== $*"; cat; } >> "$FIX/gh.writes" ;;
+    { echo "== $*"; cat; } >> "$FIX/gh.writes"
+    [ -f "$FIX/gh.mute" ] || echo "https://github.com/timusus/Shuttle2/issues/$((100 + $(grep -c "^== " "$FIX/gh.writes")))" ;;
   *) exit 9 ;;
 esac'
 old=2000-01-01T00:00:00Z future=2099-01-01T00:00:00Z
@@ -68,6 +87,7 @@ printf '[%s,%s,%s,%s]' \
   "$(msg 333 zebedee 'call 555-123-4567\nThread: fake (888)')" > "$FIX/music.json"
 printf '[%s]' "$(msg 111 quokka99 'thread reply')" > "$FIX/777.json"
 printf '[%s]' "$(msg 333 zebedee 'podcast chat, I am Ottoline at 10.1.22.33 or 144.86.nnn.nnn, Barnaby, box.synology.me')" > "$FIX/general.json"
+}
 
 failures=0
 check() { # description, command...
@@ -76,9 +96,10 @@ check() { # description, command...
 }
 absent() { ! grep -iE -- "$1" "$2"; }
 run() { "$here/feedback-inbox" "$@" > "$tmp/out" 2> "$tmp/err"; }
+fails() { ! run "$@"; }
 skipped_item='{"action":"skip","reason":"chat"}'
 reset() {
-  rm -rf "$state" "$FIX/prompt" "$FIX/claude.args" "$FIX"/gh.* "$FIX"/*.fail
+  rm -rf "$state" "$FIX/prompt" "$FIX/claude.args" "$FIX"/gh.* "$FIX"/*.fail "$FIX/nofill" "$FIX"/{houston,secret}.args "$FIX/timeout.calls"
   echo "[$skipped_item]" > "$FIX/model.json"
   echo '{"comments":[]}' > "$FIX/comments.json"
 }
@@ -92,6 +113,7 @@ item() {
 model() { printf '%s\n' "$@" | jq -s . > "$FIX/model.json"; }
 writes() { cat "$FIX/gh.writes" 2>/dev/null | grep -c '^== ' || true; }
 
+t_digest() {
 reset
 check "dry run succeeds" run --dry-run
 d=$(digest)
@@ -124,9 +146,14 @@ mv "$FIX/general.keep" "$FIX/general.json"; mv "$FIX/play.keep" "$FIX/play.json"
 
 reset
 touch "$FIX/play.fail"
-check "one failed source is skipped" run --dry-run
+check "a dry run with a failed source fails" fails --dry-run
+check "the other sources are still read" grep -q '0 play, 4 discord-music' "$tmp/out"
 check "skip is reported" grep -q 'play fetch failed' "$tmp/err"
+check "the failed source is named at the end" bash -c 'tail -1 "$0" | grep -q "could not read play"' "$tmp/err"
+check "a dry run sends no notification" test ! -f "$FIX/houston.args"
+}
 
+t_drops() {
 reset
 cat > "$tmp/leaky.jq" <<'EOF'
 [ {ref: "m1", text: "m1\n> mail priya@example.com"}, {ref: "m2", text: "m2\n> hello Barnaby"}, {ref: "m3", text: "m3\n> all fine"} ]
@@ -139,6 +166,8 @@ cp "$FIX/play.json" "$FIX/play.keep"
 jq '.[0].device = "10.0.0.1"' "$FIX/play.keep" > "$FIX/play.json"
 check "an entry the redactor misses is dropped" run
 check "the drop is counted" grep -q 'dropped 1,' "$tmp/out"
+check "the drop is logged by ref, source and time" grep -qE 'dropped p1 \(play, 20[0-9T:-]+Z\)' "$tmp/err"
+check "the log holds no text" absent 'crashes on shuffle|10\.0\.0\.1' "$tmp/err"
 check "the dropped entry is not sent" absent '10\.0\.0\.1|### Play review' "$FIX/prompt"
 check "watermarks pass a dropped entry" test -f "$state/watermark-play" -a -f "$state/watermark-discord-music"
 mv "$FIX/play.keep" "$FIX/play.json"
@@ -176,7 +205,9 @@ check "the oldest entry is sent" grep -q '2026-01-02' "$(digest)"
 check "the watermark stops at what was not sent" test "$(cat "$state/watermark-discord-general")" = 2026-01-03T00:00:00Z
 check "a channel with nothing sent keeps its place" test "$(cat "$state/watermark-discord-music")" = "${recent}Z"
 mv "$FIX/general.keep" "$FIX/general.json"
+}
 
+t_triage() {
 # A failed jq (a full disk) must not empty the pending file.
 reset
 real_jq=$(command -v jq)
@@ -223,6 +254,9 @@ check "summary" grep -q 'filed 1, commented 1, skipped 1, held 0' "$tmp/out"
 check "play watermark is the newest review" test "$(cat "$state/watermark-play")" = "$(date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ)"
 check "discord watermarks move" test -f "$state/watermark-discord-music" -a -f "$state/watermark-discord-general"
 check "nothing left pending" test ! -f "$state/pending.json"
+check "a clean run sends no notification" test ! -f "$FIX/houston.args"
+check "every gh call has a time limit" test "$(grep -c '^60 gh ' "$FIX/timeout.calls")" = "$(wc -l < "$FIX/gh.calls" | tr -d ' ')"
+}
 
 # held_for <failed check> <item>: one item alone is held for that reason and nothing is written.
 held_for() {
@@ -234,6 +268,8 @@ held_for() {
   check "counted: $1" grep -q 'held 1 items' "$tmp/err"
   check "watermarks still move: $1" test -f "$state/watermark-play"
 }
+
+t_held_private() {
 held_for "holds an address, id or phone number" "$(item t 'mail someone@example.com')"
 held_for "holds an address, id or phone number" "$(item 'at 10.1.22.33' b)"
 held_for "holds a name" "$(item t 'as Barnaby says')"
@@ -257,6 +293,9 @@ check "play text may be quoted" run
 check "the play quote is filed" test "$(writes)" = 1
 mv "$FIX/play.keep" "$FIX/play.json"
 mv "$FIX/general.json.old" "$FIX/general.json"
+}
+
+t_held_shape() {
 held_for "contains @" "$(item t 'ping @maintainer')"
 held_for "link outside the repository" "$(item t 'see https://evil.test/x')"
 held_for "link outside the repository" "$(item t 'see https://github.com/other/repo/issues/1')"
@@ -268,6 +307,9 @@ held_for "follows an unknown issue" "$(item t b '.follows = 999')"
 for filter in 'del(.reports)' '.reports = []' '.reports = ["p9"]' '.reports = "p1"'; do
   held_for "unknown or empty reports" "$(item t b "$filter")"
 done
+}
+
+t_held_links() {
 for text in 'https://github.com/timusus/Shuttle2/../../evil/x' 'see other/repo#1' '[x]: \\/\\/evil' 'a \\/evil'; do
   held_for "link outside the repository" "$(item t "$text")"
 done
@@ -276,7 +318,13 @@ for text in '&#64;someone' '&commat;someone' 'see &#35;1'; do
   held_for "hidden or encoded characters" "$(item t "$text")"
 done
 check "held run ends on the count and file" bash -c 'tail -1 "$0" | grep -q "held 1 items, see $1"' "$tmp/err" "$(held)"
+check "a held run notifies with the file" bash -c 'grep -q "held 1 items, see $1" "$0"' "$FIX/houston.args" "$(held)"
+check "the notification is for this project" bash -c 'grep -A1 -x -- --project "$0" | grep -qx music' "$FIX/houston.args"
+check "the notification has a title" grep -qx -- --title "$FIX/houston.args"
+check "the notification holds no item text" absent 'see &#35;1' "$FIX/houston.args"
+}
 
+t_handled() {
 # Reports the named issue already covers are dropped, whatever the model says.
 handled=("$(item t b '.follows = 8')" "$(item t b '.action = "comment" | .number = 12')" "$(item t b '.follows = 10')")
 reset
@@ -302,6 +350,85 @@ reset
 touch "$FIX/error.fail"
 check "is_error fails" bash -c '! "$0"' "$here/feedback-inbox"
 check "is_error moves nothing" test -z "$(ls "$state" | grep watermark)"
+}
+
+# On our own issues only the ledger says a report is handled, never the issue's dates.
+t_ledger() {
+cp "$FIX/open.json" "$FIX/open.keep"; cp "$FIX/closed.json" "$FIX/closed.keep"
+on101() { item t "$1" ".action = \"comment\" | .number = 101 | .reports = $2"; }
+reset
+model "$(item 'Filed here' b '.reports = ["m1"]')"
+check "first run files" run
+check "the ledger holds one report" test "$(jq '.["101"] | length' "$state/filed.json")" = 1
+check "the ledger holds no id or name" absent '111|quokka|marguerite' "$state/filed.json"
+issue 101 'Filed here' OPEN timusus $future | jq -s --slurpfile o "$FIX/open.keep" '$o[0] + .' > "$FIX/open.json"
+model "$(on101 'Another voice.' '["p1"]')"
+check "an unseen older report run" run --since 1970-01-01
+check "an unseen report older than our issue is filed" test "$(writes)" = 2
+model "$(on101 'Another voice, reworded.' '["p1"]')" "$(on101 'The first voice.' '["m1"]')"
+check "replay run" run --since 1970-01-01
+check "a replay never comments twice for a report" test "$(writes)" = 2
+model "$(on101 'Seen before and not.' '["m1", "m3"]')"
+check "a mix of filed and new reports is not lost" fails --since 1970-01-01
+check "the mix is held" jq -e 'map(.check) == ["mixes new reports with ones already filed there"] or error(tojson)' "$(held)"
+check "the mix is not posted" test "$(writes)" = 2
+issue 101 'Filed here' CLOSED timusus $old $future | jq -s . > "$FIX/closed.json"
+cp "$FIX/open.keep" "$FIX/open.json"
+model "$(item 'Again' b '.follows = 101 | .reports = ["m1"]')" "$(item 'Unseen' b '.follows = 101 | .reports = ["m3"]')"
+check "follows run" run --since 1970-01-01
+check "only the unseen report follows our closed issue" bash -c 'grep -q -- "--title Unseen" "$0" && ! grep -q -- "--title Again" "$0"' "$FIX/gh.writes"
+cp "$FIX/closed.keep" "$FIX/closed.json"
+
+reset
+model "$(item t 'Same words.' '.action = "comment" | .number = 10 | .reports = ["m1"]')" \
+  "$(item t 'Same words.' '.action = "comment" | .number = 10 | .reports = ["m3"]')"
+check "identical comments run" run
+check "a merged comment records both reports" test "$(jq '.["10"] | length' "$state/filed.json")" = 2
+}
+
+# Every digest entry ends up in an item, a logged skip or the held file.
+t_accounting() {
+reset
+touch "$FIX/nofill"
+model "$(item One b)" '{"action":"skip","reason":"chat","reports":["m1"]}' '{"action":"skip","reason":"no refs"}'
+check "a run that leaves entries out fails" fails
+check "the entries left out are held" test "$(jq -c '[.[] | select(.check == "no item accounts for it") | .item.ref] | sort' "$(held)")" = '["m3","m4","m5"]'
+check "held entries carry source, time and text" jq -e 'all(.[].item; .source == "discord" and .ts and (.text | length > 0))' "$(held)"
+check "the maintainer's own message is logged instead" jq -se 'any(.[]; .item.reports == ["m2"])' "$state/skipped-$(date +%Y-%m-%d).jsonl"
+check "logged skips say which entry" jq -se 'any(.[]; .item.entries == [{ref: "m1", source: "discord", ts: .item.entries[0].ts}])' \
+  "$state/skipped-$(date +%Y-%m-%d).jsonl"
+check "watermarks move past held entries" test -f "$state/watermark-play"
+check "skips must name reports too" grep -q '"required":\["action","reason","reports"\]' "$FIX/claude.args"
+rm -rf "$state"
+check "a plan reports them" run --plan
+check "the plan counts them" grep -q 'hold 3$' "$tmp/out"
+
+# The same window failing three times is held, so later runs go on.
+reset
+touch "$FIX/claude.fail"
+check "model failure 1" fails
+check "a model failure notifies" grep -q 'triage model failed' "$FIX/houston.args"
+rm "$FIX/claude.fail"; touch "$FIX/error.fail"
+check "model failure 2" fails
+check "nothing moves before the third" test ! -f "$state/watermark-play" -a ! -f "$(held)"
+check "a plan does not count" fails --plan
+check "a replay does not count" fails --since 1970-01-01
+check "still nothing held" test ! -f "$(held)"
+check "model failure 3" fails
+check "the third holds every entry" test "$(jq length "$(held)")" = 6
+check "the third moves the watermarks" test -f "$state/watermark-play" -a -f "$state/watermark-discord-music"
+check "the third clears the count" test ! -f "$state/model-failures"
+
+reset
+touch "$FIX/claude.fail"
+check "failure before a success" fails
+check "the count is kept" test -f "$state/model-failures"
+rm "$FIX/claude.fail"
+check "success" run
+check "a success clears the count" test ! -f "$state/model-failures"
+}
+
+t_lock() {
 
 reset
 mkdir -p "$state/lock"
@@ -320,7 +447,9 @@ kill "$runner"
 mkdir -p "$state/lock"
 echo $$ > "$state/lock/pid"
 check "a lock whose pid is some other process is taken" run
+}
 
+t_retry() {
 reset
 model "$(item t 'Also here.' '.action = "comment" | .number = 10')"
 echo 0 > "$FIX/gh.allow"
@@ -333,7 +462,43 @@ echo '{"comments":[{"body":"Also here.\r\n"}]}' > "$FIX/comments.json"
 model "$(item '' '' '.action = "skip"')"
 check "retry of a posted comment succeeds" run
 check "a posted comment is not repeated" test "$(writes)" = 0
+check "a comment found posted is in the ledger" jq -e '.["10"] | length == 1' "$state/filed.json"
 
+reset
+model "$(item t 'Also here.' '.action = "comment" | .number = 10')"
+echo 0 > "$FIX/gh.allow"
+check "comment on a vanished issue, try 1" fails
+rm "$FIX/gh.allow"; touch "$FIX/view.fail"
+model "$(item '' '' '.action = "skip"')"
+check "comment on a vanished issue, try 2" fails
+check "not held before the third try" test ! -f "$(held)"
+check "comment on a vanished issue, try 3" fails
+check "an unreadable issue ends held" test "$(jq -r '.[].check' "$(held)")" = "cannot read the issue's comments"
+check "it stops blocking" test -f "$state/watermark-play" -a ! -f "$state/pending.json"
+
+# GitHub trims titles, and an older issue may share one.
+reset
+cp "$FIX/open.json" "$FIX/open.keep"
+model "$(item ' Twice ' b '.reports = ["p1"]')" "$(item 'Widget is blank' b)" "$(item 'Twice' b2)"
+echo 0 > "$FIX/gh.allow"
+check "create fails" fails
+rm "$FIX/gh.allow"
+issue 90 'Twice' OPEN timusus $future | jq -s --slurpfile o "$FIX/open.keep" '$o[0] + .' > "$FIX/open.json"
+model "$(item '' '' '.action = "skip"')"
+check "title retry succeeds" run
+check "an old issue's title does not count as filed" grep -q -- '--title Widget is blank ' "$FIX/gh.writes"
+check "one issue stands in for one item" test "$(grep -c -- '--title Twice ' "$FIX/gh.writes")" = 1
+check "a create found filed is in the ledger" jq -e '.["90"] | length == 1' "$state/filed.json"
+mv "$FIX/open.keep" "$FIX/open.json"
+
+reset
+model "$(item Numberless b)"
+touch "$FIX/gh.mute"
+check "a create without a number is retried" fails
+check "it is still pending" test -f "$state/pending.json"
+}
+
+t_caps() {
 reset
 items=()
 for i in $(seq 1 31); do items+=("$(item t "Note $i" '.action = "comment" | .number = 10')"); done
@@ -401,7 +566,9 @@ check "retry succeeds" run
 check "retry files the rest once" test "$(writes)" = 3
 check "first item filed once" test "$(grep -c -- '--title One ' "$FIX/gh.writes")" = 1
 check "retry moves watermarks" test -f "$state/watermark-play" -a ! -f "$state/pending.json"
+}
 
+t_plan() {
 reset
 model "$(item 'Planned one' b)" "$(item t 'ping @maintainer')" "$(item '' '' '.action = "skip"')"
 check "plan succeeds" run --plan
@@ -417,8 +584,16 @@ check "failed triage moves nothing" test -z "$(ls "$state" | grep watermark)"
 
 reset
 touch "$FIX/general.fail"
-check "run with a failed channel succeeds" run
+check "run with a failed channel fails" fails
+check "the other sources are filed" test -f "$state/watermark-play" -a -f "$state/watermark-discord-music"
 check "failed channel keeps its watermark" test ! -f "$state/watermark-discord-general"
+check "the notification names the failed channel" grep -q 'could not read discord-general' "$FIX/houston.args"
+touch "$FIX/houston.fail" "$FIX/play.fail" "$FIX/music.fail"
+check "a failed notification changes nothing" fails
+check "all failed sources are named" grep -q 'could not read play, discord-music, discord-general' "$FIX/houston.args"
+rm "$FIX/houston.args"
+check "a usage error exits 2" bash -c '"$0" --nope 2>/dev/null; [ $? = 2 ]' "$here/feedback-inbox"
+check "a usage error sends nothing" test ! -f "$FIX/houston.args"
 
 reset
 check "since run succeeds" run --since 1970-01-01
@@ -431,7 +606,9 @@ for s in play discord-music discord-general; do date -u +%Y-%m-%dT%H:%M:%SZ > "$
 echo '[]' > "$FIX/music.json"; echo '[]' > "$FIX/general.json"; echo '[]' > "$FIX/777.json"
 check "quiet run succeeds" run
 check "nothing new starts no model" test ! -f "$FIX/prompt"
+}
 
+t_install() {
 # A stalled Play connection would hold the lock for ever; google-auth is faked, as only urlopen is under test.
 check "play requests time out" python3 -I - "$here/play-reviews" <<'EOF'
 import io, sys, types, urllib.request
@@ -462,6 +639,24 @@ check "nothing is loaded" test ! -f "$FIX/launchctl.calls"
 cp "$here/feedback-inbox" "$tmp/checkout/support/scripts/"
 check "install succeeds once it is there" install
 check "the job is loaded" grep -q '^bootstrap ' "$FIX/launchctl.calls"
+}
 
-[ "$failures" = 0 ] || { echo "$failures failed"; cat "$tmp/err"; exit 1; }
+# shellcheck disable=SC2046 # One argument a group.
+[ $# -gt 0 ] || set -- $(declare -F | awk '$3 ~ /^t_/ { print $3 }')
+for group in "$@"; do
+  # Groups mostly wait for processes to start, so this keeps few cores busy.
+  while [ "$(jobs -rp | wc -l)" -ge 8 ]; do sleep 0.1; done
+  ( setup "$group"; "$group"; echo "$failures" > "$root/$group.failures"; echo "$group ${SECONDS}s" >> "$root/times" ) \
+    > "$root/$group.log" 2>&1 &
+done
+wait
+paste -sd ' ' "$root/times"
+total=0
+for group in "$@"; do
+  # A group that died before its count is a failure too.
+  count=$(cat "$root/$group.failures" 2>/dev/null) || count=1
+  total=$((total + count))
+  [ "$count" = 0 ] || { echo "== $group: $count failed"; cat "$root/$group.log" "$root/$group/err"; }
+done
+[ "$total" = 0 ] || { echo "$total failed"; exit 1; }
 echo "feedback-inbox tests passed"

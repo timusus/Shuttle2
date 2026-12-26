@@ -1,5 +1,6 @@
 # Builds the digest from the renderer's blocks. Takes --slurpfile names, --argjson max (digest bytes),
-# --arg now and --arg day, with -L <this directory>. Outputs {digest, refs, counts, dropped, deferred, marks}.
+# --arg now and --arg day, with -L <this directory>. Outputs {digest, refs, counts, dropped, dropped_entries,
+# deferred, marks}.
 include "feedback-inbox-names";
 
 $names[0] as $n
@@ -31,6 +32,8 @@ $names[0] as $n
     refs: ([ $sent[] | {(.ref): {ts, source}} ] | add // {}),
     counts: {play: count("play"), music: count("music"), general: count("general")},
     dropped: ([ $blocks[] | select(.bad) ] | length),
+    dropped_entries: [ $blocks[] | select(.bad)
+                       | {ref, ts, source: (if .channel == "play" then "play" else "discord-" + .channel end)} ],
     deferred: ($cut.later | length),
     # Play takes its newest review's time rather than the clock, as a review can reach the API after the time it
     # carries. A channel with entries left over stops at the oldest of them.

@@ -1,5 +1,6 @@
 # Names the first check a model-proposed item fails, or prints nothing. Takes --slurpfile issues (the list the script
-# fetched), --rawfile digest, --slurpfile names and --slurpfile refs (ref -> {ts, source}), with -L <this directory>.
+# fetched), --rawfile digest, --slurpfile names, --slurpfile refs (ref -> {ts, source, key}) and --slurpfile
+# ledger (issue number -> keys filed there), with -L <this directory>.
 # Addresses are checked by the script. "handled" means an issue already covers the reports.
 include "feedback-inbox-names";
 
@@ -33,12 +34,20 @@ def known_reports: (.reports | type) == "array" and (.reports | length) > 0
   and all(.reports[]; type == "string" and $refs[0][.] != null);
 def newest_report: [.reports[] | $refs[0][.].ts] | max;
 def follows: .follows // 0;
-# Timestamps decide, not the model. An open issue has no closedAt and covers every report.
+# The item's reports already filed at one of our own issues, or null for an issue this script never wrote to.
+def filed_at($n): $ledger[0][$n | tostring] as $keys
+  | if $keys == null then null else [.reports | unique[] | select($refs[0][.].key | IN($keys[]))] end;
+# The ledger decides for our own issues: their dates say nothing about a report no run has seen. For the rest the
+# timestamps decide, not the model. An open issue has no closedAt and covers every report.
 def handled:
   newest_report as $newest
-  | if .action == "comment" then issue(.number) | $newest <= .createdAt
-    elif follows == 0 then false
-    else issue(follows) | .closedAt == null or $newest <= .closedAt
+  | (if .action == "comment" then .number else follows end) as $target
+  | if $target == 0 then false
+    else filed_at($target) as $filed
+      | if $filed != null then $filed == (.reports | unique)
+        elif .action == "comment" then issue($target) | $newest <= .createdAt
+        else issue($target) | .closedAt == null or $newest <= .closedAt
+        end
     end;
 
 (.title // "") as $title | (.body // "") as $body
@@ -68,5 +77,7 @@ def handled:
     then "comment target is not an open issue by timusus"
   elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"
   elif handled then "handled"
+  elif .action == "comment" and (filed_at(.number) // [] | length) > 0
+    then "mixes new reports with ones already filed there"
   else empty
   end
