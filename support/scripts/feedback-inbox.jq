@@ -12,10 +12,11 @@ def discord_people:
    | (.author, (.mentions // [])[], (.referenced_message.author // empty))
    | select(.id != $owner)
    | .username, .global_name),
-  # Server nicknames, and names people give themselves in the text.
+  # Server nicknames, and names people give themselves in the text: a few a message, as any capitalised word can
+  # follow "I'm" and each one is then taken out of every entry.
   (.nicks // [])[],
   (.discord[].msgs[] | .content // ""
-   | scan("(?:[Ii][’']?m|[Ii] am|[Mm]y name is|[Nn]ame[’']s) +(\\p{Lu}\\p{Ll}{2,})") | .[0]);
+   | limit(3; scan("(?:[Ii][’']?m|[Ii] am|[Mm]y name is|[Nn]ame[’']s) {1,5}(\\p{Lu}\\p{Ll}{2,30})(?!\\p{Ll})")) | .[0]);
 # Two characters are a whole name in some scripts.
 def usable:
   (length >= 3 or (length == 2 and test("[^\\x00-\\x7f]"))) and (ascii_downcase as $n | common | index($n) | not);
@@ -53,8 +54,8 @@ def redact:
   | gsub(leak; "[redacted]");
 
 # Cut after redacting, so a cut cannot leave half a name.
-def quoted($names):
-  redact | redact_names($names) | (if length > 1500 then .[0:1500] + " [cut]" else . end)
+def quoted($names_re):
+  redact | redact_names($names_re) | (if length > 1500 then .[0:1500] + " [cut]" else . end)
   | split("\n") | map("> " + .) | join("\n");
 def meta($label): if . == null or . == "" then "" else ", " + $label + " " + (tostring | gsub("[\n\r]"; " ")) end;
 
@@ -63,13 +64,15 @@ names as $names
   else
     # One block an entry, so that the assembly can leave any one out.
     # "user N" follows order of first appearance, shared by every channel.
-    (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
+    ($names.all + $names.play | names_re) as $play_names
+    | ($names.all + $names.discord | names_re) as $discord_names
+    | (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
        ({}; if has($id) then . else .[$id] = "user \(length + 1)" end)) as $who
     | [ (.play[]
          | {ref, source: "play", channel: "play", group: 0, ts,
             text: ([ "### Play review \(.ref), \(.ts), \(.starRating) stars" + (.appVersionName | meta("version"))
                        + (.device | meta("device")),
-                     (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($names.all + $names.play)) ]
+                     (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($play_names)) ]
                    | join("\n"))}),
         (.discord | to_entries[] | .key as $group | .value
          | .channel as $channel | ("### #\($channel)" + (if .thread then " (thread)" else "" end)) as $heading
@@ -79,6 +82,6 @@ names as $names
             ts: (.timestamp[0:19] + "Z"),
             text: ([ "\(.ref) \(.timestamp[0:16])Z " + (if .author.id == $owner then "Tim" else $who[.author.id] end)
                        + (if $files > 0 then " (\($files) attachment\(if $files > 1 then "s" else "" end))" else "" end),
-                     (.content // "" | quoted($names.all + $names.discord)) ]
+                     (.content // "" | quoted($discord_names)) ]
                    | join("\n"))}) ]
   end

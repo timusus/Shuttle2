@@ -69,7 +69,7 @@ def handled:
   elif known_reports | not then "unknown or empty reports"
   # Parts of names count only against the item's own source.
   elif ($names[0] as $n | ([.reports[] | $refs[0][.].source] + [.source] | map(strings) | unique) as $from
-      | $title + "\n" + $body | holds_name($n.all + [$from[] | $n[.] // [] | .[]]))
+      | $title + "\n" + $body | holds_name($n.all + [$from[] | $n[.] // [] | .[]] | names_re))
     then "holds a name"
   elif ($title + "\n" + $body | disguised) then "hidden or encoded characters"
   elif ($body | test("\\S") | not) then "empty body"

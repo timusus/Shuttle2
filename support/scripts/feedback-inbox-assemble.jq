@@ -3,13 +3,13 @@
 # deferred, marks}.
 include "feedback-inbox-names";
 
-$names[0] as $n
+($names[0] | {play: ((.all // []) + (.play // []) | names_re), discord: ((.all // []) + (.discord // []) | names_re)}) as $n
 # The last line of defence, as issues are public: an entry that still identifies someone is left out, never the run.
 | def identifies:
     . as $b
     | ($b.text | test(leak))
       or ($b.text | split("\n") | map(select(startswith("> "))) | join("\n")
-          | holds_name(($n.all // []) + ($n[$b.source] // [])));
+          | holds_name($n[$b.source]));
   map(. + {bad: identifies}) as $blocks
 | [ $blocks[] | select(.bad | not) ] as $clean
 # Oldest first until the next would not fit; the headings are counted for every entry, to stay under.

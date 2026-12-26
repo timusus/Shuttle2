@@ -484,8 +484,16 @@ fence=$(uuidgen)
   printf '</digest-%s>\n' "$fence"
 } > "$work/input"
 
+# launchd has no fresh interactive login, so a stored token is used where there is one. Never printed.
+sign_in() {
+  local token
+  [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || return 0
+  token=$(timeout 30 secret get devtools CLAUDE_CODE_OAUTH_TOKEN 2>/dev/null) || token=
+  [ -z "$token" ] || export CLAUDE_CODE_OAUTH_TOKEN="$token"
+}
+
 # Run from the empty work directory, so no project settings or files come with it.
-(cd "$work" && timeout 600 claude -p --safe-mode --tools "" --strict-mcp-config --disable-slash-commands \
+(cd "$work" && sign_in && timeout 600 claude -p --safe-mode --tools "" --strict-mcp-config --disable-slash-commands \
   --no-session-persistence --permission-mode dontAsk --model haiku --system-prompt "$prompt" \
   --output-format json --json-schema "$schema" < input > model.json) || model_failed "triage model failed"
 # An empty answer to a digest with entries would lose them behind the watermark.

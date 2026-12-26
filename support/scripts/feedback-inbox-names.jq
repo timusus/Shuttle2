@@ -41,8 +41,11 @@ def discord_link: "(?:[a-z0-9-]{1,30}\\.){0,3}(?:discord(?:app)?\\.(?:com|net|gg
 # A name of punctuation alone would match inside ordinary text.
 def matchable: [.[] | select(test("[\\p{L}\\p{N}]"))];
 def escape_re: gsub("(?<c>[\\\\^$.|?*+()\\[\\]{}])"; "\\" + .c);
-# A whole word, where "_" does not count, so markdown emphasis cannot hide a name.
-def name_re: "(?<p>^|[^\\p{L}\\p{M}\\p{N}])" + escape_re + "(?![\\p{L}\\p{M}\\p{N}])";
-def redact_names($names):
-  reduce ($names | matchable | unique | sort_by(-length))[] as $n (.; gsub($n | name_re; .p + "[name]"; "i"));
-def holds_name($names): . as $text | any(($names | matchable)[]; . as $n | $text | test($n | name_re; "i"));
+# One pattern for a whole list of names, longest first, so that a part never wins over the full name. A name counts as a
+# whole word, where "_" does not count, so markdown emphasis cannot hide it. No names give a pattern that never matches.
+# Letters of varying folded length are not allowed in a look-behind that ignores case, hence (?-i:).
+def names_re:
+  matchable | unique | sort_by(-length) | map(escape_re)
+  | if . == [] then "(?!)" else "(?-i:(?<![\\p{L}\\p{M}\\p{N}]))(?:" + join("|") + ")(?![\\p{L}\\p{M}\\p{N}])" end;
+def redact_names($re): gsub($re; "[name]"; "i");
+def holds_name($re): test($re; "i");

@@ -281,6 +281,36 @@ cases --arg mode check --slurpfile blocks "$tmp/cases.out" > "$tmp/patterns" 2>&
 check "credentials, links and addresses go, ordinary text stays" bash -c 'cat "$0"; [ ! -s "$0" ]' "$tmp/patterns"
 }
 
+# 200 messages from 60 people, where one pattern a name takes over a minute.
+t_busy() {
+reset
+jq -n --arg ts "$recent" '[range(200) as $i | ($i % 60) as $p | ([65 + $p / 26, 65 + $p % 26] | map(floor) | implode) as $c
+  | {type: 0, timestamp: "\($ts).000000+00:00", author: {id: "\(5000 + $p)", username: "\($c)ovelda.brisko\($p)", global_name: "\($c)ovelda \($c)umrick"},
+     content: ("the queue stalls when shuffle is on and the screen goes dark, " * 10)}]
+  | .[7].content = "I'"'"'m Orlinda, I am Perrick, my name is Quenby, I'"'"'m Crashing" | .[8].content = "Crashing says orlinda"' > "$FIX/general.json"
+start=$SECONDS
+check "a busy day renders" run --dry-run
+check "a busy day is quick" test $((SECONDS - start)) -lt 20
+check "names still go" absent 'orlinda|perrick|quenby|ovelda|umrick' "$(digest)"
+check "one message introduces only a few names" grep -q '> Crashing says .name.' "$(digest)"
+}
+
+t_sign_in() {
+reset
+check "a run with a stored token" run
+check "the stored token reaches the model" grep -qx invented-login "$FIX/claude.token"
+check "it is read like the worker does" grep -qx 'get devtools CLAUDE_CODE_OAUTH_TOKEN' "$FIX/secret.args"
+check "the token is not printed or kept" bash -c '! grep -r invented-login "$@"' _ "$tmp/out" "$tmp/err" "$state" "$FIX/claude.args"
+reset
+check "a run with a token already set" env CLAUDE_CODE_OAUTH_TOKEN=from-outside "$here/feedback-inbox"
+check "that token is kept" grep -qx from-outside "$FIX/claude.token"
+check "the store is not read" test ! -f "$FIX/secret.args"
+reset
+touch "$FIX/secret.fail"
+check "no stored token falls back to the ambient login" run
+check "none is made up" grep -qx '' "$FIX/claude.token"
+}
+
 t_held_private() {
 private="holds an address, id, phone number or credential"
 held_for "$private" "$(item t 'mail someone@example.com')"
@@ -542,7 +572,9 @@ model "${items[@]}" "${items[0]}"
 check "over the comment cap fails" bash -c '! "$0"' "$here/feedback-inbox"
 check "at most 30 comments" test "$(writes)" = 30
 check "one held, the identical one dropped" test "$(jq -r '.[].check' "$(held)")" = "over 30 comments in one run"
+}
 
+t_stuck() {
 reset
 model "$(item Stuck b)"
 echo 0 > "$FIX/gh.allow"
@@ -581,7 +613,9 @@ check "no other repo or file reaches gh" absent 'evil|passwd' "$FIX/gh.calls"
 check "every write is to this repo, body on stdin" bash -c \
   '! grep -E "^issue (create|comment)" "$0" | grep -vE -- "--repo timusus/Shuttle2 .*--body-file -$"' "$FIX/gh.calls"
 check "the rest are held" test "$(jq length "$(held)")" = 3
+}
 
+t_caps_new() {
 reset
 items=()
 for i in $(seq 1 17); do items+=("$(item "Report $i" b)"); done
