@@ -170,7 +170,8 @@ if [ "$dry_run$plan" = 00 ]; then
     holder=$(cat "$lock/pid" 2>/dev/null) || holder=
     # Without a pid the lock is either just taken or abandoned; a minute tells which.
     # A pid is reused after a reboot, so the process must also be a run of this script.
-    if { [ -n "$holder" ] && ps -p "$holder" -o command= 2>/dev/null | grep -Eq 'feedback-inbox([[:space:]]|$)'; } \
+    run_re='feedback-inbox([[:space:]]|$)'
+    if { [ -n "$holder" ] && [[ $(ps -p "$holder" -o command= 2>/dev/null) =~ $run_re ]]; } \
       || { [ -z "$holder" ] && [ -z "$(find "$lock" -maxdepth 0 -mmin +1)" ]; }; then
       warn "another run holds $lock"
       exit 1
