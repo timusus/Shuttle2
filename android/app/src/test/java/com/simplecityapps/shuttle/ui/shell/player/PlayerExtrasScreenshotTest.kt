@@ -12,6 +12,9 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.roborazziSystemPropertyTaskType
 import com.simplecityapps.shuttle.ui.DocsDesignRoborazziOptions
 import com.simplecityapps.shuttle.ui.SampleArtworkCoil
+import com.simplecityapps.shuttle.ui.actions.LyricLine
+import com.simplecityapps.shuttle.ui.actions.Lyrics
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
 import com.simplecityapps.shuttle.ui.settlingClock
 import com.simplecityapps.shuttle.ui.shell.AppShellRobot
 import com.simplecityapps.shuttle.ui.shell.PhoneSystemBars
@@ -179,6 +182,42 @@ class PlayerExtrasScreenshotTest {
         shot("playback-speed-bar")
         robot.tapPanelButton(NowPlayingPanel.PlaybackSound)
         shot("playback-sound")
+    }
+
+    @Test
+    fun syncedLyrics() {
+        openSyncedLyrics()
+        shot("synced-lyrics")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun syncedLyricsDark() {
+        openSyncedLyrics()
+        shot("synced-lyrics-dark")
+    }
+
+    private fun openSyncedLyrics() {
+        val words = listOf(
+            "Streetlights count the hours down",
+            "Every window keeps a secret",
+            "I was waiting by the water",
+            "While the last train left the town",
+            "",
+            "Hold the morning back a little",
+            "Let the radio play slow",
+            "All the roads that we were given",
+            "Lead to places that we know",
+            "",
+            "Paper boats along the gutter",
+            "Carry everything we said",
+        )
+        val lines = words.mapIndexed { index, text -> LyricLine(index * 10_000L, text) }
+        val queue = sampleShellQueue(size = 16, playing = ArtworkCovers[0])
+            .copy(lyrics = Lyrics(words.joinToString("\n"), LyricsSource.Online, lines))
+        robot.setContent(queue = queue, window = windowInfo(411, 891), systemBars = PhoneSystemBars, progress = PlayerProgress(65_000, 180_000))
+        robot.tapMiniPlayer()
+        robot.tapPanelButton(NowPlayingPanel.Lyrics)
     }
 
     private companion object {

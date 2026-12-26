@@ -121,7 +121,7 @@ internal fun FullPlayer(
                 expanded = player.panel != null,
                 bottomBar = bar,
                 expandedContent = {
-                    lastPanel.value?.let { panel -> PlayerPanel(panel, player, actions, onOpenRoute, onClose = closePanel, modifier = Modifier.fillMaxWidth()) }
+                    lastPanel.value?.let { panel -> PlayerPanel(panel, player, progress, actions, onOpenRoute, onClose = closePanel, modifier = Modifier.fillMaxWidth()) }
                 },
                 handle = { CollapseHandle(onCollapse) },
                 modifier = Modifier.weight(1f),
@@ -165,7 +165,7 @@ internal fun ColumnScope.TabletopPlayer(
             if (panel == null) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { Transport(player, progress, actions, gap = S2Spacing.medium) }
             } else {
-                PlayerPanel(panel, player, actions, onOpenRoute, onClose = { actions.showPanel(null) }, modifier = Modifier.fillMaxSize())
+                PlayerPanel(panel, player, progress, actions, onOpenRoute, onClose = { actions.showPanel(null) }, modifier = Modifier.fillMaxSize())
             }
         },
     )
@@ -187,6 +187,7 @@ private class LastPanel {
 internal fun PlayerPanel(
     panel: NowPlayingPanel,
     player: PlayerUiState,
+    progress: () -> PlayerProgress,
     actions: PlayerActions,
     onOpenRoute: (NavKey) -> Unit,
     onClose: () -> Unit,
@@ -214,7 +215,15 @@ internal fun PlayerPanel(
 
             NowPlayingPanel.PlaybackSound -> PlaybackSoundPanel(player, actions, onOpenRoute, scrolling)
 
-            NowPlayingPanel.Lyrics -> player.lyrics?.let { LyricsPanel(it, scrolling) }
+            NowPlayingPanel.Lyrics -> player.lyrics?.let { lyrics ->
+                val lines = lyrics.lines
+                if (lines == null) {
+                    LyricsPanel(lyrics, scrolling)
+                } else {
+                    // A new song's lyrics start a new list, at its top.
+                    key(lines) { SyncedLyricsPanel(lyrics.source, lines, progress, actions::seekTo, contentPadding = contentPadding) }
+                }
+            }
         }
     }
 }

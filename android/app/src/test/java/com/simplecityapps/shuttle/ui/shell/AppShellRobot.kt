@@ -172,9 +172,11 @@ fun sampleShellQueue(
 val EmptyShellQueue = PlayerUiState(hasQueue = false, current = null, items = emptyList())
 
 private val NoArtistPlayerSong = createPlayerSong(artist = null)
+
 fun noArtistSongQueue(): PlayerUiState = singleSongQueue(NoArtistPlayerSong)
 
 private val NoAlbumPlayerSong = createPlayerSong(album = null)
+
 fun noAlbumSongQueue(): PlayerUiState = singleSongQueue(NoAlbumPlayerSong)
 
 private fun singleSongQueue(song: PlayerSong): PlayerUiState = PlayerUiState(
@@ -408,6 +410,12 @@ class AppShellRobot(
 
     /** The panel the player's state has open. */
     val panel: NowPlayingPanel? get() = queueState.value.panel
+
+    /** Moves playback to [positionMs] in the content already set. */
+    fun setPosition(positionMs: Long) {
+        progressState.value = progressState.value.copy(positionMs = positionMs)
+        rule.waitForIdle()
+    }
 
     fun setContent(
         queue: PlayerUiState = queueState.value,

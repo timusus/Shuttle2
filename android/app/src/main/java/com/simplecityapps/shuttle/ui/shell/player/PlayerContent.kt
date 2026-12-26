@@ -109,6 +109,7 @@ internal fun SideBySidePlayer(
                     PlayerPanel(
                         panel = panel,
                         player = player,
+                        progress = progress,
                         actions = actions,
                         onOpenRoute = onOpenRoute,
                         onClose = { actions.showPanel(null) },

@@ -75,6 +75,7 @@ import com.simplecityapps.shuttle.designsystem.component.SettingsGroup
 import com.simplecityapps.shuttle.designsystem.component.SwitchSetting
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.ui.actions.Lyrics
+import com.simplecityapps.shuttle.ui.actions.LyricsSource
 import com.simplecityapps.shuttle.ui.common.utils.rememberMinutesFormat
 import com.simplecityapps.shuttle.ui.screens.settings.EqualizerRoute
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
@@ -362,15 +363,24 @@ internal fun LyricsPanel(
         modifier = modifier.fillMaxWidth().testTag(PlayerTestTags.LyricsPanel).padding(horizontal = S2Spacing.medium, vertical = S2Spacing.small),
         verticalArrangement = Arrangement.spacedBy(S2Spacing.medium),
     ) {
-        Column {
-            PanelHeading(stringResource(R.string.player_bar_lyrics))
-            S2Text(
-                text = stringResource(lyrics.source.label.resId),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        LyricsHeading(lyrics.source)
         S2Text(text = lyrics.text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** The lyrics panel's title, over where the words came from. */
+@Composable
+internal fun LyricsHeading(
+    source: LyricsSource,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        PanelHeading(stringResource(R.string.player_bar_lyrics))
+        S2Text(
+            text = stringResource(source.label.resId),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
