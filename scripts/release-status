@@ -6,17 +6,17 @@
 
   scripts/release-status [--json]
 
---json prints {generated_at, android, ios, unreleased, errors}, the shape Houston reads. A section that
+--json prints {generated_at, android, ios, unreleased, actions, errors}, the shape Houston reads. A section that
 cannot be read is null with an entry in errors [{section, message}], and the exit status is still 0.
   android     production: {version_name, status, user_fraction, review_state} of the production release the
               edit shows; tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
               Only review_state PUBLISHED means status and user_fraction are live; null means unread. A held
               change to the live code is its own row, and the PUBLISHED row beside it has neither.
-              actions: what `play rollout-gate` says of a staged release. Due: "Android <version> production at <n>%"
+  actions     what `play rollout-gate` says of a staged release. Due: "Android <version> production at <n>%"
               and "  next <m>%: play rollout <fraction or complete>"; unhealthy or unknown: the first line with the
               reason, no next; waiting, unpublished or nothing staged: none. Like the gate, a run notes in its state
               file when it first saw a step published (the dwell starts there) or saw a halt. A gate failure is an
-              android.actions error.
+              error with section `actions`, which leaves android whole.
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
   unreleased  per platform {tag, commits, changelog_fragments, prepared}: commits on the local origin/main
               (not fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on
@@ -246,7 +246,7 @@ def android_section(now, errors):
     found, failed = attempt(lambda: rollout_actions(releases, listed, rows, now))
     actions, unread = found or ([], None)
     if failed or unread:
-        errors.append({"section": "android.actions", "message": failed or unread})
+        errors.append({"section": "actions", "message": failed or unread})
     return {"production": production_summary(releases, rows), "tracks": rows, "review_state_unavailable": unavailable,
             "actions": actions}
 
@@ -407,9 +407,11 @@ def build_report(now):
         results = dict(zip(sections, pool.map(attempt, sections.values())))
     unreleased, unreleased_errors = unreleased_section()
     errors = [{"section": name, "message": why} for name, (_, why) in results.items() if why]
+    android = results["android"][0]
+    actions = android.pop("actions") if android else []
     return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             **{name: data for name, (data, _) in results.items()},
-            "unreleased": unreleased, "errors": errors + gate_errors + unreleased_errors}
+            "unreleased": unreleased, "actions": actions, "errors": errors + gate_errors + unreleased_errors}
 
 
 def text_lines(report):
@@ -425,7 +427,7 @@ def text_lines(report):
             lines.append(f"         review state unavailable: {android['review_state_unavailable']}")
         lines += [f"         {r['name'] or r['version_name']} {r['review_state']}" for r in android["tracks"]
                   if r["review_state"] not in (None, "PUBLISHED")]
-        lines += [f"         {action}" for action in android["actions"]]
+        lines += [f"         {action}" for action in report["actions"]]
     if ios:
         phased = ios["phased"]
         suffix = f" phased {phased['state']} day {phased['day']}/{phased['total_days']}" if phased else ""

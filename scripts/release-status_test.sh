@@ -222,12 +222,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("unreleased counts the shipping paths on origin/main", full["unreleased"],
           {"android": {"tag": "v26111901", "commits": 2, "changelog_fragments": 1, "prepared": None},
            "ios": {"tag": "ios/v26100601", "commits": 4, "changelog_fragments": 4, "prepared": None}})
-    check("top level keys", list(full), ["generated_at", "android", "ios", "unreleased", "errors"])
+    check("top level keys", list(full), ["generated_at", "android", "ios", "unreleased", "actions", "errors"])
     check("generated_at and no errors", (full["generated_at"], full["errors"]), ("2026-11-28T01:00:00Z", []))
     check("full rollout", full["android"], {
         "production": summary("2026.11.19", "completed", None, "PUBLISHED"),
         "tracks": [row(26111901, "2026.11.19", "completed", None, "PUBLISHED")],
-        "review_state_unavailable": None, "actions": []})
+        "review_state_unavailable": None})
     check("ios on sale", full["ios"], {
         "on_sale_version": "1.0", "live_version": "1.0", "phased": None, "review_state": None, "review": [],
         "testflight": [{"version": "2026.10.06", "build": "26100601", "state": "VALID", "beta_review_state": None,
@@ -286,7 +286,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no review states", (got["android"], got["errors"]), (
         {"production": summary("2026.11.19", None, None, None),
          "tracks": [row(26111901, None, None, None, None)],
-         "review_state_unavailable": "Play releases: HTTP 429", "actions": []}, []))
+         "review_state_unavailable": "Play releases: HTTP 429"}, []))
     check("no review states, as text", invoke(recorded(releases=429), argv=()).splitlines()[1:3],
           ["android  production 2026.11.19", "         review state unavailable: Play releases: HTTP 429"])
 
@@ -390,7 +390,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return json.loads(out) if argv else out.splitlines()
 
     def acted(got):
-        return got["android"]["actions"], got["errors"]
+        return got["actions"], got["errors"]
 
     def fresh():
         state_file.unlink(missing_ok=True)
@@ -426,7 +426,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rates[0] = RuntimeError("secret detail")
     check("vitals unreadable", acted(staged(0.5, after=149)),
           (["Android 2026.11.20 production at 50%: play vitals unreadable"],
-           [{"section": "android.actions", "message": "RuntimeError"}]))
+           [{"section": "actions", "message": "RuntimeError"}]))
 
     rates[0] = healthy
     check("review unread", (acted(staged(0.5, None, after=149)), len(vitals_reads)),
@@ -440,9 +440,9 @@ with tempfile.TemporaryDirectory() as tmp:
     fresh()
     state_file.mkdir()
     got = staged()
-    check("gate failure", (got["android"]["actions"], got["android"]["production"], got["errors"]),
+    check("gate failure", (got["actions"], got["android"]["production"], got["errors"]),
           ([], summary("2026.11.20", "inProgress", 0.2, "PUBLISHED"),
-           [{"section": "android.actions", "message": "IsADirectoryError"}]))
+           [{"section": "actions", "message": "IsADirectoryError"}]))
     state_file.rmdir()
 
     before = subprocess.run(["git", "-C", str(repo), "rev-parse", "refs/remotes/origin/main"],
