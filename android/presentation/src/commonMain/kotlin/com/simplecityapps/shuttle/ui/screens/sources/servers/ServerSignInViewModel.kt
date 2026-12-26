@@ -128,7 +128,11 @@ class ServerSignInViewModel @AssistedInject constructor(
                 contacting.withLock {
                     // A sign-in that held the lock may have replaced the address: checking the old one would undo its headers
                     if (form.value.quickConnectCheck() != check) return@withLock null
-                    checkQuickConnectAvailable(type, address) { connections.prepare(it, headers, typedFor(address)) }
+                    checkQuickConnectAvailable(type, address) { urls ->
+                        // Playback and sync use the signed-in server's stored headers, so only a sign-in replaces them
+                        val signedIn = signedInServer.address?.let(ServerOrigin::parse)
+                        connections.prepare(urls.filter { ServerOrigin.parse(it) != signedIn }, headers, typedFor(address))
+                    }
                 }
             }?.let { address to it }
         }

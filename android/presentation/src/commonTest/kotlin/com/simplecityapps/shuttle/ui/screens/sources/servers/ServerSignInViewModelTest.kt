@@ -1117,6 +1117,24 @@ class ServerSignInViewModelTest {
     }
 
     @Test
+    fun `editing a header of the signed-in server without signing in keeps the stored one`() = runTest {
+        val origin = ServerOrigin.of("server", 8096)
+        server.saved = SavedServerLogin("http://server:8096")
+        connections.setHeaders(origin, listOf(CustomHeader("X-Token", "t")))
+        val viewModel = viewModel(address = null)
+        advanceTimeBy(501)
+        runCurrent()
+
+        viewModel.onHeaderChange(0, "X-Token", "half")
+        advanceTimeBy(501)
+        runCurrent()
+        quickConnect.enabledChecks shouldBe 2
+        viewModel.onLeave()
+
+        connections.connection(origin).headers shouldBe listOf(CustomHeader("X-Token", "t"))
+    }
+
+    @Test
     fun `Quick Connect shows the code - then connects and finishes as a sign-in does`() = runTest {
         quickConnect.pollState = QuickConnectPollState.Authenticated
         val viewModel = viewModel()
