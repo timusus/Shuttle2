@@ -123,14 +123,18 @@ class StateTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     """check() end to end on canned replies."""
 
-    def run_check(self, listed_reply):
+    @contextlib.contextmanager
+    def canned(self, listed_reply, release=None):
+        """Yields check()'s output; `release` is the edit's, which a test may change between runs."""
+        release = {"status": "inProgress"} if release is None else release
+
         def call(token, method, url, body=None):
             if url.endswith("/tracks/production/releases"):
                 if isinstance(listed_reply, BaseException):
                     raise listed_reply
                 return {"releases": listed_reply}
             if method == "GET":
-                return {"releases": [{"status": "inProgress", "userFraction": 0.2, "versionCodes": ["26120101"]}]}
+                return {"releases": [{"userFraction": 0.2, "versionCodes": ["26120101"], **release}]}
             return {"id": "e1"}
 
         google = {name: mock.MagicMock() for name in (
@@ -144,14 +148,31 @@ class CheckTest(unittest.TestCase):
                 mock.patch("play_rollout.call", call), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             play_gate.record("26120101", 0.2, datetime.now(timezone.utc) - timedelta(days=9))
+            yield out
+
+    def age_live_at(self):
+        state = play_gate.load_state()["26120101"]
+        state["live_at"] = (datetime.now(timezone.utc) - timedelta(hours=49)).isoformat()
+        play_gate.save_state({"26120101": state})
+
+    def run_check(self, listed_reply):
+        with self.canned(listed_reply) as out:
             first = play_gate.check()
             second = None
             if first == 1 and listed_reply == [listed("PUBLISHED")]:
-                state = play_gate.load_state()["26120101"]
-                state["live_at"] = (datetime.now(timezone.utc) - timedelta(hours=49)).isoformat()
-                play_gate.save_state({"26120101": state})
+                self.age_live_at()
                 second = play_gate.check()
         return first, second, out.getvalue()
+
+    def test_a_seen_halt_restarts_the_wait_on_resume(self):
+        release = {"status": "inProgress"}
+        with self.canned([listed("PUBLISHED")], release):
+            play_gate.check()
+            self.age_live_at()
+            release["status"] = "halted"
+            self.assertEqual(play_gate.check(), 1)
+            release["status"] = "inProgress"
+            self.assertEqual(play_gate.check(), 1)
 
     def test_published_waits_from_first_sight_then_is_due(self):
         self.assertEqual(self.run_check([listed("PUBLISHED")])[:2], (1, 0))

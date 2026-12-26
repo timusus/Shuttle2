@@ -12,7 +12,8 @@ the staged version code must be under 1.09% and ANR under 0.47%, and its crash r
 above the previous production version code. Sentry is not readable yet: its half prints "Sentry: unavailable".
 A step is never due while Play lists its code with an unpublished change (exit 1), or while its review state
 cannot be read (exit 2). Play gives no publish time, so dwell starts at the first `check` that saw the step
-PUBLISHED; `record` (a new step was sent) restarts it. Credentials as play_vitals.py.
+PUBLISHED; `record` (a new step was sent) restarts it, as does a `check` that sees the release halted.
+A halt and resume between two `check` runs goes unseen. Credentials as play_vitals.py.
 """
 import argparse
 import json
@@ -105,6 +106,12 @@ def record(code, fraction, now=None):
     save_state(state)
 
 
+def restart_wait(code):
+    state = load_state()
+    if state.get(str(code), {}).pop("live_at", None):
+        save_state(state)
+
+
 def step_started(code, fraction, review, now):
     """When this step was first seen published, noting it if this is the first time; None while it is not."""
     state = load_state()
@@ -112,8 +119,8 @@ def step_started(code, fraction, review, now):
     same = abs(entry.get("fraction", -1) - fraction) < 1e-6
     if review != "PUBLISHED":
         # Seen held after being seen live: the next publication starts the wait again.
-        if review in UNPUBLISHED and entry.pop("live_at", None):
-            save_state(state)
+        if review in UNPUBLISHED:
+            restart_wait(code)
         return None
     if same and "live_at" in entry:
         return datetime.fromisoformat(entry["live_at"])
@@ -152,6 +159,8 @@ def check():
         play_vitals.service_account_info(), scopes=["https://www.googleapis.com/auth/androidpublisher"])
     creds.refresh(Request())
     releases = production_releases(creds.token)
+    for halted in (r for r in releases if r.get("status") == "halted"):
+        restart_wait(max(int(c) for c in halted["versionCodes"]))
     staged = [r for r in releases if r.get("status") == "inProgress"]
     if not staged:
         print("no staged production release: nothing to roll out")

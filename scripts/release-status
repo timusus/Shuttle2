@@ -8,10 +8,10 @@
 
 --json prints {generated_at, android, ios, unreleased, errors}, the shape Houston reads. A section that
 cannot be read is null with an entry in errors [{section, message}], and the exit status is still 0.
-  android     production: {version_name, status, user_fraction} of the production track's current release;
-              tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
-              Only review_state PUBLISHED means a row's status and user_fraction are live; production has no
-              review_state of its own.
+  android     production: {version_name, status, user_fraction, review_state} of the production release the
+              edit shows; tracks: its releases, with Play's review_state; review_state_unavailable: why there is none
+              Only review_state PUBLISHED means status and user_fraction are live; null means unread. A held
+              change to the live code is its own row, and the PUBLISHED row beside it has neither.
   ios         on_sale_version, live_version, phased, review_state, review, testflight (the newest build)
   unreleased  per platform {tag, commits, changelog_fragments, prepared}: commits on the local origin/main
               (not fetched) since the newest vYYMMDDNN (Android) or ios/vYYMMDDNN tag merged into it, on
@@ -129,43 +129,49 @@ def release_row(name, code, status, fraction, review_state):
 
 def production_rows(edit_releases, listed):
     """The production track's releases. `listed` is releases.list's answer, or None when it gave none."""
-    reviews = {}
+    reviews = {}  # code -> {review state: release name}; a change to a published code is a second row
     for r in listed or []:
         code = newest_code(a["versionCode"] for a in r.get("activeArtifacts", []) if "versionCode" in a)
         state = r.get("releaseLifecycleState", "").removeprefix("RELEASE_LIFECYCLE_STATE_") or "UNSPECIFIED"
-        # A change to a published code is a second row, and users do not have it yet.
-        if code not in reviews or reviews[code][1] == "PUBLISHED":
-            reviews[code] = (r.get("releaseName"), state)
-    rows, seen = [], set()
+        reviews.setdefault(code, {})[state] = r.get("releaseName")
+    rows, published, seen = [], [], set()
     for r in edit_releases:
         codes = [str(c) for c in r.get("versionCodes", [])]
         code = newest_code(codes)
         seen.update(codes)
-        found = [reviews[c] for c in codes if c in reviews]
-        listed_name, state = next((f for f in found if f[1] != "PUBLISHED"), found[0] if found else (None, None))
+        found = [item for c in codes for item in reviews.get(c, {}).items()]
+        state, listed_name = min(found, key=lambda f: (f[0] != "NOT_APPROVED", f[0] == "PUBLISHED"),
+                                 default=(None, None))
         status = r.get("status")
-        # The edit calls a release completed once it is submitted; until Play publishes it, it is not live.
-        if status == "completed" and state not in (None, "PUBLISHED"):
+        # The edit calls a release completed once it is submitted; only PUBLISHED says users have it.
+        if status == "completed" and state != "PUBLISHED":
             status = None
         rows.append(release_row(r.get("name") or listed_name, code, status, r.get("userFraction"), state))
-    # While a full release is in review the edit no longer holds the one still on sale.
+        # Users keep the published release beside a held change, at a percentage the edit no longer says.
+        if state != "PUBLISHED":
+            published += [release_row(reviews[c]["PUBLISHED"], c, None, None, "PUBLISHED")
+                          for c in codes if "PUBLISHED" in reviews.get(c, {})]
+    rows += published
+    # A newer full release in review drops the one on sale from the edit, and with it its status.
     if not any(row["status"] == "completed" for row in rows):
-        older = [(code, name) for code, (name, state) in reviews.items()
-                 if code and code not in seen and state == "PUBLISHED"]
+        older = [(code, states["PUBLISHED"]) for code, states in reviews.items()
+                 if code and code not in seen and "PUBLISHED" in states]
         if older:
             code, name = max(older, key=lambda found: int(found[0]))
-            rows.append(release_row(name, code, "completed", None, "PUBLISHED"))
+            rows.append(release_row(name, code, None, None, "PUBLISHED"))
     return rows
 
 
-def production_summary(rows):
-    """The current release: a staged or halted one before the completed one."""
+def production_summary(edit_releases, rows):
+    """The edit's current release: a staged or halted one before the completed one."""
+    # production_rows puts the edit's releases first, in the edit's order.
+    shown = list(zip(edit_releases, rows))
     for status in ("inProgress", "halted", "completed"):
-        matching = [r for r in rows if r["status"] == status]
+        matching = [row for release, row in shown if release.get("status") == status]
         if matching:
             row = max(matching, key=lambda r: int(r["version_code"] or 0))
-            return {"version_name": row["name"] or row["version_name"], "status": status,
-                    "user_fraction": row["user_fraction"]}
+            return {"version_name": row["name"] or row["version_name"], "status": row["status"],
+                    "user_fraction": row["user_fraction"], "review_state": row["review_state"]}
     return None
 
 
@@ -197,8 +203,9 @@ def android_section():
         listed = play("releases", f"{PLAY_API}/tracks/production/releases", token).get("releases", [])
     except Unanswered as e:  # this endpoint has its own tight quota; the track alone still says what is out
         unavailable = str(e)
-    rows = production_rows(production.get("releases", []), listed)
-    return {"production": production_summary(rows), "tracks": rows, "review_state_unavailable": unavailable}
+    releases = production.get("releases", [])
+    rows = production_rows(releases, listed)
+    return {"production": production_summary(releases, rows), "tracks": rows, "review_state_unavailable": unavailable}
 
 
 # ---- iOS ----
@@ -370,6 +377,8 @@ def text_lines(report):
         share = "" if fraction is None else f" {fraction:.0%}"
         lines.append(f"android  production {production.get('version_name') or 'none'} "
                      f"{production.get('status') or ''}{share}".rstrip())
+        if android["review_state_unavailable"]:
+            lines.append(f"         review state unavailable: {android['review_state_unavailable']}")
         lines += [f"         {r['name'] or r['version_name']} {r['review_state']}" for r in android["tracks"]
                   if r["review_state"] not in (None, "PUBLISHED")]
     if ios:

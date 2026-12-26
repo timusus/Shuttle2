@@ -154,6 +154,10 @@ def row(code, name, status, fraction, review):
             "status": status, "user_fraction": fraction, "review_state": review}
 
 
+def summary(name, status, fraction, review):
+    return {"version_name": name, "status": status, "user_fraction": fraction, "review_state": review}
+
+
 def android_of(*edits, reviews):
     data = recorded(tracks={"tracks": [{"track": "production", "releases": list(edits)}]},
                     releases=reviews if isinstance(reviews, int) else {"releases": reviews})
@@ -208,7 +212,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("top level keys", list(full), ["generated_at", "android", "ios", "unreleased", "errors"])
     check("generated_at and no errors", (full["generated_at"], full["errors"]), ("2026-11-28T01:00:00Z", []))
     check("full rollout", full["android"], {
-        "production": {"version_name": "2026.11.19", "status": "completed", "user_fraction": None},
+        "production": summary("2026.11.19", "completed", None, "PUBLISHED"),
         "tracks": [row(26111901, "2026.11.19", "completed", None, "PUBLISHED")],
         "review_state_unavailable": None})
     check("ios on sale", full["ios"], {
@@ -227,17 +231,32 @@ with tempfile.TemporaryDirectory() as tmp:
                      reviews=[listed(26112001, "PUBLISHED", "2026.11.20"),
                               listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
     check("staged rollout", (got["production"], got["tracks"]), (
-        {"version_name": "2026.11.20", "status": "inProgress", "user_fraction": 0.2},
+        summary("2026.11.20", "inProgress", 0.2, "PUBLISHED"),
         [row(26112001, "2026.11.20", "inProgress", 0.2, "PUBLISHED"),
          row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
 
+    # The published one may have been at 20%: the edit no longer says.
     got = android_of(edit_release(26112001, "completed", name="2026.11.20"),
                      reviews=[listed(26112001, "IN_REVIEW", "2026.11.20"),
                               listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
     check("a release in review is not live", (got["production"], got["tracks"]), (
-        {"version_name": "2026.11.19", "status": "completed", "user_fraction": None},
+        summary("2026.11.20", None, None, "IN_REVIEW"),
         [row(26112001, "2026.11.20", None, None, "IN_REVIEW"),
-         row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
+         row(26111901, "2026.11.19", None, None, "PUBLISHED")]))
+
+    for name, code, version_name, fraction, state in [("a held raise", 26112001, "2026.11.20", 0.5, "IN_REVIEW"),
+                                                      ("a rejected raise", 26112001, "2026.11.20", 0.5, "NOT_APPROVED"),
+                                                      ("a held new code", 26112101, "2026.11.21", 0.05, "IN_REVIEW")]:
+        got = android_of(edit_release(code, "inProgress", fraction, version_name),
+                         edit_release(26111901, "completed", name="2026.11.19"),
+                         reviews=[listed(code, state, version_name),
+                                  listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
+        check(f"production of {name}", got["production"], summary(version_name, "inProgress", fraction, state))
+
+    states = [listed(26112001, s, "2026.11.20") for s in ("IN_REVIEW", "NOT_APPROVED")]
+    for reviews in (states, states[::-1]):
+        got = android_of(edit_release(26112001, "inProgress", 0.5), reviews=reviews)["android"]
+        check("rejected wins", got["tracks"][0]["review_state"], "NOT_APPROVED")
 
     for state in ("IN_REVIEW", "APPROVED_NOT_PUBLISHED", "NOT_APPROVED", "NOT_SENT_FOR_REVIEW", "SOMETHING_NEW"):
         pair = [listed(26112001, state, "2026.11.20"), listed(26112001, "PUBLISHED", "2026.11.20")]
@@ -246,13 +265,16 @@ with tempfile.TemporaryDirectory() as tmp:
                                             ("completed", None, None)):
                 got = android_of(edit_release(26112001, status, fraction, "2026.11.20"), reviews=reviews)["android"]
                 check(f"{state} change to {status}", got["tracks"],
-                      [row(26112001, "2026.11.20", shown, fraction, state)])
+                      [row(26112001, "2026.11.20", shown, fraction, state),
+                       row(26112001, "2026.11.20", None, None, "PUBLISHED")])
 
     got = android_of(edit_release(26111901, "completed"), reviews=429)
     check("no review states", (got["android"], got["errors"]), (
-        {"production": {"version_name": "2026.11.19", "status": "completed", "user_fraction": None},
-         "tracks": [row(26111901, None, "completed", None, None)],
+        {"production": summary("2026.11.19", None, None, None),
+         "tracks": [row(26111901, None, None, None, None)],
          "review_state_unavailable": "Play releases: HTTP 429"}, []))
+    check("no review states, as text", invoke(recorded(releases=429), argv=()).splitlines()[1:3],
+          ["android  production 2026.11.19", "         review state unavailable: Play releases: HTTP 429"])
 
     got = printed(recorded(appStoreVersions={"data": [version("v2", "1.1", "IN_REVIEW"),
                                                       version("v1", "1.0", "READY_FOR_SALE")]}))["ios"]
@@ -338,7 +360,7 @@ with tempfile.TemporaryDirectory() as tmp:
                      reviews=[listed(26112001, "PUBLISHED", "2026.11.20"),
                               listed(26111901, "PUBLISHED", "2026.11.19")])["android"]
     check("halted rollout", (got["production"], got["tracks"]), (
-        {"version_name": "2026.11.20", "status": "halted", "user_fraction": 0.1},
+        summary("2026.11.20", "halted", 0.1, "PUBLISHED"),
         [row(26112001, "2026.11.20", "halted", 0.1, "PUBLISHED"),
          row(26111901, "2026.11.19", "completed", None, "PUBLISHED")]))
 
