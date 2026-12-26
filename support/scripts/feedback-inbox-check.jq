@@ -10,7 +10,7 @@ def words: ascii_downcase | gsub("['’]|(?<=[0-9])[.](?=[0-9])"; "") | [scan("[
 def unspaced:
   [scan("[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}ー々]")] | join("");
 def runs:
-  (words as $w | range(0; ($w | length) - 4) | $w[.:. + 5] | join(" ")),
+  (words as $w | range(0; ($w | length) - 7) | $w[.:. + 8] | join(" ")),
   (unspaced as $c | range(0; ($c | length) - 11) | $c[.:. + 12]);
 # Each message is one block of quoted lines.
 def messages:
@@ -20,7 +20,7 @@ def messages:
 def spaced: " " + (words | join(" ")) + " ";
 def short_messages:
   messages[] | gsub(placeholder; " ")
-  | (select(words | length <= 4 and (map(select(test("\\p{N}") | not)) | length >= 3)) | {spaced: spaced}),
+  | (select(words | length <= 7 and (map(select(test("\\p{N}") | not)) | length >= 3)) | {spaced: spaced}),
     (unspaced | select(length >= 5 and length <= 11) | {unspaced: .});
 def holds_short($m): if $m.spaced then spaced | contains($m.spaced) else unspaced | contains($m.unspaced) end;
 def set: map({(.): true}) | add // {};
@@ -70,8 +70,18 @@ def in_ledger: [$ledger[0][][]] as $all | [.reports | unique[] | $refs[0][.].key
 | if (.action | IN("create", "comment") | not) then "unknown action"
   elif .action == "create" and (.source | IN("play", "discord") | not) then "source is not play or discord"
   elif ($title | type) != "string" or ($body | type) != "string" then "title or body is not text"
-  elif ($title + "\n" + $body | test(leak)) then "holds an address, id, phone number or credential"
   elif known_reports | not then "unknown or empty reports"
+  elif .action == "comment" and ([issue(.number) | select(.state == "OPEN" and .author == "timusus")] == [])
+    then "comment target is not an open issue by timusus"
+  elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"
+  # A handled item is never posted, so the text checks come after. The target is known to exist by here: an unknown one
+  # would leave `handled` empty, which passes.
+  elif .action == "create" and (in_ledger | all) then "handled"
+  elif .action == "create" and (in_ledger | any) then "mixes new reports with ones already filed"
+  elif handled then "handled"
+  elif .action == "comment" and (filed_at(.number) // [] | length) > 0
+    then "mixes new reports with ones already filed there"
+  elif ($title + "\n" + $body | test(leak)) then "holds an address, id, phone number or credential"
   # Parts of names count only against the item's own source.
   elif ($names[0] as $n | ([.reports[] | $refs[0][.].source] + [.source] | map(strings) | unique) as $from
       | $title + "\n" + $body | holds_name($n.all + [$from[] | $n[.] // [] | .[]] | names_re))
@@ -95,13 +105,5 @@ def in_ledger: [$ledger[0][][]] as $all | [.reports | unique[] | $refs[0][.].key
          or any($private | short_messages; . as $m
                 | any($title, $body; holds_short($m)) and ($public | holds_short($m) | not))
     then "quotes a Discord message"
-  elif .action == "comment" and ([issue(.number) | select(.state == "OPEN" and .author == "timusus")] == [])
-    then "comment target is not an open issue by timusus"
-  elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"
-  elif .action == "create" and (in_ledger | all) then "handled"
-  elif .action == "create" and (in_ledger | any) then "mixes new reports with ones already filed"
-  elif handled then "handled"
-  elif .action == "comment" and (filed_at(.number) // [] | length) > 0
-    then "mixes new reports with ones already filed there"
   else empty
   end

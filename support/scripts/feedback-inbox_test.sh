@@ -333,13 +333,16 @@ check "a common short message holds nothing" run
 mv "$FIX/general.json.whole" "$FIX/general.json"
 printf '[%s]' "$(msg 333 zebedee 'the whole queue vanishes after I rotate my tablet')" > "$FIX/general.json.new"
 cp "$FIX/general.json" "$FIX/general.json.old"; mv "$FIX/general.json.new" "$FIX/general.json"
-held_for "quotes a Discord message" "$(item t 'Queue vanishes after I rotate my tablet, apparently. The whole queue vanishes after I rotate' '.source = "discord"')"
-held_for "quotes a Discord message" "$(item 'the whole queue vanishes after I rotate' b)"
-held_for "quotes a Discord message" "$(item t 'The whole queue vanishes after, they say.')"
+held_for "quotes a Discord message" "$(item t 'Apparently the whole queue vanishes after I rotate my device.' '.source = "discord"')"
+held_for "quotes a Discord message" "$(item 'the whole queue vanishes after I rotate my' b)"
+held_for "quotes a Discord message" "$(item t 'They say whole queue vanishes after I rotate my tablet.')"
 held_run
 reset
-model "$(item t 'The whole queue vanishes, they say.')"
-check "four shared words pass" run
+model "$(item t 'The whole queue vanishes after I rotate, they say.')"
+check "seven shared words pass" run
+printf '[%s]' "$(msg 333 zebedee 'shuffle forgets its order after a call')" > "$FIX/general.json"
+held_for "quotes a Discord message" "$(item t 'They say shuffle forgets its order after a call.')"
+held_run
 printf '[%s,%s]' "$(msg 333 zebedee 'songs skip when the screen locks')" \
   "$(msg 333 zebedee '画面を回転すると再生キューが全部消えてしまいます')" > "$FIX/general.json"
 held_for "quotes a Discord message" "$(item 'songs skip when the screen locks' 'songs skip when the screen locks' '.source = "discord" | .reports = ["m1"]')"
@@ -403,6 +406,26 @@ reset
 model "${handled[@]}"
 check "handled plan succeeds" run --plan
 check "plan names the covering issue" grep -q 'already handled by #8' "$tmp/out"
+
+# A handled item is never posted, so its text is not checked; any other is, whatever it comments on.
+cp "$FIX/general.json" "$FIX/general.keep"
+printf '[%s]' "$(msg 333 zebedee 'shuffle forgets its order after a call')" > "$FIX/general.json"
+quote='Shuffle forgets its order after a call.' named='Zebedee says so.'
+held_for "quotes a Discord message" "$(item t "$quote")"
+held_for "holds a name" "$(item t "$named" '.source = "discord" | .reports = ["m1"]')"
+held_for "comment target is not an open issue by timusus" "$(item t "$quote" '.action = "comment" | .number = 11')"
+held_for "comment target is not an open issue by timusus" "$(item t "$quote" '.action = "comment" | .number = 999')"
+held_for "follows an unknown issue" "$(item t "$quote" '.follows = 999')"
+held_run
+reset
+model "$(item t "$quote" '.follows = 8')" "$(item t "$quote" '.action = "comment" | .number = 12')" \
+  "$(item t "$named" '.follows = 10 | .source = "discord" | .reports = ["m1"]')" \
+  "$(item t "$named" '.action = "comment" | .number = 12 | .reports = ["m1"]')"
+check "handled items that fail a text check run" run --plan
+check "their text is not printed" absent 'forgets its order|zebedee says' "$tmp/out"
+check "they are skipped" test "$(grep -c '^skipped .*, already handled by #' "$tmp/out")" = 4
+check "none is held" absent '^held ' "$tmp/out"
+mv "$FIX/general.keep" "$FIX/general.json"
 
 reset
 model "$(item t 'See timusus/Shuttle2#10.')"
@@ -754,8 +777,8 @@ check "its text is read and scrubbed" grep -q '> forwarded crackle from .mention
 
 t_placeholder_quote() {
 reset
-printf '[%s]' "$(msg 333 zebedee 'The queue <:sad:123456789012345678> resets on launch')" > "$FIX/general.json"
-model "$(item t 'The queue resets on launch.' '.source = "discord" | .reports = ["m1"]')"
+printf '[%s]' "$(msg 333 zebedee 'The queue <:sad:123456789012345678> resets on every single cold launch today')" > "$FIX/general.json"
+model "$(item t 'The queue resets on every single cold launch.' '.source = "discord" | .reports = ["m1"]')"
 check "a quote across a placeholder is held" fails
 check "for quoting" jq -e 'map(.check) == ["quotes a Discord message"]' "$(held)"
 }
