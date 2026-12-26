@@ -240,9 +240,9 @@ abstract class SongDataDao {
     @Query(
         """
         INSERT OR REPLACE INTO removed_songs (mediaProvider, path, externalId, removedAt, playCount, lastPlayed, lastCompleted, playbackPosition,
-            blacklisted, favouritedAt, dateAdded, pendingFavourite, pendingChangedAt)
+            blacklisted, favouritedAt, dateAdded, pendingFavourite, pendingChangedAt, pendingState)
         SELECT s.mediaProvider, s.path, s.externalId, :removedAt, s.playCount, s.lastPlayed, s.lastCompleted, s.playbackPosition,
-            s.blacklisted, s.favouritedAt, s.dateAdded, p.favourite, p.changedAt
+            s.blacklisted, s.favouritedAt, s.dateAdded, p.favourite, p.changedAt, p.state
         FROM songs s LEFT JOIN pending_favourites p ON p.songId = s.id
         WHERE s.id IN (:ids)
         """
@@ -312,8 +312,8 @@ abstract class SongDataDao {
 
     @Query(
         """
-        INSERT OR REPLACE INTO pending_favourites (songId, favourite, changedAt)
-        SELECT s.id, r.pendingFavourite, r.pendingChangedAt
+        INSERT OR REPLACE INTO pending_favourites (songId, favourite, changedAt, state)
+        SELECT s.id, r.pendingFavourite, r.pendingChangedAt, r.pendingState
         FROM songs s JOIN removed_songs r ON r.mediaProvider = s.mediaProvider AND r.path = s.path
         WHERE s.id IN (:ids) AND r.pendingChangedAt IS NOT NULL
         """
@@ -390,7 +390,7 @@ abstract class SongDataDao {
     /**
      * Takes each of [songs]' favourite from its server: a server favourite keeps the time it already has, or takes
      * the server's ([SongData.favouritedAt]); anything else is cleared. A song with a `pending_favourites` row is skipped:
-     * the local toggle not yet sent wins over the server's older state. Read inside the caller's transaction, so a toggle
+     * the local toggle, not yet sent or held back, wins over the server's state. Read inside the caller's transaction, so a toggle
      * can't land between the outbox check and the write.
      */
     private suspend fun mergeServerFavourites(songs: List<SongData>) {
@@ -656,13 +656,22 @@ abstract class SongDataDao {
     @Insert(onConflict = REPLACE)
     abstract suspend fun enqueuePendingFavourite(pendingFavourite: PendingFavouriteData)
 
-    /** The outbox, oldest change first, so the writer sends in the order the user made them. */
-    @Query("SELECT * FROM pending_favourites ORDER BY changedAt, songId")
+    /** The outbox (the rows still to send), oldest change first, so the writer sends in the order the user made them. */
+    @Query("SELECT * FROM pending_favourites WHERE state != 'Held' ORDER BY changedAt, songId")
     abstract suspend fun getPendingFavourites(): List<PendingFavouriteData>
 
-    /** The outbox, re-emitted whenever a row is added, replaced or acked. */
-    @Query("SELECT * FROM pending_favourites ORDER BY changedAt, songId")
+    /** The outbox, re-emitted whenever a row is added, replaced, acked or held. */
+    @Query("SELECT * FROM pending_favourites WHERE state != 'Held' ORDER BY changedAt, songId")
     abstract fun observePendingFavourites(): Flow<List<PendingFavouriteData>>
+
+    /** Takes [pendingFavourite] out of the outbox but keeps its row, so a sync leaves the song alone; a newer toggle wins. */
+    suspend fun holdPendingFavourite(pendingFavourite: PendingFavouriteData) = holdPendingFavourite(pendingFavourite.songId, pendingFavourite.changedAt)
+
+    @Query("UPDATE pending_favourites SET state = 'Held' WHERE songId = :songId AND changedAt = :changedAt")
+    abstract suspend fun holdPendingFavourite(
+        songId: Long,
+        changedAt: Instant
+    )
 
     /**
      * Acks [pendingFavourite] once the server has taken it: deletes its row, but only while the row is still that exact

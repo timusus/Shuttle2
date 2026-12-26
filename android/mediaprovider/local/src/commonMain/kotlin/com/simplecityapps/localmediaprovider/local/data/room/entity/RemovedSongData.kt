@@ -27,9 +27,10 @@ data class RemovedSongData(
     val blacklisted: Boolean,
     val favouritedAt: Instant?,
     val dateAdded: Instant?,
-    /** The unsent favourite toggle the song had in `pending_favourites`, with when it was made; null when it had none. */
+    /** The unsent or held favourite toggle the song had in `pending_favourites`; all null when it had none. */
     val pendingFavourite: Boolean?,
-    val pendingChangedAt: Instant?
+    val pendingChangedAt: Instant?,
+    val pendingState: PendingFavouriteState?
 )
 
 /** A removed song's place in a local playlist; a playlist's deletion takes its entries with it. */

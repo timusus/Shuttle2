@@ -2,7 +2,9 @@ package com.simplecityapps.localmediaprovider.local.favourites
 
 import com.simplecityapps.localmediaprovider.local.data.room.dao.SongDataDao
 import com.simplecityapps.localmediaprovider.local.data.room.entity.PendingFavouriteData
+import com.simplecityapps.localmediaprovider.local.data.room.entity.PendingFavouriteState
 import com.simplecityapps.mediaprovider.FavouriteWriter
+import com.simplecityapps.mediaprovider.UnratedFavourite
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.Song
 import kotlin.coroutines.cancellation.CancellationException
@@ -84,12 +86,21 @@ class FavouriteSender(
             }
             attempted = true
             val wasFailed = failed.remove(row)
-            if (send(song, row.favourite)) {
-                dao.ackPendingFavourite(row)
-                succeeded = true
-            } else {
-                failed += row
-                if (!wasFailed) sentNew = true
+            when (send(song, row)) {
+                UnratedFavourite.Written -> {
+                    dao.ackPendingFavourite(row)
+                    succeeded = true
+                }
+
+                UnratedFavourite.Kept -> {
+                    dao.holdPendingFavourite(row)
+                    succeeded = true
+                }
+
+                UnratedFavourite.Failed -> {
+                    failed += row
+                    if (!wasFailed) sentNew = true
+                }
             }
         }
         if (succeeded || sentNew) {
@@ -115,13 +126,19 @@ class FavouriteSender(
 
     private suspend fun send(
         song: Song,
-        favourite: Boolean
-    ): Boolean = try {
-        withTimeoutOrNull(timeoutMs) { writer.setFavourite(song, favourite) } ?: false
+        row: PendingFavouriteData
+    ): UnratedFavourite = try {
+        withTimeoutOrNull(timeoutMs) {
+            when {
+                row.state == PendingFavouriteState.Upgrade && row.favourite -> writer.favouriteIfUnrated(song)
+                writer.setFavourite(song, row.favourite) -> UnratedFavourite.Written
+                else -> UnratedFavourite.Failed
+            }
+        } ?: UnratedFavourite.Failed
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        false
+        UnratedFavourite.Failed
     }
 
     companion object {

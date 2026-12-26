@@ -1,6 +1,7 @@
 package com.simplecityapps.provider.plex
 
 import com.simplecityapps.mediaprovider.ClientIdentity
+import com.simplecityapps.mediaprovider.UnratedFavourite
 import com.simplecityapps.mediaprovider.server.AuthenticatedCredentials
 import com.simplecityapps.mediaprovider.server.FixtureServer
 import com.simplecityapps.mediaprovider.server.ServerCredentialStore
@@ -69,6 +70,43 @@ class PlexFavouriteWriterTest {
         request.url.parameters["identifier"] shouldBe "com.plexapp.plugins.library"
         request.url.parameters["rating"] shouldBe "10"
         server.requestsTo(metadata) shouldBe emptyList()
+    }
+
+    @Test
+    fun `an upgraded favourite leaves a track rated 6 at 6`() = runTest {
+        server.respond(metadata, fixture = "track_rated_6.json")
+
+        writer.favouriteIfUnrated(song) shouldBe UnratedFavourite.Kept
+
+        server.requestsTo(rate) shouldBe emptyList()
+    }
+
+    @Test
+    fun `an upgraded favourite rates an unrated track 10`() = runTest {
+        server.respond(metadata, fixture = "track_unrated.json")
+        server.respond(rate, method = "PUT")
+
+        writer.favouriteIfUnrated(song) shouldBe UnratedFavourite.Written
+
+        server.requestsTo(rate).single().url.parameters["rating"] shouldBe "10"
+    }
+
+    @Test
+    fun `an upgraded favourite on a track already rated 10 sends nothing`() = runTest {
+        server.respond(metadata, fixture = "track_rated_10.json")
+
+        writer.favouriteIfUnrated(song) shouldBe UnratedFavourite.Written
+
+        server.requestsTo(rate) shouldBe emptyList()
+    }
+
+    @Test
+    fun `an upgraded favourite is never written without having read the rating`() = runTest {
+        server.respond(metadata, code = 500)
+
+        writer.favouriteIfUnrated(song) shouldBe UnratedFavourite.Failed
+
+        server.requestsTo(rate) shouldBe emptyList()
     }
 
     @Test

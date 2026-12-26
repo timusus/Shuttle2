@@ -47,7 +47,7 @@ import com.simplecityapps.localmediaprovider.local.data.room.entity.SongData
         RemovedSongData::class,
         RemovedPlaylistEntryData::class
     ],
-    version = 64,
+    version = 65,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

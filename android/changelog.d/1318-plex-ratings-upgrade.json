@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Updating no longer changes the star ratings you've given favourite songs on Plex. A favourite you've rated lower stays a favourite in Shuttle and keeps its Plex rating.", "commits": [] }

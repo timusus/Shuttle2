@@ -44,5 +44,6 @@ internal val ALL_MIGRATIONS: Array<Migration> =
         MIGRATION_60_61,
         MIGRATION_61_62,
         MIGRATION_62_63,
-        MIGRATION_63_64
+        MIGRATION_63_64,
+        MIGRATION_64_65
     )

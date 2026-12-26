@@ -7,8 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.simplecityapps.localmediaprovider.local.data.room.dao.SongDataDao
 import com.simplecityapps.localmediaprovider.local.data.room.dao.toSong
 import com.simplecityapps.localmediaprovider.local.data.room.database.MediaDatabase
+import com.simplecityapps.localmediaprovider.local.data.room.entity.PendingFavouriteData
+import com.simplecityapps.localmediaprovider.local.data.room.entity.PendingFavouriteState
 import com.simplecityapps.localmediaprovider.local.data.room.entity.SongData
 import com.simplecityapps.mediaprovider.FavouriteWriter
+import com.simplecityapps.mediaprovider.UnratedFavourite
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import io.kotest.matchers.shouldBe
@@ -49,7 +52,14 @@ class FavouriteSenderTest {
         var throws = false
         var handled: (Song) -> Boolean = { true }
 
+        var unrated = UnratedFavourite.Written
+
         override fun handles(song: Song) = handled(song)
+
+        override suspend fun favouriteIfUnrated(song: Song): UnratedFavourite {
+            calls += "${song.externalId} ifUnrated"
+            return unrated
+        }
 
         override suspend fun setFavourite(
             song: Song,
@@ -189,6 +199,38 @@ class FavouriteSenderTest {
         writer.calls.contains("c true") shouldBe true
         dao.getPendingFavourites().map { it.songId } shouldBe listOf(failing.id)
         writer.calls shouldBe listOf("a true", "b true", "c true")
+    }
+
+    @Test
+    fun `an upgraded favourite the server rates otherwise keeps its heart, is not sent again, and survives the next sync`() = runTest {
+        open()
+        val song = insertSong("a")
+        dao.favourite(listOf(song.id), at(1))
+        dao.enqueuePendingFavourite(PendingFavouriteData(song.id, true, at(1), PendingFavouriteState.Upgrade))
+        writer.unrated = UnratedFavourite.Kept
+
+        sender()
+        runCurrent()
+        // The server's rating isn't a 10, so it lists the song as no favourite
+        dao.insertUpdateAndDelete(emptyList(), dao.get().map { it.copy(favouritedAt = null) }, emptyList())
+        runCurrent()
+
+        dao.get().single().favouritedAt shouldBe at(1)
+        dao.getPendingFavourites() shouldBe emptyList()
+        writer.calls shouldBe listOf("a ifUnrated")
+    }
+
+    @Test
+    fun `a tap on a held favourite is sent as an ordinary tap`() = runTest {
+        open()
+        val song = insertSong("a")
+        dao.enqueuePendingFavourite(PendingFavouriteData(song.id, true, at(1), PendingFavouriteState.Held))
+
+        dao.setFavourite(listOf(song), false, at(2))
+        sender()
+        runCurrent()
+
+        writer.calls shouldBe listOf("a false")
     }
 
     private suspend fun insertSong(externalId: String): Song {

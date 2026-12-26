@@ -11,7 +11,13 @@ interface FavouriteWriter {
         song: Song,
         favourite: Boolean
     ): Boolean
+
+    /** Favourites [song] without replacing anything the listener has set for it on the server. */
+    suspend fun favouriteIfUnrated(song: Song): UnratedFavourite = if (setFavourite(song, true)) UnratedFavourite.Written else UnratedFavourite.Failed
 }
+
+/** What [FavouriteWriter.favouriteIfUnrated] did; [Kept] is a server rating left as it was, so the song isn't a favourite there. */
+enum class UnratedFavourite { Written, Kept, Failed }
 
 /** Routes each call to the first of [writers] that handles the song; a song none handle is reported as not written. */
 class AggregateFavouriteWriter(private val writers: Set<FavouriteWriter>) : FavouriteWriter {
@@ -21,6 +27,8 @@ class AggregateFavouriteWriter(private val writers: Set<FavouriteWriter>) : Favo
         song: Song,
         favourite: Boolean
     ): Boolean = writerFor(song)?.setFavourite(song, favourite) ?: false
+
+    override suspend fun favouriteIfUnrated(song: Song): UnratedFavourite = writerFor(song)?.favouriteIfUnrated(song) ?: UnratedFavourite.Failed
 
     private fun writerFor(song: Song): FavouriteWriter? = writers.firstOrNull { it.handles(song) }
 }
