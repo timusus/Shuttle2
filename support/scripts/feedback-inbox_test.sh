@@ -210,6 +210,14 @@ check "first item filed once" test "$(grep -c -- '--title One ' "$FIX/gh.writes"
 check "retry moves watermarks" test -f "$state/watermark-play" -a ! -f "$state/pending.json"
 
 reset
+model "$(item 'Planned one' b)" "$(item t 'ping @maintainer')" "$(item '' '' '.action = "skip"')"
+check "plan succeeds" run --plan
+check "plan prints the item" grep -qx 'would create \[feedback, play\] Planned one' "$tmp/out"
+check "plan prints the counts" grep -q 'would create 1, comment 0, skip 1, hold 1' "$tmp/out"
+check "plan writes nothing to GitHub" bash -c '! grep -vqE "^issue list" "$0"' "$FIX/gh.calls"
+check "plan leaves no watermark, pending or held" test -z "$(ls "$state" | grep -v digest)"
+
+reset
 touch "$FIX/claude.fail"
 check "failed triage fails the run" bash -c '! "$0"' "$here/feedback-inbox"
 check "failed triage moves nothing" test -z "$(ls "$state" | grep watermark)"

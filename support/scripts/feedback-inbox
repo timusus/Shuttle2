@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turn new Play reviews and Discord messages about Shuttle Music into GitHub issues.
 #
-#   support/scripts/feedback-inbox [--dry-run] [--since <ISO-8601, UTC>]
+#   support/scripts/feedback-inbox [--dry-run | --plan] [--since <ISO-8601, UTC>]
 #
 # Sources: play (support/scripts/play-reviews; the API only returns about 7 days, so run it daily),
 # discord-music and discord-general (podcasts' scripts/discord-read, threads included). Each has its
@@ -12,15 +12,17 @@
 # is public, so it gets no tools: this script checks each item and does the filing itself. Items that
 # fail a check, and new issues past 15, go to held-<date>.json. Watermarks move once every item is
 # filed or held; a run that stops half way is finished by the next from pending.json.
-# --dry-run stops at the digest. --since replays from the given time and never writes a watermark.
+# --dry-run stops at the digest. --plan also runs the model and the checks and prints what would be
+# filed, with no GitHub write and no watermark. --since replays from a time and never writes a watermark.
 set -euo pipefail
 
 usage() { sed -n '2,/^set /{/^set /!p;}' "$0"; }
 
-dry_run=0 since_arg=
+dry_run=0 plan=0 since_arg=
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1 ;;
+    --plan) plan=1 ;;
     --since) since_arg="${2:?--since needs a value}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -132,7 +134,7 @@ file_pending() {
   rm "$pending"
 }
 
-if [ "$dry_run" = 0 ] && [ -f "$pending" ]; then
+if [ "$dry_run$plan" = 00 ] && [ -f "$pending" ]; then
   fetch_issues || { warn "cannot list issues"; exit 1; }
   # gh can fail after GitHub has taken the issue, so one already open under the same title counts as filed.
   update_pending --slurpfile issues "$work/issues.json" '
@@ -274,6 +276,7 @@ save_pending() {
 
 if [ $((play_count + music_count + general_count)) -eq 0 ]; then
   echo "feedback-inbox: nothing new"
+  [ "$plan" = 0 ] || exit 0
   save_pending /dev/null
   file_pending
   exit 0
@@ -351,7 +354,12 @@ while IFS= read -r item; do
   fi
   if [ -n "$check" ]; then
     held=$((held + 1))
-    hold "$item" "$check"
+    if [ "$plan" = 0 ]; then
+      hold "$item" "$check"
+    else
+      # The title is left out: it may be what failed.
+      echo "held $(jq -r '.action | tostring' <<<"$item"): $check"
+    fi
   else
     jq -c '
       {action, number, source, title, body, tries: 0, done: false}
@@ -363,6 +371,13 @@ while IFS= read -r item; do
       >> "$work/accepted.jsonl"
   fi
 done < <(jq -c '.[]' "$work/items.json")
+
+if [ "$plan" = 1 ]; then
+  jq -r '"\nwould \(.action) " + (if .action == "comment" then "on #\(.number)" else "[feedback, \(.source)] \(.title)" end)
+    + "\n\(.body | gsub("(?m)^"; "    "))"' "$work/accepted.jsonl"
+  echo "feedback-inbox: would create $((new - resumed)), comment $comments, skip $skipped, hold $held"
+  exit 0
+fi
 
 [ "$held" = 0 ] || warn "held $held items, see $state/held-$today.json"
 save_pending "$work/accepted.jsonl"
