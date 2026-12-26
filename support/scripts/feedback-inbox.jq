@@ -1,12 +1,13 @@
 # Renders the feedback digest from {play: [reviews], discord: [{channel, thread, msgs}]}.
 # The digest feeds public issues, so only message text, stars, version, device and time leave here.
-# With `--arg mode names`, prints the names that must not survive instead.
+# With `--arg mode names`, prints the names that must not survive instead: {all, play, discord}, where
+# play and discord hold parts of names, matched only against their own source. Needs -L <this directory>.
+include "feedback-inbox-names";
 
 # Words that would gut the text (or the placeholders) if treated as somebody's name.
 def common: ["a google user", "google", "user", "tim", "name", "email", "phone", "number", "link", "mention", "channel",
   "emoji", "attachment", "the", "app", "music", "shuttle", "android", "play", "fan"];
-def people:
-  (.play[] | .authorName),
+def discord_people:
   (.discord[].msgs[]
    | (.author, (.mentions // [])[], (.referenced_message.author // empty))
    | select(.id != $owner)
@@ -15,13 +16,17 @@ def people:
   (.nicks // [])[],
   (.discord[].msgs[] | .content // ""
    | scan("(?:[Ii][’']?m|[Ii] am|[Mm]y name is|[Nn]ame[’']s) +(\\p{Lu}\\p{Ll}{2,})") | .[0]);
+# Two characters are a whole name in some scripts.
+def usable:
+  (length >= 3 or (length == 2 and test("[^\\x00-\\x7f]"))) and (ascii_downcase as $n | common | index($n) | not);
+def whole: [.[] | strings | gsub("^\\s+|\\s+$"; "") | select(usable)] | unique;
+def parts:
+  [.[] | strings | splits("[\\s()\\[\\]{}|/,]+") | gsub("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$"; "") | select(usable)] | unique;
 def names:
-  [ people | strings | gsub("^\\s+|\\s+$"; "") | ., (split(" ") | .[0] // empty)
-    | select(length >= 3 and (ascii_downcase as $n | common | index($n) | not)) ]
-  | unique | sort_by(-length);
+  [.play[] | .authorName] as $play | [discord_people] as $discord
+  | {all: (($play + $discord) | whole), play: ($play | parts), discord: ($discord | parts)};
 
-def escape_re: gsub("(?<c>[\\\\^$.|?*+()\\[\\]{}])"; "\\" + .c);
-def redact($names):
+def redact:
   gsub("<a?:[A-Za-z0-9_]+:[0-9]+>"; "[emoji]")
   | gsub("<#[0-9]+>"; "[channel]")
   | gsub("<(@[!&]?|/[^<>:]*:)[0-9]+>"; "[mention]")
@@ -34,25 +39,29 @@ def redact($names):
   | gsub("\\+[0-9][0-9 ().-]{7,}[0-9]"; "[phone]")
   | gsub("\\(?[0-9]{3}\\)?[ .-][0-9]{3}[ .-][0-9]{4}"; "[phone]")
   | gsub("(?<p>^|[^0-9.])0[0-9]{2,4}[ -][0-9]{3,4}[ -]?[0-9]{3,4}(?![0-9.])"; .p + "[phone]")
-  | gsub("[0-9]{9,}"; "[number]")
-  | reduce $names[] as $n (.;
-      gsub("(?<p>^|[^\\p{L}\\p{N}_])" + ($n | escape_re) + "(?![\\p{L}\\p{N}_])"; .p + "[name]"; "i"));
+  | gsub("[0-9]{9,}"; "[number]");
 
-def quoted($names): redact($names) | split("\n") | map("> " + .) | join("\n");
+# Cut after redacting, so a cut cannot leave half a name.
+def quoted($names; $max):
+  redact | redact_names($names) | (if length > $max then .[0:$max] + " [cut]" else . end)
+  | split("\n") | map("> " + .) | join("\n");
 def meta($label): if . == null or . == "" then "" else ", " + $label + " " + (tostring | gsub("[\n\r]"; " ")) end;
 
 names as $names
-| if $mode == "names" then $names[]
+| if $mode == "names" then $names
   else
+    # A busy day shortens each entry, so the model's input stays bounded.
+    ([.play[], .discord[].msgs[]] | length | if . == 0 then 1 else . end) as $count
+    | ([1500, ([80, (300000 / $count | floor)] | max)] | min) as $max
     # "user N" follows order of first appearance, shared by every channel.
-    (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
+    | (reduce (.discord[].msgs[] | .author.id | select(. != $owner)) as $id
        ({}; if has($id) then . else .[$id] = "user \(length + 1)" end)) as $who
     | "## Play reviews",
       "",
       (if .play == [] then "None.", "" else
         (.play[]
-         | "### Play review, \(.ts), \(.starRating) stars" + (.appVersionName | meta("version")) + (.device | meta("device")),
-           (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($names)),
+         | "### Play review \(.ref), \(.ts), \(.starRating) stars" + (.appVersionName | meta("version")) + (.device | meta("device")),
+           (.text // "" | gsub("\t"; " ") | gsub("^\\s+|\\s+$"; "") | quoted($names.all + $names.play; $max)),
            "") end),
       "## Discord",
       "",
@@ -61,8 +70,8 @@ names as $names
          | "### #\(.channel)" + (if .thread then " (thread)" else "" end),
            (.msgs[]
             | (.attachments // [] | length) as $files
-            | "\(.timestamp[0:16])Z \(if .author.id == $owner then "Tim" else $who[.author.id] end)"
+            | "\(.ref) \(.timestamp[0:16])Z " + (if .author.id == $owner then "Tim" else $who[.author.id] end)
               + (if $files > 0 then " (\($files) attachment\(if $files > 1 then "s" else "" end))" else "" end),
-              (.content // "" | quoted($names))),
+              (.content // "" | quoted($names.all + $names.discord; $max))),
            "") end)
   end

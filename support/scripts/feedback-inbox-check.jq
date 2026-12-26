@@ -1,5 +1,6 @@
 # Names the first check a model-proposed item fails, or prints nothing. Takes --slurpfile issues (the list the script
-# fetched) and --rawfile digest. Names and addresses are checked by the script itself.
+# fetched), --rawfile digest and --slurpfile names, with -L <this directory>. Addresses are checked by the script.
+include "feedback-inbox-names";
 
 def words: ascii_downcase | gsub("['’]"; "") | [scan("[\\p{L}\\p{N}]+")];
 def runs: words as $w | range(0; ($w | length) - 6) | $w[.:. + 7] | join(" ");
@@ -20,6 +21,10 @@ def issue($n): $issues[0][] | select(.number == $n);
 | if (.action | IN("create", "comment") | not) then "unknown action"
   elif (.source | IN("play", "discord") | not) then "source is not play or discord"
   elif ($title | type) != "string" or ($body | type) != "string" then "title or body is not text"
+  # Parts of names count only against the item's own source.
+  elif ($names[0] as $n | [(.source // ("play", "discord")) as $s | $n[$s | tostring] // []] as $parts
+      | $title + "\n" + $body | holds_name($n.all + ($parts | add)))
+    then "holds a name"
   elif ($body | test("\\S") | not) then "empty body"
   elif .action == "create" and ($title | test("\\S") | not) then "empty title"
   elif ($title | test("[\\x00-\\x1f]")) then "title is not one line"

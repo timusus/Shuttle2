@@ -31,6 +31,8 @@ while [ $# -gt 0 ]; do
 done
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# launchd sets no locale, and byte-wise matching splits words at accented letters.
+export LC_ALL=en_US.UTF-8
 
 warn() { echo "feedback-inbox: $*" >&2; }
 
@@ -54,7 +56,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 play_reviews=${FEEDBACK_INBOX_PLAY:-$here/play-reviews}
 discord_read=${FEEDBACK_INBOX_DISCORD:-/Users/tim/projects/simplecity-apps/podcasts/main/scripts/discord-read}
 render=${FEEDBACK_INBOX_RENDER:-$here/feedback-inbox.jq}
-guild_id=499448243491569673
 
 state="$HOME/.local/state/shuttle2/feedback-inbox"
 mkdir -p "$state"
@@ -154,15 +155,6 @@ since_for() {
   fi
 }
 
-# GET only, for what discord-read does not expose: the server owner and a thread's parent.
-discord_api() {
-  local token
-  token=$(secret get podcasts DISCORD_BOT_TOKEN) || return 1
-  # The token goes in via a config on stdin so it never shows in argv.
-  printf 'header = "Authorization: Bot %s"\n' "$token" \
-    | curl -sf --retry 3 --max-time 60 -K - "https://discord.com/api/v10/$1"
-}
-
 fetch_play() {
   local from
   from=$(since_for play) || return 1
@@ -173,59 +165,44 @@ fetch_play() {
       | .ts = (.lastEdited | tonumber | todateiso8601) ] | sort_by(.ts)' "$work/play.raw" > "$work/play.json"
 }
 
-# Window is [watermark, now): discord-read compares timestamp strings, so both bounds drop the Z.
+# Window is [watermark, now): timestamps compare as strings, so the upper bound drops the Z.
 fetch_channel() {
-  local name=$1 channel_id=$2 from text ids id parent thread=false
+  local name=$1 from
   from=$(since_for "discord-$name") || return 1
-  text=$("$discord_read" --channel "$name" --limit 100 --since "${from%Z}") || return 1
-  ids=$(sed -nE 's/^Thread: .* \(([0-9]+)(, newest 100 only)?\)$/\1/p' <<<"$text")
-  : > "$work/$name.parts"
-  for id in "$channel_id" $ids; do
-    if [ "$id" != "$channel_id" ]; then
-      # A message can imitate a thread heading, so only real threads of this channel are read.
-      parent=$(discord_api "channels/$id" | jq -r '.parent_id // ""') || return 1
-      [ "$parent" = "$channel_id" ] || continue
-      thread=true
-    fi
-    "$discord_read" --channel "$id" --limit 100 --since "${from%Z}" --json > "$work/page.json" || return 1
-    [ "$(jq length "$work/page.json")" -lt 100 ] || warn "discord-$name: a page is full, older messages may be missing"
-    jq -c --arg channel "$name" --argjson thread "$thread" --arg now "${now%Z}" '
-      {channel: $channel, thread: $thread,
-       msgs: [ .[] | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
-                            and ((.content // "") != "" or (.attachments // [] | length) > 0)) ]}' \
-      "$work/page.json" >> "$work/$name.parts" || return 1
-  done
-  jq -s . "$work/$name.parts" > "$work/$name.json"
+  "$discord_read" --channel "$name" --dump --since "$from" > "$work/$name.dump" || return 1
+  jq --arg channel "$name" --arg now "${now%Z}" '
+    [ .messages[] | select(.timestamp < $now and (.author.bot // false | not) and .type != 21
+                           and ((.content // "") != "" or (.attachments // [] | length) > 0)) ]
+    | group_by(.thread.id // "")
+    | map({channel: $channel, thread: (.[0].thread != null), msgs: sort_by(.timestamp)})' \
+    "$work/$name.dump" > "$work/$name.json"
 }
 
 ok=()
 if fetch_play; then ok+=(play); else warn "play fetch failed, skipping"; rm -f "$work/play.json"; fi
 
-owner=$(discord_api "guilds/$guild_id" | jq -r '.owner_id // ""') || owner=
-if [ -n "$owner" ]; then
-  for pair in music:1566045721545809961 general:562234638781644800; do
-    name=${pair%:*}
-    if fetch_channel "$name" "${pair#*:}"; then ok+=("discord-$name")
-    else warn "discord-$name fetch failed, skipping"; rm -f "$work/$name.json"
-    fi
-  done
-else
-  warn "cannot read the Discord server owner, skipping discord"
-fi
+: > "$work/dumps"
+for name in music general; do
+  if fetch_channel "$name"; then ok+=("discord-$name"); cat "$work/$name.dump" >> "$work/dumps"
+  else warn "discord-$name fetch failed, skipping"; rm -f "$work/$name.json"
+  fi
+done
 [ "${#ok[@]}" -gt 0 ] || { warn "every source failed"; exit 1; }
+owner=$(jq -rs '.[0].owner_id // ""' "$work/dumps")
 
 [ -f "$work/play.json" ] || echo '[]' > "$work/play.json"
 for name in music general; do [ -f "$work/$name.json" ] || echo '[]' > "$work/$name.json"; done
-jq -n --slurpfile play "$work/play.json" --slurpfile music "$work/music.json" --slurpfile general "$work/general.json" \
-  '{play: $play[0], discord: ($music[0] + $general[0])}' > "$work/all.json"
-
 # Messages carry account names only; the server nickname is what others call someone.
-for id in $(jq -r --arg owner "$owner" '[.discord[].msgs[].author.id | select(. != $owner)] | unique[]' "$work/all.json"); do
-  # Fails for someone who has left the server, who then has no nickname.
-  discord_api "guilds/$guild_id/members/$id" | jq '.nick // empty' || true
-done | jq -s . > "$work/nicks.json"
-jq --slurpfile nicks "$work/nicks.json" '.nicks = $nicks[0]' "$work/all.json" > "$work/all.tmp"
-mv "$work/all.tmp" "$work/all.json"
+jq -s '[.[] | .owner_id as $owner | .nicks | to_entries[] | select(.key != $owner) | .value] | unique' \
+  "$work/dumps" > "$work/nicks.json"
+# Each entry gets a short ref (p1, m1) by which the model names the reports behind an item.
+jq -n --slurpfile play "$work/play.json" --slurpfile music "$work/music.json" --slurpfile general "$work/general.json" \
+  --slurpfile nicks "$work/nicks.json" '
+  { play: ($play[0] | to_entries | map(.value + {ref: "p\(.key + 1)"})),
+    discord: (reduce ($music[0] + $general[0])[] as $group ({n: 0, out: []};
+        .n as $n | .out += [$group | .msgs |= (to_entries | map(.value + {ref: "m\($n + .key + 1)"}))]
+        | .n += ($group.msgs | length)) | .out),
+    nicks: $nicks[0] }' > "$work/all.json"
 
 play_count=$(jq '.play | length' "$work/all.json")
 music_count=$(jq '[.[].msgs[]] | length' "$work/music.json")
@@ -237,15 +214,20 @@ digest="$state/digest-$today.md"
   echo
   echo "$play_count Play reviews, $music_count #music messages, $general_count #general messages."
   echo
-  jq -r --arg owner "$owner" --arg mode digest -f "$render" "$work/all.json"
+  jq -r -L "$here" --arg owner "$owner" --arg mode digest -f "$render" "$work/all.json"
 } > "$work/digest.md"
 
 # Last line of defence: issues are public, so anything identifying stops the run.
-jq -r --arg owner "$owner" --arg mode names -f "$here/feedback-inbox.jq" "$work/all.json" > "$work/names"
+jq -L "$here" --arg owner "$owner" --arg mode names -f "$here/feedback-inbox.jq" "$work/all.json" > "$work/names.json"
+named=$(jq -n -L "$here" --rawfile digest "$work/digest.md" --slurpfile names "$work/names.json" '
+  include "feedback-inbox-names";
+  def quotes: split("\n") | map(select(startswith("> "))) | join("\n");
+  ($digest | split("\n## Discord\n")) as $parts | $names[0] as $n
+  | ($parts[0] | quotes | holds_name($n.all + $n.play))
+    or ($parts[1:] | join("\n") | quotes | holds_name($n.all + $n.discord))') || named=unknown
 leak_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|<(@|#)[!&]?[0-9]+>|[0-9]{15,}'
 leak_re+='|([0-9]{1,3}\.){3}[0-9]{1,3}|\+[0-9][0-9 ().-]{7,}[0-9]|\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}'
-if grep -Eq "$leak_re" "$work/digest.md" \
-  || { [ -s "$work/names" ] && grep '^> ' "$work/digest.md" | grep -iwFf "$work/names" >/dev/null; }; then
+if grep -Eq "$leak_re" "$work/digest.md" || [ "$named" != false ]; then
   rm -f "$digest"
   warn "digest still holds a name, id, address or phone number, refusing to continue"
   exit 1
@@ -335,10 +317,9 @@ jq -e 'select(.is_error | not) | .structured_output.items | select(type == "arra
 failed_check() {
   jq -r '"\(.title // "")\n\(.body // "")"' <<<"$1" > "$work/out.txt"
   if grep -Eq "$leak_re" "$work/out.txt"; then echo "holds an address, id or phone number"
-  elif [ -s "$work/names" ] && grep -iwFf "$work/names" "$work/out.txt" >/dev/null; then echo "holds a name"
   else
-    jq -r --slurpfile issues "$work/issues.json" --rawfile digest "$digest" -f "$here/feedback-inbox-check.jq" <<<"$1" \
-      || echo "malformed item"
+    jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$digest" \
+      --slurpfile names "$work/names.json" -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
   fi
 }
 

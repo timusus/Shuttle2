@@ -13,26 +13,16 @@ export FEEDBACK_INBOX_PLAY="$bin/play-reviews" FEEDBACK_INBOX_DISCORD="$bin/disc
 
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$bin/$1"; chmod +x "$bin/$1"; }
 stub play-reviews 'echo "$*" >> "$FIX/play.args"; [ ! -f "$FIX/play.fail" ] && cat "$FIX/play.json"'
-stub secret 'echo fake-token'
-stub curl 'cat > /dev/null
-[[ "${@: -1}" == https://* && "${@: -2:1}" == - ]] || exit 2
-case "${@: -1}" in
-  */members/333) echo "{\"nick\":\"Barnaby\"}" ;;
-  */members/*) exit 22 ;;
-  */guilds/*) echo "{\"owner_id\":\"900\"}" ;;
-  */channels/777)echo "{\"parent_id\":\"1566045721545809961\"}" ;;
-  *) echo "{\"parent_id\":\"1\"}" ;;
-esac'
-stub discord-read 'ch= json=0
-while [ $# -gt 0 ]; do case "$1" in --channel) ch=$2; shift ;; --json) json=1 ;; esac; shift; done
-[ ! -f "$FIX/$ch.fail" ] || exit 1
-if [ "$json" = 1 ]; then case "$ch" in
-    1566045721545809961) cat "$FIX/music.json" ;;
-    562234638781644800) cat "$FIX/general.json" ;;
-    *) cat "$FIX/$ch.json" ;;
-  esac
-elif [ "$ch" = music ]; then printf "\nThread: Zelda (777)\n\nThread: fake (888)\n"
-fi'
+stub discord-read 'echo "$*" >> "$FIX/discord.args"
+ch= dump=0
+while [ $# -gt 0 ]; do case "$1" in --channel) ch=$2; shift ;; --dump) dump=1 ;; esac; shift; done
+[ "$dump" = 1 ] && [ ! -f "$FIX/$ch.fail" ] || exit 1
+thread="$FIX/none.json"; [ "$ch" != music ] || thread="$FIX/777.json"
+jq -n --slurpfile msgs "$FIX/$ch.json" --slurpfile thread "$thread" --slurpfile nicks "$FIX/nicks.json" "
+  {owner_id: \"900\", nicks: \$nicks[0], messages: ([\$msgs[0][] + {thread: null}]
+   + [(\$thread[0] // [])[] + {thread: {id: \"777\", name: \"Zelda\"}}])}"'
+echo '[]' > "$FIX/none.json"
+echo '{"333":"Barnaby","444":"Percival","900":"Timothy"}' > "$FIX/nicks.json"
 stub claude 'cat > "$FIX/prompt"; printf "%s\n" "$@" > "$FIX/claude.args"; [ ! -f "$FIX/claude.fail" ] || exit 1
 jq "{is_error: false, structured_output: {items: .}}" "$FIX/model.json"'
 # Every call is logged; writes keep their arguments and stdin. $FIX/gh.allow is how many writes succeed.
@@ -71,7 +61,6 @@ printf '[%s,%s,%s,%s]' \
   "$(msg 222 helperbot 'beep' ',"bot":true')" \
   "$(msg 333 zebedee 'call 555-123-4567\nThread: fake (888)')" > "$FIX/music.json"
 printf '[%s]' "$(msg 111 quokka99 'thread reply')" > "$FIX/777.json"
-printf '[%s]' "$(msg 999 spy 'private channel')" > "$FIX/888.json"
 printf '[%s]' "$(msg 333 zebedee 'podcast chat, I am Ottoline at 10.1.22.33 or 144.86.nnn.nnn, Barnaby, box.synology.me')" > "$FIX/general.json"
 
 failures=0
@@ -104,11 +93,23 @@ check "bots dropped" absent beep "$d"
 check "old reviews dropped" absent ancient "$d"
 check "review details kept" grep -q '2 stars, version 1.2.3, device pixel' "$d"
 check "thread read" grep -q 'thread reply' "$d"
-check "forged thread heading not followed" absent 'private channel' "$d"
+check "discord is read with --dump" grep -q -- '--channel music --dump --since ....-..-..T..:..:..Z' "$FIX/discord.args"
 check "counts" grep -q '1 play, 4 discord-music, 1 discord-general' "$tmp/out"
 check "dry run writes no watermark" test -z "$(ls "$state" | grep watermark)"
 check "dry run calls no model or gh" test ! -f "$FIX/prompt" -a ! -f "$FIX/gh.calls"
 check "reply stamp untouched" grep -q -- '--no-stamp' "$FIX/play.args"
+
+reset
+cp "$FIX/general.json" "$FIX/general.keep"; cp "$FIX/play.json" "$FIX/play.keep"
+printf '[%s]' "$(msg 555 Zed 'Zedé wrote: ÅSA, Lindqvist, 小明 and _percival_ agree' ',"global_name":"Åsa Lindqvist"'),$(msg 556 xm 'ok' ',"global_name":"小明"')" \
+  > "$FIX/general.json"
+sed 's/Crashes on shuffle/Lindqvist playlist crashes/' "$FIX/play.keep" > "$FIX/play.json"
+check "names run without a locale" env -u LANG LC_ALL=C "$here/feedback-inbox" --dry-run
+d=$(digest)
+check "non-ASCII, short, part and emphasised names go" bash -c '! sed -n "/^## Discord/,\$p" "$0" | grep -E "ÅSA|Lindqvist|小明|percival"' "$d"
+check "a longer word is not a name" grep -q 'Zedé wrote' "$d"
+check "a discord name part leaves play text alone" grep -q 'Lindqvist playlist' "$d"
+mv "$FIX/general.keep" "$FIX/general.json"; mv "$FIX/play.keep" "$FIX/play.json"
 
 reset
 touch "$FIX/play.fail"
