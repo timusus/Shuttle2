@@ -11,8 +11,9 @@ import java.util.TreeMap
 import timber.log.Timber
 
 /**
- * Logs why audio dropped out. A rebuffer, or an underrun with little loaded ahead, is a slow read; an underrun with
- * plenty loaded is slow decoding or processing. Lines name the format and kind of source, never the song.
+ * Logs why audio dropped out. A rebuffer with little loaded ahead is a slow read; with plenty, slow decoding or
+ * processing. An underrun is only reported once audio flows again, so its loaded figure can hide a slow read.
+ * Lines name the format and kind of source, never the song.
  *
  * Each song logs its first few of each, then a count when it ends.
  */
@@ -25,6 +26,7 @@ class DropoutLogger(
     private var ready = false
     private var bufferingSinceMs: Long? = null
     private var bufferingPositionMs = 0L
+    private var bufferingLoadedAheadMs = 0L
 
     private var underruns = 0
     private var rebuffers = 0
@@ -47,17 +49,21 @@ class DropoutLogger(
         bufferingSinceMs = null
         when (state) {
             Player.STATE_BUFFERING -> {
-                // Position 0 is a song's first load, reached without a seek when the player moves on by itself.
-                if (ready && playWhenReady && eventTime.currentPlaybackPositionMs > 0) {
+                if (ready && playWhenReady) {
                     bufferingSinceMs = eventTime.realtimeMs
                     bufferingPositionMs = eventTime.currentPlaybackPositionMs
+                    bufferingLoadedAheadMs = eventTime.totalBufferedDurationMs
                 }
             }
 
             Player.STATE_READY -> {
                 ready = true
                 if (since != null && ++rebuffers <= LOGGED_PER_SONG) {
-                    log("Rebuffered mid-song for ${eventTime.realtimeMs - since} ms at $bufferingPositionMs ms; ${song(eventTime)}")
+                    val where = if (bufferingPositionMs > 0) "mid-song" else "at song start"
+                    log(
+                        "Rebuffered $where for ${eventTime.realtimeMs - since} ms position=$bufferingPositionMs ms " +
+                            "loadedAhead=$bufferingLoadedAheadMs ms; ${song(eventTime)}"
+                    )
                 }
             }
 
@@ -126,8 +132,11 @@ class DropoutLogger(
     private fun song(eventTime: AnalyticsListener.EventTime): String {
         val source = when (uri?.scheme?.lowercase()) {
             null, "file" -> "local file"
+
             "content" -> "content URI"
-            else -> "server"
+
+            // A downloaded song keeps its server URI
+            else -> "server or download"
         }
         val current = eventTime.currentMediaPeriodId?.windowSequenceNumber ?: Long.MAX_VALUE
         val decoder = decoders.floorEntry(current)

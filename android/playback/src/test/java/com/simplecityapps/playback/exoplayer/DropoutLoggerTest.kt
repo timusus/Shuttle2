@@ -15,6 +15,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,14 +27,15 @@ class DropoutLoggerTest {
     private val logger = DropoutLogger { lines += it }
 
     @Test
-    fun `buffering mid song is logged with its length and the song's format`() {
+    fun `buffering mid song is logged with its length, what was loaded when it began and the song's format`() {
         startPlaying("/storage/1234-ABCD/Music/Secret Song.flac")
 
-        state(Player.STATE_BUFFERING, at = 10_000, position = 61_000)
-        state(Player.STATE_READY, at = 10_480, position = 61_000)
+        state(Player.STATE_BUFFERING, at = 10_000, position = 61_000, buffered = 40_000)
+        state(Player.STATE_READY, at = 10_480, position = 61_000, buffered = 45_000)
 
         lines.shouldContainExactly(
-            "Rebuffered mid-song for 480 ms at 61000 ms; source=local file mime=audio/flac rate=96000 pcm=24-bit bitrate=unknown decoder=c2.android.flac.decoder"
+            "Rebuffered mid-song for 480 ms position=61000 ms loadedAhead=40000 ms; " +
+                "source=local file mime=audio/flac rate=96000 pcm=24-bit bitrate=unknown decoder=c2.android.flac.decoder"
         )
     }
 
@@ -83,18 +85,16 @@ class DropoutLoggerTest {
     }
 
     @Test
-    fun `buffering at the start of the next song is not logged, but mid-way through it is`() {
+    fun `buffering as the player moves on to the next song is logged as at its start`() {
         startPlaying("/music/a.flac")
 
         discontinuity(Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
         transition("/music/b.flac", Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
         state(Player.STATE_BUFFERING, position = 0)
         state(Player.STATE_READY, at = 500)
-        lines.shouldBeEmpty()
 
-        state(Player.STATE_BUFFERING, at = 1_000, position = 30_000)
-        state(Player.STATE_READY, at = 1_200, position = 30_000)
         lines.size shouldBe 1
+        lines.single() shouldStartWith "Rebuffered at song start for 500 ms position=0 ms loadedAhead=0 ms;"
     }
 
     @Test
@@ -158,7 +158,12 @@ class DropoutLoggerTest {
         logger.onPositionDiscontinuity(eventTime(), position, position, reason)
     }
 
-    private fun state(state: Int, at: Long = 0, position: Long = 0) = logger.onPlaybackStateChanged(eventTime(at, position), state)
+    private fun state(
+        state: Int,
+        at: Long = 0,
+        position: Long = 0,
+        buffered: Long = 0
+    ) = logger.onPlaybackStateChanged(eventTime(at, position, buffered), state)
 
     private fun eventTime(at: Long = 0, position: Long = 0, buffered: Long = 0) = AnalyticsListener.EventTime(
         at,
