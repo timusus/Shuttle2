@@ -44,6 +44,13 @@ class RecordPlaysTest {
     private val book = createSong(id = 10, duration = 200_000, path = "/audiobook/1.mp3")
     private val otherBook = createSong(id = 11, duration = 200_000, path = "/audiobook/2.mp3")
 
+    /** [book] left at 150 s and merged with [bookCopy], never played, and the same as playback falls back to that copy. */
+    private val bookCopy = createSong(id = 12, duration = 200_000, path = "/other/audiobook/1.mp3")
+    private val leftBook = book.copy(playbackPosition = 150_000, lastPlayed = now)
+    private val mergedBook = leftBook.copy(copies = listOf(leftBook, bookCopy))
+    private val fallbackBook = bookCopy.copy(copies = mergedBook.copies)
+    private var songDataVersion = 0L
+
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -214,6 +221,120 @@ class RecordPlaysTest {
         pause(copy, 42_000)
 
         songRepository.playbackPositions.toList() shouldBe listOf(3L to 42_000)
+    }
+
+    @Test
+    fun `leaving a paused audiobook keeps the place it was sought to`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(40_000)
+        play(150_000)
+        pause(book, 150_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `a small seek back while paused keeps the place it was sought to`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(40_000)
+        play(150_000)
+        pause(book, 150_000)
+
+        playbackOperations.progressFlow.value = PlaybackProgress(135_000, 200_000)
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+        play(135_000, 136_000)
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `an audiobook whose first copy fails to open keeps its place on pausing or leaving the next copy`() {
+        recordPlays.start()
+        setCurrent(uid = 1, mergedBook)
+        setCurrent(uid = 1, fallbackBook)
+        playTo(1_000, step = 1_000)
+
+        pause(fallbackBook, 1_000)
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+    }
+
+    @Test
+    fun `an audiobook that fell back to another copy before it became current keeps its place`() {
+        recordPlays.start()
+        setCurrent(uid = 1, fallbackBook)
+        playTo(1_000, step = 1_000)
+
+        pause(fallbackBook, 1_000)
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+    }
+
+    @Test
+    fun `an audiobook falling back to another copy after a jump back keeps the place from before the jump`() {
+        val unplayed = book.copy(copies = listOf(book, bookCopy))
+        recordPlays.start()
+        setCurrent(uid = 1, unplayed)
+        playTo(150_000)
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        setCurrent(uid = 1, bookCopy.copy(copies = unplayed.copies))
+        playTo(1_000, step = 1_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `an audiobook's place carries to a copy that was only found after the place was saved`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(150_000)
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        // The refreshed queue, then the fallback.
+        setCurrent(uid = 1, book.copy(copies = listOf(book, bookCopy)))
+        setCurrent(uid = 1, bookCopy.copy(copies = listOf(book, bookCopy)))
+        playTo(1_000, step = 1_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 150_000)
+    }
+
+    @Test
+    fun `an audiobook's copy whose own path doesn't say it is one keeps the place`() {
+        val streamed = createSong(id = 13, duration = 200_000, path = "jellyfin://item/13").copy(copies = mergedBook.copies)
+        recordPlays.start()
+        setCurrent(uid = 1, mergedBook)
+        setCurrent(uid = 1, streamed)
+        playTo(1_000, step = 1_000)
+
+        pause(streamed, 1_000)
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+
+        playTo(30_000)
+        songRepository.playbackPositions.toList() shouldBe listOf(13L to 30_000)
+    }
+
+    @Test
+    fun `an earlier place saved on one copy is the one its other copies go on from`() {
+        recordPlays.start()
+        setCurrent(uid = 1, mergedBook)
+        setCurrent(uid = 1, fallbackBook)
+        playTo(30_000)
+
+        setCurrent(uid = 2, mergedBook)
+        play(25_000, 35_000)
+        pause(mergedBook, 35_000)
+
+        songRepository.playbackPositions.toList().distinct() shouldBe listOf(12L to 30_000, 10L to 35_000)
     }
 
     @Test
@@ -402,7 +523,7 @@ class RecordPlaysTest {
     ) {
         val item = QueueItem(uid, song, isCurrent = true)
         // Items compare by uid, so the real queue bumps this to publish a replaced song.
-        queueOperations.queueStateFlow.value = QueueState(items = listOf(item), currentItem = item, currentPosition = 0, songDataVersion = song.id)
+        queueOperations.queueStateFlow.value = QueueState(items = listOf(item), currentItem = item, currentPosition = 0, songDataVersion = ++songDataVersion)
     }
 
     private fun pause(

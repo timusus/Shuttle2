@@ -23,7 +23,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 /**
@@ -58,8 +57,12 @@ class RecordPlays(
         var listenedMs: Long = 0
         var lastPositionMs: Int? = null
 
-        /** The place last heard, unlike [lastPositionMs], which can be the next song's before the queue moves on. */
+        /** The place last heard or paused at, unlike [lastPositionMs], which can be the next song's before the queue moves on. */
         var heardMs: Int? = null
+
+        /** Whether any copy is a podcast or audiobook: a server's copy has no path that says so. */
+        val keepsPlace: Boolean
+            get() = song.keepsPlace || song.copies.any { it.keepsPlace }
 
         /** [listenedMs] as the place was last saved for playing on. */
         var placeSavedAtMs: Long = 0
@@ -80,7 +83,7 @@ class RecordPlays(
     /** The last listen, ended as the queue moved on, waiting [TRACK_END_GRACE_MS] for a track end. */
     private var ended: Pair<Listen, Job>? = null
 
-    /** Each song's place as written here, by song id: the queue's songs keep the one they were loaded with. */
+    /** Each song's place as written here, by song id, the last written last: the queue's songs keep the one they were loaded with. */
     private val places = mutableMapOf<Long, Int>()
 
     /** Writes of places and play-throughs, in order, so an older place can't land last. */
@@ -100,13 +103,13 @@ class RecordPlays(
             }
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
-            queueOperations.queueStateFlow.distinctUntilChangedBy { it.currentItem?.let { item -> item.uid to item.song.id } }.collect { state ->
+            queueOperations.queueStateFlow.collect { state ->
                 val item = state.currentItem
                 if (item?.uid != listen?.uid) {
                     endListen()
                     listen = item?.let { Listen(it.uid, it.song, now(), queueOperations.playContext) }
                 } else if (item != null) {
-                    // Playback fell back to another copy under the same entry.
+                    // Playback can fall back to another copy under the same entry, and a restored song gets its copies late.
                     listen?.song = item.song
                 }
             }
@@ -120,13 +123,13 @@ class RecordPlays(
                 if (step != null && step in 1..MAX_TICK_MS && playing) {
                     current.listenedMs += step
                     current.heardMs = position
-                    if (current.song.keepsPlace && current.listenedMs - current.placeSavedAtMs >= PLACE_INTERVAL_MS) {
+                    if (current.keepsPlace && current.listenedMs - current.placeSavedAtMs >= PLACE_INTERVAL_MS) {
                         current.placeSavedAtMs = current.listenedMs
                         savePlace(current, position)
                     }
                 } else if (step != null && step < 0) {
                     // Saved before the count restarts: this may be the next file's 0, ahead of the queue moving on.
-                    if (current.song.keepsPlace) current.heardMs?.let { savePlace(current, it) }
+                    if (current.keepsPlace) current.heardMs?.let { savePlace(current, it) }
                     current.jumpedBackAtMs = current.listenedMs
                     current.placeSavedAtMs = current.listenedMs
                 }
@@ -141,7 +144,7 @@ class RecordPlays(
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
             playbackStateSource.trackEndedFlow.collect { end ->
-                places[end.song.id] = end.song.duration
+                keepPlace(end.song, end.song.duration)
                 writes.trySend { songRepository.recordPlayedThrough(end.song) }
                 onTrackEnded(end)
             }
@@ -151,9 +154,11 @@ class RecordPlays(
                 // A song that hasn't played reports where it was loaded, or 0, not a place the listener reached.
                 val current = listen?.takeIf { it.song.id == songPosition.song.id } ?: return@collect
                 val heardMs = current.heardMs ?: return@collect
-                if (current.song.keepsPlace) {
+                if (current.keepsPlace) {
                     // Later than heard is a seek not yet played from; earlier waits to be heard.
-                    savePlace(current, maxOf(heardMs, songPosition.positionMs))
+                    val placeMs = maxOf(heardMs, songPosition.positionMs)
+                    current.heardMs = placeMs
+                    savePlace(current, placeMs)
                 } else {
                     write(songPosition.song, songPosition.positionMs)
                 }
@@ -166,16 +171,34 @@ class RecordPlays(
         listen: Listen,
         positionMs: Int
     ) {
-        val storedMs = places[listen.song.id] ?: listen.song.playbackPosition
-        if (positionMs < storedMs && listen.listenedMs - listen.jumpedBackAtMs < PLACE_INTERVAL_MS) return
+        if (positionMs < placeOf(listen.song) && listen.listenedMs - listen.jumpedBackAtMs < PLACE_INTERVAL_MS) return
         write(listen.song, positionMs)
+    }
+
+    /**
+     * [song]'s place, shared by its copies as the library shows it: the last one written here, else the later of its own
+     * and its last played copy's.
+     */
+    private fun placeOf(song: Song): Int {
+        val ids = song.copies.map { it.id } + song.id
+        return places.entries.lastOrNull { it.key in ids }?.value
+            ?: maxOf(song.playbackPosition, song.copies.filter { it.lastPlayed != null }.maxByOrNull { it.lastPlayed!! }?.playbackPosition ?: 0)
+    }
+
+    private fun keepPlace(
+        song: Song,
+        positionMs: Int
+    ) {
+        // Putting an existing key back would leave it in its old order.
+        places.remove(song.id)
+        places[song.id] = positionMs
     }
 
     private fun write(
         song: Song,
         positionMs: Int
     ) {
-        places[song.id] = positionMs
+        keepPlace(song, positionMs)
         writes.trySend { songRepository.setPlaybackPosition(song, positionMs) }
     }
 
@@ -200,7 +223,7 @@ class RecordPlays(
     /** Ends the current listen as the queue moves on: a track end for it may still follow, for a short while. */
     private fun endListen() {
         val current = listen ?: return
-        if (current.song.keepsPlace) current.heardMs?.let { savePlace(current, it) }
+        if (current.keepsPlace) current.heardMs?.let { savePlace(current, it) }
         ended?.second?.cancel()
         val job = appCoroutineScope.launch(Dispatchers.Main.immediate) {
             delay(TRACK_END_GRACE_MS)
