@@ -258,26 +258,54 @@ check "a clean run sends no notification" test ! -f "$FIX/houston.args"
 check "every gh call has a time limit" test "$(grep -c '^60 gh ' "$FIX/timeout.calls")" = "$(wc -l < "$FIX/gh.calls" | tr -d ' ')"
 }
 
-# held_for <failed check> <item>: one item alone is held for that reason and nothing is written.
-held_for() {
+# held_for <failed check> <item> queues an item; held_run runs them as one answer, where each must be held for its
+# own reason, in order, and nothing is written.
+reasons=() queued=()
+held_for() { reasons+=("$1"); queued+=("$2"); }
+held_run() {
   reset
-  model "$2"
-  check "held run fails: $1" bash -c '! "$0" 2>"$1"' "$here/feedback-inbox" "$tmp/err"
-  check "held: $1" test "$(jq -r '.[].check' "$(held)")" = "$1"
-  check "not filed: $1" test "$(writes)" = 0
-  check "counted: $1" grep -q 'held 1 items' "$tmp/err"
-  check "watermarks still move: $1" test -f "$state/watermark-play"
+  model "${queued[@]}"
+  check "held run fails" fails
+  check "each is held for its reason" diff <(printf '%s\n' "${reasons[@]}") <(jq -r '.[].check' "$(held)")
+  check "none is filed" test "$(writes)" = 0
+  check "all are counted" grep -q "held ${#queued[@]} items" "$tmp/err"
+  check "watermarks still move" test -f "$state/watermark-play"
+  reasons=() queued=()
+}
+
+t_patterns() {
+cases() { jq -nr -L "$here" "$@" -f "$here/feedback-inbox_patterns_test.jq"; }
+cases --arg mode cases --argjson blocks '[]' > "$tmp/cases"
+check "cases render" bash -c 'jq -L "$0" --arg owner "" --arg mode digest -f "$0/feedback-inbox.jq" "$1" > "$1.out"' "$here" "$tmp/cases"
+cases --arg mode check --slurpfile blocks "$tmp/cases.out" > "$tmp/patterns" 2>&1 || echo "pattern test failed to run" >> "$tmp/patterns"
+check "credentials, links and addresses go, ordinary text stays" bash -c 'cat "$0"; [ ! -s "$0" ]' "$tmp/patterns"
 }
 
 t_held_private() {
-held_for "holds an address, id or phone number" "$(item t 'mail someone@example.com')"
-held_for "holds an address, id or phone number" "$(item 'at 10.1.22.33' b)"
+private="holds an address, id, phone number or credential"
+held_for "$private" "$(item t 'mail someone@example.com')"
+held_for "$private" "$(item 'at 10.1.22.33' b)"
+held_for "$private" "$(item t 'sent X-Plex-Token=inventedvalue')"
+held_for "$private" "$(item t 'key 9f86d081884c7d659a2feaa0c55ad015')"
 held_for "holds a name" "$(item t 'as Barnaby says')"
+held_run
+cp "$FIX/general.json" "$FIX/general.json.whole"
+printf '[%s,%s,%s]' "$(msg 333 zebedee 'crossfade never works')" "$(msg 333 zebedee '音が飛びます')" "$(msg 333 zebedee 'same here')" \
+  > "$FIX/general.json"
+held_for "quotes a Discord message" "$(item t 'They say crossfade never works.')"
+held_for "quotes a Discord message" "$(item 'Crossfade: never works' b)"
+held_for "quotes a Discord message" "$(item t '画面で音が飛びますと言う')"
+held_run
+reset
+model "$(item t 'Same here on a tablet; crossfade works never, 音が飛')"
+check "a common short message holds nothing" run
+mv "$FIX/general.json.whole" "$FIX/general.json"
 printf '[%s]' "$(msg 333 zebedee 'the whole queue vanishes after I rotate my tablet')" > "$FIX/general.json.new"
 cp "$FIX/general.json" "$FIX/general.json.old"; mv "$FIX/general.json.new" "$FIX/general.json"
 held_for "quotes a Discord message" "$(item t 'Queue vanishes after I rotate my tablet, apparently. The whole queue vanishes after I rotate' '.source = "discord"')"
 held_for "quotes a Discord message" "$(item 'the whole queue vanishes after I rotate' b)"
 held_for "quotes a Discord message" "$(item t 'The whole queue vanishes after, they say.')"
+held_run
 reset
 model "$(item t 'The whole queue vanishes, they say.')"
 check "four shared words pass" run
@@ -285,6 +313,7 @@ printf '[%s,%s]' "$(msg 333 zebedee 'songs skip when the screen locks')" \
   "$(msg 333 zebedee '画面を回転すると再生キューが全部消えてしまいます')" > "$FIX/general.json"
 held_for "quotes a Discord message" "$(item 'songs skip when the screen locks' 'songs skip when the screen locks' '.source = "discord" | .reports = ["m1"]')"
 held_for "quotes a Discord message" "$(item t '回転すると再生キューが全部消えて' '.source = "discord" | .reports = ["m1"]')"
+held_run
 cp "$FIX/play.json" "$FIX/play.keep"
 jq '.[0].text = "songs skip when the screen locks"' "$FIX/play.keep" > "$FIX/play.json"
 reset
@@ -307,18 +336,25 @@ held_for "follows an unknown issue" "$(item t b '.follows = 999')"
 for filter in 'del(.reports)' '.reports = []' '.reports = ["p9"]' '.reports = "p1"'; do
   held_for "unknown or empty reports" "$(item t b "$filter")"
 done
+for text in '#10' 'issue #10' 'GH-10' 'https://github.com/timusus/Shuttle2/issues/10'; do
+  held_for "marks a duplicate" "$(item t "duplicate of $text")"
+done
+held_for "contains @" "$(item t 'ping ＠maintainer')"
+held_run
 }
 
 t_held_links() {
-for text in 'https://github.com/timusus/Shuttle2/../../evil/x' 'see other/repo#1' '[x]: \\/\\/evil' 'a \\/evil'; do
+for text in 'see someone#12' 'discord.com/channels/1/2' 'cdn.discordapp.com/x' 'Discord.gg/abc' 'dsc.gg/abc' \
+  'https://github.com/timusus/Shuttle2/../../evil/x' 'see other/repo#1' '[x]: \\/\\/evil' 'a \\/evil'; do
   held_for "link outside the repository" "$(item t "$text")"
 done
 held_for "hidden or encoded characters" "$(item t b '.body = "a\u200bb"')"
 for text in '&#64;someone' '&commat;someone' 'see &#35;1'; do
   held_for "hidden or encoded characters" "$(item t "$text")"
 done
-check "held run ends on the count and file" bash -c 'tail -1 "$0" | grep -q "held 1 items, see $1"' "$tmp/err" "$(held)"
-check "a held run notifies with the file" bash -c 'grep -q "held 1 items, see $1" "$0"' "$FIX/houston.args" "$(held)"
+held_run
+check "held run ends on the count and file" bash -c 'tail -1 "$0" | grep -q "held 13 items, see $1"' "$tmp/err" "$(held)"
+check "a held run notifies with the file" bash -c 'grep -q "held 13 items, see $1" "$0"' "$FIX/houston.args" "$(held)"
 check "the notification is for this project" bash -c 'grep -A1 -x -- --project "$0" | grep -qx music' "$FIX/houston.args"
 check "the notification has a title" grep -qx -- --title "$FIX/houston.args"
 check "the notification holds no item text" absent 'see &#35;1' "$FIX/houston.args"

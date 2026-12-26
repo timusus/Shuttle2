@@ -7,7 +7,7 @@
 # discord-music and discord-general (podcasts' scripts/discord-read, threads included). Each has its
 # own watermark-<source> in ~/.local/state/shuttle2/feedback-inbox/, 7 days back when absent. A source
 # that fails keeps its watermark; the others are still processed and the run then fails.
-# Writes digest-YYYY-MM-DD.md there with no names, ids, mentions, addresses or phone numbers; an entry
+# Writes digest-YYYY-MM-DD.md there with no names, ids, mentions, addresses, phone numbers or credentials; an entry
 # still holding one is dropped and logged. The digest is capped in bytes, oldest first, and the rest wait
 # for the next run.
 # A small model then proposes issues and comments as JSON. It reads strangers' text and the repository
@@ -367,7 +367,7 @@ mv "$work/digest.md" "$digest"
 read -r play_count music_count general_count dropped deferred \
   < <(jq -r '[.counts.play, .counts.music, .counts.general, .dropped, .deferred] | join(" ")' "$work/built.json")
 if [ "$dropped" != 0 ]; then
-  warn "dropped $dropped entries that still held a name, id, address or phone number"
+  warn "dropped $dropped entries that still held a name, id, address, phone number or credential"
   jq -r '.dropped_entries[] | "feedback-inbox: dropped \(.ref) (\(.source), \(.ts))"' "$work/built.json" >&2
 fi
 [ "$deferred" = 0 ] || warn "$deferred entries did not fit, the next run takes them"
@@ -504,13 +504,9 @@ skip() {
 
 # failed_check <item JSON>: the name of the first check it fails, or nothing.
 failed_check() {
-  jq -r '"\(.title // "")\n\(.body // "")"' <<<"$1" > "$work/out.txt"
-  if jq -Rse -L "$here" 'include "feedback-inbox-names"; test(leak)' "$work/out.txt" >/dev/null; then echo "holds an address, id or phone number"
-  else
-    jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$digest" \
-      --slurpfile names "$work/names.json" --slurpfile refs "$work/refs.json" \
-      --slurpfile ledger "$work/ledger.json" -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
-  fi
+  jq -r -L "$here" --slurpfile issues "$work/issues.json" --rawfile digest "$digest" \
+    --slurpfile names "$work/names.json" --slurpfile refs "$work/refs.json" \
+    --slurpfile ledger "$work/ledger.json" -f "$here/feedback-inbox-check.jq" <<<"$1" || echo "malformed item"
 }
 
 : > "$work/accepted.jsonl"

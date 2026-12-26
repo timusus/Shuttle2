@@ -22,7 +22,8 @@ which holds counts, source names and paths only. A person files or discards what
 `support/scripts/launchd/install-feedback-inbox.sh` installs the daily agent `com.simplecity.music-feedback-inbox`, which
 runs the main checkout's script. Check it with `launchctl print gui/$(id -u)/com.simplecity.music-feedback-inbox`.
 
-The digest (kept in `~/.local/state/shuttle2/feedback-inbox/`, never committed) carries no name, id, mention, address or
-phone number, and a final guard drops any entry where one survives: one message must never stop the job. Redaction and the outgoing check only know the names of
-people who posted or were mentioned in the window, and ones introduced with "I'm ...", so a name typed about anyone else
-can get through.
+The digest (kept in `~/.local/state/shuttle2/feedback-inbox/`, never committed) carries no name, id, mention, address,
+phone number or credential, and a final guard drops any entry where one survives: one message must never stop the job.
+The patterns are shared with the outgoing check (`feedback-inbox-names.jq`); add cases for a new one, and ordinary text
+it must leave alone, to `feedback-inbox_patterns_test.jq`. Both only know the names of people who posted or were
+mentioned in the window, and ones introduced with "I'm ...", so a name typed about anyone else can get through.
