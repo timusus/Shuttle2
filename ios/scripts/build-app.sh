@@ -103,6 +103,8 @@ if [[ -d "$dd" && "$(cat "$dd/.s2-spm-pins" 2>/dev/null)" != "$pins" ]]; then
   rm -rf "$dd"
 fi
 mkdir -p "$dd" && echo "$pins" >"$dd/.s2-spm-pins"
+# devtools' reclaim skips a cache marked in use; xcodebuild only reads this one, so its mtime shows nothing.
+{ mkdir -p "$spm_cache" && touch "$spm_cache/.reclaim-used"; } 2>/dev/null || true
 # ARCHS=arm64 here, not in project.yml: the tests share AudioPlaybackKit's targets with the app, so Xcode links them
 # as dynamic package frameworks, which ignore the project's EXCLUDED_ARCHS, and FFmpeg has no x86_64 simulator slice.
 LEASE=()

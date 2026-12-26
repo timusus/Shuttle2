@@ -59,6 +59,8 @@ echo "==> Building the shared framework (device, Release Kotlin for any configur
 
 # Keyed by the package pins, as in build-app.sh.
 spm_cache="$HOME/Library/Caches/s2-spm/$(shasum "$IOS_DIR/S2.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" | cut -c1-12)"
+# devtools' reclaim skips a cache marked in use; xcodebuild only reads this one, so its mtime shows nothing.
+{ mkdir -p "$spm_cache" && touch "$spm_cache/.reclaim-used"; } 2>/dev/null || true
 echo "==> Building S2 ($CONFIGURATION) for device $DEVICE with team $TEAM"
 (cd "$IOS_DIR" && lease --class build -- xcodebuild build \
   -project S2.xcodeproj \
