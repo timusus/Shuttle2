@@ -8,22 +8,28 @@ import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.shuttle.di.AppCoroutineScope
 import com.simplecityapps.shuttle.di.IoDispatcher
+import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
-/** Writes a listen once it reaches the threshold, so it survives the app being killed mid-song. */
+/**
+ * Writes a listen once it reaches the threshold, so it survives the app being killed mid-song, and each song's place:
+ * on a pause once it has played, and for podcasts and audiobooks also on leaving it and as it plays on.
+ */
 class RecordPlays(
     private val playbackStateSource: PlaybackStateSource,
     private val queueOperations: QueueOperations,
@@ -52,6 +58,12 @@ class RecordPlays(
         var listenedMs: Long = 0
         var lastPositionMs: Int? = null
 
+        /** The place last heard, unlike [lastPositionMs], which can be the next song's before the queue moves on. */
+        var heardMs: Int? = null
+
+        /** [listenedMs] as the place was last saved for playing on. */
+        var placeSavedAtMs: Long = 0
+
         /** Whether a progress tick was before the threshold: only then does reaching it count. */
         var wasBeforeThreshold = false
 
@@ -65,8 +77,25 @@ class RecordPlays(
     /** The last listen, ended as the queue moved on, waiting [TRACK_END_GRACE_MS] for a track end. */
     private var ended: Pair<Listen, Job>? = null
 
+    /** Each song's place as written here, by song id: the queue's songs keep the one they were loaded with. */
+    private val places = mutableMapOf<Long, Int>()
+
+    /** Writes of places and play-throughs, in order, so an older place can't land last. */
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
     /** The flows are collected on main straight away, missing none of the events sent after. */
     fun start() {
+        appCoroutineScope.launch(ioDispatcher) {
+            for (write in writes) {
+                try {
+                    write()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(e) { "Failed to save a song's place" }
+                }
+            }
+        }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
             queueOperations.queueStateFlow.distinctUntilChangedBy { it.currentItem?.uid }.collect { state ->
                 val item = state.currentItem
@@ -84,6 +113,11 @@ class RecordPlays(
                 val step = current.lastPositionMs?.let { position - it }
                 if (step != null && step in 1..MAX_TICK_MS && playing) {
                     current.listenedMs += step
+                    current.heardMs = position
+                    if (current.song.keepsPlace && current.listenedMs - current.placeSavedAtMs >= PLACE_INTERVAL_MS) {
+                        current.placeSavedAtMs = current.listenedMs
+                        savePlace(current, position)
+                    }
                 }
                 current.lastPositionMs = position
                 val durationMs = progress.duration.takeIf { it > 0 } ?: current.song.duration
@@ -96,15 +130,41 @@ class RecordPlays(
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
             playbackStateSource.trackEndedFlow.collect { end ->
-                appCoroutineScope.launch(ioDispatcher) { songRepository.recordPlayedThrough(end.song) }
+                places[end.song.id] = end.song.duration
+                writes.trySend { songRepository.recordPlayedThrough(end.song) }
                 onTrackEnded(end)
             }
         }
         appCoroutineScope.launch(Dispatchers.Main.immediate) {
             playbackStateSource.pausePositionFlow.collect { songPosition ->
-                appCoroutineScope.launch(ioDispatcher) { songRepository.setPlaybackPosition(songPosition.song, songPosition.positionMs) }
+                // A song that hasn't played reports where it was loaded, or 0, not a place the listener reached.
+                val current = listen?.takeIf { it.song.id == songPosition.song.id } ?: return@collect
+                val heardMs = current.heardMs ?: return@collect
+                if (current.song.keepsPlace) {
+                    savePlace(current, heardMs)
+                } else {
+                    write(songPosition.song, songPosition.positionMs)
+                }
             }
         }
+    }
+
+    /** Saves a podcast or audiobook's place, going back from the stored one only once enough has been heard. */
+    private fun savePlace(
+        listen: Listen,
+        positionMs: Int
+    ) {
+        val storedMs = places[listen.song.id] ?: listen.song.playbackPosition
+        if (positionMs < storedMs && listen.listenedMs < PLACE_INTERVAL_MS) return
+        write(listen.song, positionMs)
+    }
+
+    private fun write(
+        song: Song,
+        positionMs: Int
+    ) {
+        places[song.id] = positionMs
+        writes.trySend { songRepository.setPlaybackPosition(song, positionMs) }
     }
 
     private fun onTrackEnded(end: TrackEnd) {
@@ -128,6 +188,7 @@ class RecordPlays(
     /** Ends the current listen as the queue moves on: a track end for it may still follow, for a short while. */
     private fun endListen() {
         val current = listen ?: return
+        if (current.song.keepsPlace) current.heardMs?.let { savePlace(current, it) }
         ended?.second?.cancel()
         val job = appCoroutineScope.launch(Dispatchers.Main.immediate) {
             delay(TRACK_END_GRACE_MS)
@@ -158,5 +219,10 @@ class RecordPlays(
 
         /** The largest step between progress ticks counted as listening (a tick at up to 2x speed, or a late one). */
         const val MAX_TICK_MS = 10_000
+
+        /** How much play between saves of a place, and how much is heard before it may move back. */
+        const val PLACE_INTERVAL_MS = 30_000L
+
+        private val logger = Logger.tagged("RecordPlays")
     }
 }

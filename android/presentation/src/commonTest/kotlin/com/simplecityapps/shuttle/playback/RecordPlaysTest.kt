@@ -41,6 +41,8 @@ class RecordPlaysTest {
     private val album = PlayContext.Genre("Jazz")
     private val first = createSong(id = 1, duration = 200_000)
     private val second = createSong(id = 2, duration = 200_000)
+    private val book = createSong(id = 10, duration = 200_000, path = "/audiobook/1.mp3")
+    private val otherBook = createSong(id = 11, duration = 200_000, path = "/audiobook/2.mp3")
 
     @BeforeTest
     fun setUp() {
@@ -67,11 +69,103 @@ class RecordPlaysTest {
     @Test
     fun `a pause records the song's position`() {
         recordPlays.start()
+        setCurrent(uid = 1, first)
+        playTo(40_000)
 
-        playbackOperations.pausePositionFlow.tryEmit(SongPosition(createSong(id = 5, duration = 200_000), 42_000))
+        pause(first, 42_000)
 
-        songRepository.playbackPositions.toList() shouldBe listOf(5L to 42_000)
+        songRepository.playbackPositions.toList() shouldBe listOf(1L to 42_000)
         songRepository.playedThroughSongs.toList() shouldBe emptyList()
+    }
+
+    @Test
+    fun `a pause before the file has played is ignored`() {
+        recordPlays.start()
+        setCurrent(uid = 1, first)
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+
+        pause(first, 0)
+
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+    }
+
+    @Test
+    fun `an audiobook's place is saved every 30 seconds of play`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+
+        playTo(20_000)
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+        playTo(70_000, from = 20_000)
+
+        songRepository.playbackPositions.toList() shouldBe listOf(10L to 30_000, 10L to 60_000)
+    }
+
+    @Test
+    fun `an ordinary song gets no periodic writes - nor one on being skipped`() {
+        recordPlays.start()
+        setCurrent(uid = 1, first)
+        playTo(90_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+    }
+
+    @Test
+    fun `skipping a playing audiobook saves the place last heard`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(40_000)
+
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 40_000)
+    }
+
+    @Test
+    fun `the next file's 0 arriving before the queue moves overwrites neither file's place`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(40_000)
+
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        setCurrent(uid = 2, otherBook)
+        pause(otherBook, 0)
+        setCurrent(uid = 3, second)
+
+        songRepository.playbackPositions.toList().toSet() shouldBe setOf(10L to 30_000, 10L to 40_000)
+        songRepository.playbackPositions.toList().last() shouldBe (10L to 40_000)
+    }
+
+    @Test
+    fun `an earlier place than the stored one is saved only after 30 seconds are heard`() {
+        val left = book.copy(playbackPosition = 150_000)
+        recordPlays.start()
+        setCurrent(uid = 1, left)
+        playTo(20_000)
+        pause(left, 20_000)
+        setCurrent(uid = 2, second)
+        songRepository.playbackPositions.toList() shouldBe emptyList()
+
+        setCurrent(uid = 3, left)
+        playTo(30_000)
+
+        songRepository.playbackPositions.toList() shouldBe listOf(10L to 30_000)
+    }
+
+    @Test
+    fun `starting a finished audiobook again briefly leaves it finished`() {
+        recordPlays.start()
+        setCurrent(uid = 1, book)
+        playTo(200_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(1, book))
+        val saved = songRepository.playbackPositions.toList()
+
+        playTo(20_000)
+        setCurrent(uid = 2, second)
+
+        songRepository.playbackPositions.toList() shouldBe saved
     }
 
     @Test
@@ -246,6 +340,14 @@ class RecordPlaysTest {
     ) {
         val item = QueueItem(uid, song, isCurrent = true)
         queueOperations.queueStateFlow.value = QueueState(items = listOf(item), currentItem = item, currentPosition = 0)
+    }
+
+    private fun pause(
+        song: Song,
+        positionMs: Int
+    ) {
+        playbackOperations.playbackStateFlow.value = PlaybackState.Paused
+        playbackOperations.pausePositionFlow.tryEmit(SongPosition(song, positionMs))
     }
 
     private fun play(vararg positions: Int) {

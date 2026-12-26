@@ -108,6 +108,10 @@ data class Song(
             }
         }
 
+    /** Whether the listener's place in it is kept: a podcast or audiobook. */
+    val keepsPlace: Boolean
+        get() = type == Type.Podcast || type == Type.Audiobook
+
     /** [albumIdentity], or for a song read on its own, the identity it has as its album's only song. */
     // Memoised in a plain field, not a lazy delegate (an object per song): a song without an identity would otherwise
     // re-resolve it on every read, and artist queries read it for every library song.

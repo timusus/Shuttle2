@@ -8,6 +8,9 @@ object PlaybackPolicy {
     /** How far back a podcast or audiobook resumes from where it was left, so the listener catches the thread. */
     private const val SPOKEN_REWIND_MS = 5000
 
+    /** A podcast or audiobook left within this long of its end is finished, and starts over. */
+    private const val FINISHED_MS = 5000
+
     /** A play within this long of a song's end restarts it rather than ending straight away (RS-11). */
     private const val NEAR_END_MS = 200
 
@@ -17,8 +20,11 @@ object PlaybackPolicy {
     /** How many songs in a row a load tries before giving up on ones that fail to load. */
     const val MAX_LOAD_ATTEMPTS = 15
 
-    /** Where [song] itself says to start: podcasts and audiobooks a little before where they were left, else 0. */
-    fun startOf(song: Song): Int = if (song.type == Song.Type.Podcast || song.type == Song.Type.Audiobook) max(0, song.playbackPosition - SPOKEN_REWIND_MS) else 0
+    /** Where [song] itself says to start: podcasts and audiobooks a little before where they were left unless finished, else 0. */
+    fun startOf(song: Song): Int {
+        val finished = song.duration > 0 && song.playbackPosition >= song.duration - FINISHED_MS
+        return if (song.keepsPlace && !finished) max(0, song.playbackPosition - SPOKEN_REWIND_MS) else 0
+    }
 
     /** Whether [positionMs] is within the last moments of a song [durationMs] long. */
     fun isNearEnd(
