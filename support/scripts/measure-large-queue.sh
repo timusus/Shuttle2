@@ -108,7 +108,10 @@ check_alive() {
 
 launch() {
     adb_retry shell am start -W -n "${APP_ID}/com.simplecityapps.shuttle.ui.MainActivity" >/dev/null
-    s2 MEASURE_PREP | grep -o 'maxMemory=[0-9]*' | tee "${OUT_DIR}/maxMemory.txt"
+    local max_memory
+    max_memory="$(s2 MEASURE_PREP | grep -o 'maxMemory=[0-9]*')"
+    echo "$max_memory" | tee "${OUT_DIR}/maxMemory.txt"
+    [ "$max_memory" = maxMemory=268435456 ] || fail "the app's heap limit is not 256m: ${max_memory}"
 }
 
 attach_controller() {
@@ -117,6 +120,7 @@ attach_controller() {
     adb_retry shell am unfreeze --sticky "$CONTROLLER_ID" >/dev/null 2>&1 || true
     expect_in "$(ctl hold)" result=ok
     adb_retry shell am unfreeze --sticky "$CONTROLLER_ID" >/dev/null
+    controller_pid="$(adb_retry shell pidof "$CONTROLLER_ID" | tr -d '\r')"
     adb_retry shell am start -n "${APP_ID}/com.simplecityapps.shuttle.ui.MainActivity" >/dev/null
 }
 
@@ -129,7 +133,7 @@ begin() {
 }
 
 finish_step() {
-    local pid heap pss peak peak_pss
+    local pid heap pss peak peak_pss samples
     sleep "$SETTLE_SECONDS"
     check_alive
     pid="$(app_pid)"
@@ -141,11 +145,16 @@ finish_step() {
     adb_retry shell kill -10 "$pid"
     sleep 2
     read -r heap pss <<<"$(meminfo)"
+    [ -n "$heap" ] && [ -n "$pss" ] || fail "no meminfo reading after ${step}"
     adb_retry shell rm "${DEVICE_DIR}/s2-sampling"
-    read -r peak peak_pss <<<"$(adb_retry shell cat "${DEVICE_DIR}/s2-samples" \
-        | awk -v h="$heap" -v p="$pss" '$2 > h {h=$2} $3 > p {p=$3} END {print h, p}')"
+    samples="$(adb_retry shell cat "${DEVICE_DIR}/s2-samples")"
+    [ -n "$samples" ] || fail "the sampler recorded nothing during ${step}"
+    [ "$CONTROLLER" = 0 ] || [ -z "$controller_pid" ] \
+        || [ "$(adb_retry shell pidof "$CONTROLLER_ID" | tr -d '\r')" = "$controller_pid" ] \
+        || fail "the held controller died during ${step}"
+    read -r peak peak_pss <<<"$(awk -v h="$heap" -v p="$pss" '$2 > h {h=$2} $3 > p {p=$3} END {print h, p}' <<<"$samples")"
     awk -v n="$size" -v s="$step" -v c="$CONTROLLER" -v h="$heap" -v pk="$peak" -v p="$pss" -v pp="$peak_pss" \
-        -v k="$(adb_retry shell cat "${DEVICE_DIR}/s2-samples" | wc -l)" \
+        -v k="$(wc -l <<<"$samples")" \
         'BEGIN {printf "%-6s %-8s %-10s %8.1f %8.1f %8.1f %8.1f %7d\n", n, s, c ? "yes" : "no", h/1024, pk/1024, p/1024, pp/1024, k}' \
         | tee -a "$RESULTS"
 }
@@ -164,7 +173,12 @@ adb_retry logcat -G 16M
 push_sampler
 [ "$CONTROLLER" = 0 ] || install_controller
 [ -f "$RESULTS" ] || printf '%-6s %-8s %-10s %8s %8s %8s %8s %7s\n' songs step controller heapMB peakMB pssMB peakPSS samples >"$RESULTS"
-trap 'adb -s "$ANDROID_SERIAL" shell rm -f ${DEVICE_DIR}/s2-sampling >/dev/null 2>&1 || true' EXIT
+controller_pid=""
+cleanup() {
+    adb -s "$ANDROID_SERIAL" shell rm -f "${DEVICE_DIR}/s2-sampling" >/dev/null 2>&1 || true
+    [ "$CONTROLLER" = 0 ] || adb -s "$ANDROID_SERIAL" shell am force-stop "$CONTROLLER_ID" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 for size in "${SIZES[@]}"; do
     adb_retry shell am force-stop "$APP_ID"
@@ -178,18 +192,22 @@ for size in "${SIZES[@]}"; do
     album="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); t = __import__("large-library"); print(dict(next(t.tracks(0, 1))[1])[b"TALB"])' "$SCRIPTS")"
     s2 SHUFFLE --ez enabled false >/dev/null
     s2 PLAY_ALL --es album "'${album}'" >/dev/null
+    # Keeps a one-song queue playing through the settle.
+    s2 REPEAT --es mode all >/dev/null
     s2 PAUSE >/dev/null
     sleep 5
     adb_retry shell am force-stop "$APP_ID"
 
     expected_pid=""
+    controller_pid=""
     begin launch
     launch
     attach_controller
     finish_step
 
+    # Not through s2, whose retries would hide a failed load.
     begin play
-    s2 PLAY_ALL
+    "${SCRIPTS}/s2-debug.sh" PLAY_ALL
     wait_field queueSize "$size"
     wait_field state Playing
     finish_step
@@ -204,22 +222,23 @@ for size in "${SIZES[@]}"; do
     finish_step
 
     begin replay
-    s2 PLAY_ALL
+    "${SCRIPTS}/s2-debug.sh" PLAY_ALL
     wait_field queueSize "$size"
     wait_field state Playing
     finish_step
-    [ "$HEAP_DUMP" = 0 ] || heap_dump
+    # Checked here because the next step clears the log.
+    [ "$HEAP_DUMP" = 0 ] || { heap_dump; check_alive; }
 
     s2 PAUSE >/dev/null
     sleep 5
     adb_retry shell am force-stop "$APP_ID"
     expected_pid=""
+    controller_pid=""
     begin restore
     launch
     attach_controller
     wait_field queueSize "$size"
     finish_step
-    [ "$CONTROLLER" = 0 ] || expect_in "$(ctl state)" result=ok
 done
 
 cat "$RESULTS"
