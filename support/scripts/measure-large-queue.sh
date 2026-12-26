@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Memory of the debug app with a large queue, on the current lane.
 #
-#   support/scripts/measure-large-queue.sh [--controller] [--heap-dump] [size...]   (default 1 10000 20000)
+#   support/scripts/measure-large-queue.sh [--controller] [--heap-dump] [--steps a,b] [size...]   (default 1 10000 20000)
+#
+# --steps picks and repeats rows, in order, e.g. launch,play,restore,restore (restore measures whatever queue was left).
+# Each row's samples (pid, heap kB, PSS kB, sample start, end) and the app's GC log lines are kept beside results.txt.
 #
 # Run after `remote-emu.sh reset` + `install`, with `eval "$(support/scripts/remote-emu.sh env)"`. Each size seeds a
 # library that big (ascending sizes only add files), then plays it all, pauses, shuffles, replays and restores after a
@@ -29,16 +32,27 @@ export ADB_CALL_TIMEOUT=300
 
 CONTROLLER=0
 HEAP_DUMP=0
+STEPS=launch,play,pause,shuffle,replay,restore
 SIZES=()
-for arg in "$@"; do
-    case "$arg" in
+usage() {
+    echo "usage: measure-large-queue.sh [--controller] [--heap-dump] [--steps a,b] [size...]" >&2
+    exit 2
+}
+while [ $# -gt 0 ]; do
+    case "$1" in
         --controller) CONTROLLER=1 ;;
         --heap-dump) HEAP_DUMP=1 ;;
-        *[!0-9]*) echo "usage: measure-large-queue.sh [--controller] [--heap-dump] [size...]" >&2; exit 2 ;;
-        *) SIZES+=("$arg") ;;
+        --steps) STEPS="${2:-}"; shift || usage ;;
+        *[!0-9]*) usage ;;
+        *) SIZES+=("$1") ;;
     esac
+    shift
 done
 [ "${#SIZES[@]}" -gt 0 ] || SIZES=(1 10000 20000)
+IFS=, read -r -a STEP_LIST <<<"$STEPS"
+for s in "${STEP_LIST[@]}"; do
+    case "$s" in launch | play | pause | shuffle | replay | restore) ;; *) usage ;; esac
+done
 [ -n "${ANDROID_SERIAL:-}" ] || fail "ANDROID_SERIAL not set"
 mkdir -p "$OUT_DIR"
 
@@ -71,7 +85,8 @@ push_sampler() {
     cat >"$tmp" <<EOF
 while [ -f ${DEVICE_DIR}/s2-sampling ]; do
     pid=\$(pidof ${APP_ID})
-    [ -n "\$pid" ] && dumpsys meminfo \$pid | awk -v p="\$pid" '/Dalvik Heap/ && !h {h=\$(NF-1)} /TOTAL PSS:/ {t=\$3} END {if (h) print p, h, t}'
+    start=\$(date +%H:%M:%S.%N)
+    [ -n "\$pid" ] && line=\$(dumpsys meminfo \$pid | awk -v p="\$pid" '/Dalvik Heap/ && !h {h=\$(NF-1)} /TOTAL PSS:/ {t=\$3} END {if (h) print p, h, t}') && [ -n "\$line" ] && echo "\$line \$start \$(date +%H:%M:%S.%N)"
     sleep 0.2
 done
 EOF
@@ -164,6 +179,12 @@ finish_step() {
         -v k="$(wc -l <<<"$samples")" \
         'BEGIN {printf "%-6s %-8s %-10s %8.1f %8.1f %8.1f %8.1f %7d\n", n, s, c ? "yes" : "no", h/1024, pk/1024, p/1024, pp/1024, k}' \
         | tee -a "$RESULTS"
+    row=$((row + 1))
+    local keep="${OUT_DIR}/${size}-${row}-${step}"
+    echo "$samples" >"${keep}.samples"
+    adb_retry logcat -d -v threadtime --pid="$pid" \
+        | grep -E " GC freed|Clamp target GC heap|Alloc .*GC|Waiting for a blocking GC" >"${keep}.gc" || true
+    "${SCRIPTS}/remote-emu.sh" status | grep "box load" | tee "${keep}.load" >&2 || true
 }
 
 heap_dump() {
@@ -207,45 +228,42 @@ for size in "${SIZES[@]}"; do
 
     expected_pid=""
     controller_pid=""
-    begin launch
-    launch
-    attach_controller
-    finish_step
-
-    # Not through s2, whose retries would hide a failed load.
-    begin play
-    "${SCRIPTS}/s2-debug.sh" PLAY_ALL
-    wait_field queueSize "$size"
-    wait_field state Playing
-    finish_step
-
-    begin pause
-    s2 PAUSE >/dev/null
-    wait_field state Paused
-    finish_step
-
-    begin shuffle
-    s2 SHUFFLE --ez enabled true >/dev/null
-    finish_step
-
-    begin replay
-    "${SCRIPTS}/s2-debug.sh" PLAY_ALL
-    wait_field queueSize "$size"
-    wait_field state Playing
-    finish_step
-    # Checked here because the next step clears the log.
-    [ "$HEAP_DUMP" = 0 ] || { heap_dump; check_alive; }
-
-    s2 PAUSE >/dev/null
-    sleep 5
-    adb_retry shell am force-stop "$APP_ID"
-    expected_pid=""
-    controller_pid=""
-    begin restore
-    launch
-    attach_controller
-    wait_field queueSize "$size"
-    finish_step
+    row=0
+    for next in "${STEP_LIST[@]}"; do
+        if [ "$next" = restore ]; then
+            s2 PAUSE >/dev/null
+            sleep 5
+            adb_retry shell am force-stop "$APP_ID"
+            expected_pid=""
+            controller_pid=""
+        fi
+        begin "$next"
+        case "$next" in
+            launch)
+                launch
+                attach_controller
+                ;;
+            # Not through s2, whose retries would hide a failed load.
+            play | replay)
+                "${SCRIPTS}/s2-debug.sh" PLAY_ALL
+                wait_field queueSize "$size"
+                wait_field state Playing
+                ;;
+            pause)
+                s2 PAUSE >/dev/null
+                wait_field state Paused
+                ;;
+            shuffle) s2 SHUFFLE --ez enabled true >/dev/null ;;
+            restore)
+                launch
+                attach_controller
+                wait_field queueSize "$size"
+                ;;
+        esac
+        finish_step
+        # Checked here because the next step clears the log.
+        [ "$HEAP_DUMP" = 0 ] || [ "$next" != replay ] || { heap_dump; check_alive; }
+    done
 done
 
 cat "$RESULTS"
