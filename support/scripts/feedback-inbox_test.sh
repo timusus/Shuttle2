@@ -95,5 +95,34 @@ check "guard leaves no digest" test ! -f "$(digest)"
 printf '"> hello Priya"\n' > "$tmp/leaky.jq"
 check "guard refuses a name" bash -c '! FEEDBACK_INBOX_RENDER="$0" "$1" --dry-run' "$tmp/leaky.jq" "$here/feedback-inbox"
 
+reset
+check "triage run succeeds" run
+check "worker gets the tools" grep -q 'mechanical.*--quiet --tools Read,Bash(gh issue:\*),Bash(gh label:\*)' "$FIX/worker.args"
+check "prompt names the digest" grep -q "$(digest)" "$FIX/prompt"
+check "play watermark is the newest review" test "$(cat "$state/watermark-play")" = "$(date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ)"
+check "discord watermarks move" test -f "$state/watermark-discord-music" -a -f "$state/watermark-discord-general"
+
+reset
+touch "$FIX/worker.fail"
+check "failed triage fails the run" bash -c '! "$0"' "$here/feedback-inbox"
+check "failed triage moves nothing" test -z "$(ls "$state" | grep watermark)"
+
+reset
+touch "$FIX/general.fail"
+check "run with a failed channel succeeds" run
+check "failed channel keeps its watermark" test ! -f "$state/watermark-discord-general"
+
+reset
+check "since run succeeds" run --since 1970-01-01
+check "since replays old reviews" grep -q ancient "$(digest)"
+check "since moves nothing" test -z "$(ls "$state" | grep watermark)"
+
+reset
+mkdir -p "$state"
+for s in play discord-music discord-general; do date -u +%Y-%m-%dT%H:%M:%SZ > "$state/watermark-$s"; done
+echo '[]' > "$FIX/music.json"; echo '[]' > "$FIX/general.json"; echo '[]' > "$FIX/777.json"
+check "quiet run succeeds" run
+check "nothing new starts no worker" test ! -f "$FIX/prompt"
+
 [ "$failures" = 0 ] || { echo "$failures failed"; cat "$tmp/err"; exit 1; }
 echo "feedback-inbox tests passed"
