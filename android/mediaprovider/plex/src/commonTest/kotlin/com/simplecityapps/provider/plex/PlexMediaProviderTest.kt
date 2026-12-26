@@ -471,6 +471,18 @@ class PlexMediaProviderTest {
     }
 
     @Test
+    fun `an incremental sync whose favourites come up short of the server's total leaves them as they are`() {
+        signedIn()
+        server.respond(SECTIONS, "sections.json")
+        server.respond(ITEMS, "songs.json")
+        val stored = sync().map { song -> if (song.name == "Opening") song.copy(favouritedAt = Instant.parse("2026-09-01T00:00:00Z")) else song }
+        server.respond(ITEMS, "empty.json")
+        server.respond(ITEMS, "favourites_short.json", query = mapOf("userRating" to "10"))
+
+        provider.findSongsChangedSince(stored, Instant.parse("2026-10-01T08:00:00Z")).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>().result.shouldBeEmpty()
+    }
+
+    @Test
     fun `an incremental sync whose favourites fail to load leaves them as they are`() {
         signedIn()
         server.respond(SECTIONS, "sections.json")

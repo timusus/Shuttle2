@@ -1,1 +1,1 @@
-{ "type": "fixes", "text": "A sync no longer removes a heart you added to a server song while the sync was running.", "commits": [] }
+{ "type": "fixes", "text": "A sync no longer removes a heart from a server song because you added it while the sync was running, or because the server sent only part of your favourites.", "commits": ["823d39270"] }

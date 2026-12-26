@@ -531,6 +531,17 @@ class JellyfinMediaProviderTest {
     }
 
     @Test
+    fun `an incremental sync whose favourites come up short of the server's total leaves them as they are`() {
+        signedIn()
+        server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio"))
+        val stored = sync().map { song -> if (song.path == "jellyfin://item/song-1") song.copy(favouritedAt = Instant.parse("2026-09-01T00:00:00Z")) else song }
+        server.respond(ITEMS, "empty.json", query = mapOf("includeItemTypes" to "Audio"))
+        server.respond(ITEMS, "favourites_short.json", query = mapOf("filters" to "IsFavorite"))
+
+        provider.findSongsChangedSince(stored, Instant.parse("2026-10-01T08:00:00Z")).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>().result.shouldBeEmpty()
+    }
+
+    @Test
     fun `a full sync asks for every item whenever it changed`() {
         signedIn()
         server.respond(ITEMS, "songs.json", query = mapOf("includeItemTypes" to "Audio"))

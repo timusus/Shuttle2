@@ -231,7 +231,8 @@ open class MediaBrowserMediaProvider(
                     )
                 }.map { it.toPage() }
             }.last()
-        return (event as? FlowEvent.Success)?.result?.toHashSet()
+        // A favourite missing from a short list would read as unfavourited
+        return (event as? FlowEvent.Success)?.takeIf { it.missing == 0 }?.result?.toHashSet()
     }
 
     /**

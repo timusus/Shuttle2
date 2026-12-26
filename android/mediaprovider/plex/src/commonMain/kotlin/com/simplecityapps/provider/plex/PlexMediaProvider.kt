@@ -255,8 +255,8 @@ class PlexMediaProvider(
     ): Map<String, Instant>? {
         // Checked again here, so a server that ignored the filter can't make every track a favourite
         val event = concatenated(sections.map { section -> queryItems(address, session, section, since = null, favouritesOnly = true, viewedSince = null, streams = false) { metadata -> metadata.favouritedAt(syncedAt)?.let { metadata.songPath to it } } }).last()
-        // A library that failed leaves its favourites out, which would read as unfavourited
-        return (event as? FlowEvent.Success)?.takeIf { it.failure == null }?.result?.filterNotNull()?.toMap()
+        // A library that failed, or a short list, leaves favourites out, which would read as unfavourited
+        return (event as? FlowEvent.Success)?.takeIf { it.failure == null && it.missing == 0 }?.result?.filterNotNull()?.toMap()
     }
 
     private fun <R> queryItems(
