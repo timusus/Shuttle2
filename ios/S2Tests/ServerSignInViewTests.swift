@@ -14,7 +14,7 @@ struct ServerSignInViewTests {
         username: String = "tim",
         missing: Set<ServerSignInField> = [],
         step: ServerSignInStep = ServerSignInStepForm.shared,
-        quickConnectEnabled: Bool = false,
+        quickConnect: QuickConnectAvailability? = nil,
         discoveredServers: [DiscoveredServer] = [],
         headers: [CoreCustomHeader] = []
     ) -> ServerSignInUiState {
@@ -28,7 +28,7 @@ struct ServerSignInViewTests {
             step: step,
             events: [],
             showProDisclosure: false,
-            quickConnectEnabled: quickConnectEnabled,
+            quickConnect: quickConnect,
             discoveredServers: discoveredServers,
             localNetworkRequested: false
         )
@@ -39,7 +39,7 @@ struct ServerSignInViewTests {
         state.address = "http://music.local:8096"
         state.username = "tim"
         state.step = step
-        state.quickConnectEnabled = quickConnect
+        state.quickConnect = quickConnect ? .available : nil
         return state
     }
 
@@ -50,7 +50,7 @@ struct ServerSignInViewTests {
     // MARK: State mapping
 
     @Test func mapsTheFormAndMissingFields() {
-        let state = ServerSignInState(uiState(type: .emby, missing: [.username], quickConnectEnabled: true))
+        let state = ServerSignInState(uiState(type: .emby, missing: [.username], quickConnect: .available))
         #expect(state.type == .emby)
         #expect(state.address == "http://music.local:8096")
         #expect(state.username == "tim")

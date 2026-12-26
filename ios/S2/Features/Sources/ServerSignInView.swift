@@ -129,7 +129,8 @@ struct ServerSignInState: Equatable {
     /// The type of server found at the address when it isn't `type`'s, to offer adding it as that.
     var offeredType: MediaProviderType?
     var showProDisclosure = false
-    var quickConnectEnabled = false
+    var quickConnect: QuickConnectAvailability?
+    var quickConnectEnabled: Bool { quickConnect == .available }
     /// Plex signs in with a plex.tv PIN and a choice of servers: no address or password.
     var signsInWithPin = false
     /// Discovered servers, all but the one already typed. iOS finds none yet (no multicast entitlement).
@@ -198,7 +199,7 @@ struct ServerSignInState: Equatable {
             offeredType = other.serverType
         }
         showProDisclosure = state.showProDisclosure
-        quickConnectEnabled = state.quickConnectEnabled
+        quickConnect = state.quickConnect
         signsInWithPin = state.signsInWithPin
         addressSuggestions = state.addressSuggestions.map { Suggestion(name: $0.name, address: $0.address) }
         acceptsApiKey = state.acceptsApiKey
@@ -514,8 +515,13 @@ struct ServerSignInContent: View {
         if !state.addressSuggestions.isEmpty, editable {
             suggestionsSection
         }
-        if state.quickConnectEnabled, editable {
-            quickConnectOffer
+        if editable {
+            switch state.quickConnect {
+            case .available: quickConnectOffer
+            case .noAnswer: quickConnectReason("Quick Connect appears once Shuttle reaches your server")
+            case .turnedOff: quickConnectReason("Quick Connect is turned off on this server")
+            case nil: EmptyView()
+            }
         }
         accountSection
         advancedSection
@@ -532,6 +538,15 @@ struct ServerSignInContent: View {
             }
         }
         submission
+    }
+
+    private func quickConnectReason(_ reason: String) -> some View {
+        Section {
+            Text(reason)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("serverSignIn.quickConnectReason")
+        }
     }
 
     /// Custom headers, for a server behind a reverse proxy that wants its own (Cloudflare Access, Authelia).

@@ -18,6 +18,9 @@
     <string name="media_provider_config_hide_password">Hide password</string>
     <string name="media_provider_button_use_quick_connect">Use Quick Connect</string>
     <string name="media_provider_quick_connect_instructions">Enter this code in another Jellyfin app to sign in</string>
+    <!-- Jellyfin sign-in: in place of the Quick Connect button -->
+    <string name="media_provider_quick_connect_no_answer">Quick Connect appears once Shuttle reaches your server</string>
+    <string name="media_provider_quick_connect_turned_off">Quick Connect is turned off on this server</string>
     <!-- Jellyfin/Emby sign-in: above the servers that answered on the local network; tapping one fills in its address -->
     <string name="media_provider_discovered_servers">On your network</string>
     <!-- Plex sign-in: the form's explanation, before the browser opens -->

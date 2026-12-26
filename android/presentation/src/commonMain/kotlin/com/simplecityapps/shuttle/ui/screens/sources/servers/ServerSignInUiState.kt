@@ -89,8 +89,8 @@ data class ServerSignInUiState(
     val events: List<PendingEvent<ServerSignInEvent>> = emptyList(),
     /** True for a Free user, who hasn't had the server trial yet or has used it up: streaming is S2 Pro. */
     val showProDisclosure: Boolean = false,
-    /** True when [type]'s server at the typed address reports Quick Connect support. Jellyfin only. */
-    val quickConnectEnabled: Boolean = false,
+    /** What the server at the typed address says about Quick Connect; null until it's checked. Jellyfin only. */
+    val quickConnect: QuickConnectAvailability? = null,
     /** Servers of [type] that answered on the local network. */
     val discoveredServers: List<DiscoveredServer> = emptyList(),
     /** True while the sign-in waits for the screen to ask the user for the local-network permission. */
@@ -105,10 +105,10 @@ data class ServerSignInUiState(
         step: ServerSignInStep,
         events: List<PendingEvent<ServerSignInEvent>>,
         showProDisclosure: Boolean,
-        quickConnectEnabled: Boolean,
+        quickConnect: QuickConnectAvailability?,
         discoveredServers: List<DiscoveredServer>,
         localNetworkRequested: Boolean,
-    ) : this(type, form, step, events, showProDisclosure, quickConnectEnabled, discoveredServers, localNetworkRequested, null)
+    ) : this(type, form, step, events, showProDisclosure, quickConnect, discoveredServers, localNetworkRequested, null)
 
     /** The discovered servers to offer as addresses: all but the one already typed. */
     val addressSuggestions: List<DiscoveredServer>

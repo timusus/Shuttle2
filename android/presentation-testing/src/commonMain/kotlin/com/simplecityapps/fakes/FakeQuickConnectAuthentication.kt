@@ -11,7 +11,8 @@ import kotlinx.coroutines.CompletableDeferred
  * [initiate] the same way, to let a test drive two calls that overlap before either resolves.
  */
 class FakeQuickConnectAuthentication : QuickConnectAuthentication {
-    var enabled = true
+    /** Null stands for a server that doesn't answer. */
+    var enabled: Boolean? = true
     var enabledCheckThrows: Throwable? = null
     var initiateFailure: Throwable? = null
     var pollFailure: Throwable? = null
@@ -27,10 +28,11 @@ class FakeQuickConnectAuthentication : QuickConnectAuthentication {
     /** Runs as each availability check reaches the server. */
     var onEnabledCheck: (String) -> Unit = {}
 
-    override suspend fun isEnabled(address: String): Boolean {
+    override suspend fun isEnabled(address: String): Boolean? {
         enabledChecks++
         onEnabledCheck(address)
-        return enabledCheckThrows?.let { throw it } ?: enabled
+        enabledCheckThrows?.let { throw it }
+        return enabled
     }
 
     override suspend fun initiate(address: String): Result<QuickConnectCode> {

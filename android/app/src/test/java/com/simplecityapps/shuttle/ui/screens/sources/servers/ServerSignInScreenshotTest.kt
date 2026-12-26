@@ -70,6 +70,14 @@ class ServerSignInScreenshotTest {
     fun otherServerType() = shot("server-sign-in-other-type", serverSignInOtherType(MediaProviderType.Emby))
 
     @Test
+    fun quickConnectNoAnswer() = shot("server-sign-in-quick-connect-no-answer", quickConnectLine(QuickConnectAvailability.NoAnswer))
+
+    @Test
+    fun quickConnectTurnedOff() = shot("server-sign-in-quick-connect-turned-off", quickConnectLine(QuickConnectAvailability.TurnedOff))
+
+    private fun quickConnectLine(availability: QuickConnectAvailability) = serverSignInForm(form = ServerSignInForm(address = "http://music.example.com:8096"), quickConnect = availability)
+
+    @Test
     fun plexPinWait() = shot("plex-pin-wait", serverSignInAwaitingPin())
 
     @Test

@@ -10,9 +10,9 @@ fun serverSignInForm(
     type: MediaProviderType = MediaProviderType.Jellyfin,
     form: ServerSignInForm = ServerSignInForm(address = "http://"),
     showProDisclosure: Boolean = false,
-    quickConnectEnabled: Boolean = false,
+    quickConnect: QuickConnectAvailability? = null,
     discoveredServers: List<DiscoveredServer> = emptyList(),
-) = ServerSignInUiState(type, form, showProDisclosure = showProDisclosure, quickConnectEnabled = quickConnectEnabled, discoveredServers = discoveredServers)
+) = ServerSignInUiState(type, form, showProDisclosure = showProDisclosure, quickConnect = quickConnect, discoveredServers = discoveredServers)
 
 fun serverSignInAuthenticating(type: MediaProviderType = MediaProviderType.Jellyfin) = ServerSignInUiState(type, form = ServerSignInForm(address = "http://jellyfin.local:8096/"), step = ServerSignInStep.Authenticating)
 

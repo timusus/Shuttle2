@@ -42,9 +42,16 @@ class JellyfinQuickConnectTest {
     }
 
     @Test
-    fun `a server without Quick Connect at all reports it as unavailable`() = runTest {
-        // No route registered: the fixture server answers with a 404, the way a server that predates Quick Connect would.
-        authenticationManager.isQuickConnectEnabled(server.address) shouldBe false
+    fun `an address with no Quick Connect route gives no answer`() = runTest {
+        // No route registered: the fixture server answers with a 404, the way some other web server would.
+        authenticationManager.isQuickConnectEnabled(server.address) shouldBe null
+    }
+
+    @Test
+    fun `a server error gives no answer`() = runTest {
+        server.respond("/QuickConnect/Enabled", code = 500)
+
+        authenticationManager.isQuickConnectEnabled(server.address) shouldBe null
     }
 
     @Test

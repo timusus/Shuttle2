@@ -9,7 +9,7 @@ import dev.zacsweers.metro.Inject
 class JellyfinQuickConnectAuthentication @Inject constructor(
     private val authenticationManager: JellyfinAuthenticationManager,
 ) : QuickConnectAuthentication {
-    override suspend fun isEnabled(address: String): Boolean = authenticationManager.isQuickConnectEnabled(address)
+    override suspend fun isEnabled(address: String): Boolean? = authenticationManager.isQuickConnectEnabled(address)
 
     override suspend fun initiate(address: String): Result<QuickConnectCode> = authenticationManager.initiateQuickConnect(address).userFriendly()
 

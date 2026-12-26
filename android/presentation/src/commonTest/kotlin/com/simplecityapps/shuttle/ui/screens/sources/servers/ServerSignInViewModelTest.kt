@@ -1031,7 +1031,9 @@ class ServerSignInViewModelTest {
     @Test
     fun `Quick Connect is unavailable for a type with no binding`() = runTest {
         val viewModel = viewModel(MediaProviderType.Plex)
-        viewModel.uiState.value.quickConnectEnabled shouldBe false
+        advanceTimeBy(501)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe null
     }
 
     @Test
@@ -1039,11 +1041,31 @@ class ServerSignInViewModelTest {
         quickConnect.enabled = true
         val viewModel = viewModel()
 
-        viewModel.uiState.value.quickConnectEnabled shouldBe false
+        viewModel.uiState.value.quickConnect shouldBe null
 
         advanceTimeBy(501)
         runCurrent()
-        viewModel.uiState.value.quickConnectEnabled shouldBe true
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.Available
+    }
+
+    @Test
+    fun `the Quick Connect answer holds while the address is being typed`() = runTest {
+        quickConnect.enabled = false
+        val viewModel = viewModel()
+        advanceTimeBy(501)
+        runCurrent()
+
+        quickConnect.enabled = null
+        viewModel.onAddressChange("http://ser")
+        advanceTimeBy(400)
+        viewModel.onAddressChange("http://serv")
+        advanceTimeBy(400)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.TurnedOff
+
+        advanceTimeBy(101)
+        runCurrent()
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.NoAnswer
     }
 
     @Test
@@ -1208,7 +1230,7 @@ class ServerSignInViewModelTest {
 
         advanceTimeBy(501)
         runCurrent()
-        viewModel.uiState.value.quickConnectEnabled shouldBe true
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.Available
     }
 
     @Test
@@ -1219,13 +1241,13 @@ class ServerSignInViewModelTest {
 
         advanceTimeBy(501)
         runCurrent()
-        viewModel.uiState.value.quickConnectEnabled shouldBe false
+        viewModel.uiState.value.quickConnect shouldBe null
         quickConnect.enabledChecks shouldBe 0
 
         viewModel.answerLocalNetwork(granted = false)
         advanceTimeBy(501)
         runCurrent()
-        viewModel.uiState.value.quickConnectEnabled shouldBe false
+        viewModel.uiState.value.quickConnect shouldBe QuickConnectAvailability.NoAnswer
         quickConnect.enabledChecks shouldBe 0
     }
 

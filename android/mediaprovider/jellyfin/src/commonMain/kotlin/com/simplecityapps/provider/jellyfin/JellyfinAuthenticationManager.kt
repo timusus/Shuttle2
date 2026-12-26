@@ -30,10 +30,10 @@ class JellyfinAuthenticationManager(
 ) {
     private val quickConnectService = QuickConnectService(httpClient)
 
-    /** Whether the server supports the Quick Connect sign-in flow. Servers before it existed return false, never an error. */
-    suspend fun isQuickConnectEnabled(address: String): Boolean = when (val result = quickConnectService.isQuickConnectEnabled(address)) {
+    /** Whether the server has Quick Connect switched on; null for any failure, a 404 from some other web server included. */
+    suspend fun isQuickConnectEnabled(address: String): Boolean? = when (val result = quickConnectService.isQuickConnectEnabled(address)) {
         is NetworkResult.Success -> result.body
-        is NetworkResult.Failure -> false
+        is NetworkResult.Failure -> null
     }
 
     /** Starts a Quick Connect attempt, returning the code to show the user and the secret used to poll and redeem it. */

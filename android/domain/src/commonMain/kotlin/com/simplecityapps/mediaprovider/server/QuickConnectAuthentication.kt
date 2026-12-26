@@ -11,7 +11,8 @@ enum class QuickConnectPollState { Pending, Authenticated, Denied }
  * A [Result] failure's message is already fit to show the user.
  */
 interface QuickConnectAuthentication {
-    suspend fun isEnabled(address: String): Boolean
+    /** Null when the server didn't say: unreachable, or answering with an error. */
+    suspend fun isEnabled(address: String): Boolean?
 
     suspend fun initiate(address: String): Result<QuickConnectCode>
 

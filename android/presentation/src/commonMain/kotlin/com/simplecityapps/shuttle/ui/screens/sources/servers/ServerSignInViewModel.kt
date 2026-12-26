@@ -110,22 +110,23 @@ class ServerSignInViewModel @AssistedInject constructor(
 
     /** One search for a server at a time: each rewrites the headers stored for the origins it tries. */
     private val contacting = Mutex()
-    private val quickConnectEnabled = form
+    private val quickConnect = form
         .map { it.address }
         .distinctUntilChanged()
         .debounce(QUICK_CONNECT_CHECK_DEBOUNCE_MILLIS)
         .mapLatest { address ->
             serverAddress(address)?.let { url ->
-                // Only Jellyfin's probe reaches the server. A refusal leaves Quick Connect off, as an unreachable server does
+                // Only Jellyfin's probe reaches the server. A refused permission is a server that can't be reached
                 val reachable = type != MediaProviderType.Jellyfin || gate.await(localNetworkAccess.needsRequest(url))
-                reachable && contacting.withLock {
+                if (!reachable) return@let QuickConnectAvailability.NoAnswer
+                contacting.withLock {
                     // A sign-in that held the lock may have replaced the address: checking the old one would undo its headers
-                    form.value.address == address &&
-                        checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
+                    if (form.value.address != address) return@withLock null
+                    checkQuickConnectAvailable(type, address) { connections.prepare(it, form.value.headers, typedFor(address)) }
                 }
-            } ?: false
+            }
         }
-        .onStart { emit(false) }
+        .onStart { emit(null) }
     private val discoveredServers = MutableStateFlow(emptyList<DiscoveredServer>())
     private var quickConnectJob: Job? = null
 
@@ -153,15 +154,15 @@ class ServerSignInViewModel @AssistedInject constructor(
             step,
             events.flow,
             needsPro,
-            combine(quickConnectEnabled, discoveredServers, gate.requested, ::Triple),
-        ) { form, step, events, needsPro, (quickConnectEnabled, discoveredServers, localNetworkRequested) ->
+            combine(quickConnect, discoveredServers, gate.requested, ::Triple),
+        ) { form, step, events, needsPro, (quickConnect, discoveredServers, localNetworkRequested) ->
             ServerSignInUiState(
                 type,
                 form,
                 step,
                 events,
                 showProDisclosure = needsPro,
-                quickConnectEnabled = quickConnectEnabled,
+                quickConnect = quickConnect,
                 discoveredServers = discoveredServers,
                 localNetworkRequested = localNetworkRequested,
                 connectingTo = connectingTo.takeIf { step == ServerSignInStep.Authenticating },

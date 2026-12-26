@@ -245,13 +245,19 @@ private fun SignInFields(
             AddressSuggestions(uiState.addressSuggestions, actions.onAddressChange)
         }
         // Quick Connect needs no password, so it comes first once the server reports it enabled
-        if (uiState.quickConnectEnabled) {
-            S2Button(
+        when (uiState.quickConnect) {
+            QuickConnectAvailability.Available -> S2Button(
                 text = stringResource(R.string.media_provider_button_use_quick_connect),
                 onClick = onUseQuickConnect,
                 style = S2ButtonStyle.Filled,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            QuickConnectAvailability.TurnedOff -> S2Text(stringResource(R.string.media_provider_quick_connect_turned_off), style = MaterialTheme.typography.bodySmall)
+
+            QuickConnectAvailability.NoAnswer -> S2Text(stringResource(R.string.media_provider_quick_connect_no_answer), style = MaterialTheme.typography.bodySmall)
+
+            null -> Unit
         }
         val usernameMissing = ServerSignInField.Username in form.missing
         OutlinedTextField(

@@ -10,15 +10,27 @@ class CheckQuickConnectAvailableTest {
     private val jellyfin = FakeQuickConnectAuthentication()
     private val check = CheckQuickConnectAvailable(mapOf(MediaProviderType.Jellyfin to jellyfin))
 
-    private suspend fun available(type: MediaProviderType, typed: String) = check(type, typed) {}
+    private suspend fun availability(type: MediaProviderType, typed: String) = check(type, typed) {}
 
     @Test
-    fun `reports what the server says`() = runTest {
+    fun `a server with Quick Connect switched on is available`() = runTest {
         jellyfin.enabled = true
-        available(MediaProviderType.Jellyfin, "http://server") shouldBe true
 
+        availability(MediaProviderType.Jellyfin, "http://server") shouldBe QuickConnectAvailability.Available
+    }
+
+    @Test
+    fun `a server with Quick Connect switched off says so`() = runTest {
         jellyfin.enabled = false
-        available(MediaProviderType.Jellyfin, "http://server") shouldBe false
+
+        availability(MediaProviderType.Jellyfin, "http://server") shouldBe QuickConnectAvailability.TurnedOff
+    }
+
+    @Test
+    fun `a server that gives no answer is told apart from one with it switched off`() = runTest {
+        jellyfin.enabled = null
+
+        availability(MediaProviderType.Jellyfin, "http://server") shouldBe QuickConnectAvailability.NoAnswer
     }
 
     @Test
@@ -33,14 +45,15 @@ class CheckQuickConnectAvailableTest {
     }
 
     @Test
-    fun `a type with no Quick Connect binding is false - without asking the server`() = runTest {
-        available(MediaProviderType.Plex, "http://server") shouldBe false
+    fun `a type with no Quick Connect binding has nothing to report - without asking the server`() = runTest {
+        availability(MediaProviderType.Plex, "http://server") shouldBe null
+        jellyfin.enabledChecks shouldBe 0
     }
 
     @Test
-    fun `a check that throws is treated as unavailable`() = runTest {
+    fun `a check that throws is no answer`() = runTest {
         jellyfin.enabledCheckThrows = IllegalArgumentException("malformed address")
 
-        available(MediaProviderType.Jellyfin, "not a url") shouldBe false
+        availability(MediaProviderType.Jellyfin, "not a url") shouldBe QuickConnectAvailability.NoAnswer
     }
 }
