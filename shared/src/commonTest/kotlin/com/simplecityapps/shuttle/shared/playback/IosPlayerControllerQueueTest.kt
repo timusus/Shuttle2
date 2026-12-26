@@ -45,7 +45,7 @@ class IosPlayerControllerQueueTest : IosPlayerControllerTestBase() {
         controller.playbackState() shouldBe PlaybackState.Paused
         controller.progressFlow.value?.position shouldBe 0
         ended.map { it.song } shouldBe listOf(a)
-        engine.calls shouldBe listOf("pause at end true", "pause at end false")
+        engine.calls shouldBe listOf("pause at end true", "pause at end false", "skip to 1@0")
     }
 
     @Test

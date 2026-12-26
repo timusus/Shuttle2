@@ -66,7 +66,7 @@ class IosPlayerController(
 
     private val feeder = IosEngineFeeder(player, itemResolver, queue, flows, loads, classicalDisplay)
 
-    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, scope, sourceState, sessionChecker)
+    private val events: IosEngineEvents = IosEngineEvents(feeder, queue, flows, loads, scope, resumePosition, sourceState, sessionChecker)
 
     /** [IosPlaybackFlows.playWhenReady], for system surfaces. Collectors read this flow; they don't keep their own copy. */
     val playWhenReadyFlow: StateFlow<Boolean> = flows.playWhenReadyFlow.asStateFlow()
@@ -127,7 +127,7 @@ class IosPlayerController(
 
     override fun play() = main.run { playNow() }
 
-    /** Plays the current item; paused at its end the player has already moved on, so that item plays from its start, as Media3 does. */
+    /** Plays the current item; one left at its end plays from its start. */
     private fun playNow() {
         val item = queue.currentItem ?: return
         log.info { "play song ${item.song.id}, ${playbackState().name}" }
@@ -164,8 +164,8 @@ class IosPlayerController(
     }
 
     /**
-     * The engine pauses on the current item's last frame, none of the next heard, and the item stays current, as
-     * Media3's `pauseAtEndOfMediaItems` leaves it. Concurrent waits share the mode; the last to finish clears it.
+     * The engine pauses on the current item's last frame, none of the next heard; the item that follows then becomes
+     * current, paused. Concurrent waits share the mode; the last to finish clears it.
      */
     override suspend fun pauseAtEndOfItem() {
         var requested = false

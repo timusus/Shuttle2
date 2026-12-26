@@ -8,6 +8,7 @@ import com.simplecityapps.playback.TrackEnd
 import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.shuttle.logging.Logger
+import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -22,6 +23,7 @@ internal class IosEngineEvents(
     private val flows: IosPlaybackFlows,
     private val loads: IosPendingLoads,
     private val scope: CoroutineScope,
+    private val resumePosition: (Song) -> Int,
     private val sourceState: SourceStateStore? = null,
     private val sessionChecker: StreamSessionChecker = StreamSessionChecker {}
 ) : IosAudioPlayerListener {
@@ -97,13 +99,27 @@ internal class IosEngineEvents(
         feeder.publishProgress(positionMs.toInt())
     }
 
-    /** The player paused at the current item's end, as asked ([IosEngineFeeder.pausesAtEnd]); its transition follows. */
+    /**
+     * The player paused at the current item's end, as asked ([IosEngineFeeder.pausesAtEnd]), staying on it: the item
+     * that follows becomes current, paused. With none following, [onEnded] reports the end.
+     */
     override fun onPausedAtEnd(trackId: String) {
         val currentFeed = feeder.current ?: return
         if (trackId != currentFeed.id || currentFeed.failed) return
-        log.info { "song ${currentFeed.item.song.id} ended: paused at its end" }
+        val item = currentFeed.item
+        log.info { "song ${item.song.id} ended: paused at its end" }
         flows.playWhenReady = false
+        // Before the queue moves, which would cancel a sleep timer waiting on the current song
         flows.endOfItemPause.tryEmit(Unit)
+        val following = queue.next() ?: return
+        flows.trackEnded.tryEmit(TrackEnd(item.uid, item.song))
+        if (following.uid == item.uid) {
+            feeder.seek(0)
+            feeder.publishState()
+        } else {
+            queue.setCurrent(following.uid)
+            feeder.startLoad(following, resumePosition(following.song))
+        }
     }
 
     override fun onFailed(

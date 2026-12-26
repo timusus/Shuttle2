@@ -55,6 +55,9 @@ class FakeIosAudioPlayer : IosAudioPlayer {
 
     private var failed = false
 
+    /** Paused at the current item's end with another to follow: a play moves on to it. */
+    private var pausedAtEnd = false
+
     /** Bumped on every open, so a stream resolved for an item since moved away from is dropped. */
     private var opens = 0
 
@@ -181,8 +184,19 @@ class FakeIosAudioPlayer : IosAudioPlayer {
         // A play while playing changes nothing, so nothing refuses it.
         val value = requested && (acceptsPlay || playWhenReady)
         playWhenReady = value
-        if (value && index != null) {
+        val current = index
+        if (value && current != null) {
             when {
+                pausedAtEnd -> {
+                    val next = following(current, repeatMode) ?: current
+                    index = next
+                    position = 0
+                    duration = -1
+                    lastReport = null
+                    post { listener?.onTransition("${order[next].uid}") }
+                    openCurrent(0)
+                }
+
                 failed || phase == Phase.Idle -> openCurrent(position.coerceAtLeast(0))
 
                 phase == Phase.Ended -> {
@@ -202,7 +216,7 @@ class FakeIosAudioPlayer : IosAudioPlayer {
     private fun seekTo(positionMs: Long) {
         val uid = currentUid ?: return
         if (phase == Phase.Loading) openingAt = positionMs else position = positionMs
-        if (phase == Phase.Ended) openCurrent(positionMs)
+        if (phase == Phase.Ended || pausedAtEnd) openCurrent(positionMs)
         post { listener?.onPosition("$uid", positionMs) }
     }
 
@@ -211,6 +225,7 @@ class FakeIosAudioPlayer : IosAudioPlayer {
         opens++
         phase = Phase.Idle
         failed = false
+        pausedAtEnd = false
         stream = null
         lastReport = null
     }
@@ -269,7 +284,7 @@ class FakeIosAudioPlayer : IosAudioPlayer {
 
     /**
      * The current item plays to its end: on into the next item, gaplessly, or, with nothing after it, it ends. Pausing at
-     * the end, the player pauses and makes the next item current, paused at its start.
+     * the end, the player pauses and stays on the item, at its end.
      */
     fun finishTrack() {
         val current = index ?: return
@@ -283,12 +298,15 @@ class FakeIosAudioPlayer : IosAudioPlayer {
         if (next == null) {
             phase = Phase.Ended
             report()
-        } else if (next == current && !pausesAtEnd) {
+        } else if (pausesAtEnd) {
+            pausedAtEnd = true
+            report()
+        } else if (next == current) {
             // A repeat joins gaplessly into the item already open: its state doesn't change, so nothing is reported.
             position = 0
             post { listener?.onTransition("$uid") }
-        } else if (pausesAtEnd || !openedAhead(next)) {
-            // Pausing at the end, nothing was opened ahead: the player opens the next item once it's current.
+        } else if (!openedAhead(next)) {
+            // Nothing was opened ahead: the player opens the next item once it's current.
             index = next
             position = 0
             duration = -1
@@ -368,6 +386,7 @@ class FakeIosAudioPlayer : IosAudioPlayer {
         val serial = ++opens
         phase = Phase.Loading
         failed = false
+        pausedAtEnd = false
         stream = null
         report()
         // The player asks from its decode thread, after the call that opened the item has returned.
