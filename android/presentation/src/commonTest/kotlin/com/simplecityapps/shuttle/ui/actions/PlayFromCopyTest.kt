@@ -79,11 +79,14 @@ class PlayFromCopyTest {
     private val serverBook = createSong(id = 2, path = "emby://2", duration = 200_000, mediaProvider = MediaProviderType.Emby, lastPlayed = null, lastCompleted = null)
     private val mergedBook = book.copy(copies = listOf(book, serverBook))
 
-    // The player is at [livePosition], past the place the queued song was read with.
+    // The player is at [livePosition] until the queue changes, not at the place the queued song was read with.
     private suspend fun switchCopyOfCurrent(song: Song, copy: Song, livePosition: Int?) {
         queueOf(item(0, song, current = true))
         playback.savedProgress = livePosition
-        playback.onPlayNext = insertAt(1, uid = 10)
+        playback.onPlayNext = { songs ->
+            insertAt(1, uid = 10)(songs)
+            playback.savedProgress = 0
+        }
         playFromCopy(song, copy)
     }
 
@@ -111,6 +114,13 @@ class PlayFromCopyTest {
     @Test
     fun `with no live position the book now current resumes its place`() = runTest {
         switchCopyOfCurrent(mergedBook, serverBook, livePosition = null)
+
+        startedAt() shouldBe 55_000
+    }
+
+    @Test
+    fun `switching from a copy of a book that never started resumes its place`() = runTest {
+        switchCopyOfCurrent(mergedBook, serverBook, livePosition = 0)
 
         startedAt() shouldBe 55_000
     }

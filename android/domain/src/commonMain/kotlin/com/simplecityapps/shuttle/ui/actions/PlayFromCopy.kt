@@ -27,8 +27,9 @@ class PlayFromCopy(
         val current = before.currentItem
         val replaced = current?.takeIf { it.song.id in song.allCopies.map { it.id } }
         // Read before the queue changes. The queued song's place is the one it was queued with, so a book carries on from the player's.
+        // The player is at 0 in a copy that was refused or is still loading, which says nothing about the book's place.
         val carried = replaced?.takeIf { song.keepsPlace }?.let { item ->
-            playbackStateSource.getProgress()?.let { if (item.song.isFinishedAt(it)) 0 else it }
+            playbackStateSource.getProgress()?.takeIf { it > 0 }?.let { if (item.song.isFinishedAt(it)) 0 else it }
         }
         if (current == null) playbackOperations.addToQueue(listOf(chosen)) else playbackOperations.playNext(listOf(chosen))
 
