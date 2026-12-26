@@ -11,14 +11,16 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SecurePreferenceManager
 import com.simplecityapps.shuttle.persistence.SourceStateStore
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.headersOf
 import kotlin.random.Random
@@ -27,7 +29,16 @@ import kotlinx.coroutines.test.runTest
 
 class SubsonicPlaylistWriterTest {
     private val server = FakePlaylistServer()
-    private val service = SubsonicService(createHttpClient(server.engine), clientName = "Shuttle", secureRandom = Random(1))
+
+    /** Retries as the iOS client does (`HttpClientFactory.ios.kt`). */
+    private val client = createHttpClient(server.engine) {
+        install(HttpRequestRetry) {
+            maxRetries = 1
+            retryOnExceptionIf { request, cause -> request.method == HttpMethod.Get && cause is SocketTimeoutException }
+            constantDelay(millis = 300, randomizationMs = 0)
+        }
+    }
+    private val service = SubsonicService(client, clientName = "Shuttle", secureRandom = Random(1))
     private val preferences = SecurePreferenceManager(InMemoryKeyValueStore())
     private val authenticationManager = SubsonicAuthenticationManager(service, ServerCredentialStore(preferences, "subsonic"), preferences)
     private val writer = SubsonicPlaylistWriter(authenticationManager, service)
@@ -119,6 +130,75 @@ class SubsonicPlaylistWriterTest {
         writer.add("p1", listOf(songPath("c"))) shouldBe SUCCESS
         writer.rename("p1", "Road trip") shouldBe SUCCESS
         writer.delete("p1") shouldBe SUCCESS
+    }
+
+    @Test
+    fun `entries counted only by the playlist listing stop removing and reordering`() = runTest {
+        signIn()
+        server.songs = listOf("a", "b")
+        server.hidden = 1
+        server.readCountsHidden = false
+
+        remove(0) shouldBe PlaylistWriteResult.Refused
+        reorder(1, 0) shouldBe PlaylistWriteResult.Refused
+        server.writes shouldBe emptyList()
+    }
+
+    @Test
+    fun `a listing with no song count leaves the count of the playlist itself to go by`() = runTest {
+        signIn()
+        server.songs = listOf("a", "b")
+        server.listsCount = false
+        server.hidden = 1
+
+        remove(0) shouldBe PlaylistWriteResult.Refused
+        server.hidden = 0
+        remove(0) shouldBe SUCCESS
+    }
+
+    @Test
+    fun `nothing is removed from a playlist that can't be found in the listing`() = runTest {
+        signIn()
+        server.songs = listOf("a", "b")
+
+        server.listed = false
+        remove(0) shouldBe PlaylistWriteResult.Refused
+
+        server.listError = 0
+        remove(0) shouldBe PlaylistWriteResult.Failed
+
+        server.writes shouldBe emptyList()
+    }
+
+    @Test
+    fun `errors from the edit itself say whether it can ever be made`() = runTest {
+        server.songs = listOf("a")
+
+        // Signs in for each, as a rejected key (44) signs out
+        suspend fun addFailingWith(code: Int): PlaylistWriteResult<Unit> {
+            signIn()
+            server.writeError = code
+            return writer.add("p1", listOf(songPath("b")))
+        }
+
+        listOf(0, 20, 30, 41, 42, 43, 44).forEach { code ->
+            withClue(code) { addFailingWith(code) shouldBe PlaylistWriteResult.Failed }
+        }
+        // 70 here is a song to add that's gone: the playlist was read just before
+        listOf(10, 50, 70).forEach { code ->
+            withClue(code) { addFailingWith(code) shouldBe PlaylistWriteResult.Refused }
+        }
+    }
+
+    @Test
+    fun `an edit that timed out isn't sent again by the client`() = runTest {
+        signIn(formPost = false)
+        server.songs = listOf("a", "b", "c")
+        server.loseNextAnswer = true
+
+        remove(0) shouldBe PlaylistWriteResult.Failed
+
+        server.songs shouldBe listOf("b", "c")
     }
 
     @Test
@@ -255,6 +335,17 @@ private class FakePlaylistServer {
     /** Entries counted in `songCount` but not returned. */
     var hidden = 0
 
+    /** Whether `getPlaylist` counts them too: gonic doesn't, only its `getPlaylists` does. */
+    var readCountsHidden = true
+
+    /** Whether `getPlaylists` lists the playlist, gives it a `songCount`, or fails with an error code. */
+    var listed = true
+    var listsCount = true
+    var listError: Int? = null
+
+    /** Every `updatePlaylist` fails with this Subsonic error code. */
+    var writeError: Int? = null
+
     /** Answers "ok" to an edit and does nothing. */
     var ignoreWrites = false
 
@@ -283,7 +374,11 @@ private class FakePlaylistServer {
 
             !exists -> failed(70)
 
-            method == "getPlaylist" -> if (noPayload) ok("") else ok(""","playlist":{"id":"p1","name":"$name","songCount":${songs.size + hidden},"entry":[${songs.joinToString(",") { """{"id":"$it"}""" }}]}""")
+            method == "getPlaylists" -> listError?.let(::failed) ?: ok(""","playlists":{"playlist":[${if (listed) listing() else ""}]}""")
+
+            method == "getPlaylist" -> if (noPayload) ok("") else ok(""","playlist":{"id":"p1","name":"$name","songCount":${songs.size + if (readCountsHidden) hidden else 0},"entry":[${songs.joinToString(",") { """{"id":"$it"}""" }}]}""")
+
+            write && writeError != null -> failed(writeError!!)
 
             else -> {
                 if (!ignoreWrites) write(method, request.parameters)
@@ -293,11 +388,12 @@ private class FakePlaylistServer {
         }
         if (write && loseNextAnswer) {
             loseNextAnswer = false
-            respond("", HttpStatusCode.GatewayTimeout)
-        } else {
-            respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            throw SocketTimeoutException("The answer was lost")
         }
+        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
     }
+
+    private fun listing() = if (listsCount) """{"id":"p1","songCount":${songs.size + hidden}}""" else """{"id":"p1"}"""
 
     private fun write(
         method: String,

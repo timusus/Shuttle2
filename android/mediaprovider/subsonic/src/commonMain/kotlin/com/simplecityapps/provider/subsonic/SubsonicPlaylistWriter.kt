@@ -42,13 +42,13 @@ class SubsonicPlaylistWriter(
     override suspend fun remove(
         playlistId: String,
         entryIds: List<String>
-    ): PlaylistWriteResult<Unit> = read(playlistId).then { before ->
+    ): PlaylistWriteResult<Unit> = readIndexed(playlistId).then { before ->
         val indexes = entryIds.map { entryId -> entryId.substringBefore(':').toInt() }
         val current = before.serverEntries()
-        when {
-            before.hidesEntries -> PlaylistWriteResult.Refused
-            indexes.zip(entryIds).any { (index, entryId) -> current.getOrNull(index)?.entryId != entryId } -> PlaylistWriteResult.Failed
-            else -> update(playlistId, before, songIndexesToRemove = indexes)
+        if (indexes.zip(entryIds).any { (index, entryId) -> current.getOrNull(index)?.entryId != entryId }) {
+            PlaylistWriteResult.Failed
+        } else {
+            update(playlistId, before, songIndexesToRemove = indexes)
         }
     }
 
@@ -60,13 +60,11 @@ class SubsonicPlaylistWriter(
     ): PlaylistWriteResult<Unit> {
         val first = current.indices.firstOrNull { index -> current[index].songPath != target[index].songPath }
             ?: return PlaylistWriteResult.Success(Unit)
-        return read(playlistId).then { before ->
-            when {
-                before.hidesEntries -> PlaylistWriteResult.Refused
-
-                before.serverEntries() != current -> PlaylistWriteResult.Failed
-
-                else -> update(
+        return readIndexed(playlistId).then { before ->
+            if (before.serverEntries() != current) {
+                PlaylistWriteResult.Failed
+            } else {
+                update(
                     playlistId,
                     before,
                     songIdsToAdd = target.drop(first).map { entry -> subsonicSongId(entry.songPath) },
@@ -97,9 +95,14 @@ class SubsonicPlaylistWriter(
         applied: (after: PlaylistDto) -> Boolean = { after -> after.songCount != before.songCount || after.entry.map { it.id } != before.entry.map { it.id } }
     ): PlaylistWriteResult<Unit> {
         val formPost = authenticationManager.serverInfo?.supports(FORM_POST_EXTENSION) == true
-        return authenticationManager.request { address, auth ->
+        val sent = authenticationManager.request { address, auth ->
             service.updatePlaylist(address, auth, playlistId, name, songIdsToAdd, songIndexesToRemove, formPost)
-        }.toWriteResult { }.then {
+        }.toWriteResult { }
+        // The playlist was just read, so what's gone is a song to add (gonic's code 70)
+        if (sent == PlaylistWriteResult.PlaylistGone) {
+            return PlaylistWriteResult.Refused
+        }
+        return sent.then {
             val after = read(playlistId)
             // The server took the edit, so a failed read mustn't send it again
             if (after is PlaylistWriteResult.Success && !applied(after.value)) PlaylistWriteResult.Refused else PlaylistWriteResult.Success(Unit)
@@ -109,18 +112,31 @@ class SubsonicPlaylistWriter(
     private suspend fun read(playlistId: String): PlaylistWriteResult<PlaylistDto> = authenticationManager.request { address, auth -> service.playlist(address, auth, playlistId) }
         .toWriteResult { playlist -> playlist }
 
+    /**
+     * [read], for an edit by index: refused unless every entry the server indexes was returned. gonic leaves those it can't
+     * find out of `getPlaylist` and its `songCount`, so the count to compare is the one `getPlaylists` gives.
+     */
+    private suspend fun readIndexed(playlistId: String): PlaylistWriteResult<PlaylistDto> = read(playlistId).then { playlist ->
+        authenticationManager.request { address, auth -> service.playlists(address, auth) }
+            .toWriteResult { playlists -> playlists.firstOrNull { it.id == playlistId } }
+            .then { listed ->
+                val count = listed?.songCount ?: playlist.songCount ?: 0
+                val complete = listed != null && if (listed.songCount != null) count == playlist.entry.size else count <= playlist.entry.size
+                if (complete) PlaylistWriteResult.Success(playlist) else PlaylistWriteResult.Refused
+            }
+    }
+
     private fun <S : Any, T> NetworkResult<S>.toWriteResult(transform: (S) -> T): PlaylistWriteResult<T> {
         val error = (this as? NetworkResult.Failure)?.error
-        // Code 0 is the server's generic error (and ours for a missing payload), which doesn't say the edit can never be made
-        return if (error is SubsonicError.Other && error.code == 0) PlaylistWriteResult.Failed else toPlaylistWriteResult(transform)
+        return if (error is SubsonicError && error.code in RETRYABLE_CODES) PlaylistWriteResult.Failed else toPlaylistWriteResult(transform)
     }
 
     private fun PlaylistDto.serverEntries(): List<ServerPlaylistEntry> = entry.mapIndexed { index, song -> ServerPlaylistEntry("$index:${song.id}", songPath(song.id)) }
 
-    /** The server counts entries it doesn't return (gonic), so the indexes of those it does can't be trusted. */
-    private val PlaylistDto.hidesEntries: Boolean get() = (songCount ?: 0) > entry.size
-
     private companion object {
         const val FORM_POST_EXTENSION = "formPost"
+
+        /** The generic error (and ours for a missing payload), and those an upgrade or signing in again can put right. */
+        val RETRYABLE_CODES = setOf(0, 20, 30, 41, 42, 43, 44)
     }
 }

@@ -5,6 +5,7 @@ import com.simplecityapps.networking.retrofit.NetworkResult
 import com.simplecityapps.networking.retrofit.map as mapBody
 import com.simplecityapps.provider.subsonic.SubsonicAuth
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.retry
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -86,7 +87,8 @@ class SubsonicService(
         listOf("playlistId" to id, "name" to name) +
             songIndexesToRemove.map { "songIndexToRemove" to it } +
             songIdsToAdd.map { "songIdToAdd" to it },
-        formPost = formPost
+        formPost = formPost,
+        retry = false
     )
 
     suspend fun deletePlaylist(address: String, auth: SubsonicAuth, id: String): NetworkResult<SubsonicResponse> = get(address, "deletePlaylist", auth, "id" to id)
@@ -130,7 +132,8 @@ class SubsonicService(
         auth: SubsonicAuth,
         parameters: List<Pair<String, Any?>>,
         body: ClientInfoDto? = null,
-        formPost: Boolean = false
+        formPost: Boolean = false,
+        retry: Boolean = true
     ): NetworkResult<SubsonicResponse> {
         val signed = buildUrl(address, method, auth, parameters + ("f" to "json"))
         // A form post carries the same parameters as the URL would, in its body instead
@@ -140,7 +143,8 @@ class SubsonicService(
             if (form != null) {
                 post(url) { setBody(FormDataContent(form)) }
             } else if (body == null) {
-                get(url)
+                // A request that isn't safe to repeat must not be resent by the client (iOS retries a timed-out GET)
+                get(url) { if (!retry) retry { noRetry() } }
             } else {
                 post(url) {
                     contentType(ContentType.Application.Json)
