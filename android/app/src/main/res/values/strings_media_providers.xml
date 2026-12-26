@@ -78,7 +78,7 @@
     <string name="media_provider_error_wrong_credentials">The username or password is wrong.</string>
     <string name="media_provider_error_quick_connect_expired">The code expired before it was approved.</string>
     <string name="media_provider_error_quick_connect_denied">Quick Connect sign-in was denied.</string>
-    <string name="media_provider_error_local_network_denied">Shuttle needs permission to reach devices on your local network to connect to a server at this address. Tap Retry and allow it, or turn on Nearby devices for Shuttle in system settings.</string>
+    <string name="media_provider_error_local_network_denied">Shuttle needs permission to reach devices on your local network to connect to a server at this address. Try again and allow it, or turn on Nearby devices for Shuttle in system settings.</string>
     <string name="media_provider_error_plex_tv_unreachable">Couldn\'t reach plex.tv to finish signing in.</string>
     <string name="media_provider_error_pin_expired">The sign-in code expired before it was approved.</string>
     <string name="media_provider_error_plex_no_servers">There\'s no Plex Media Server on this account.</string>
