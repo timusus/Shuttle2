@@ -4,11 +4,17 @@
 include "feedback-inbox-names";
 
 def words: ascii_downcase | gsub("['’]"; "") | [scan("[\\p{L}\\p{N}]+")];
-def runs: words as $w | range(0; ($w | length) - 6) | $w[.:. + 7] | join(" ");
+# Scripts written without spaces, where a sentence is one "word".
+def unspaced:
+  [scan("[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}ー々]")] | join("");
+def runs:
+  (words as $w | range(0; ($w | length) - 4) | $w[.:. + 5] | join(" ")),
+  (unspaced as $c | range(0; ($c | length) - 11) | $c[.:. + 12]);
 # Each message is one block of quoted lines.
 def messages:
-  ($digest | split("\n## Discord\n") | .[1:] | join("\n")) | split("\n")
-  | reduce .[] as $l ([""]; if ($l | startswith(">")) then .[-1] += " " + $l[1:] else . + [""] end);
+  split("\n") | reduce .[] as $l ([""]; if ($l | startswith(">")) then .[-1] += " " + $l[1:] else . + [""] end);
+def set: map({(.): true}) | add // {};
+def section: $digest | split("\n## Discord\n");
 
 def allowed_url: "https://github\\.com/timusus/Shuttle2/[A-Za-z0-9_/#-]+([.][A-Za-z0-9_/#-]+)*";
 # Anything GitHub could turn into a link or an image elsewhere.
@@ -53,8 +59,11 @@ def handled:
   elif ($title + "\n" + $body | contains("@")) then "contains @"
   elif ($title + "\n" + $body | foreign_link) then "link outside the repository"
   # Every item, so that calling a Discord quote "play" gets it nowhere.
-  elif ([messages[] | runs] | map({(.): true}) | add // {}) as $said
-       | any($title, $body; any(runs; $said[.])) then "quotes a Discord message"
+  elif ([section[1:] | join("\n") | messages[] | runs] | set) as $said
+       # Play reviews are public, so words they share with a message may be quoted from them.
+       | (if .source != "discord" and all(.reports[]; $refs[0][.].source == "play")
+          then [section[0] | messages[] | runs] | set else {} end) as $public
+       | any($title, $body; any(runs; $said[.] and ($public[.] | not))) then "quotes a Discord message"
   elif .action == "comment" and ([issue(.number) | select(.state == "OPEN" and .author == "timusus")] == [])
     then "comment target is not an open issue by timusus"
   elif .action == "create" and follows != 0 and ([issue(follows)] == []) then "follows an unknown issue"

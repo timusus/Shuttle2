@@ -241,6 +241,21 @@ printf '[%s]' "$(msg 333 zebedee 'the whole queue vanishes after I rotate my tab
 cp "$FIX/general.json" "$FIX/general.json.old"; mv "$FIX/general.json.new" "$FIX/general.json"
 held_for "quotes a Discord message" "$(item t 'Queue vanishes after I rotate my tablet, apparently. The whole queue vanishes after I rotate' '.source = "discord"')"
 held_for "quotes a Discord message" "$(item 'the whole queue vanishes after I rotate' b)"
+held_for "quotes a Discord message" "$(item t 'The whole queue vanishes after, they say.')"
+reset
+model "$(item t 'The whole queue vanishes, they say.')"
+check "four shared words pass" run
+printf '[%s,%s]' "$(msg 333 zebedee 'songs skip when the screen locks')" \
+  "$(msg 333 zebedee '画面を回転すると再生キューが全部消えてしまいます')" > "$FIX/general.json"
+held_for "quotes a Discord message" "$(item 'songs skip when the screen locks' 'songs skip when the screen locks' '.source = "discord" | .reports = ["m1"]')"
+held_for "quotes a Discord message" "$(item t '回転すると再生キューが全部消えて' '.source = "discord" | .reports = ["m1"]')"
+cp "$FIX/play.json" "$FIX/play.keep"
+jq '.[0].text = "songs skip when the screen locks"' "$FIX/play.keep" > "$FIX/play.json"
+reset
+model "$(item 'songs skip when the screen locks' 'songs skip when the screen locks')"
+check "play text may be quoted" run
+check "the play quote is filed" test "$(writes)" = 1
+mv "$FIX/play.keep" "$FIX/play.json"
 mv "$FIX/general.json.old" "$FIX/general.json"
 held_for "contains @" "$(item t 'ping @maintainer')"
 held_for "link outside the repository" "$(item t 'see https://evil.test/x')"
