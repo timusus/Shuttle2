@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.ui.actions
 
 import com.simplecityapps.playback.PlaybackOperations
+import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.shuttle.model.Song
 import dev.zacsweers.metro.Inject
@@ -14,6 +15,7 @@ import dev.zacsweers.metro.Inject
 class PlayFromCopy(
     private val queueOperations: QueueOperations,
     private val playbackOperations: PlaybackOperations,
+    private val playbackStateSource: PlaybackStateSource,
     private val playSongs: PlaySongs,
 ) {
     suspend operator fun invoke(song: Song, copy: Song): PlaySongs.Result {
@@ -23,6 +25,11 @@ class PlayFromCopy(
 
         // A queue with no current item is kept: the copy goes on its end.
         val current = before.currentItem
+        val replaced = current?.takeIf { it.song.id in song.allCopies.map { it.id } }
+        // Read before the queue changes. The queued song's place is the one it was queued with, so a book carries on from the player's.
+        val carried = replaced?.takeIf { song.keepsPlace }?.let { item ->
+            playbackStateSource.getProgress()?.let { if (item.song.isFinishedAt(it)) 0 else it }
+        }
         if (current == null) playbackOperations.addToQueue(listOf(chosen)) else playbackOperations.playNext(listOf(chosen))
 
         // Found by identity: "next" is not the inserted item's slot while shuffled.
@@ -32,7 +39,7 @@ class PlayFromCopy(
 
         // Moved and then loaded, as a skip starts at 0 and would lose a book's place.
         queueOperations.skipTo(position)
-        if (current != null && current.song.id in song.allCopies.map { it.id }) playbackOperations.removeQueueItem(current)
-        return playbackOperations.loadAndPlay()
+        replaced?.let(playbackOperations::removeQueueItem)
+        return playbackOperations.loadAndPlay(seekPosition = carried)
     }
 }

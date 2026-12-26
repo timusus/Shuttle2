@@ -9,6 +9,7 @@ import com.simplecityapps.mediaprovider.repository.playhistory.PlayHistoryReposi
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistRepository
 import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.playback.PlaybackOperations
+import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.shuttle.entitlement.Entitlement
 import com.simplecityapps.shuttle.entitlement.ProFeature
@@ -59,6 +60,7 @@ class TestMediaActions(
     albumArtistRepository: AlbumArtistRepository = FakeAlbumArtistRepository(),
     playHistoryRepository: PlayHistoryRepository = FakePlayHistoryRepository(),
     val offline: FakeOfflineSongs = FakeOfflineSongs(),
+    playbackStateSource: PlaybackStateSource = playbackOperations as? PlaybackStateSource ?: FakePlaybackOperations(),
 ) {
     val filterPlayableSongs = FilterPlayableSongs(offline.modeSource, offline.statusSource)
 
@@ -79,7 +81,7 @@ class TestMediaActions(
     val resumeContext = ResumeContext(queueOperations, playbackOperations, playHistoryRepository, resolveSongs, filterPlayableSongs, Random(0))
     val enqueueSongs = EnqueueSongs(playbackOperations, resolveSongs, filterPlayableSongs)
     val playAfterWork = PlayAfterWork(queueOperations, playbackOperations, resolveSongs, filterPlayableSongs)
-    val playFromCopy = PlayFromCopy(queueOperations, playbackOperations, playSongs)
+    val playFromCopy = PlayFromCopy(queueOperations, playbackOperations, playbackStateSource, playSongs)
     val addToPlaylist = AddToPlaylist(playlistRepository, resolveSongs)
     val createPlaylist = CreatePlaylist(playlistRepository, resolveSongs)
     val excludeSongs = ExcludeSongs(songRepository, queueOperations, resolveSongs)

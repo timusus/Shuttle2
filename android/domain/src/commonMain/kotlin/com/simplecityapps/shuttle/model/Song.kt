@@ -116,6 +116,9 @@ data class Song(
     val sharedPlace: Int
         get() = copies.ifEmpty { listOf(this) }.sharedPlace()
 
+    /** Whether a podcast or audiobook left at [positionMs] is finished, and so starts over. */
+    fun isFinishedAt(positionMs: Int): Boolean = duration > 0 && positionMs >= duration - FINISHED_MS
+
     /** [albumIdentity], or for a song read on its own, the identity it has as its album's only song. */
     // Memoised in a plain field, not a lazy delegate (an object per song): a song without an identity would otherwise
     // re-resolve it on every read, and artist queries read it for every library song.
@@ -168,12 +171,17 @@ data class Song(
         get() = id >= 0
 }
 
+/** A podcast or audiobook left within this long of its end is finished. */
+private const val FINISHED_MS = 5000
+
 /**
  * The place of the most recently played of these copies that holds one: a server sync raises a copy's last play without
  * giving it a place. A copy last played to its end counts even at 0, as one of unknown length stores. With none, the first copy's.
  */
-fun List<Song>.sharedPlace(): Int = filter { it.lastPlayed != null && (it.playbackPosition > 0 || it.lastCompleted == it.lastPlayed) }.maxByOrNull { it.lastPlayed!! }?.playbackPosition
-    ?: first().playbackPosition
+fun List<Song>.sharedPlace(): Int {
+    val placed = filter { it.lastPlayed != null && (it.playbackPosition > 0 || it.lastCompleted == it.lastPlayed) }
+    return placed.maxByOrNull { it.lastPlayed!! }?.playbackPosition ?: first().playbackPosition
+}
 
 /** The tags [AlbumIdentityRule] reads from this song. */
 val Song.identityTags: AlbumIdentityTags

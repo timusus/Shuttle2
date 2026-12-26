@@ -60,7 +60,7 @@ class SongInfoViewModelTest {
         LoadSongs(songRepository, FilterPlayableSongs(FakeOfflineSongs().modeSource, FakeOfflineSongs().statusSource)),
         LoadLyrics(songRepository, NoOnlineLyrics),
         fixedCopyContext(),
-        PlayFromCopy(queue, playback, PlaySongs(queue, playback)),
+        PlayFromCopy(queue, playback, playback, PlaySongs(queue, playback)),
         SetPrimaryCopy(store),
         ClearPrimaryCopy(store),
         SetAlbumPrimarySource(store),

@@ -28,9 +28,9 @@ class PlaySongs(
     }
 }
 
-/** Plays the queue's current item from where it starts, suspending until it has loaded. */
-internal suspend fun PlaybackOperations.loadAndPlay(): PlaySongs.Result = suspendCancellableCoroutine { cont ->
-    load(playWhenReady = true) { result ->
+/** Plays the queue's current item from [seekPosition], or else from where it starts, suspending until it has loaded. */
+internal suspend fun PlaybackOperations.loadAndPlay(seekPosition: Int? = null): PlaySongs.Result = suspendCancellableCoroutine { cont ->
+    load(seekPosition = seekPosition, playWhenReady = true) { result ->
         result.onSuccess { cont.resume(PlaySongs.Result.Success) }
         result.onFailure { error ->
             // A later load replaced this one: the play it was for was dropped, not failed.

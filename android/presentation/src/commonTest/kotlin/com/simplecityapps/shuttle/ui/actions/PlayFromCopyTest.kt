@@ -16,7 +16,7 @@ import kotlinx.coroutines.test.runTest
 class PlayFromCopyTest {
     private val queue = FakeQueueOperations()
     private val playback = FakePlaybackOperations()
-    private val playFromCopy = PlayFromCopy(queue, playback, PlaySongs(queue, playback))
+    private val playFromCopy = PlayFromCopy(queue, playback, playback, PlaySongs(queue, playback))
 
     private val local = createSong(id = 1, mediaProvider = MediaProviderType.Shuttle)
     private val emby = createSong(id = 2, mediaProvider = MediaProviderType.Emby, path = "emby://2")
@@ -73,6 +73,57 @@ class PlayFromCopyTest {
         queue.queueStateFlow.value.currentItem?.uid shouldBe 10
         startedAt() shouldBe 0
         playback.loadedPlayWhenReady shouldBe listOf(true)
+    }
+
+    private val book = createSong(id = 1, path = "/audiobook/1.mp3", duration = 200_000).copy(playbackPosition = 60_000)
+    private val serverBook = createSong(id = 2, path = "emby://2", duration = 200_000, mediaProvider = MediaProviderType.Emby, lastPlayed = null, lastCompleted = null)
+    private val mergedBook = book.copy(copies = listOf(book, serverBook))
+
+    // The player is at [livePosition], past the place the queued song was read with.
+    private suspend fun switchCopyOfCurrent(song: Song, copy: Song, livePosition: Int?) {
+        queueOf(item(0, song, current = true))
+        playback.savedProgress = livePosition
+        playback.onPlayNext = insertAt(1, uid = 10)
+        playFromCopy(song, copy)
+    }
+
+    @Test
+    fun `switching the copy of the book now playing carries on from the live position`() = runTest {
+        switchCopyOfCurrent(mergedBook, serverBook, livePosition = 150_000)
+
+        startedAt() shouldBe 150_000
+    }
+
+    @Test
+    fun `switching the copy of the music now playing starts from the beginning`() = runTest {
+        switchCopyOfCurrent(merged, emby, livePosition = 150_000)
+
+        startedAt() shouldBe 0
+    }
+
+    @Test
+    fun `switching the copy of a book in its last moments starts it over`() = runTest {
+        switchCopyOfCurrent(mergedBook, serverBook, livePosition = 198_000)
+
+        startedAt() shouldBe 0
+    }
+
+    @Test
+    fun `with no live position the book now current resumes its place`() = runTest {
+        switchCopyOfCurrent(mergedBook, serverBook, livePosition = null)
+
+        startedAt() shouldBe 55_000
+    }
+
+    @Test
+    fun `a book that is not current resumes its own place`() = runTest {
+        queueOf(item(0, createSong(id = 9), current = true))
+        playback.savedProgress = 150_000
+        playback.onPlayNext = insertAt(1, uid = 10)
+
+        playFromCopy(mergedBook, serverBook)
+
+        startedAt() shouldBe 55_000
     }
 
     @Test
