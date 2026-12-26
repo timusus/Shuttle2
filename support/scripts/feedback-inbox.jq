@@ -6,7 +6,7 @@ include "feedback-inbox-names";
 
 # Words that would gut the text (or the placeholders) if treated as somebody's name.
 def common: ["a google user", "google", "user", "tim", "name", "email", "phone", "number", "link", "mention", "channel",
-  "emoji", "attachment", "the", "app", "music", "shuttle", "android", "play", "fan"];
+  "emoji", "attachment", "cut", "redacted", "ip", "host", "the", "app", "music", "shuttle", "android", "play", "fan"];
 def discord_people:
   (.discord[].msgs[]
    | (.author, (.mentions // [])[], (.referenced_message.author // empty))
@@ -55,7 +55,9 @@ def redact:
 
 # Cut after redacting, so a cut cannot leave half a name.
 def quoted($names_re):
-  redact | redact_names($names_re) | (if length > 1500 then .[0:1500] + " [cut]" else . end)
+  redact | redact_names($names_re)
+  # Half a placeholder would not be read as one by the leak check.
+  | (if length > 1500 then (.[0:1500] | sub("\\[[a-z]{0,12}$"; "")) + " [cut]" else . end)
   | split("\n") | map("> " + .) | join("\n");
 def meta($label): if . == null or . == "" then "" else ", " + $label + " " + (tostring | gsub("[\n\r]"; " ")) end;
 

@@ -13,7 +13,7 @@
 # A small model then proposes issues and comments as JSON. It reads strangers' text and the repository
 # is public, so it gets no tools: this script checks each item and does the filing itself. Items that
 # fail a check, entries no item accounts for, and new issues past 15 or comments past 30, go to
-# held-<date>.json and fail the run. Skip reasons go to skipped-<date>.jsonl. filed.json records which
+# held-<date>.json and fail the run. A window of only the maintainer's messages is logged without the model. Skip reasons go to skipped-<date>.jsonl. filed.json records which
 # reports went to which issue: a new issue for reports already filed is skipped, or held if only some are. Watermarks move once every item is filed, skipped or held; a run that stops
 # half way is finished by the next from pending.json. When the model fails three runs on the same
 # watermarks, all their entries are held.
@@ -471,6 +471,7 @@ schema='{"type":"object","additionalProperties":false,"required":["items"],"prop
 "body":{"type":"string"},"source":{"enum":["play","discord"]},"follows":{"type":["integer","null"]},
 "reports":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}}}}}}'
 
+triage() {
 fetch_issues || fail "cannot list issues"
 # A random fence, so text inside a block cannot close it.
 fence=$(uuidgen)
@@ -501,6 +502,12 @@ sign_in() {
 jq -e 'select(.is_error | not) | .structured_output.items
   | select(type == "array" and length > 0 and all(.[]; type == "object"))' \
   "$work/model.json" > "$work/items.json" || model_failed "triage model returned no items"
+}
+
+# The maintainer's own messages are only context, so a window of nothing else has nothing to ask the model.
+if jq -e 'all(.[]; .tim)' "$work/refs.json" >/dev/null; then echo '[]' > "$work/items.json"
+else triage
+fi
 [ "$plan" = 1 ] || [ -n "$since_arg" ] || rm -f "$failures"
 
 if [ -s "$ledger" ]; then cp "$ledger" "$work/ledger.json"; else echo '{}' > "$work/ledger.json"; fi

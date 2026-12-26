@@ -4,7 +4,8 @@
 # "handled" means an issue already covers the reports.
 include "feedback-inbox-names";
 
-def words: ascii_downcase | gsub("['’]"; "") | [scan("[\\p{L}\\p{N}]+")];
+# A dotted number, such as a version, is one word.
+def words: ascii_downcase | gsub("['’]|(?<=[0-9])[.](?=[0-9])"; "") | [scan("[\\p{L}\\p{N}]+")];
 # Scripts written without spaces, where a sentence is one "word".
 def unspaced:
   [scan("[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}\\p{Lao}\\p{Khmer}\\p{Myanmar}ー々]")] | join("");
@@ -14,12 +15,12 @@ def runs:
 # Each message is one block of quoted lines.
 def messages:
   split("\n") | reduce .[] as $l ([""]; if ($l | startswith(">")) then .[-1] += " " + $l[1:] else . + [""] end);
-# A message too short for a run is a quote when the whole of it appears. One or two words, or under 5 unspaced
-# characters, are too common to count. What the redactor left behind is not part of what was said.
+# A message too short for a run is a quote when the whole of it appears. Under 3 words without digits (which versions
+# and device names have), or under 5 unspaced characters, are too common to count. What the redactor left behind is not part of what was said.
 def spaced: " " + (words | join(" ")) + " ";
 def short_messages:
   messages[] | gsub(placeholder; " ")
-  | (select(words | length | . >= 3 and . <= 4) | {spaced: spaced}),
+  | (select(words | length <= 4 and (map(select(test("\\p{N}") | not)) | length >= 3)) | {spaced: spaced}),
     (unspaced | select(length >= 5 and length <= 11) | {unspaced: .});
 def holds_short($m): if $m.spaced then spaced | contains($m.spaced) else unspaced | contains($m.unspaced) end;
 def set: map({(.): true}) | add // {};

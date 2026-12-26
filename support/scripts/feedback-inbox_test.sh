@@ -709,6 +709,40 @@ check "it is held" jq -e 'map(.check) == ["mixes new reports with ones already f
 check "it is not filed" test "$(writes)" = 1
 }
 
+t_versions() {
+reset
+printf '[%s,%s,%s]' "$(msg 333 zebedee '1.0.10')" "$(msg 333 zebedee 'Pixel 8 Pro')" "$(msg 333 zebedee 'same here')" \
+  > "$FIX/general.json"
+model "$(item 'Crash on 1.0.10' 'Seen on a Pixel 8 Pro.' '.source = "discord" | .reports = ["m1"]')"
+check "a version or device alone holds nothing" run
+check "it is filed" test "$(writes)" = 1
+}
+
+t_own_only() {
+reset
+printf '[%s]' "$(msg 900 timhandle 'fixed in the next one')" > "$FIX/music.json"
+echo '[]' > "$FIX/general.json"; echo '[]' > "$FIX/777.json"; echo '[]' > "$FIX/play.json"
+model
+check "a window of only the maintainer's messages runs" run
+check "no model is started" test ! -f "$FIX/prompt"
+check "the entry is logged" jq -se 'any(.[]; .item.reports == ["m1"])' "$state/skipped-$(date +%Y-%m-%d).jsonl"
+check "the watermarks move" test -f "$state/watermark-discord-music" -a ! -f "$state/pending.json"
+}
+
+t_cut() {
+reset
+# The cut falls three characters into the placeholder.
+printf '[%s]' "$(msg 333 zebedee "$(printf 'x%.0s' {1..1487}) password=hunter22 and more")" > "$FIX/general.json"
+check "a long message with a credential renders" run --dry-run
+check "it is kept" grep -q 'password= \[cut\]$' "$(digest)"
+check "nothing is dropped" grep -q 'dropped 0,' "$tmp/out"
+
+printf '[%s,%s,%s]' "$(msg 601 Cut 'x')" "$(msg 602 Redacted 'x' ',"global_name":"Host"')" \
+  "$(msg 333 zebedee 'the cut host was redacted')" > "$FIX/general.json"
+check "members named like placeholders run" run --dry-run
+check "their names leave others' words alone" grep -q 'the cut host was redacted' "$(digest)"
+}
+
 t_install() {
 # A stalled Play connection would hold the lock for ever; google-auth is faked, as only urlopen is under test.
 check "play requests time out" python3 -I - "$here/play-reviews" <<'EOF'
