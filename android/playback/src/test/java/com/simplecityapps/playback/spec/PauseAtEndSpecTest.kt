@@ -1,6 +1,7 @@
 package com.simplecityapps.playback.spec
 
 import com.simplecityapps.playback.PlaybackState
+import com.simplecityapps.playback.chromecast.FakeSongRepository
 import com.simplecityapps.playback.queue.RepeatMode
 import com.simplecityapps.playback.sleeptimer.SleepTimer
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.TONE_1S
@@ -84,6 +85,27 @@ class PauseAtEndSpecTest {
         playback.play()
         harness.runUntil { playback.playbackStateFlow.value == PlaybackState.Playing }
         check(playback.getProgress()!! >= 7_000)
+    }
+
+    @Test
+    fun `an audiobook readied by the pause is restored at its place`() {
+        val songs = listOf(song(1, file = TONE_1S), audiobook(2, playbackPosition = 12_000))
+        startPlaying(songs)
+
+        pauseAtEnd()
+
+        harness.playbackPreferenceManager.playbackPosition shouldBe 7_000
+
+        val relaunched = PlaybackHarness(store = harness.store, songRepository = FakeSongRepository(songs))
+        try {
+            relaunched.restore()
+            relaunched.runUntil { relaunched.playbackOperations.playbackStateFlow.value == PlaybackState.Paused }
+
+            relaunched.queueOperations.queueStateFlow.value.currentItem?.song?.id shouldBe 2L
+            relaunched.playbackOperations.getProgress() shouldBe 7_000
+        } finally {
+            relaunched.release()
+        }
     }
 
     @Test

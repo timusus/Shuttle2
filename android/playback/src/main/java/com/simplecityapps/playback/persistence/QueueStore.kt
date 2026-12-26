@@ -47,8 +47,8 @@ import timber.log.Timber
  * Where playback is in the current item is [player]'s, the player the app plays through, which [PlaybackFacade][com.simplecityapps.playback.PlaybackFacade]
  * registers this listener on with the others. The position is saved within the player call that moves it (a seek, a
  * skip, playing on to the next item, a pause), since a play reads it back ([resumePosition]), and every
- * [SAVE_INTERVAL_MS] while playing. It's the current item's, so it's cleared when another item becomes current by a
- * skip or a queue change, and playing on to the next item saves that item's start. Nothing is saved while playback moves between devices, or plays something that isn't
+ * [SAVE_INTERVAL_MS] while playing. It's the current item's, so when another item becomes current by a skip or a queue
+ * change it's cleared, or set to the place moved to in it, and playing on to the next item saves that item's start. Nothing is saved while playback moves between devices, or plays something that isn't
  * in the queue, as a Cast receiver can.
  *
  * Main thread only, but for [restore], which any thread can start.
@@ -176,9 +176,10 @@ class QueueStore(
         currentUid = uid
         // Another item became current by a skip or a queue change (not the first item of a queue set on an empty one,
         // whose saved position is a restore's own): it resumes from its own start (see [resumePosition]) until a
-        // position is saved for it. Playing on to the next item saves that item's start instead (onPositionDiscontinuity).
+        // position is saved for it, unless the move went to a place in it (a pause at an end readies the next so).
+        // Playing on to the next item saves that item's start instead (onPositionDiscontinuity).
         if (uid != previousUid && previousUid != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !isSwitching()) {
-            playbackPreferenceManager.playbackPosition = null
+            playbackPreferenceManager.playbackPosition = player.currentPosition.toInt().takeIf { it > 0 }
         }
     }
 
