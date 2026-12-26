@@ -496,7 +496,8 @@ final class PlayerBinding {
         return PlayerEventOutcome.resolve(
             event,
             undoClearQueue: { viewModel.undoClearQueue() },
-            undoRemoveQueueItem: { viewModel.undoRemoveQueueItem() },
+            undoRemoveQueueItem: { viewModel.undoRemoveQueueItem(removalId: $0) },
+            dismissQueueItemRemoval: { viewModel.dismissQueueItemRemoval(removalId: $0) },
             send: { viewModel.onMediaAction(action: $0) }
         )
     }

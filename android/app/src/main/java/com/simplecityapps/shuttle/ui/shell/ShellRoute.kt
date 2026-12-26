@@ -124,7 +124,11 @@ internal fun PlayerEventsEffect(
 
             is PlayerUiEvent.QueueItemRemoved -> {
                 val result = snackbarHostState.showSnackbar(removedFromQueue, actionLabel = undo, duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) actions.undoRemoveQueueItem()
+                if (result == SnackbarResult.ActionPerformed) {
+                    actions.undoRemoveQueueItem(event.removalId)
+                } else {
+                    actions.dismissQueueItemRemoval(event.removalId)
+                }
             }
 
             // The destinations' MediaActionsHost shows Android's song action results; only iOS posts this.

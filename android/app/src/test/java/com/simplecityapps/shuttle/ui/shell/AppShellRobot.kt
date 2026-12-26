@@ -302,11 +302,15 @@ class RecordingPlayerActions(
 
     override fun removeQueueItem(uid: Long) {
         calls += "removeQueueItem($uid)"
-        events.post(PlayerUiEvent.QueueItemRemoved)
+        events.post(PlayerUiEvent.QueueItemRemoved(removalId = uid))
     }
 
-    override fun undoRemoveQueueItem() {
-        calls += "undoRemoveQueueItem"
+    override fun undoRemoveQueueItem(removalId: Long) {
+        calls += "undoRemoveQueueItem($removalId)"
+    }
+
+    override fun dismissQueueItemRemoval(removalId: Long) {
+        calls += "dismissQueueItemRemoval($removalId)"
     }
 
     override fun playNext(uid: Long) {

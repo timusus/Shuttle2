@@ -9,10 +9,11 @@ struct PlayerEventOutcomeTests {
     private func resolve(
         _ event: any PlayerUiEvent,
         undoClearQueue: @escaping () -> Void = {},
-        undoRemoveQueueItem: @escaping () -> Void = {},
+        undoRemoveQueueItem: @escaping (Int64) -> Void = { _ in },
+        dismissQueueItemRemoval: @escaping (Int64) -> Void = { _ in },
         send: @escaping (any MediaAction) -> Void = { _ in }
     ) -> PlayerEventOutcome? {
-        PlayerEventOutcome.resolve(event, undoClearQueue: undoClearQueue, undoRemoveQueueItem: undoRemoveQueueItem, send: send)
+        PlayerEventOutcome.resolve(event, undoClearQueue: undoClearQueue, undoRemoveQueueItem: undoRemoveQueueItem, dismissQueueItemRemoval: dismissQueueItemRemoval, send: send)
     }
 
     private func notice(_ outcome: PlayerEventOutcome?) throws -> PlayerNotice {
@@ -35,11 +36,14 @@ struct PlayerEventOutcomeTests {
     }
 
     @Test func aRemovedItemOffersUndo() throws {
-        var undone = false
-        let result = try notice(resolve(PlayerUiEventQueueItemRemoved.shared, undoRemoveQueueItem: { undone = true }))
+        var undone: Int64?
+        var dismissed: Int64?
+        let result = try notice(resolve(PlayerUiEventQueueItemRemoved(removalId: 7), undoRemoveQueueItem: { undone = $0 }, dismissQueueItemRemoval: { dismissed = $0 }))
         #expect(result.message == "Removed from queue")
         result.action?()
-        #expect(undone)
+        #expect(undone == 7)
+        result.onDismiss?()
+        #expect(dismissed == 7)
     }
 
     @Test func anActionMessageShowsItsTextAndSendsItsSnackbarAction() throws {

@@ -119,7 +119,7 @@ sealed interface PlayerUiEvent {
     data class QueueCleared(val songCount: Int) : PlayerUiEvent
 
     /** A row left the queue; [PlayerActions.undoRemoveQueueItem] puts it back. */
-    data object QueueItemRemoved : PlayerUiEvent
+    data class QueueItemRemoved(val removalId: Long) : PlayerUiEvent
 
     /** A song action ran; the shell shows its message, opens its screen or runs its snackbar's action. */
     data class MediaActionDone(val result: MediaActionResult) : PlayerUiEvent
@@ -186,7 +186,10 @@ interface PlayerActions {
 
     fun removeQueueItem(uid: Long)
 
-    fun undoRemoveQueueItem()
+    fun undoRemoveQueueItem(removalId: Long)
+
+    /** The offer to undo that removal is gone, so it can no longer be undone. */
+    fun dismissQueueItemRemoval(removalId: Long)
 
     fun playNext(uid: Long)
 

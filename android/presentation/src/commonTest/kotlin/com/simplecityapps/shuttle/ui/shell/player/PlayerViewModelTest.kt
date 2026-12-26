@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -686,17 +687,17 @@ class PlayerViewModelTest {
         queueOperations.queueStateFlow.value = queueOf(listOf(one, two, three, four))
 
         viewModel.removeQueueItem(101)
-        viewModel.uiState.value.events.map { it.value } shouldBe listOf(PlayerUiEvent.QueueItemRemoved)
+        val removalId = viewModel.removalIds().single()
         queueOperations.queueStateFlow.value = queueOf(listOf(one, three, four))
         playbackOperations.onAddToQueue = { songs -> queueOperations.queueStateFlow.value = queueOf(listOf(one, three, four) + songs) }
 
-        viewModel.undoRemoveQueueItem()
+        viewModel.undoRemoveQueueItem(removalId)
         playbackOperations.addedToQueue shouldBe listOf(two)
         // Re-added at the end (3), then back to where it was (1).
         playbackOperations.calls shouldBe listOf("removeQueueItem(101)", "moveQueueItem(3, 1)")
 
         // Undo is spent once used.
-        viewModel.undoRemoveQueueItem()
+        viewModel.undoRemoveQueueItem(removalId)
         playbackOperations.addedToQueue shouldBe listOf(two)
     }
 
@@ -712,13 +713,73 @@ class PlayerViewModelTest {
         queueOperations.queueStateFlow.value = QueueState.Empty.copy(items = items, currentItem = items[0], currentPosition = 0, isRestored = true)
 
         viewModel.removeQueueItem(101)
-        viewModel.undoRemoveQueueItem()
+        viewModel.undoRemoveQueueItem(viewModel.removalIds().last())
         viewModel.removeQueueItem(102)
-        viewModel.undoRemoveQueueItem()
+        viewModel.undoRemoveQueueItem(viewModel.removalIds().last())
 
         playbackOperations.addedToQueue shouldBe listOf(two, three)
         playbackOperations.addedToQueueOutsideContext shouldBe listOf(false, true)
     }
+
+    @Test
+    fun `undoing two removals oldest first puts both rows back`() = runTest {
+        val viewModel = viewModel()
+        liveQueue("One", "Two", "Three", "Four")
+
+        viewModel.removeQueueItem(101)
+        viewModel.removeQueueItem(102)
+        val (two, three) = viewModel.removalIds()
+        viewModel.undoRemoveQueueItem(two)
+        viewModel.undoRemoveQueueItem(three)
+
+        queuedNames() shouldBe listOf("One", "Two", "Three", "Four")
+    }
+
+    @Test
+    fun `undoing two removals newest first puts both rows back`() = runTest {
+        val viewModel = viewModel()
+        liveQueue("One", "Two", "Three", "Four")
+
+        viewModel.removeQueueItem(102)
+        viewModel.removeQueueItem(101)
+        val (three, two) = viewModel.removalIds()
+        viewModel.undoRemoveQueueItem(two)
+        viewModel.undoRemoveQueueItem(three)
+
+        queuedNames() shouldBe listOf("One", "Two", "Three", "Four")
+    }
+
+    @Test
+    fun `a dismissed removal stays removed and the other still returns to its place`() = runTest {
+        val viewModel = viewModel()
+        liveQueue("One", "Two", "Three", "Four")
+
+        viewModel.removeQueueItem(101)
+        viewModel.removeQueueItem(102)
+        val (two, three) = viewModel.removalIds()
+        viewModel.dismissQueueItemRemoval(two)
+        viewModel.undoRemoveQueueItem(two)
+        viewModel.undoRemoveQueueItem(three)
+
+        queuedNames() shouldBe listOf("One", "Three", "Four")
+    }
+
+    private fun PlayerViewModel.removalIds() = uiState.value.events.map { it.value }.filterIsInstance<PlayerUiEvent.QueueItemRemoved>().map { it.removalId }
+
+    /** A queue that the fake player's edits change, as the real one does. */
+    private fun liveQueue(vararg names: String) {
+        queueOperations.queueStateFlow.value = queueOf(songs(*names))
+        var nextUid = 200L
+        playbackOperations.onRemoveQueueItem = { removed -> setItems { items -> items.filterNot { it.uid == removed.uid } } }
+        playbackOperations.onAddToQueue = { songs -> setItems { items -> items + songs.map { QueueItem(uid = nextUid++, song = it, isCurrent = false) } } }
+        playbackOperations.onMoveQueueItem = { from, to -> queueOperations.move(from, to) }
+    }
+
+    private fun setItems(change: (List<QueueItem>) -> List<QueueItem>) {
+        queueOperations.queueStateFlow.update { it.copy(items = change(it.items)) }
+    }
+
+    private fun queuedNames() = queueOperations.queueStateFlow.value.items.map { it.song.name }
 
     @Test
     fun `undoing the removal of the last row leaves it at the end`() = runTest {
@@ -729,7 +790,7 @@ class PlayerViewModelTest {
         viewModel.removeQueueItem(101)
         queueOperations.queueStateFlow.value = queueOf(listOf(one))
         playbackOperations.onAddToQueue = { songs -> queueOperations.queueStateFlow.value = queueOf(listOf(one) + songs) }
-        viewModel.undoRemoveQueueItem()
+        viewModel.undoRemoveQueueItem(viewModel.removalIds().single())
 
         playbackOperations.addedToQueue shouldBe listOf(two)
         playbackOperations.calls shouldBe listOf("removeQueueItem(101)")

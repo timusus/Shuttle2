@@ -814,7 +814,7 @@ class AppShellTest {
         robot.longPressQueueRow("Second song")
         robot.tapText("Remove from queue")
         robot.tapText("Undo")
-        robot.calls shouldBe listOf("removeQueueItem(1)", "undoRemoveQueueItem")
+        robot.calls shouldBe listOf("removeQueueItem(1)", "undoRemoveQueueItem(1)")
     }
 
     @Test

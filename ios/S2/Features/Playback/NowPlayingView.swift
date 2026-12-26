@@ -30,6 +30,11 @@ struct NowPlayingView: View {
                 case nil: break
                 }
             }
+            // The notice goes with the screen, and the overlay doesn't see that as a change.
+            .onDisappear {
+                notice?.onDismiss?()
+                notice = nil
+            }
     }
 
     /// The binding's actions, with screens opened from inside Now Playing closing it first.

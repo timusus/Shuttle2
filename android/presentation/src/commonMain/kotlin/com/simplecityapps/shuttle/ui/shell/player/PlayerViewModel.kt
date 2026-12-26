@@ -107,7 +107,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val panel: StateFlow<NowPlayingPanel?> = savedStateHandle.getStateFlow(PANEL_KEY, null)
 
-    private var removedItem: RemovedQueueItem? = null
+    private val removedItems = RemovedQueueItems()
 
     init {
         viewModelScope.launch {
@@ -268,18 +268,18 @@ class PlayerViewModel @AssistedInject constructor(
         val items = queue.value.items
         val index = items.indexOfFirst { it.uid == uid }
         if (index < 0) return
-        removedItem = RemovedQueueItem(items[index].song, index, items[index].addedOutsideContext)
+        val removalId = removedItems.add(items[index], index)
         viewModelScope.launch {
             editQueue(QueueEdit.Remove(uid))
-            events.post(PlayerUiEvent.QueueItemRemoved)
+            events.post(PlayerUiEvent.QueueItemRemoved(removalId))
         }
     }
 
-    override fun undoRemoveQueueItem() {
-        val removed = removedItem ?: return
-        removedItem = null
-        edit(QueueEdit.Reinsert(removed.song, removed.index, removed.addedOutsideContext))
+    override fun undoRemoveQueueItem(removalId: Long) {
+        removedItems.undo(removalId)?.let(::edit)
     }
+
+    override fun dismissQueueItemRemoval(removalId: Long) = removedItems.forget(removalId)
 
     override fun playNext(uid: Long) = edit(QueueEdit.PlayNext(uid))
 
@@ -312,12 +312,6 @@ class PlayerViewModel @AssistedInject constructor(
     private fun edit(edit: QueueEdit) {
         viewModelScope.launch { editQueue(edit) }
     }
-
-    private class RemovedQueueItem(
-        val song: Song,
-        val index: Int,
-        val addedOutsideContext: Boolean,
-    )
 
     private data class Extras(
         val favouriteIds: Set<Long>,

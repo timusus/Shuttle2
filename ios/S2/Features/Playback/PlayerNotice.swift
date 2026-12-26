@@ -9,6 +9,8 @@ struct PlayerNotice: Identifiable, Equatable {
     let message: String
     var actionTitle: String?
     var action: (() -> Void)?
+    /// Called once the notice is gone, whether or not its button was used.
+    var onDismiss: (() -> Void)?
 
     static func == (lhs: PlayerNotice, rhs: PlayerNotice) -> Bool { lhs.id == rhs.id }
 
@@ -27,14 +29,16 @@ enum PlayerEventOutcome {
     static func resolve(
         _ event: any PlayerUiEvent,
         undoClearQueue: @escaping () -> Void,
-        undoRemoveQueueItem: @escaping () -> Void,
+        undoRemoveQueueItem: @escaping (Int64) -> Void,
+        dismissQueueItemRemoval: @escaping (Int64) -> Void,
         send: @escaping (any MediaAction) -> Void
     ) -> PlayerEventOutcome? {
         switch event {
         case is PlayerUiEventQueueCleared:
             return .notice(PlayerNotice(message: "Queue cleared", actionTitle: "Undo", action: undoClearQueue))
-        case is PlayerUiEventQueueItemRemoved:
-            return .notice(PlayerNotice(message: "Removed from queue", actionTitle: "Undo", action: undoRemoveQueueItem))
+        case let removed as PlayerUiEventQueueItemRemoved:
+            let id = removed.removalId
+            return .notice(PlayerNotice(message: "Removed from queue", actionTitle: "Undo", action: { undoRemoveQueueItem(id) }, onDismiss: { dismissQueueItemRemoval(id) }))
         case let done as PlayerUiEventMediaActionDone:
             return resolve(done.result, send: send)
         default:
@@ -162,5 +166,6 @@ private struct PlayerNoticeOverlay: ViewModifier {
                 }
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.85), value: notice)
+            .onChange(of: notice) { previous, _ in previous?.onDismiss?() }
     }
 }

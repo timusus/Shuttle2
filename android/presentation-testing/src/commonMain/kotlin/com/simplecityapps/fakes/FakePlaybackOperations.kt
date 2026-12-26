@@ -115,11 +115,20 @@ class FakePlaybackOperations :
     override fun setPlaybackSpeed(multiplier: Float) {
         playbackSpeedFlow.value = multiplier
     }
+
+    /** Runs after each [moveQueueItem], for a test that keeps a fake queue in step. */
+    var onMoveQueueItem: (Int, Int) -> Unit = { _, _ -> }
+
+    /** Runs after each [removeQueueItem], for a test that keeps a fake queue in step. */
+    var onRemoveQueueItem: (QueueItem) -> Unit = {}
+
     override fun moveQueueItem(from: Int, to: Int) {
         calls += "moveQueueItem($from, $to)"
+        onMoveQueueItem(from, to)
     }
     override fun removeQueueItem(queueItem: QueueItem) {
         calls += "removeQueueItem(${queueItem.uid})"
+        onRemoveQueueItem(queueItem)
     }
     override fun clearQueue() {
         calls += "clearQueue()"
