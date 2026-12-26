@@ -25,13 +25,15 @@ class BandProcessor(val band: NyquistBand, val sampleRate: Int, val channelCount
     private val b1 = -2.0 * G0 * cos(band.centerFrequency * PI / (sampleRate / 2.0)) / (1.0 + beta)
     private val b2 = (G0 - (G1 * beta)) / (1.0 + beta)
 
-    /** True when [processSample] passes the signal through untouched - the filter coefficients are undefined in this case. */
-    private val isBypassed = band.bandwidthGain == 0.0 && band.gain == 0.0
+    /**
+     * True when [processSample] passes the signal through untouched: a flat band, whose coefficients are undefined, or one
+     * centred at or above half the sample rate, which no filter at this rate can hold.
+     */
+    private val isBypassed = (band.bandwidthGain == 0.0 && band.gain == 0.0) || band.centerFrequency * 2 >= sampleRate
 
     /**
      * The biquad [processSample] runs, normalised (a0 = 1) in the order b0, b1, b2, a1, a2: what another engine (iOS's
-     * `EqualizerProcessor`) needs to run this band identically. A bypassed band's coefficients are undefined, so it's the
-     * identity filter.
+     * `EqualizerProcessor`) needs to run this band identically. A bypassed band is the identity filter.
      */
     val coefficients: DoubleArray
         get() = if (isBypassed) doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0) else doubleArrayOf(b0, b1, b2, a1, a2)

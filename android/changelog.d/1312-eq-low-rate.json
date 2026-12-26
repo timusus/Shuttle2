@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "The equalizer no longer distorts audio with a low sample rate when its highest bands are adjusted.", "commits": [] }
