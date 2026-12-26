@@ -197,6 +197,48 @@ class VersionTest(unittest.TestCase):
         self.assertIn("dry run", text)
 
 
+class ReleaseTest(unittest.TestCase):
+    def release(self, version="1.0", **kw):
+        f = Fake()
+        f.routes[f"/v1/apps/{APP}/appStoreVersions"]["data"] = [
+            {**VERSION, "id": f"v-{number}", "attributes": {"versionString": number, field: state}}
+            for number, field, state in (("1.0", "appVersionState", "PENDING_DEVELOPER_RELEASE"),
+                                         ("1.1", "appVersionState", "IN_REVIEW"),
+                                         ("0.9", "appVersionState", "READY_FOR_DISTRIBUTION"),
+                                         ("0.8", "appStoreState", "READY_FOR_SALE"))]
+        text, failed = run(asc.cmd_version, args(version_cmd="release", version=version, **kw), f)
+        return text, failed, f.writes()
+
+    def test_releases_the_named_approved_version(self):
+        text, failed, writes = self.release(yes=True)
+        self.assertFalse(failed)
+        self.assertIn("release requested", text)
+        [(method, path, body)] = writes
+        self.assertEqual((method, path), ("POST", "/v1/appStoreVersionReleaseRequests"))
+        self.assertEqual(body["data"]["relationships"]["appStoreVersion"]["data"]["id"], "v-1.0")
+
+    def test_without_yes_sends_nothing(self):
+        text, failed, writes = self.release()
+        self.assertFalse(failed)
+        self.assertIn("not applied", text)
+        self.assertEqual(writes, [])
+
+    def test_refuses_a_version_not_approved_or_unknown(self):
+        for version in ("1.1", "2.0"):
+            with self.subTest(version):
+                _, failed, writes = self.release(version, yes=True)
+                self.assertTrue(failed)
+                self.assertEqual(writes, [])
+
+    def test_already_released_succeeds_and_sends_nothing(self):
+        for version in ("0.9", "0.8"):
+            with self.subTest(version):
+                text, failed, writes = self.release(version, yes=True)
+                self.assertFalse(failed)
+                self.assertIn("already released", text)
+                self.assertEqual(writes, [])
+
+
 class HardeningTest(unittest.TestCase):
     def test_paginate_follows_next_links(self):
         class Pager:

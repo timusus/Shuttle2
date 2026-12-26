@@ -67,6 +67,7 @@ support/scripts/asc iap set-price <product-id> <usd-price>   # USA base price, f
 support/scripts/asc version                                # editable iOS version: state, release type, build, description
 support/scripts/asc version set-description <file> | set-build <build-number> | set-release manual
 support/scripts/asc version submit                         # review submission for the version
+support/scripts/asc version release <version>              # put an approved version on the App Store
 ```
 
 Chrome is only for what the API can't do: agreements, tax and banking, the App Privacy questionnaire.

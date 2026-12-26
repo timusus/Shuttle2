@@ -13,6 +13,7 @@ Default app: --app <bundle id>, else $ASC_APP_BUNDLE, else com.simplecityapps.sh
   asc whats-new BUILD "text"
   asc iap | set-name PRODUCT_ID --name N [--description D] | set-price PRODUCT_ID USD_PRICE
   asc version | set-description FILE | set-build BUILD | set-release manual | submit
+  asc version release VERSION      put a version Apple has approved on the App Store
 
 Global flags: --json (raw output), --yes (perform writes), --dry-run (print the request, send nothing).
 Writes without --yes print what they would change and exit.
@@ -456,6 +457,8 @@ def cmd_iap(a, c):
 
 EDITABLE_STATES = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED",
                    "INVALID_BINARY")
+# Apple's newer appVersionState and older appStoreState name these differently.
+RELEASED_STATES = ("PROCESSING_FOR_DISTRIBUTION", "READY_FOR_DISTRIBUTION", "PROCESSING_FOR_APP_STORE", "READY_FOR_SALE")
 
 
 def version_state(v):
@@ -476,8 +479,31 @@ def current_version(client, app_id):
     return v, inc
 
 
+def version_release(a, c, app_id):
+    page, _ = paginate(c, f"/v1/apps/{app_id}/appStoreVersions",
+                       {"filter[platform]": "IOS", "filter[versionString]": a.version, "limit": "50"})
+    found = [v for v in page if v["attributes"]["versionString"] == a.version]
+    if len(found) != 1:
+        die(f"expected one iOS App Store version {a.version}, found {len(found)}")
+    v, state = found[0], version_state(found[0])
+    if state in RELEASED_STATES:
+        print(f"version {a.version} is already released ({state})")
+        return
+    if state != "PENDING_DEVELOPER_RELEASE":
+        die(f"version {a.version} is {state}; only PENDING_DEVELOPER_RELEASE can be released")
+    body = {"data": {"type": "appStoreVersionReleaseRequests",
+                     "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}}
+    r = write(a, c, f"Release version {a.version} on the App Store", "POST",
+              "/v1/appStoreVersionReleaseRequests", body)
+    if r is not None:
+        print("release requested")
+
+
 def cmd_version(a, c):
     app_id, _ = resolve_app(c, a.app)
+    if a.version_cmd == "release":
+        version_release(a, c, app_id)
+        return
     v, build = current_version(c, app_id)
     vat = v["attributes"]
     label = f"{vat['versionString']} ({version_state(v)})"
@@ -667,6 +693,8 @@ def parser():
     x = vsub.add_parser("set-release", parents=[common])
     x.add_argument("release", choices=["manual"])
     vsub.add_parser("submit", parents=[common])
+    x = vsub.add_parser("release", parents=[common])
+    x.add_argument("version", help="version string, e.g. 1.0")
     return p
 
 
