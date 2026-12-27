@@ -27,12 +27,39 @@ sealed interface PlaylistEdit {
         override val songPaths: List<String>
     ) : Songs
 
-    /** One entry of each song was removed from the playlist, or every entry of each when [everyEntry]. */
+    /**
+     * One entry of each song was removed from the playlist, or every entry of each when [everyEntry]. [copies] says which entry
+     * each of [songPaths] means; when empty, it's the first of its song not yet taken.
+     */
     data class Remove(
         override val playlistId: String,
         override val songPaths: List<String>,
-        val everyEntry: Boolean = false
-    ) : Songs
+        val everyEntry: Boolean = false,
+        val copies: List<SongCopy> = emptyList()
+    ) : Songs {
+        companion object {
+            /** The entries at [positions] were removed from a playlist that held [before], in order. */
+            fun at(
+                playlistId: String,
+                before: List<String>,
+                positions: List<Int>
+            ): Remove {
+                val occurrences = before.occurrences()
+                val counts = before.groupingBy { path -> path }.eachCount()
+                return Remove(
+                    playlistId = playlistId,
+                    songPaths = positions.map { position -> before[position] },
+                    copies = positions.map { position -> SongCopy(occurrences[position].second, counts.getValue(before[position])) }
+                )
+            }
+        }
+    }
+
+    /** The [occurrence]-th entry, from 0, of a song the playlist held [count] entries of. */
+    data class SongCopy(
+        val occurrence: Int,
+        val count: Int
+    )
 
     /** The playlist was put in a new order: [songPaths] is every one of the server's songs it holds, in that order. */
     data class Reorder(
@@ -173,8 +200,8 @@ class ServerPlaylistSync(
         }
     }
 
-    /** Makes [edit] on the server; a success holds the paths of the songs it removed, if any. */
-    private suspend fun ServerPlaylistWriter.write(edit: PlaylistEdit): PlaylistWriteResult<List<String>> = when (edit) {
+    /** Makes [edit] on the server; a success holds the path and occurrence of each entry it removed, if any. */
+    private suspend fun ServerPlaylistWriter.write(edit: PlaylistEdit): PlaylistWriteResult<List<Pair<String, Int>>> = when (edit) {
         is PlaylistEdit.Add -> add(edit.playlistId, edit.songPaths).then { PlaylistWriteResult.Success(emptyList()) }
 
         is PlaylistEdit.Remove -> entries(edit.playlistId).then { entries ->
@@ -182,7 +209,9 @@ class ServerPlaylistSync(
             if (removed.isEmpty()) {
                 PlaylistWriteResult.Success(emptyList())
             } else {
-                remove(edit.playlistId, removed.map { entry -> entry.entryId }).then { PlaylistWriteResult.Success(removed.map { entry -> entry.songPath }) }
+                val occurrences = entries.withOccurrences().toMap()
+                remove(edit.playlistId, removed.map { entry -> entry.entryId })
+                    .then { PlaylistWriteResult.Success(removed.map { entry -> entry.songPath to occurrences.getValue(entry) }) }
             }
         }
 
@@ -221,15 +250,39 @@ class ServerPlaylistSync(
 /** The first request's worth of this edit, and what's left of it to send after that. */
 private fun PlaylistEdit.batched(): Pair<PlaylistEdit, PlaylistEdit?> = when {
     this is PlaylistEdit.Add && songPaths.size > BATCH_SIZE -> copy(songPaths = songPaths.take(BATCH_SIZE)) to copy(songPaths = songPaths.drop(BATCH_SIZE))
-    this is PlaylistEdit.Remove && songPaths.size > BATCH_SIZE -> copy(songPaths = songPaths.take(BATCH_SIZE)) to copy(songPaths = songPaths.drop(BATCH_SIZE))
+
+    this is PlaylistEdit.Remove && songPaths.size > BATCH_SIZE ->
+        copy(songPaths = songPaths.take(BATCH_SIZE), copies = copies.take(BATCH_SIZE)) to
+            copy(songPaths = songPaths.drop(BATCH_SIZE), copies = copiesAfter(BATCH_SIZE))
+
     else -> this to null
 }
 
-/** The entries [edit] removes: the first not yet removed for each of its songs, or every one of them when it removes every entry. */
+/** The copies of the songs past the first [sent], as they are once those are removed. */
+private fun PlaylistEdit.Remove.copiesAfter(sent: Int): List<PlaylistEdit.SongCopy> {
+    val taken = songPaths.zip(copies).take(sent).groupBy({ (path, _) -> path }, { (_, copy) -> copy.occurrence })
+    return songPaths.zip(copies).drop(sent).map { (path, copy) ->
+        val gone = taken[path].orEmpty()
+        PlaylistEdit.SongCopy(copy.occurrence - gone.count { occurrence -> occurrence < copy.occurrence }, copy.count - gone.size)
+    }
+}
+
+/**
+ * The entries [edit] removes: every one of its songs when it removes every entry, else the copy it names of each. A named copy
+ * is left alone when there are fewer of its song than the edit expects, as a resend of a removal the server already made would
+ * otherwise take another.
+ */
 internal fun List<ServerPlaylistEntry>.toRemove(edit: PlaylistEdit.Remove): List<ServerPlaylistEntry> {
     if (edit.everyEntry) {
         val paths = edit.songPaths.toSet()
         return filter { entry -> entry.songPath in paths }
+    }
+    if (edit.copies.isNotEmpty()) {
+        val entries = withOccurrences().associate { (entry, occurrence) -> (entry.songPath to occurrence) to entry }
+        val counts = groupingBy { entry -> entry.songPath }.eachCount()
+        return edit.songPaths.zip(edit.copies).mapNotNull { (path, copy) ->
+            entries[path to copy.occurrence].takeIf { (counts[path] ?: 0) >= copy.count }
+        }
     }
     val remaining = toMutableList()
     return edit.songPaths.mapNotNull { path -> remaining.firstOrNull { entry -> entry.songPath == path }?.also { entry -> remaining.remove(entry) } }
@@ -258,13 +311,13 @@ private fun List<String>.occurrences(): List<Pair<String, Int>> {
     return map { path -> path to seen.getOrElse(path) { 0 }.also { seen[path] = it + 1 } }
 }
 
-/** The songs a playlist holds on the server once it has [edit], given the [removed] songs' paths: null once it's deleted. */
+/** The songs a playlist holds on the server once it has [edit], given the [removed] entries: null once it's deleted. */
 private fun List<String>.after(
     edit: PlaylistEdit,
-    removed: List<String>
+    removed: List<Pair<String, Int>>
 ): List<String>? = when (edit) {
     is PlaylistEdit.Add -> this + edit.songPaths
-    is PlaylistEdit.Remove -> toMutableList().apply { removed.forEach { path -> remove(path) } }
+    is PlaylistEdit.Remove -> occurrences().toMutableList().apply { removeAll(removed.toSet()) }.map { (path, _) -> path }
     is PlaylistEdit.Reorder, is PlaylistEdit.Rename -> this
     is PlaylistEdit.Delete -> null
 }
@@ -273,9 +326,17 @@ private fun List<String>.after(
 private fun PlaylistEdit.encode(): String {
     val (kind, fields) = when (this) {
         is PlaylistEdit.Add -> ADD to songPaths
-        is PlaylistEdit.Remove -> (if (everyEntry) REMOVE_EVERY else REMOVE) to songPaths
+
+        is PlaylistEdit.Remove -> when {
+            everyEntry -> REMOVE_EVERY to songPaths
+            copies.isEmpty() -> REMOVE to songPaths
+            else -> REMOVE_COPIES to songPaths.zip(copies).flatMap { (path, copy) -> listOf(path, "${copy.occurrence}", "${copy.count}") }
+        }
+
         is PlaylistEdit.Reorder -> REORDER to songPaths
+
         is PlaylistEdit.Rename -> RENAME to listOf(name.replace(Regex("[\\t\\r\\n]"), " "))
+
         is PlaylistEdit.Delete -> DELETE to emptyList()
     }
     return (listOf(kind, playlistId) + fields).joinToString("\t")
@@ -290,11 +351,25 @@ private fun String.decodeEdit(): PlaylistEdit? {
     val paths = fields.drop(2)
     return when (kind) {
         ADD -> PlaylistEdit.Add(playlistId, paths)
+
         REMOVE -> PlaylistEdit.Remove(playlistId, paths)
+
         REMOVE_EVERY -> PlaylistEdit.Remove(playlistId, paths, everyEntry = true)
+
+        REMOVE_COPIES -> paths.chunked(3).let { removals ->
+            PlaylistEdit.Remove(
+                playlistId = playlistId,
+                songPaths = removals.map { (path) -> path },
+                copies = removals.map { (_, occurrence, count) -> PlaylistEdit.SongCopy(occurrence.toInt(), count.toInt()) }
+            )
+        }
+
         REORDER -> PlaylistEdit.Reorder(playlistId, paths)
+
         RENAME -> paths.singleOrNull()?.let { name -> PlaylistEdit.Rename(playlistId, name) }
+
         DELETE -> PlaylistEdit.Delete(playlistId)
+
         else -> null
     }
 }
@@ -304,6 +379,7 @@ private const val BATCH_SIZE = 100
 private const val ADD = "add"
 private const val REMOVE = "remove"
 private const val REMOVE_EVERY = "remove-every"
+private const val REMOVE_COPIES = "remove-copies"
 private const val REORDER = "reorder"
 private const val RENAME = "rename"
 private const val DELETE = "delete"

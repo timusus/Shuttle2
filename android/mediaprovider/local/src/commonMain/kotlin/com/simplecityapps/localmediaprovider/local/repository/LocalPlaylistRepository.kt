@@ -181,12 +181,24 @@ class LocalPlaylistRepository(
         playlist: Playlist,
         playlistSongs: List<PlaylistSong>
     ) = serverEdit(playlist) {
+        // Read before the delete: the server is told which copy of a song went, counted among those the playlist held
+        val before =
+            if (sendsToServer(playlist)) {
+                playlistSongJoinDao.getSongsForPlaylist(playlist.id).firstOrNull().orEmpty().sortedBy { playlistSong -> playlistSong.sortOrder }
+            } else {
+                emptyList()
+            }
+        val removedIds = playlistSongs.map { playlistSong -> playlistSong.id }.toSet()
         playlistSongJoinDao.delete(
             playlistId = playlist.id,
-            playlistSongIds = playlistSongs.map { playlistSong -> playlistSong.id }.toTypedArray()
+            playlistSongIds = removedIds.toTypedArray()
         )
         syncM3uFile(playlist)
-        sendToServer(playlist, playlistSongs.map { playlistSong -> playlistSong.song }) { playlistId, paths -> PlaylistEdit.Remove(playlistId, paths) }
+        // Only the server's own songs can be in its playlist
+        val positions = before.indices.filter { index -> before[index].id in removedIds && before[index].song.mediaProvider == playlist.mediaProvider }
+        if (positions.isNotEmpty()) {
+            sendToServer(playlist) { playlistId -> PlaylistEdit.Remove.at(playlistId, before.map { playlistSong -> playlistSong.song.path }, positions) }
+        }
     }
 
     override suspend fun removeSongsFromPlaylist(

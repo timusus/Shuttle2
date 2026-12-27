@@ -464,6 +464,21 @@ class PlaylistImportTest {
     }
 
     @Test
+    fun `removing a song's second copy in S2 removes that copy on the server`() = runTest(dispatcher) {
+        server.songPaths = listOf(A, B)
+        server.playlists = mapOf(PLAYLIST_ID to listOf(A, B, A))
+        syncedImporter.import()
+        val playlist = serverPlaylist()
+        val last = database.playlistSongJoinDataDao().getSongsForPlaylist(playlist.id).first().maxBy { entry -> entry.sortOrder }
+        syncedPlaylistRepository.removeFromPlaylist(playlist, listOf(last))
+
+        syncedImporter.import()
+
+        server.playlists[PLAYLIST_ID] shouldBe listOf(A, B)
+        importedPlaylistPaths() shouldBe listOf(A, B)
+    }
+
+    @Test
     fun `a reorder in S2 reaches the server`() = runTest(dispatcher) {
         server.songPaths = listOf(A, B, C)
         server.playlists = mapOf(PLAYLIST_ID to listOf(A, B, C))

@@ -143,6 +143,133 @@ class ServerPlaylistSyncTest {
     }
 
     @Test
+    fun `removing the last copy of a song removes that copy`() = runTest {
+        holding(A, B, A)
+
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A), 2))
+        runCurrent()
+
+        server.songs("p1") shouldBe listOf(A, B)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A, B))
+    }
+
+    @Test
+    fun `removing the first copy of a song removes that copy`() = runTest {
+        holding(A, B, A)
+
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A), 0))
+        runCurrent()
+
+        server.songs("p1") shouldBe listOf(B, A)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(B, A))
+    }
+
+    @Test
+    fun `removing both copies of a song at once removes both`() = runTest {
+        holding(A, B, A)
+
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A), 0, 2))
+        runCurrent()
+
+        server.songs("p1") shouldBe listOf(B)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(B))
+    }
+
+    @Test
+    fun `removing the middle one of three copies leaves the outer two`() = runTest {
+        holding(A, B, A, C, A)
+
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A, C, A), 2))
+        runCurrent()
+
+        server.songs("p1") shouldBe listOf(A, B, C, A)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A, B, C, A))
+    }
+
+    @Test
+    fun `a removal resent after its answer is lost takes no other copy`() = runTest {
+        for (position in listOf(0, 2)) {
+            holding(A, B, A)
+            server.lostAnswers = 1
+            val sync = sync()
+
+            sync.enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A), position))
+            runCurrent()
+            val afterLostAnswer = server.songs("p1")
+            sync.send(MediaProviderType.Jellyfin)
+
+            server.songs("p1") shouldBe afterLostAnswer
+            server.songs("p1").size shouldBe 2
+            sync.pendingPlaylistIds(MediaProviderType.Jellyfin) shouldBe emptySet()
+        }
+    }
+
+    @Test
+    fun `copies of one song removed over more than one batch are the ones named`() = runTest {
+        // A, then 100 other songs, then two more copies of A: the removal of all but the middle copy spans two batches
+        val held = listOf(A) + MANY.take(100) + listOf(A, A)
+        holding(*held.toTypedArray())
+        server.faults[2] = PlaylistWriteResult.Failed
+        val sync = sync()
+
+        sync.enqueue(MediaProviderType.Jellyfin, removal(held, *(0..100).toList().toIntArray(), 102))
+        runCurrent()
+        sync.send(MediaProviderType.Jellyfin)
+
+        server.playlists.getValue("p1").map { entry -> entry.entryId } shouldBe listOf("e101")
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A))
+    }
+
+    @Test
+    fun `a removal saved by an older version still takes the first copy`() = runTest {
+        holding(A, B, A)
+        preferences.setPendingPlaylistEdits(source, "remove\tp1\t$A")
+
+        sync().send(MediaProviderType.Jellyfin)
+
+        server.songs("p1") shouldBe listOf(B, A)
+    }
+
+    @Test
+    fun `a removal keeps its copy across a restart`() = runTest {
+        holding(A, B, A)
+        server.offline = true
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A), 2))
+        runCurrent()
+
+        server.offline = false
+        sync().send(MediaProviderType.Jellyfin)
+
+        server.songs("p1") shouldBe listOf(A, B)
+    }
+
+    @Test
+    fun `two removals queued offline one after the other each take their copy`() = runTest {
+        holding(A, B, A, C, A)
+        server.offline = true
+        val sync = sync()
+        sync.enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A, C, A), 4))
+        sync.enqueue(MediaProviderType.Jellyfin, removal(listOf(A, B, A, C), 2))
+        runCurrent()
+
+        server.offline = false
+        sync.send(MediaProviderType.Jellyfin)
+
+        server.songs("p1") shouldBe listOf(A, B, C)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A, B, C))
+    }
+
+    private fun holding(vararg paths: String) {
+        server.playlists["p1"] = server.playlist(*paths)
+        preferences.setPlaylistServerSongs(source, mapOf("p1" to paths.toList()))
+    }
+
+    private fun removal(
+        before: List<String>,
+        vararg positions: Int
+    ) = PlaylistEdit.Remove.at("p1", before, positions.toList())
+
+    @Test
     fun `an import runs once the queued edits are sent`() = runTest {
         server.playlists["p1"] = server.playlist(A)
         server.offline = true
@@ -343,6 +470,9 @@ class ServerPlaylistSyncTest {
         val calls = mutableListOf<String>()
         var offline = false
         var refuse = false
+
+        /** How many removes the server makes whose answer never arrives. */
+        var lostAnswers = 0
         private var nextEntry = 0
 
         /** The answer to the n-th add or remove, instead of doing it. */
@@ -373,9 +503,12 @@ class ServerPlaylistSyncTest {
         override suspend fun remove(
             playlistId: String,
             entryIds: List<String>
-        ): PlaylistWriteResult<Unit> = faults[++writes] ?: answer(playlistId, "remove $entryIds") { entries ->
-            entries.removeAll { entry -> entry.entryId in entryIds }
-            Unit
+        ): PlaylistWriteResult<Unit> {
+            val result = faults[++writes] ?: answer(playlistId, "remove $entryIds") { entries ->
+                entries.removeAll { entry -> entry.entryId in entryIds }
+                Unit
+            }
+            return if (lostAnswers-- > 0) PlaylistWriteResult.Failed else result
         }
 
         override suspend fun reorder(
