@@ -185,23 +185,41 @@ internal class PlaylistEditor(
             val new = entry.toUnregisteredMediaItem()
             if (new.isSameItemAs(old)) null else Triple(index, old, new)
         }
-        // The player updates a range in place only if every source in it accepts its new item, so a run goes in one
-        // call (one timeline change) only when no item's stream changed; those go one at a time.
+        // The player updates a range in place only if every source in it accepts its new item, so items whose stream
+        // changed go in ranges of their own.
         val (inPlace, restreamed) = changed.partition { (_, old, new) -> new.sameStreamAs(old) }
-        if (inPlace.isNotEmpty()) {
-            val from = inPlace.first().first
-            val to = inPlace.last().first + 1
-            val replacements = inPlace.associate { (index, _, new) -> index to new }
-            val items = (from until to).map { index -> replacements[index] ?: player.getMediaItemAt(index) }
-            writer.replaceMediaItems(from, to, items)
-        }
-        val current = player.currentMediaItemIndex
-        restreamed.forEach { (index, _, item) -> if (index == current) replaceCurrent(item) else writer.replaceMediaItem(index, item) }
+        replaceSpan(inPlace.associate { (index, _, new) -> index to new })
+        replaceRestreamed(restreamed.associate { (index, _, new) -> index to new })
         // An item whose file changed is replaced by removing and adding, which moves it in the shuffled order, so the
         // order is put back.
         if (player.shuffledIndices() != shuffled) {
             player.setShuffleOrder(S2ShuffleOrder(ShuffleOrder(shuffled)))
         }
+    }
+
+    /** Puts [replacements], by playlist index in ascending order, in one call that keeps the items between them. */
+    private fun replaceSpan(replacements: Map<Int, MediaItem>) {
+        if (replacements.isEmpty()) return
+        val from = replacements.keys.first()
+        val to = replacements.keys.last() + 1
+        val items = (from until to).map { index -> replacements[index] ?: player.getMediaItemAt(index) }
+        writer.replaceMediaItems(from, to, items)
+    }
+
+    /**
+     * Puts [replacements], new streams by playlist index, in as few calls as possible: each call rebuilds the timeline
+     * of the whole queue. No range holds the current item, or an unchanged next one, whose buffered audio would be lost.
+     */
+    private fun replaceRestreamed(replacements: Map<Int, MediaItem>) {
+        val current = player.currentMediaItemIndex
+        val next = player.nextMediaItemIndex
+        replacements[current]?.let(::replaceCurrent)
+        val cuts = setOfNotNull(current, next.takeIf { it !in replacements })
+        replacements.filterKeys { it !in cuts }
+            .entries
+            .groupBy { (index, _) -> cuts.count { it < index } }
+            .values
+            .forEach { span -> replaceSpan(span.associate { it.key to it.value }) }
     }
 
     /**

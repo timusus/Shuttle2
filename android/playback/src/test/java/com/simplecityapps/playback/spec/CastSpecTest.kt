@@ -261,6 +261,22 @@ class CastSpecTest {
     }
 
     @Test
+    fun `moving several songs' files while casting keeps the receiver's queue and position`() {
+        start(count = 5)
+        connect()
+        receiver.playTo(30_000)
+        settle()
+
+        harness.run { queue.updateSongs(listOf(1L, 2L, 4L, 5L).map { song(it).copy(path = "/music/moved/$it.mp3") }) }
+        settle()
+
+        receiver.songIds shouldBe (1L..5L).toList()
+        receiver.currentMediaItemIndex shouldBe 0
+        receiver.currentPosition shouldBe 30_000L
+        currentSongId shouldBe 1L
+    }
+
+    @Test
     fun `the receiver moving on moves the current song with it`() {
         start(count = 5)
         connect()

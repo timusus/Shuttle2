@@ -13,6 +13,7 @@ import com.simplecityapps.playback.spec.PlaybackHarness.Companion.song
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.SettingsStore
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -72,6 +73,23 @@ class QueueRefreshTest {
         queue.setQueueIfContentVersion(queue.queueStateFlow.value.contentVersion, newQueue, shuffleMode)
     }
 
+    /** A long queue, shuffled into reverse, so the song playing next sits just before the current one. */
+    private fun setLongQueue(): List<Song> {
+        val long = (1L..300L).map { song(it) }
+        runBlocking {
+            val newQueue = queue.buildQueue(long, long.reversed(), 149)
+            queue.setQueueIfContentVersion(queue.queueStateFlow.value.contentVersion, newQueue, ShuffleMode.On)
+        }
+        player.currentMediaItemIndex shouldBe 150
+        player.nextMediaItemIndex shouldBe 149
+        timelineChanges = 0
+        return long
+    }
+
+    private fun moved(song: Song) = song.copy(path = "/music/moved/${song.id}.mp3")
+
+    private fun items() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+
     private fun published(songId: Long) = queue.queueStateFlow.value.items.single { it.song.id == songId }.song
 
     private fun title(index: Int) = player.getMediaItemAt(index).mediaMetadata.title.toString()
@@ -114,6 +132,40 @@ class QueueRefreshTest {
         queue.queueStateFlow.value.items.map { it.uid } shouldBe uids
         player.shuffledIndices() shouldBe shuffled
         player.currentMediaItemIndex shouldBe current
+    }
+
+    @Test
+    fun `a new stream for every song of a long queue takes a few timeline changes`() {
+        val long = setLongQueue()
+
+        queue.updateSongs(long.map(::moved))
+
+        items().map { it.localConfiguration?.uri?.path } shouldBe long.map { moved(it).path }
+        timelineChanges shouldBeLessThanOrEqual 6
+    }
+
+    @Test
+    fun `a new stream for every other song takes a few timeline changes and leaves the rest as they were`() {
+        val long = setLongQueue()
+        val before = items()
+        val uids = before.map { it.queueUid }
+        val shuffled = player.shuffledIndices()
+        player.seekTo(30_000)
+        // The odd places keep their streams: the next song is one, and one more is renamed where it is.
+        val updates = long.filterIndexed { index, _ -> index % 2 == 0 }.map(::moved) + long[21].copy(name = "renamed")
+
+        queue.updateSongs(updates)
+
+        timelineChanges shouldBeLessThanOrEqual 6
+        items().map { it.queueUid } shouldBe uids
+        player.shuffledIndices() shouldBe shuffled
+        player.currentMediaItemIndex shouldBe 150
+        player.currentPosition shouldBe 30_000L
+        (player.getMediaItemAt(149) === before[149]) shouldBe true
+        title(21) shouldBe "renamed"
+        (0 until 300 step 2).map { player.getMediaItemAt(it).localConfiguration?.uri?.path } shouldBe
+            (0 until 300 step 2).map { moved(long[it]).path }
+        (1 until 300 step 2).filter { it != 21 }.all { player.getMediaItemAt(it) === before[it] } shouldBe true
     }
 
     @Test
