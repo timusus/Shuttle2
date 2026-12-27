@@ -7,7 +7,8 @@
 # run; --rerun bypasses that, for infrastructure failures.
 #
 # Steps: lint -F, native test names, `unit-test --changed-tests`, then Roborazzi for the modules whose
-# UI changed (verify, or re-record with --record-screenshots), then commit. Anything wider (architecture
+# UI changed (verify, or re-record with --record-screenshots), then commit. It also warns of Swift callers
+# left behind by a commonMain signature that gained a parameter. Anything wider (architecture
 # tests, the iOS build, dependents' test compile, the other modules' screenshots) is the landing
 # verify's job (support/scripts/land-verify).
 # Roborazzi runs for a module that applies the plugin when its main source (src/main, src/androidMain,
@@ -156,6 +157,10 @@ changed_files() {
 
 # Roborazzi baselines, only for the module whose UI changed (see header).
 changed="$(changed_files)"
+
+# Swift callers of a shared signature otherwise break only in land's iOS build. A warning, never a failure.
+python3 -I support/scripts/swift-callers.py "$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)" || true
+
 shot_tasks=()
 add_shot_module() {
   local e
