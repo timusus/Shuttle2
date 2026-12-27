@@ -49,6 +49,8 @@ import java.io.IOException
 import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
@@ -137,7 +139,8 @@ class PlaybackHarness(
         fun isHeard() = !aheadOfClear || (!dropped && track.state != AudioTrack.STATE_UNINITIALIZED)
     }
 
-    private fun MutableList<Write>.hasPlayed(track: AudioTrack) = any { it.track === track && it.whilePlaying }
+    /** The tracks with a write in [writes] made while they played. A set, as the player's thread checks it for every earlier write. */
+    private val playedTracks: MutableSet<AudioTrack> = Collections.newSetFromMap(IdentityHashMap())
 
     /** The format of the last audio written to an AudioTrack, or null before any. */
     @Volatile
@@ -152,10 +155,11 @@ class PlaybackHarness(
                 val write = Write(track, audioData.copyOf(), flushes, track.playState == AudioTrack.PLAYSTATE_PLAYING)
                 writes.forEach { earlier ->
                     val flushed = earlier.track === track && earlier.flushes < write.flushes
-                    val leftBehind = earlier.track !== track && !writes.hasPlayed(earlier.track)
+                    val leftBehind = earlier.track !== track && earlier.track !in playedTracks
                     if (flushed || leftBehind) earlier.dropped = true
                 }
                 writes += write
+                if (write.whilePlaying) playedTracks += track
             }
         }
 
@@ -385,8 +389,9 @@ class PlaybackHarness(
     /** Forgets the audio output so far, except what's been written ahead to a track that has yet to play it. */
     fun clearAudioOutput() = synchronized(writes) {
         writes.retainAll { write ->
-            !write.dropped && !writes.hasPlayed(write.track) && write.track.state != AudioTrack.STATE_UNINITIALIZED
+            !write.dropped && write.track !in playedTracks && write.track.state != AudioTrack.STATE_UNINITIALIZED
         }
+        playedTracks.clear()
         writes.forEach { write -> write.aheadOfClear = true }
     }
 
