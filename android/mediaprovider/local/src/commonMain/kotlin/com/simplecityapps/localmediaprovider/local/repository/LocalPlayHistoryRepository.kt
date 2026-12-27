@@ -11,6 +11,7 @@ import com.simplecityapps.mediaprovider.repository.playhistory.GenrePlays
 import com.simplecityapps.mediaprovider.repository.playhistory.PlayHistoryRepository
 import com.simplecityapps.mediaprovider.repository.playhistory.RecentContext
 import com.simplecityapps.mediaprovider.repository.playhistory.ResumePoint
+import com.simplecityapps.shuttle.model.AlbumIndex
 import com.simplecityapps.shuttle.model.AlbumIndexProvider
 import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
@@ -76,7 +77,14 @@ class LocalPlayHistoryRepository(
     /** Moves a saved context's album keys to the current identity rule, as the stored history is moved. */
     private suspend fun current(context: PlayContext): PlayContext {
         if (!isRekeyed(context)) return context
-        return albumIndex.albumIndex().rekey.context(context) ?: context
+        return albumIndex.albumIndex().current(context)
+    }
+
+    /** An artist with songs keeps their own key: moving a guest's would name the album's artist instead. */
+    private fun AlbumIndex.current(context: PlayContext): PlayContext = when {
+        !isRekeyed(context) -> context
+        context is PlayContext.AlbumArtist && songIds(context.groupKey).isNotEmpty() -> context
+        else -> rekey.context(context) ?: context
     }
 
     /** Whether [context]'s key can move as the library's album identities change, so it's read as the index has it now. */
@@ -174,8 +182,8 @@ class LocalPlayHistoryRepository(
     /** One read of the album index and one query (per [MAX_CONTEXT_IDS]) for all of [contexts], rather than a pair each. */
     override suspend fun resumePointsFor(contexts: List<PlayContext>): Map<PlayContext, ResumePoint> {
         if (contexts.isEmpty()) return emptyMap()
-        val rekey = if (contexts.any(::isRekeyed)) albumIndex.albumIndex().rekey else null
-        val currents = contexts.distinct().associateWith { context -> rekey?.takeIf { isRekeyed(context) }?.context(context) ?: context }
+        val index = if (contexts.any(::isRekeyed)) albumIndex.albumIndex() else null
+        val currents = contexts.distinct().associateWith { context -> index?.current(context) ?: context }
         val ids = currents.values.mapNotNull { it.id }.distinct()
         if (ids.isEmpty()) return emptyMap()
         val found = ids.chunked(MAX_CONTEXT_IDS)

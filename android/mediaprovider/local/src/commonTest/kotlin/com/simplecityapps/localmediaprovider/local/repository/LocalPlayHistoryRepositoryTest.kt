@@ -373,6 +373,27 @@ class LocalPlayHistoryRepositoryTest : InMemoryDatabaseTest() {
             listOf(PlayContext.Album(AlbumGroupKey("drive ost", AlbumArtistGroupKey("various artists"), "dir:/music/Drive")))
     }
 
+    @Test
+    fun `a play and resume point from the page of a guest or second album artist stay theirs`() = runTest {
+        songDao.insert(
+            listOf(
+                createSongData(album = "Hits", albumArtist = "Various Artists", track = 1).copy(artists = listOf("College"), path = "/music/Hits/1.mp3"),
+                createSongData(album = "Hits", albumArtist = "Various Artists", track = 2).copy(artists = listOf("Kavinsky"), path = "/music/Hits/2.mp3"),
+                createSongData(album = "Watch the Throne", track = 3).copy(albumArtist = null, albumArtists = listOf("Jay-Z", "Kanye West"))
+            )
+        )
+        val song = songDao.get().first { it.track == 1 }.toSong()
+        val artists = listOf("college", "kavinsky", "jay-z", "kanye west").map { PlayContext.AlbumArtist(AlbumArtistGroupKey(it)) }
+
+        artists.forEachIndexed { track, artist ->
+            repository.recordPlay(song, now, 200_000, true, artist)
+            repository.saveResumePoint(resumePoint(artist, track = track))
+        }
+
+        repository.recentContexts(10).map { it.context }.toSet() shouldBe artists.toSet()
+        repository.resumePointsFor(artists).mapValues { it.value.track } shouldBe artists.withIndex().associate { (track, artist) -> artist to track }
+    }
+
     private suspend fun insertSong(
         album: String,
         albumArtist: String,
