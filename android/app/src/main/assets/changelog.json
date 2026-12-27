@@ -1,5 +1,33 @@
 [
   {
+    "versionName": "2026.12.27",
+    "releaseDate": "27/12/2026",
+    "features": [
+      "Lyrics with timing now follow the song, and tapping a line skips to it.",
+      "Lyrics now say whether they are embedded in the song or were fetched online."
+    ],
+    "fixes": [
+      "Servers on your home network connect again on Android 17, once you allow the Nearby devices permission.",
+      "Fixed a cause of crashes with very large queues.",
+      "Fixed a crash on Now Playing when the screen is narrow, such as after folding or rotating your phone.",
+      "Fixed some songs on your device failing to play, and the player now tells you when Shuttle Music needs access to your music.",
+      "Audiobooks and podcasts on your device (.m4b files, or anything in an audiobook or podcast folder) keep your place when you skip away or the app closes.",
+      "Changes you make to Subsonic and Navidrome playlists are now sent to your server, so the next sync no longer undoes them.",
+      "Songs in a cloud folder stay in your library, with their play counts and playlist entries, when the cloud app is offline during a quick scan.",
+      "When you delete, rename or move a music folder you added, its songs now leave your library. A large folder takes a second rescan at least a day later.",
+      "Downloaded Jellyfin, Emby and Plex songs play without contacting your server first."
+    ],
+    "improvements": [
+      "Library lists fit more on screen, with shorter rows and smaller cover art.",
+      "Menus for songs, albums and artists now show their artwork everywhere.",
+      "Japanese names written in kanji now sort by their reading instead of under #, when your phone is set to Japanese or the artist has a song with kana.",
+      "Signing in to a Jellyfin, Emby or Subsonic server over http on the internet now warns you that your password would be sent unencrypted.",
+      "Settings > Sources now tells you when a music folder you added has been moved or deleted.",
+      "With more than 400 songs in the queue, Android Auto lists the ones around the song that's playing. The whole queue still plays."
+    ],
+    "notes": []
+  },
+  {
     "versionName": "2026.12.24",
     "releaseDate": "24/12/2026",
     "features": [

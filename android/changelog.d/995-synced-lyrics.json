@@ -1,1 +1,0 @@
-{ "type": "features", "text": "Lyrics with timing now follow the song, and tapping a line skips to it. Time codes are no longer shown, and lyrics fetched online keep their timing.", "commits": ["6e081e22c"] }

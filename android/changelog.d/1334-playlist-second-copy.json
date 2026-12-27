@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Removing one copy of a song that's in a server playlist twice now removes that copy on the server, not the first one.", "commits": [] }

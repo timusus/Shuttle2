@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "After a song fails to load, Previous, the back and forward buttons and holding the skip buttons now move its position, and playback starts from there once it can load.", "commits": [] }
