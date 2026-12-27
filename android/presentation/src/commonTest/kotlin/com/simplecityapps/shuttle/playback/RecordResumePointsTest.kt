@@ -113,7 +113,7 @@ class RecordResumePointsTest {
         playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
         playHistory.resumePoints[album]?.finished shouldBe true
 
-        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        playTo(1_000, step = 1_000)
         dispatcher.scheduler.advanceUntilIdle()
         playHistory.resumePoints[album]?.finished shouldBe false
     }
@@ -360,6 +360,35 @@ class RecordResumePointsTest {
         playTo(10_000)
         playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
         playHistory.resumePoints[album]?.finished shouldBe true
+    }
+
+    @Test
+    fun `an added song starting after the last context song leaves the context finished where it ended`() {
+        recordResumePoints.start()
+        setCurrent(3, queue = withAddedAtEnd, added = setOf(4))
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+
+        // Android publishes the added song's 0 before its queue moves on.
+        playbackOperations.progressFlow.value = PlaybackProgress(0, 200_000)
+        setCurrent(4, queue = withAddedAtEnd, added = setOf(4))
+        playTo(5_000, step = 1_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 3, positionMs = 190_000).copy(trackCount = 4, finished = true)
+    }
+
+    @Test
+    fun `seeking back into the last context song as it ends and playing on makes its point one to resume`() {
+        recordResumePoints.start()
+        setCurrent(3, queue = withAddedAtEnd, added = setOf(4))
+        playTo(190_000, from = 180_000)
+        playbackOperations.trackEndedFlow.tryEmit(TrackEnd(songs[3].id * 100 + 3, songs[3]))
+
+        playTo(101_000, from = 100_000, step = 1_000)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        playHistory.resumePoints[album] shouldBe point(track = 3, positionMs = 101_000).copy(trackCount = 4)
     }
 
     @Test

@@ -112,15 +112,14 @@ class RecordResumePoints(
                 val previous = point.positionMs
                 point.positionMs = position
                 val playing = playbackStateSource.playbackStateFlow.value == PlaybackState.Playing
-                if (playing && previous != null && position < previous) point.finishedAtMs = null
                 val tick = playing && previous != null && position - previous in 1..RecordPlays.MAX_TICK_MS && !point.addedOutsideContext
-                // A replay goes back to the start before it reports playing, so no drop is seen: playing on from before the end is one.
+                // Only playing on from before the end is a replay. A drop isn't: Android publishes the next item's 0 before its queue moves on.
                 val replays = tick && point.finishedAtMs?.let { position < it } == true
                 if (replays) point.finishedAtMs = null
                 // A restored queue gets its context back after its current item, and a song only settles by playing on.
                 val settles = tick && point.context == null
                 if (tick) point.context = queueOperations.playContext
-                // Playing on after its end means it repeated. Not cleared on the wrap itself: Android publishes the next item's 0 before its queue moves on.
+                // Playing on after its end means it repeated. Not cleared on the wrap itself, which may be the next item's 0.
                 if (tick) point.playedThrough = false
                 val due = lastSavedAt?.let { now() - it >= SAVE_INTERVAL } ?: true
                 if (!tick || settles || replays || due) save(point)
@@ -195,7 +194,7 @@ class RecordResumePoints(
             context = context,
             mediaProvider = point.song.mediaProvider,
             songPath = point.song.path,
-            positionMs = (point.positionMs ?: 0).toLong(),
+            positionMs = (point.finishedAtMs ?: point.positionMs ?: 0).toLong(),
             track = track,
             trackCount = point.trackCount,
             shuffled = point.shuffled,
