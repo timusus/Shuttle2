@@ -150,9 +150,7 @@ class CastQueue(
                     mediaItem: MediaItem?,
                     reason: Int
                 ) {
-                    // A move made by an edit may be undone within the same change (an item replaced under the
-                    // player), so only the sync, which runs afterwards, acts on it.
-                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) followLocal()
+                    followLocal()
                     requestSync()
                 }
 

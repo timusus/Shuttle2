@@ -1,5 +1,6 @@
 package com.simplecityapps.playback.queue
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.simplecityapps.mediaprovider.repository.songs.LoadedSongs
@@ -195,21 +196,32 @@ internal class PlaylistEditor(
             writer.replaceMediaItems(from, to, items)
         }
         val current = player.currentMediaItemIndex
-        // A player that has already played out isn't seeked, which would start it loading again.
-        val restreamsCurrent = player.playbackState != Player.STATE_ENDED && restreamed.any { (index) -> index == current }
-        val positionMs = player.currentPosition
-        val playWhenReady = player.playWhenReady
-        restreamed.forEach { (index, _, item) -> writer.replaceMediaItem(index, item) }
-        // An item whose file changed is replaced by removing and re-adding it, which moves it to the end of the
-        // shuffled order, so the order is put back.
+        restreamed.forEach { (index, _, item) -> if (index == current) replaceCurrent(item) else writer.replaceMediaItem(index, item) }
+        // An item whose file changed is replaced by removing and adding, which moves it in the shuffled order, so the
+        // order is put back.
         if (player.shuffledIndices() != shuffled) {
             player.setShuffleOrder(S2ShuffleOrder(ShuffleOrder(shuffled)))
         }
-        // Removing the current item also moves playback to whatever followed it, or ends it, which pauses.
-        if (restreamsCurrent) {
-            writer.seekTo(current, positionMs)
-            if (playWhenReady) writer.playWhenReady = true
+    }
+
+    /**
+     * Replaces the current item with [item], a new stream of the same entry, without the player ever leaving the entry:
+     * removing the current item first would move on to another song, or end playback, which pauses. Both items are in
+     * the playlist until this returns.
+     */
+    private fun replaceCurrent(item: MediaItem) {
+        val index = player.currentMediaItemIndex
+        val positionMs = player.currentPosition
+        // A seek would start a played out player loading again, so there the removal moves it on to the new item.
+        val ended = player.playbackState == Player.STATE_ENDED
+        val order = ShuffleOrder(player.shuffledIndices())
+        writer.addMediaItem(index + 1, item)
+        if (ended) {
+            player.setShuffleOrder(S2ShuffleOrder(order.insertedNext(index, 1)))
+        } else {
+            writer.seekTo(index + 1, positionMs)
         }
+        writer.removeMediaItem(index)
     }
 
     /** Moves an item within the queue as the shuffle mode presents it, leaving the other order as it is. */
