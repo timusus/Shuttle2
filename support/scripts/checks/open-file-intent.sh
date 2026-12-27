@@ -140,7 +140,8 @@ adb_retry shell rm -f "$REMOTE_FILE" >/dev/null
 adb_retry shell am force-stop "$APP_ID" >/dev/null
 open_file
 sleep 3
-crash="$(adb logcat -d -b crash)"
+# Only S2's own crashes: on an emulator image Play services can be crashing in a loop of its own.
+crash="$(adb logcat -d -b crash | grep -F "$APP_ID" || true)"
 [ -z "$crash" ] || fail "app crashed opening a since-deleted file: ${crash}"
 s2 DUMP_STATE >/dev/null || fail "app unresponsive after opening a since-deleted file"
 
