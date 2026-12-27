@@ -1,6 +1,7 @@
 package com.simplecityapps.shuttle.ui.screens.library
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.simplecityapps.createAlbum
 import com.simplecityapps.createAlbumArtist
 import com.simplecityapps.createSong
@@ -81,6 +82,13 @@ class AlbumArtistDetailScreenTest {
         robot.assertContentDescriptionShown("Expand all", shown = false)
         robot.clickContentDescription("Collapse all")
         robot.collapsedAll shouldBe true
+    }
+
+    @Test
+    fun `an album header's cover is a 48dp button`() {
+        robot.setAlbumArtist(readyAlbumArtistDetail())
+
+        robot.assertSize("Open Phase Garden", 48.dp)
     }
 
     @Test

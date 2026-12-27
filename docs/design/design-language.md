@@ -151,7 +151,7 @@ The seek bar is continuous, so it has no per-tick detents.
 - **Row hierarchy**: title `rowTitle` (`bodyLarge`) on `onSurface`; secondary line `rowSubtitle` (`bodyMedium`) on
   `onSurfaceVariant`; trailing meta (duration, count) `rowMeta` (`labelMedium`) on `onSurfaceVariant`. Group
   headers `groupHeader` (`titleSmall`) on `primary`.
-- **Row density**: two-line list rows are 60 dp with 40 dp artwork, album track rows 56 dp; both grow with large text.
+- **Row density**: two-line list rows are 60 dp with 40 dp artwork, album track rows and numbered rows without art (the Songs tab grouped by album) 56 dp; all grow with large text.
   `MediaRow` draws both lines in `ListItem`'s headline slot, because `ListItem` won't go under 72 dp with supporting content.
 - **Home hierarchy** (#660): the small pinned title bar, as on Library; the lead section's header
   `headlineSmall`, every shelf after it `titleLarge`; a Jump back in cell's title one line of `titleSmall`, its kind

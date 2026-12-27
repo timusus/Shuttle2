@@ -2,6 +2,7 @@ package com.simplecityapps.shuttle.ui.screens.library
 
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.PluralsRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -30,6 +33,8 @@ import com.simplecityapps.shuttle.designsystem.component.EmptyState
 import com.simplecityapps.shuttle.designsystem.component.LoadingState
 import com.simplecityapps.shuttle.designsystem.component.LocalArtworkImageLoaded
 import com.simplecityapps.shuttle.designsystem.component.StateAction
+import com.simplecityapps.shuttle.designsystem.component.artworkShape
+import com.simplecityapps.shuttle.designsystem.theme.S2Borders
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.ui.screens.sources.formatted
 
@@ -161,12 +166,23 @@ fun CoverMosaic(
         LibraryArtwork(covers.firstOrNull(), placeholder, modifier, size = size)
         return
     }
-    val cellSize = if (size == ArtworkSize.Grid || size == ArtworkSize.Hero) ArtworkSize.Medium else ArtworkSize.Small
+    val large = size == ArtworkSize.Grid || size == ArtworkSize.Hero
+    val cellSize = if (large) ArtworkSize.Medium else ArtworkSize.Small
+    // A row-sized tile is smaller than its own corners, so the mosaic is rounded and outlined as one cover instead.
+    val cellShape = if (large) ArtworkShape.Rounded else ArtworkShape.Square
+    val outline = if (large) {
+        Modifier
+    } else {
+        val shape = artworkShape(ArtworkShape.Rounded, size)
+        Modifier
+            .clip(shape)
+            .border(S2Borders.hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = S2Borders.hairlineAlpha), shape)
+    }
     val gap = Arrangement.spacedBy(MosaicGap)
-    Column(modifier.size(size.dp), verticalArrangement = gap) {
+    Column(modifier.size(size.dp).then(outline), verticalArrangement = gap) {
         mosaicCells(covers).chunked(2).forEach { pair ->
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
-                pair.forEach { song -> LibraryArtwork(song, ArtworkPlaceholder.Album, Modifier.weight(1f).fillMaxHeight(), size = cellSize) }
+                pair.forEach { song -> LibraryArtwork(song, ArtworkPlaceholder.Album, Modifier.weight(1f).fillMaxHeight(), size = cellSize, shape = cellShape) }
             }
         }
     }

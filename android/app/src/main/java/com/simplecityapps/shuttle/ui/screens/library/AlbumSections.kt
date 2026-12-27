@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -26,7 +28,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -161,14 +165,19 @@ internal fun AlbumSectionHeader(
         artwork = {
             val openAlbumLabel = stringResource(R.string.artist_detail_open_album, album.name ?: unknown)
             // The thumbnail opens the album; its description alone announces that, so it isn't read twice.
-            LibraryArtwork(
-                album,
-                ArtworkPlaceholder.Album,
-                Modifier
-                    .semantics { contentDescription = openAlbumLabel }
-                    .clickable(onClick = onOpen),
-                size = ArtworkSize.Small,
-            )
+            // The button overflows the art's footprint, so it is 48dp without moving the title off the other rows' line.
+            Box(Modifier.size(ArtworkSize.Small.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .requiredSize(S2TouchTarget.minimum)
+                        .clip(MaterialTheme.shapes.small)
+                        .semantics { contentDescription = openAlbumLabel }
+                        .clickable(onClick = onOpen),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LibraryArtwork(album, ArtworkPlaceholder.Album, size = ArtworkSize.Small)
+                }
+            }
         },
         expanded = expanded,
         onLongClick = onMore,

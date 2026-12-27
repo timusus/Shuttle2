@@ -8,7 +8,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import com.simplecityapps.shuttle.designsystem.component.SongOfflineState
 import com.simplecityapps.shuttle.designsystem.theme.S2Theme
 import com.simplecityapps.shuttle.model.Album
@@ -275,6 +278,10 @@ class LibraryDetailRobot(private val rule: ComposeContentTestRule) {
         val action = playlistRowNode(title).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
         rule.runOnUiThread { action.action() }
         rule.waitForIdle()
+    }
+
+    fun assertSize(contentDescription: String, size: Dp) {
+        rule.onNodeWithContentDescription(contentDescription).assertWidthIsEqualTo(size).assertHeightIsEqualTo(size)
     }
 
     fun assertNoReorderHandles() {

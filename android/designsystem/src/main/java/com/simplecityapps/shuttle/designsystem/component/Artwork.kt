@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,8 +61,11 @@ enum class ArtworkSize(val dp: Dp) {
     Hero(240.dp),
 }
 
-/** Album, song and playlist art is a continuous rounded rectangle from the theme's scale; artist images are circles. */
-enum class ArtworkShape { Rounded, Circle }
+/**
+ * Album, song and playlist art is a continuous rounded rectangle from the theme's scale; artist images are circles.
+ * [Square] is a tile of a mosaic that its parent clips and outlines, so it draws neither.
+ */
+enum class ArtworkShape { Rounded, Circle, Square }
 
 /**
  * What an artwork stands for, which picks the placeholder shown when there's no image. The smart playlists each have
@@ -133,7 +137,7 @@ fun Artwork(
             // Stroked at twice the width: the clip hides the half outside the edge.
             .drawWithContent {
                 drawContent()
-                if (preview != null || imageLoaded) {
+                if (shape != ArtworkShape.Square && (preview != null || imageLoaded)) {
                     drawOutline(clip.createOutline(this.size, layoutDirection, this), hairlineColor, style = Stroke(hairlineWidth * 2))
                 }
             },
@@ -172,6 +176,8 @@ fun ArtworkPlaceholderGlyph(placeholder: ArtworkPlaceholder, size: ArtworkSize) 
 @Composable
 fun artworkShape(shape: ArtworkShape, size: ArtworkSize): Shape = when (shape) {
     ArtworkShape.Circle -> CircleShape
+
+    ArtworkShape.Square -> RectangleShape
 
     ArtworkShape.Rounded -> when (size) {
         ArtworkSize.Small, ArtworkSize.Medium -> MaterialTheme.shapes.small
