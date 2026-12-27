@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.roborazziSystemPropertyOutputDirectory
@@ -57,17 +58,18 @@ class CatalogScreenshotTest(private val shot: CatalogShot) {
             }
         }
         composeTestRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
-        // Linux AA tolerance: see the root build.gradle.kts (#458). Combined with, never below,
-        // the board's own tolerance (exact match by default).
+        // Linux tolerance: see the root build.gradle.kts (#458). It also rounds translucent fills up
+        // to two of 255 levels away from macOS, over a whole seek track at a time (#1230).
+        val linuxChangeThreshold = System.getProperty("s2.roborazzi.changeThreshold")?.toFloat()
         composeTestRule.onNodeWithTag(BOARD_TAG).captureRoboImage(
             filePath = "${roborazziSystemPropertyOutputDirectory()}/${shot.path}",
             roborazziOptions = RoborazziOptions(
                 captureType = RoborazziOptions.CaptureType.Screenshot(),
                 compareOptions = RoborazziOptions.CompareOptions(
-                    changeThreshold = maxOf(
-                        0f,
-                        System.getProperty("s2.roborazzi.changeThreshold")?.toFloat() ?: 0f
-                    )
+                    imageComparator = SimpleImageComparator(
+                        maxDistance = if (linuxChangeThreshold != null) TWO_LEVELS else ONE_LEVEL
+                    ),
+                    changeThreshold = linuxChangeThreshold ?: 0f
                 ),
             ),
         )
@@ -76,6 +78,10 @@ class CatalogScreenshotTest(private val shot: CatalogShot) {
     companion object {
         private const val BOARD_TAG = "catalog-board"
         private const val SETTLE_MILLIS = 1_000L
+
+        // Colour distance between two pixels, from 0 to 1. One level in every channel is 0.0068, two are 0.0136.
+        private const val ONE_LEVEL = 0.007f
+        private const val TWO_LEVELS = 0.014f
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
