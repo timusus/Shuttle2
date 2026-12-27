@@ -8,8 +8,8 @@
 "settings_acknowledgements" = "Acknowledgements";
 "settings_ffmpeg_source" = "FFmpeg source code";
 "settings_rescan_started" = "Scanning your music";
-"settings_replaygain_preamp_title" = "Replay Gain Pre-amp";
-"settings_replaygain_preamp_footer" = "The pre-amp adjusts songs with Replay Gain tags, on top of their Replay Gain. It's separate from the Equalizer's Preamp, which applies to everything.";
+"settings_replaygain_preamp_title" = "ReplayGain Pre-amp";
+"settings_replaygain_preamp_footer" = "The pre-amp adjusts songs with ReplayGain tags, on top of their ReplayGain. It's separate from the Equalizer's Preamp, which applies to everything.";
 "settings_share_diagnostics" = "Share diagnostics";
 "settings_share_diagnostics_summary" = "Send the app's recent log as a file";
 "settings_debug" = "Debug";

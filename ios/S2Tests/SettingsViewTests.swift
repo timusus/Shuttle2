@@ -19,7 +19,7 @@ struct SettingsViewTests {
 
     @Test func mapsEachScreenToItsTitledSectionsInCatalogOrder() {
         let sections = SettingsSection.sections(catalog: catalog, state: SettingsUiState(values: [:], lastScanDate: nil, equalizerPreset: Equalizer.Presets.shared.custom, lastFmConfigured: false, events: []))
-        #expect(sections.map(\.title) == ["Playback & sound", nil, "Replay Gain", "Sources", "Streaming & downloads", "Library", "Copies across sources", "Artists", "Artwork", "Appearance", "Privacy"])
+        #expect(sections.map(\.title) == ["Playback & sound", nil, "ReplayGain", "Sources", "Streaming & downloads", "Library", "Copies across sources", "Artists", "Artwork", "Appearance", "Privacy"])
     }
 
     /// #645: the Equalizer (with its own Preamp) and ReplayGain's pre-amp are separate sections, the pre-amp named
@@ -34,9 +34,9 @@ struct SettingsViewTests {
 
         #expect(equalizer.rows == [.link(id: "settings.equalizer", title: "Equalizer", systemImage: "slider.vertical.3", route: .equalizer, summary: "Off")])
         #expect(equalizer.footer == nil)
-        #expect(replayGain.title == "Replay Gain")
+        #expect(replayGain.title == "ReplayGain")
         #expect(replayGain.rows.first?.id == key(catalog.playbackAndSound, 2))
-        #expect(replayGain.rows.last == .slider(key: preampKey, title: "Replay Gain Pre-amp", value: -2.5, range: -12...12, valueLabel: "-2.5 dB", isEnabled: true))
+        #expect(replayGain.rows.last == .slider(key: preampKey, title: "ReplayGain Pre-amp", value: -2.5, range: -12...12, valueLabel: "-2.5 dB", isEnabled: true))
         #expect(replayGain.footer?.contains("separate from the Equalizer's Preamp") == true)
     }
 
@@ -113,14 +113,14 @@ struct SettingsViewTests {
 
         #expect(rows.contains(.toggle(
             key: shuffleKey,
-            title: "Keep shuffle mode",
-            summary: "When a new queue is selected, shuffle mode won't be disabled",
+            title: "Keep shuffle on",
+            summary: "Stay in shuffle when you play something new",
             isOn: true,
             isEnabled: true
         )))
         #expect(rows.contains(.choice(
             key: key(catalog.sources, 0),
-            title: "On Wi-Fi",
+            title: "Streaming quality on Wi-Fi",
             options: ["Original", "320 kbps", "192 kbps", "128 kbps"],
             selected: 0,
             isEnabled: true
