@@ -194,11 +194,21 @@ internal class PlaylistEditor(
             val items = (from until to).map { index -> replacements[index] ?: player.getMediaItemAt(index) }
             writer.replaceMediaItems(from, to, items)
         }
+        val current = player.currentMediaItemIndex
+        // A player that has already played out isn't seeked, which would start it loading again.
+        val restreamsCurrent = player.playbackState != Player.STATE_ENDED && restreamed.any { (index) -> index == current }
+        val positionMs = player.currentPosition
+        val playWhenReady = player.playWhenReady
         restreamed.forEach { (index, _, item) -> writer.replaceMediaItem(index, item) }
         // An item whose file changed is replaced by removing and re-adding it, which moves it to the end of the
         // shuffled order, so the order is put back.
         if (player.shuffledIndices() != shuffled) {
             player.setShuffleOrder(S2ShuffleOrder(ShuffleOrder(shuffled)))
+        }
+        // Removing the current item also moves playback to whatever followed it, or ends it, which pauses.
+        if (restreamsCurrent) {
+            writer.seekTo(current, positionMs)
+            if (playWhenReady) writer.playWhenReady = true
         }
     }
 

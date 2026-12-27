@@ -16,7 +16,9 @@ import com.simplecityapps.playback.chromecast.FakeSongRepository
 import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.RepeatMode
+import com.simplecityapps.playback.queue.ShuffleMode
 import com.simplecityapps.playback.queue.toMediaItem
+import com.simplecityapps.playback.spec.PlaybackHarness.Companion.longSong
 import com.simplecityapps.playback.spec.PlaybackHarness.Companion.song
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -238,6 +240,24 @@ class CastSpecTest {
         settle()
         receiver.songIds shouldBe listOf(1L, 3L, 4L, 5L)
         receiver.currentMediaItemIndex shouldBe 0
+    }
+
+    @Test
+    fun `moving the current song's file while casting leaves the receiver where it was`() {
+        start(count = 3)
+        harness.run { queue.setShuffleMode(ShuffleMode.On, reshuffle = true) }
+        connect()
+        receiver.playTo(30_000)
+        settle()
+        val index = receiver.currentMediaItemIndex
+
+        val moved = song(1).copy(path = longSong(1).path)
+        harness.run { queue.updateSongs(listOf(moved)) }
+        settle()
+
+        receiver.currentMediaItemIndex shouldBe index
+        receiver.currentPosition shouldBe 30_000L
+        currentSongId shouldBe 1L
     }
 
     @Test

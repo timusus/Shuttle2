@@ -417,6 +417,10 @@ tags along with songs that aren't queued, then the queue shows its new tags on t
 where it was to its end, once, and the other queued songs are left as they were. A song removed from the library stays
 queued. (#325) — JVM.
 
+**RS-73: a moved file keeps the song and its place.** Given a song loaded, when a rescan changes its file, then it
+stays the current song at the same place in the queue and the same position, playing or paused as before, with no
+track end reported; a Cast receiver isn't moved. (#1340) — JVM (`spec/RestreamSpecTest`).
+
 ## Commits with no rule
 
 Mechanism only, with no behaviour of their own to hold (the design doc's section 4 list, plus thread-safety and
