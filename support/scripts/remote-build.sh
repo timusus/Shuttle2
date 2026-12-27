@@ -30,6 +30,8 @@ esac
 [ "$#" -gt 0 ] || { echo "usage: remote-build.sh [--box|--local] <gradle args...>" >&2; exit 2; }
 
 args=("$@")
+# land-verify's retry sets this in the environment, which never reaches the box.
+[ "${S2_LAND_IC_OFF:-0}" = 1 ] && args+=(-Pkotlin.incremental=false)
 case " $* " in
     *" -PversionCode="*) ;;
     *)
