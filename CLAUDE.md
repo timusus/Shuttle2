@@ -15,7 +15,8 @@ Jellyfin, Emby, Plex and Subsonic/OpenSubsonic (Navidrome). iOS is SwiftUI over 
 - No emulator or simulator lease unless a screenshot is needed.
 - One brief per job: review and commit a worker's tree before launching the next.
 - Work on a worktree branch, never on `main` (a hook refuses). Branches land only through the shared `land` queue, never by
-  pushing to `main` yourself: `.claude/rules/landing.md`. There is no CI; external contributors open PRs to `main`.
+  pushing to `main` yourself (the one exception is the release commit made by the deploy skill):
+  `.claude/rules/landing.md`. There is no CI; external contributors open PRs to `main`.
 
 ## Commands
 

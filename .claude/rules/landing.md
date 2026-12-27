@@ -7,7 +7,8 @@ paths:
 
 # Landing and full verify
 
-- **`land` is the only route to `main`** (`land --help`; config `.claude/land.conf`). Queue an approved branch from the landing
+- **`land` is the only route to `main`** (`land --help`; config `.claude/land.conf`); the one exception is the release commit
+  made by the deploy skill, which it pushes directly. Queue an approved branch from the landing
   worktree, `.claude/worktrees/landing` (create it once with `git worktree add --detach .claude/worktrees/landing origin/main`):
   `land --queue <branch>[:N]`, where N is the issue to close once the branch lands. `land --queue-status` shows progress. To
   watch one land, `detach start land --cwd .claude/worktrees/landing -- land <branch>...`, then `detach wait land`; never twice
