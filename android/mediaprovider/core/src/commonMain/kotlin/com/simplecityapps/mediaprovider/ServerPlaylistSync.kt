@@ -45,17 +45,20 @@ sealed interface PlaylistEdit {
                 positions: List<Int>
             ): Remove {
                 val occurrences = before.occurrences()
-                val counts = before.groupingBy { path -> path }.eachCount()
-                return Remove(
-                    playlistId = playlistId,
-                    songPaths = positions.map { position -> before[position] },
-                    copies = positions.map { position -> SongCopy(occurrences[position].second, counts.getValue(before[position])) }
-                )
+                val counts = before.groupingBy { path -> path }.eachCount().toMutableMap()
+                // Last first, so a removal leaves the occurrences of those after it as they are, however many the server has made
+                val removals = positions.sortedDescending().map { position ->
+                    val path = before[position]
+                    val count = counts.getValue(path)
+                    counts[path] = count - 1
+                    path to SongCopy(occurrences[position].second, count)
+                }
+                return Remove(playlistId, removals.map { (path, _) -> path }, copies = removals.map { (_, copy) -> copy })
             }
         }
     }
 
-    /** The [occurrence]-th entry, from 0, of a song the playlist held [count] entries of. */
+    /** The [occurrence]-th entry, from 0, of a song the playlist holds [count] entries of once the removals before this one are made. */
     data class SongCopy(
         val occurrence: Int,
         val count: Int
@@ -200,18 +203,17 @@ class ServerPlaylistSync(
         }
     }
 
-    /** Makes [edit] on the server; a success holds the path and occurrence of each entry it removed, if any. */
-    private suspend fun ServerPlaylistWriter.write(edit: PlaylistEdit): PlaylistWriteResult<List<Pair<String, Int>>> = when (edit) {
+    /** Makes [edit] on the server; a removal's success holds the paths of the songs the playlist is left with there. */
+    private suspend fun ServerPlaylistWriter.write(edit: PlaylistEdit): PlaylistWriteResult<List<String>> = when (edit) {
         is PlaylistEdit.Add -> add(edit.playlistId, edit.songPaths).then { PlaylistWriteResult.Success(emptyList()) }
 
         is PlaylistEdit.Remove -> entries(edit.playlistId).then { entries ->
             val removed = entries.toRemove(edit)
+            val left = (entries - removed.toSet()).map { entry -> entry.songPath }
             if (removed.isEmpty()) {
-                PlaylistWriteResult.Success(emptyList())
+                PlaylistWriteResult.Success(left)
             } else {
-                val occurrences = entries.withOccurrences().toMap()
-                remove(edit.playlistId, removed.map { entry -> entry.entryId })
-                    .then { PlaylistWriteResult.Success(removed.map { entry -> entry.songPath to occurrences.getValue(entry) }) }
+                remove(edit.playlistId, removed.map { entry -> entry.entryId }).then { PlaylistWriteResult.Success(left) }
             }
         }
 
@@ -253,18 +255,9 @@ private fun PlaylistEdit.batched(): Pair<PlaylistEdit, PlaylistEdit?> = when {
 
     this is PlaylistEdit.Remove && songPaths.size > BATCH_SIZE ->
         copy(songPaths = songPaths.take(BATCH_SIZE), copies = copies.take(BATCH_SIZE)) to
-            copy(songPaths = songPaths.drop(BATCH_SIZE), copies = copiesAfter(BATCH_SIZE))
+            copy(songPaths = songPaths.drop(BATCH_SIZE), copies = copies.drop(BATCH_SIZE))
 
     else -> this to null
-}
-
-/** The copies of the songs past the first [sent], as they are once those are removed. */
-private fun PlaylistEdit.Remove.copiesAfter(sent: Int): List<PlaylistEdit.SongCopy> {
-    val taken = songPaths.zip(copies).take(sent).groupBy({ (path, _) -> path }, { (_, copy) -> copy.occurrence })
-    return songPaths.zip(copies).drop(sent).map { (path, copy) ->
-        val gone = taken[path].orEmpty()
-        PlaylistEdit.SongCopy(copy.occurrence - gone.count { occurrence -> occurrence < copy.occurrence }, copy.count - gone.size)
-    }
 }
 
 /**
@@ -311,15 +304,40 @@ private fun List<String>.occurrences(): List<Pair<String, Int>> {
     return map { path -> path to seen.getOrElse(path) { 0 }.also { seen[path] = it + 1 } }
 }
 
-/** The songs a playlist holds on the server once it has [edit], given the [removed] entries: null once it's deleted. */
+/** The songs a playlist holds on the server once it has [edit], a removal having [left] it with those: null once it's deleted. */
 private fun List<String>.after(
     edit: PlaylistEdit,
-    removed: List<Pair<String, Int>>
+    left: List<String>
 ): List<String>? = when (edit) {
     is PlaylistEdit.Add -> this + edit.songPaths
-    is PlaylistEdit.Remove -> occurrences().toMutableList().apply { removeAll(removed.toSet()) }.map { (path, _) -> path }
+    is PlaylistEdit.Remove -> trimmed(edit, left)
     is PlaylistEdit.Reorder, is PlaylistEdit.Rename -> this
     is PlaylistEdit.Delete -> null
+}
+
+/**
+ * These songs with no more entries of each of [edit]'s songs than the server has [left], dropping the copies it names first.
+ * Going by what's left also counts a removal the server made for an attempt whose answer never arrived.
+ */
+private fun List<String>.trimmed(
+    edit: PlaylistEdit.Remove,
+    left: List<String>
+): List<String> {
+    val entries = occurrences()
+    val held = entries.toSet()
+    val named = edit.songPaths.zip(edit.copies) { path, copy -> path to copy.occurrence }.filter { entry -> entry in held }
+    val paths = edit.songPaths.toSet()
+    val limits = left.groupingBy { path -> path }.eachCount()
+    val counts = groupingBy { path -> path }.eachCount().toMutableMap()
+    val dropped = mutableSetOf<Pair<String, Int>>()
+    (named + entries.filter { (path, _) -> path in paths }).forEach { entry ->
+        val path = entry.first
+        val count = counts[path] ?: 0
+        if (count > (limits[path] ?: 0) && dropped.add(entry)) {
+            counts[path] = count - 1
+        }
+    }
+    return entries.filterNot { entry -> entry in dropped }.map { (path, _) -> path }
 }
 
 /** One line per edit, its fields separated by tabs: a name can't hold either, so its tabs and line breaks become spaces. */

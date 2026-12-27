@@ -259,6 +259,46 @@ class ServerPlaylistSyncTest {
         preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A, B, C))
     }
 
+    @Test
+    fun `both copies of a song go when the server fails after removing one`() = runTest {
+        holding(A, B, A)
+
+        removeFailingAfterOne(removal(listOf(A, B, A), 0, 2))
+
+        server.songs("p1") shouldBe listOf(B)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(B))
+    }
+
+    @Test
+    fun `two of three copies go when the server fails after removing one`() = runTest {
+        holding(A, A, B, A)
+
+        removeFailingAfterOne(removal(listOf(A, A, B, A), 0, 3))
+
+        server.songs("p1") shouldBe listOf(A, B)
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to listOf(A, B))
+    }
+
+    @Test
+    fun `removing both copies of a song the server holds once removes it`() = runTest {
+        holding(A)
+
+        sync().enqueue(MediaProviderType.Jellyfin, removal(listOf(A, A), 0, 1))
+        runCurrent()
+
+        server.songs("p1") shouldBe emptyList()
+        preferences.playlistServerSongs(source) shouldBe mapOf("p1" to emptyList())
+    }
+
+    /** Sends [edit] to a server that fails once it has removed one entry, then sends it again. */
+    private suspend fun TestScope.removeFailingAfterOne(edit: PlaylistEdit) {
+        server.failAfterOneRemoval = true
+        val sync = sync()
+        sync.enqueue(MediaProviderType.Jellyfin, edit)
+        runCurrent()
+        sync.send(MediaProviderType.Jellyfin)
+    }
+
     private fun holding(vararg paths: String) {
         server.playlists["p1"] = server.playlist(*paths)
         preferences.setPlaylistServerSongs(source, mapOf("p1" to paths.toList()))
@@ -473,6 +513,9 @@ class ServerPlaylistSyncTest {
 
         /** How many removes the server makes whose answer never arrives. */
         var lostAnswers = 0
+
+        /** The next remove takes only its first entry, then fails, as on a server that removes one entry per request. */
+        var failAfterOneRemoval = false
         private var nextEntry = 0
 
         /** The answer to the n-th add or remove, instead of doing it. */
@@ -504,11 +547,14 @@ class ServerPlaylistSyncTest {
             playlistId: String,
             entryIds: List<String>
         ): PlaylistWriteResult<Unit> {
-            val result = faults[++writes] ?: answer(playlistId, "remove $entryIds") { entries ->
-                entries.removeAll { entry -> entry.entryId in entryIds }
+            val made = if (failAfterOneRemoval) entryIds.take(1) else entryIds
+            val result = faults[++writes] ?: answer(playlistId, "remove $made") { entries ->
+                entries.removeAll { entry -> entry.entryId in made }
                 Unit
             }
-            return if (lostAnswers-- > 0) PlaylistWriteResult.Failed else result
+            val unanswered = failAfterOneRemoval || lostAnswers-- > 0
+            failAfterOneRemoval = false
+            return if (unanswered) PlaylistWriteResult.Failed else result
         }
 
         override suspend fun reorder(
