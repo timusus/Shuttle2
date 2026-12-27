@@ -94,4 +94,11 @@ out="$(FAKE_ADB_STATE=device open_direct_tunnel 2)"
 [[ "$out" == *"as localhost:25602"* ]] && pass "direct tunnel connects" || fail "direct tunnel connects: $out"
 kill "$(cat "$(direct_pid_file 2)")"; wait
 
+# 6. A new lane needs the memory floor; a reading that isn't a number refuses too.
+memory_check() ( reading="$1"; box() { echo "$reading"; }; start_check_memory 2>&1 )
+memory_check 7000 >/dev/null && pass "enough memory boots" || fail "enough memory boots"
+out="$(memory_check 6999)" && fail "too little memory refused" || true
+[[ "$out" == *"6999 MB available"*"needs 7000"* ]] && pass "too little memory refused with the numbers" || fail "too little memory refused with the numbers: $out"
+memory_check "" >/dev/null && fail "unreadable memory refused" || pass "unreadable memory refused"
+
 [ "$fails" -eq 0 ] && echo "remote-emu_test: all passed" || { echo "remote-emu_test: $fails failed" >&2; exit 1; }

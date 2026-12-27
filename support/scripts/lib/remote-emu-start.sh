@@ -26,6 +26,16 @@ start_reuse_lane() {
     echo "remote-emu: this session already holds lane $mine (${booted:-AVD unknown}) with qemu alive; reusing it"
 }
 
+# Out of memory, the kernel kills other repos' jobs and `stop` can't reach the box either.
+start_check_memory() {
+    local free; free="$(box "free -m | awk '/^Mem:/{print \$7}'" | tr -d '\r')" || true
+    [[ "$free" =~ ^[0-9]+$ ]] || { echo "remote-emu: could not read the free memory on $BOX" >&2; exit 1; }
+    [ "$free" -ge "$MIN_FREE_MB" ] && return 0
+    echo "remote-emu: $BOX has $free MB available and a new lane needs $MIN_FREE_MB; not booting." \
+        "Wait for its builds to finish" >&2
+    exit 1
+}
+
 # start_claim_lane <wanted-lane-or-empty>: leases a lane, reclaiming stale ones, and sets $LANE.
 start_claim_lane() {
     local out
@@ -119,6 +129,7 @@ cmd_start() {
         && box "test -d $(lease_of "$mine") && ss -ltn | grep -q ':$(console_port "$mine") '"; then
         start_reuse_lane "$mine" "$api" "$avd"
     else
+        start_check_memory
         start_claim_lane "$want"
         start_boot_emulator "$avd"
     fi

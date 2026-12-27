@@ -19,6 +19,8 @@
 #                                  image (screencap works); --api 36 opts into the lighter ATD image
 #                                  instead, for lanes that never take a screenshot (#390: the ATD
 #                                  image's screencap comes back solid black under Maestro and adb).
+#                                  Refuses to boot a new lane with under 7000 MB available on the box
+#                                  (REMOTE_EMU_MIN_FREE_MB overrides).
 #                                  If this session's lane is already up on another image, an explicit
 #                                  --api fails with instructions (stop, then start) instead of rebooting.
 #   remote-emu.sh env [N]          print the two exports for this session's lane (eval it)
@@ -98,6 +100,7 @@ AVD_ATD="pixel_9_pro_atd_api36"  # opt-in lightweight image: android-36 google_a
 AVD_API37="pixel_9_pro_api37"    # default lane image: full google_apis API 37 (screencap works, #390)
 LANE_MEMORY=2560                 # MB; lowest of 2048/2560/3072 that booted reliably and ran emu-verify
 LANE_CORES=3
+MIN_FREE_MB="${REMOTE_EMU_MIN_FREE_MB:-7000}" # a lane grows to about 4.5 GB; below this the box ran out and stopped answering ssh
 LANES=3
 REMOTE_ADB_PORT=5037
 LEASE_ROOT="/home/tim/.emu-leases"

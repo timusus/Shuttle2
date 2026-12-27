@@ -20,8 +20,8 @@ whenever it's loaded. Launcher `support/scripts/remote-emu.sh`: `status` / `star
 
 - The box is shared with the podcasts repo and CI runners: **one lane each, up to 3** (lane N = `emulator-555{4,6,8}`,
   local adb port `5038..5040`, lease `/home/tim/.emu-leases/lane-N` on the box). Run `status` first; `start` leases the
-  lowest free lane, reuses one this session already holds, and refuses a held lane. If `status` exits non-zero the box is
-  unreachable: fall back to a local AVD.
+  lowest free lane, reuses one this session already holds, and refuses a held lane or a box with
+  too little free memory. If `status` exits non-zero the box is unreachable: fall back to a local AVD.
 - A lease is reclaimed on the next `start` when nothing listens on its console port, or its recorded owner process (the
   nearest Claude Code session above the caller, never the `claude remote-control` supervisor) is gone from this Mac.
 - Default image: full `google_apis` API 37 at 2560 MB / 3 cores. `screencap`/Maestro screenshots need it: the lighter
