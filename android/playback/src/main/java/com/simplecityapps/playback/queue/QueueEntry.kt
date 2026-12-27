@@ -135,6 +135,11 @@ fun MediaItem.sameStreamAs(other: MediaItem): Boolean {
     return a != null && b != null && a.uri == b.uri && a.mimeType == b.mimeType && a.customCacheKey == b.customCacheKey
 }
 
+/** Whether [other] holds all this item does. [MediaItem.equals] doesn't compare what's in the extras. */
+internal fun MediaItem.isSameItemAs(other: MediaItem): Boolean = this == other &&
+    mediaMetadata.extras === other.mediaMetadata.extras &&
+    requestMetadata.extras === other.requestMetadata.extras
+
 /** What a media session shows for this song. */
 internal fun Song.toMediaMetadata(): MediaMetadata = MediaMetadata.Builder()
     .setTitle(name)

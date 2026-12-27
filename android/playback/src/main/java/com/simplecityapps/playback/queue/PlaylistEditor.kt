@@ -177,7 +177,13 @@ internal class PlaylistEditor(
         }
         // Recording a replacement overwrites its predecessor, so the old song is released with it.
         record(newEntries.map { it.second })
-        val changed = newEntries.map { (index, entry) -> Triple(index, player.getMediaItemAt(index), entry.toUnregisteredMediaItem()) }
+        // Replacing an item builds another timeline of the whole queue, so one that would be the same is left alone: the
+        // caller's batch publishes its entry's new song.
+        val changed = newEntries.mapNotNull { (index, entry) ->
+            val old = player.getMediaItemAt(index)
+            val new = entry.toUnregisteredMediaItem()
+            if (new.isSameItemAs(old)) null else Triple(index, old, new)
+        }
         // The player updates a range in place only if every source in it accepts its new item, so a run goes in one
         // call (one timeline change) only when no item's stream changed; those go one at a time.
         val (inPlace, restreamed) = changed.partition { (_, old, new) -> new.sameStreamAs(old) }
