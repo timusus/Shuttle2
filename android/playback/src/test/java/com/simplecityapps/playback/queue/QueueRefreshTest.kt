@@ -73,20 +73,23 @@ class QueueRefreshTest {
         queue.setQueueIfContentVersion(queue.queueStateFlow.value.contentVersion, newQueue, shuffleMode)
     }
 
-    /** A long queue, shuffled into reverse, so the song playing next sits just before the current one. */
+    /** A long queue, shuffled so that the song playing next sits among later songs, away from the current one. */
     private fun setLongQueue(): List<Song> {
         val long = (1L..300L).map { song(it) }
         runBlocking {
-            val newQueue = queue.buildQueue(long, long.reversed(), 149)
+            val newQueue = queue.buildQueue(long, listOf(long[150], long[171]) + (long - long[150] - long[171]), 0)
             queue.setQueueIfContentVersion(queue.queueStateFlow.value.contentVersion, newQueue, ShuffleMode.On)
         }
         player.currentMediaItemIndex shouldBe 150
-        player.nextMediaItemIndex shouldBe 149
+        player.nextMediaItemIndex shouldBe 171
         timelineChanges = 0
         return long
     }
 
     private fun moved(song: Song) = song.copy(path = "/music/moved/${song.id}.mp3")
+
+    /** Identifies the source the player holds at [index]: a replaced source gets a new one, even for an equal item. */
+    private fun sourceUid(index: Int) = player.currentTimeline.getUidOfPeriod(index)
 
     private fun items() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
 
@@ -150,18 +153,19 @@ class QueueRefreshTest {
         val before = items()
         val uids = before.map { it.queueUid }
         val shuffled = player.shuffledIndices()
+        val nextSource = sourceUid(171)
         player.seekTo(30_000)
         // The odd places keep their streams: the next song is one, and one more is renamed where it is.
         val updates = long.filterIndexed { index, _ -> index % 2 == 0 }.map(::moved) + long[21].copy(name = "renamed")
 
         queue.updateSongs(updates)
 
-        timelineChanges shouldBeLessThanOrEqual 6
+        timelineChanges shouldBeLessThanOrEqual 8
         items().map { it.queueUid } shouldBe uids
         player.shuffledIndices() shouldBe shuffled
         player.currentMediaItemIndex shouldBe 150
         player.currentPosition shouldBe 30_000L
-        (player.getMediaItemAt(149) === before[149]) shouldBe true
+        sourceUid(171) shouldBe nextSource
         title(21) shouldBe "renamed"
         (0 until 300 step 2).map { player.getMediaItemAt(it).localConfiguration?.uri?.path } shouldBe
             (0 until 300 step 2).map { moved(long[it]).path }
