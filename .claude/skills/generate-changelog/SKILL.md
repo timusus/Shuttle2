@@ -85,27 +85,16 @@ git diff <SINCE>..HEAD -- <path>
 If the before-state never shipped — the feature was itself added since `since` and then polished —
 the line is not a fix: fold it into the feature's own description, or drop it.
 
-#### When in doubt, ask
-
-The user reviews each release. If you're unsure whether to include a particular item, ask before
-generating the JSON. A brief question is much cheaper than a wrong release note.
-
 #### A short changelog is better than a wrong one
 
 If after filtering you only have one user-facing change, write a one-bullet changelog. Don't pad
 with marginal items under "improvements". Single-fix releases are normal — say so plainly.
 
-### 2. Generate the changelog entry
+### 2. Curate the changelog entry
 
-Read the commits and write plain, friendly lines a user would understand — not developer jargon.
-Look at existing entries in `app/src/main/assets/changelog.json` for tone.
-
-**Style:**
-- Plain language, no em dashes, no filler editorialising ("for a cleaner look", "for a better
-  experience") — state the change.
-- No audience labels ("Alpha testers:").
-- One line per change, most exciting/impactful first within each category.
-- Omit empty categories from the entry (don't write `"features": []` if there are none).
+Curate the gathered fragments by `.claude/rules/changelog-curation.md`, then run its **Fact-check** and **Plain language
+pass** on the result. Never land a draft unchecked. Don't pause for approval: print the entry, and every line dropped or
+reworded, in the release report.
 
 ### 3. Output format
 
@@ -161,6 +150,10 @@ wc -m android/app/src/main/play/release-notes/en-US/default.txt
 `derive` takes the most user-visible lines (features, then improvements, then fixes), cuts long items to their
 first sentence and drops credits. Read the result and hand-edit it if a better line was left out; keep it under
 500 characters and don't pad. Rerun it whenever the changelog entry is refreshed.
+
+Give the text the same fact-check and plain language pass as the entry. It covers what testers on beta don't have yet.
+Before a promote to production, rewrite it to cover everything since the live production build (`support/scripts/play
+status`), set it with `support/scripts/play notes`, and fact-check that text too.
 
 Commit it with the changelog:
 

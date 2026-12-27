@@ -147,6 +147,7 @@ detach tail release-android 40
 - `promote` carries the release notes to every track it touches. `support/scripts/play notes --version-code N [--dry-run]` sets them on every track already serving N.
 - After each promote, run `support/scripts/play status` (read-only; `--track T`, `--json`): it shows the live and pending release per track with Play's review state (the edits API reports an in-review release as completed) and flags one in review over 48h.
 - Always `--dry-run` first; `halt` is the same command without the gate.
+- A Discord post about the release follows "Discord posts" in `.claude/rules/changelog-curation.md`.
 
 ## Error Recovery
 
