@@ -84,6 +84,48 @@ class SentryCrashReportingTest {
     }
 
     @Test
+    fun `only a release build on a real device reports unless overridden`() {
+        SentryCrashReporting.shouldReport(debug = false, testDevice = false, override = false) shouldBe true
+        SentryCrashReporting.shouldReport(debug = true, testDevice = false, override = false) shouldBe false
+        SentryCrashReporting.shouldReport(debug = false, testDevice = true, override = false) shouldBe false
+        SentryCrashReporting.shouldReport(debug = true, testDevice = true, override = true) shouldBe true
+    }
+
+    @Test
+    fun `an emulator is a test device`() {
+        SentryCrashReporting.isTestDevice(
+            fingerprint = "google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.005/1:userdebug/dev-keys",
+            hardware = "ranchu",
+            model = "sdk_gphone64_x86_64",
+            product = "sdk_gphone64_x86_64",
+            abis = listOf("x86_64", "arm64-v8a")
+        ) shouldBe true
+    }
+
+    @Test
+    fun `an x86 device calling itself a Pixel is a test device`() {
+        isTestDevice(model = "Pixel 8 Pro", abis = listOf("x86_64", "arm64-v8a")) shouldBe true
+    }
+
+    @Test
+    fun `real phones and Chromebooks are not test devices`() {
+        isTestDevice(model = "Pixel 8 Pro", abis = listOf("arm64-v8a")) shouldBe false
+        isTestDevice(model = "SM-S928B", abis = listOf("arm64-v8a", "armeabi-v7a")) shouldBe false
+        isTestDevice(model = "Google Pixelbook", abis = listOf("x86_64", "x86", "arm64-v8a")) shouldBe false
+    }
+
+    private fun isTestDevice(
+        model: String,
+        abis: List<String>
+    ) = SentryCrashReporting.isTestDevice(
+        fingerprint = "vendor/product/device:15/BUILD/1:user/release-keys",
+        hardware = "vendor",
+        model = model,
+        product = "product",
+        abis = abis
+    )
+
+    @Test
     fun `an event without a message or exceptions passes through`() {
         val event = SentryEvent()
 

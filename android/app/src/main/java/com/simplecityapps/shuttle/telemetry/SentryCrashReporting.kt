@@ -20,7 +20,8 @@ import timber.log.Timber
 /**
  * Sentry crash, ANR and logged-error reporting. Not started until the user allows crash reporting
  * ([TelemetryConsentGate]), and closed again if they turn it off, which uninstalls its crash handler. Without a DSN
- * (local builds, tests) it never starts at all.
+ * (local builds, tests) it never starts at all, nor in a debug build or on a test device, whose crashes and ANRs would
+ * outrank real users'. To test the integration there: `adb shell setprop log.tag.ShuttleSentry DEBUG`.
  */
 @SingleIn(AppScope::class)
 class SentryCrashReporting @Inject constructor(
@@ -30,6 +31,15 @@ class SentryCrashReporting @Inject constructor(
     private var enabled = false
 
     private val errorFilter = SentryErrorFilter()
+
+    // Decided before Sentry starts, not in `beforeSend`, which sessions and native crashes don't go through
+    private val reportsFromHere by lazy {
+        shouldReport(
+            debug = BuildConfig.DEBUG,
+            testDevice = isTestDevice(Build.FINGERPRINT, Build.HARDWARE, Build.MODEL, Build.PRODUCT, Build.SUPPORTED_ABIS.toList()),
+            override = Log.isLoggable(OVERRIDE_TAG, Log.DEBUG)
+        )
+    }
 
     @Volatile
     private var queueSize: String? = null
@@ -42,7 +52,7 @@ class SentryCrashReporting @Inject constructor(
 
     @Synchronized
     override fun setEnabled(enabled: Boolean) {
-        if (BuildConfig.SENTRY_DSN.isBlank() || enabled == this.enabled) return
+        if (BuildConfig.SENTRY_DSN.isBlank() || !reportsFromHere || enabled == this.enabled) return
         this.enabled = enabled
         if (enabled) {
             try {
@@ -97,6 +107,31 @@ class SentryCrashReporting @Inject constructor(
     internal companion object {
         private const val PLAY_STORE = "com.android.vending"
         private const val QUEUE_SIZE_TAG = "queue_size"
+        private const val OVERRIDE_TAG = "ShuttleSentry"
+
+        fun shouldReport(
+            debug: Boolean,
+            testDevice: Boolean,
+            override: Boolean
+        ): Boolean = override || (!debug && !testDevice)
+
+        /** An emulator, or a robot posing as a phone. Takes the `Build` values as arguments so it can be tested on the JVM. */
+        fun isTestDevice(
+            fingerprint: String,
+            hardware: String,
+            model: String,
+            product: String,
+            abis: List<String>
+        ): Boolean {
+            val emulator = fingerprint.startsWith("generic") ||
+                listOf("sdk_gphone", "emulator").any(fingerprint::contains) ||
+                hardware in setOf("goldfish", "ranchu") ||
+                listOf("sdk_gphone", "Emulator", "Android SDK built for", "ATD built for").any(model::contains) ||
+                product.startsWith("sdk_")
+            // Every real Pixel phone is ARM only. Chromebooks are x86 too, but name themselves "Google Pixelbook"
+            val robotPosingAsPixel = model.startsWith("Pixel ") && "x86_64" in abis
+            return emulator || robotPosingAsPixel
+        }
 
         /** Where this build came from: the Play Store (any track, closed testing included), a debug build, or a sideload. */
         fun buildChannel(

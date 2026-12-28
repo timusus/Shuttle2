@@ -174,6 +174,9 @@ say "leasing an emulator lane"
 "$EMU" start
 eval "$("$EMU" env)"
 
+# The app keeps Sentry off on emulators; without this the smoke would stop covering its start-up under R8.
+adb shell setprop log.tag.ShuttleSentry DEBUG
+
 say "installing fresh and seeding the playback fixture"
 adb uninstall "$APP" >/dev/null 2>&1 || true
 adb install "$APK" >/dev/null || die "installing the release APK failed"
