@@ -177,8 +177,8 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
                         icon = Icons.Rounded.SwapVert,
                         scaleIconWithText = largeText,
                         modifier = Modifier
-                            // Pulls the button's own start padding back so its icon lines up with the count above.
-                            .then(if (largeText) Modifier.offset(x = -S2Spacing.smallMedium) else Modifier)
+                            // Starting the row, it pulls its own start padding back so its icon sits on the margin.
+                            .then(if (largeText || !showCount) Modifier.offset(x = -S2Spacing.smallMedium) else Modifier)
                             .heightIn(min = S2TouchTarget.minimum)
                             .semantics { contentDescription = description }
                             .testTag("library-sort"),
