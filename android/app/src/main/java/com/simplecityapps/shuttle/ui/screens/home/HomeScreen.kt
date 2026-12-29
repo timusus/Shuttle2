@@ -125,6 +125,7 @@ fun HomeScreen(
                     // Cold start has its own, larger Shuffle all.
                     if (uiState is HomeUiState.Content && !uiState.coldStart) {
                         var menuOpen by remember { mutableStateOf(false) }
+                        S2IconButton(icon = Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.home_shuffle_all), onClick = callbacks.onShuffleAll)
                         S2IconButton(
                             icon = Icons.Rounded.MoreVert,
                             contentDescription = stringResource(R.string.home_more),
@@ -135,7 +136,6 @@ fun HomeScreen(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
                             groups = listOf(
-                                listOf(S2Action(stringResource(R.string.home_shuffle_all), callbacks.onShuffleAll, icon = Icons.Rounded.Shuffle)),
                                 listOf(
                                     S2Action(stringResource(R.string.home_shuffle_random_artist), { callbacks.onShuffleRandom(ShuffleBy.Artist) }, icon = Icons.Rounded.Casino),
                                     S2Action(stringResource(R.string.home_shuffle_random_genre), { callbacks.onShuffleRandom(ShuffleBy.Genre) }),

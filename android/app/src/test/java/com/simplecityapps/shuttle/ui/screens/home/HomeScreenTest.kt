@@ -349,12 +349,21 @@ class HomeScreenTest {
     fun `shuffle all and settings are wired from the top bar`() {
         robot.setContent(HomeScenarios.content)
 
-        robot.tapDescription("More")
-        robot.tapVisibleText("Shuffle all")
+        robot.tapDescription("Shuffle all")
         robot.tapDescription("Settings")
 
         robot.shuffles shouldBe 1
         robot.settingsOpened shouldBe 1
+    }
+
+    @Test
+    fun `the overflow keeps the random shuffles without repeating shuffle all`() {
+        robot.setContent(HomeScenarios.content)
+
+        robot.tapDescription("More")
+
+        robot.assertTextDisplayed("Shuffle a random artist")
+        robot.assertTextNotShown("Shuffle all")
     }
 
     @Test
