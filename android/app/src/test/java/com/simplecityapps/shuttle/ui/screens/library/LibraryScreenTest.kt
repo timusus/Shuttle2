@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class LibraryScreenTest {
@@ -412,6 +413,46 @@ class LibraryScreenTest {
 
         robot.clickContentDescription("Shuffle")
         robot.shuffleClicked shouldBe true
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `the songs tab labels Shuffle at phone width`() {
+        robot.setContent(
+            libraryState(currentTab = LibraryTab.Songs),
+            libraryControls(count = "60 songs", sortOptions = sorts("Song Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            LibraryPageStates(songs = readySongList(listOf(createSong(id = 1)))),
+        )
+
+        robot.assertContentDescriptionNotDisplayed("Shuffle")
+        robot.clickText("Shuffle")
+        robot.shuffleClicked shouldBe true
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    fun `the songs tab keeps Shuffle an icon where the label would squeeze the sort`() {
+        robot.setContent(
+            libraryState(currentTab = LibraryTab.Songs),
+            libraryControls(count = "1,284 songs", sortOptions = sorts("Date Modified"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            LibraryPageStates(songs = readySongList(listOf(createSong(id = 1)))),
+        )
+
+        robot.assertTextNotDisplayed("Shuffle")
+        robot.clickContentDescription("Shuffle")
+        robot.shuffleClicked shouldBe true
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `the albums tab keeps Shuffle an icon`() {
+        robot.setContent(
+            libraryState(currentTab = LibraryTab.Albums),
+            libraryControls(count = "1 album", sortOptions = sorts("Album Name"), viewMode = ViewMode.Grid, onPlay = {}, onShuffle = {}),
+        )
+
+        robot.assertTextNotDisplayed("Shuffle")
+        robot.assertContentDescriptionDisplayed("Shuffle")
     }
 
     @Test

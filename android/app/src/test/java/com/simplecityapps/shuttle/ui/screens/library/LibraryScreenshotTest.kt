@@ -79,7 +79,7 @@ class LibraryScreenshotTest {
             libraryState(currentTab = tab),
             when (tab) {
                 LibraryTab.Albums -> libraryControls(count, sorts("Album Name", "Artist Name", "Year"), albumViewMode, onPlay = {}, onShuffle = {})
-                else -> libraryControls(count, sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {})
+                else -> libraryControls(count, sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}, labelShuffle = tab == LibraryTab.Songs)
             },
             LibraryPageStates(songs = readySongList(songs = songs), albums = readyAlbumList(albums = albums, viewMode = albumViewMode)),
         )
@@ -98,7 +98,7 @@ class LibraryScreenshotTest {
     fun phoneSongsLargeText() {
         library.setContent(
             libraryState(currentTab = LibraryTab.Songs),
-            libraryControls("${songs.size} songs", sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}),
+            libraryControls("${songs.size} songs", sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
             LibraryPageStates(songs = readySongList(songs = songs)),
             fontScale = 2f,
         )

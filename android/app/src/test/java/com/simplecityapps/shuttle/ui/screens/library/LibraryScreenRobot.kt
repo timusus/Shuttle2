@@ -246,6 +246,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
                     shuffle()
                 }
             },
+            labelShuffle = controls.labelShuffle,
         )
         LibraryScreen(
             uiState = uiState,

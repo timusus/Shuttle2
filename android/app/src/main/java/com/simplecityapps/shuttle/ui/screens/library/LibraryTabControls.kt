@@ -46,6 +46,7 @@ internal fun tabControls(tab: LibraryTab, actions: MediaActionsState): LibraryTa
             ),
             onPlay = songs?.let { { actions.dispatch(MediaAction.Play(MediaSelection.Songs(it))) } },
             onShuffle = songs?.let { { actions.dispatch(MediaAction.Shuffle(MediaSelection.Songs(it))) } },
+            labelShuffle = true,
         )
     }
 
