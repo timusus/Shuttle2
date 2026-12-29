@@ -92,6 +92,18 @@ class LibraryScreenshotTest {
         shot("phone-songs")
     }
 
+    /** A narrow phone with a big library: the count makes way for the labelled Shuffle button. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun phoneSongsNarrow() {
+        library.setContent(
+            libraryState(currentTab = LibraryTab.Songs),
+            libraryControls("12,345 songs", sorts("Song Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            LibraryPageStates(songs = readySongList(songs = songs)),
+        )
+        shot("phone-songs-narrow")
+    }
+
     /** The Songs page at 200% text: the controls row grows and keeps Shuffle and Play on screen (#730). */
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")

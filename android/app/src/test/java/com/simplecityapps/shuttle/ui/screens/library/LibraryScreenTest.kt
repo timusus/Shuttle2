@@ -430,6 +430,33 @@ class LibraryScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `the songs tab drops the count before the Shuffle label`() {
+        robot.setContent(
+            libraryState(currentTab = LibraryTab.Songs),
+            libraryControls(count = "12,345 songs", sortOptions = sorts("Song Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            LibraryPageStates(songs = readySongList(listOf(createSong(id = 1)))),
+        )
+
+        robot.assertTextDisplayed("Shuffle")
+        robot.assertTextDisplayed("Song Name")
+        robot.assertTextNotDisplayed("12,345 songs")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `the songs tab shows the count beside the Shuffle label where both fit`() {
+        robot.setContent(
+            libraryState(currentTab = LibraryTab.Songs),
+            libraryControls(count = "97 songs", sortOptions = sorts("Song Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            LibraryPageStates(songs = readySongList(listOf(createSong(id = 1)))),
+        )
+
+        robot.assertTextDisplayed("Shuffle")
+        robot.assertTextDisplayed("97 songs")
+    }
+
+    @Test
     @Config(qualifiers = "w320dp-h640dp")
     fun `the songs tab keeps Shuffle an icon where the label would squeeze the sort`() {
         robot.setContent(
@@ -439,6 +466,7 @@ class LibraryScreenTest {
         )
 
         robot.assertTextNotDisplayed("Shuffle")
+        robot.assertTextDisplayed("1,284 songs")
         robot.clickContentDescription("Shuffle")
         robot.shuffleClicked shouldBe true
     }

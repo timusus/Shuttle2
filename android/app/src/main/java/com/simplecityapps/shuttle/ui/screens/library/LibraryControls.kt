@@ -105,14 +105,17 @@ private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
 /**
  * A tab's controls: its count and sort button on the start side; the grid/list toggle, Shuffle and Play on the end side,
  * each only where the tab offers it. A [LibraryTabControls.labelShuffle] row ends with a Shuffle button instead, if that
- * leaves the sort label whole.
+ * leaves the sort label whole, giving up the count first to make room.
  */
 @Composable
 internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier = Modifier) {
     if (controls.labelShuffle && controls.onShuffle != null) {
         FirstThatFits(
-            preferred = { ControlsRow(controls, labelShuffle = true) },
-            fallback = { ControlsRow(controls, labelShuffle = false) },
+            listOf(
+                { ControlsRow(controls, labelShuffle = true) },
+                { ControlsRow(controls, labelShuffle = true, showCount = false) },
+                { ControlsRow(controls, labelShuffle = false) },
+            ),
             modifier = modifier,
         )
     } else {
@@ -120,20 +123,24 @@ internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier
     }
 }
 
-/** Shows [preferred] if it fits the width at its natural size, else [fallback]. */
+/** Shows the first of [candidates] that fits the width at its natural size, else the last. */
 @Composable
-private fun FirstThatFits(preferred: @Composable () -> Unit, fallback: @Composable () -> Unit, modifier: Modifier = Modifier) {
+private fun FirstThatFits(candidates: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
     SubcomposeLayout(modifier) { constraints ->
-        // The probe is never placed, so it mustn't be findable or read out.
-        val probe = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { preferred() } }.single()
-        val fits = probe.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
-        val placeable = subcompose(fits, if (fits) preferred else fallback).single().measure(constraints)
+        var chosen = 0
+        while (chosen < candidates.lastIndex) {
+            // The probe is never placed, so it mustn't be findable or read out.
+            val probe = subcompose("probe$chosen") { Box(Modifier.clearAndSetSemantics {}) { candidates[chosen]() } }.single()
+            if (probe.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth) break
+            chosen++
+        }
+        val placeable = subcompose(chosen, candidates[chosen]).single().measure(constraints)
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 }
 
 @Composable
-private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, modifier: Modifier = Modifier) {
+private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, modifier: Modifier = Modifier, showCount: Boolean = true) {
     val largeText = isLargeText()
     Row(
         modifier = modifier
@@ -149,7 +156,7 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
         // The start group takes what the end actions leave. At large text the count sits above the sort so the sort label,
         // which says how the list is ordered, always stays.
         val startGroup: @Composable (Modifier) -> Unit = { sortModifier ->
-            controls.count?.let { count ->
+            controls.count?.takeIf { showCount }?.let { count ->
                 S2Text(
                     count,
                     style = MaterialTheme.typography.labelLarge,
