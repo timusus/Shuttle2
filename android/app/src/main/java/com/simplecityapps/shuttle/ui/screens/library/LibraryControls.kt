@@ -204,7 +204,7 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
                 S2Button(
                     text = stringResource(R.string.menu_title_shuffle),
                     onClick = it,
-                    style = S2ButtonStyle.Tonal,
+                    style = S2ButtonStyle.Text,
                     icon = Icons.Rounded.Shuffle,
                     scaleIconWithText = largeText,
                 )

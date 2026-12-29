@@ -103,7 +103,7 @@ internal fun MiniPlayer(
  * How fast a flick must be, per second, to skip however far it travelled. It's the fling speed Compose's pager snaps at;
  * the platform's own minimum is low enough for a slow drag to pass.
  */
-private val SkipFlickVelocity = 400.dp
+private const val SkipFlickDpPerSecond = 400f
 
 internal enum class SwipeSkip { Next, Previous }
 
@@ -143,7 +143,7 @@ internal fun Modifier.skipSwipe(
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val density = LocalDensity.current
     val distanceThreshold = with(density) { SkipSwipeThreshold.toPx() }
-    val flickThreshold = with(density) { SkipFlickVelocity.toPx() }
+    val flickThreshold = SkipFlickDpPerSecond * density.density
     val haptics = LocalHapticFeedback.current
     return draggable(
         state = state,
