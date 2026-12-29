@@ -100,11 +100,11 @@ screens never see it.
 
 ### Motion
 
-- **`MaterialExpressiveTheme` supplies the expressive `MotionScheme`**; components read
-  `MaterialTheme.motionScheme`. Components should not hard-code a `tween` or `spring`; `FastScroller` and `NowPlayingPanels` still do and are to be moved onto the scheme.
+- **`S2Theme` passes `MotionScheme.standard()` to `MaterialExpressiveTheme`**, in place of the expressive
+  scheme it would otherwise apply; components read `MaterialTheme.motionScheme`. Components should not hard-code a `tween` or `spring`; `FastScroller` and `NowPlayingPanels` still do and are to be moved onto the scheme.
 - **Spatial vs effects.** `MotionScheme` has six specs: default, fast and slow for each kind.
-  *Spatial* springs move things (position, size, shape morph, sheet settle, pane resize) and may
-  overshoot in the expressive scheme. *Effects* springs change colour and opacity and must not
+  *Spatial* springs move things (position, size, shape morph, sheet settle, pane resize) and barely
+  overshoot in the standard scheme. *Effects* springs change colour and opacity and must not
   overshoot. Rule: if it has a position, width or corner radius, spatial; otherwise effects.
 - **Speed by distance**: `fast*` for small controls (buttons, toggles, chips), `default*` for
   component-level changes (rows, menus, toolbar in/out), `slow*` for screen-scale moves (sheet

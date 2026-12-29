@@ -66,7 +66,7 @@ fun S2Theme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val motionScheme = remember { MotionScheme.expressive() }
+    val motionScheme = remember { MotionScheme.standard() }
     val context = LocalContext.current
     val targetScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
