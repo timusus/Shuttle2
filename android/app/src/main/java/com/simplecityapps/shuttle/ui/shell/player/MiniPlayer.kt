@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,6 +36,8 @@ import com.simplecityapps.shuttle.designsystem.R as DesignR
 import com.simplecityapps.shuttle.designsystem.component.S2MiniPlayer
 import com.simplecityapps.shuttle.designsystem.component.S2MiniPlayerHeight
 import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** How far the mini player must be swiped sideways to skip. */
 private val SkipSwipeThreshold = 72.dp
@@ -96,29 +99,67 @@ internal fun MiniPlayer(
     }
 }
 
-/** A sideways drag that follows the finger and springs back, skipping when let go past the threshold. */
+/**
+ * How fast a flick must be, per second, to skip however far it travelled. It's the fling speed Compose's pager snaps at;
+ * the platform's own minimum is low enough for a slow drag to pass.
+ */
+private val SkipFlickVelocity = 400.dp
+
+internal enum class SwipeSkip { Next, Previous }
+
+/**
+ * What a sideways drag of [travelled] pixels, let go at [velocity] pixels a second, skips to: a drag of at least
+ * [distanceThreshold] or a flick of at least [flickThreshold], unless it's flung back the way it came. Towards the start
+ * (left, or right in RTL) is next.
+ */
+internal fun swipeSkip(
+    travelled: Float,
+    velocity: Float,
+    ltr: Boolean,
+    distanceThreshold: Float,
+    flickThreshold: Float,
+): SwipeSkip? {
+    val flung = abs(velocity) >= flickThreshold
+    if (travelled == 0f || (flung && velocity * travelled < 0f)) return null
+    if (!flung && abs(travelled) < distanceThreshold) return null
+    return if ((travelled < 0f) == ltr) SwipeSkip.Next else SwipeSkip.Previous
+}
+
+/** A sideways drag that follows the finger, skipping as [swipeSkip] says and springing back if it doesn't. */
 @Composable
 internal fun Modifier.skipSwipe(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
 ): Modifier {
     var dragX by remember { mutableFloatStateOf(0f) }
-    val state = rememberDraggableState { delta -> dragX += delta }
+    // This drag's own travel: one that interrupts a spring back starts with the cover already off centre.
+    var travelled by remember { mutableFloatStateOf(0f) }
+    var springBack by remember { mutableStateOf<Job?>(null) }
+    val state = rememberDraggableState { delta ->
+        dragX += delta
+        travelled += delta
+    }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val threshold = with(LocalDensity.current) { SkipSwipeThreshold.toPx() }
+    val density = LocalDensity.current
+    val distanceThreshold = with(density) { SkipSwipeThreshold.toPx() }
+    val flickThreshold = with(density) { SkipFlickVelocity.toPx() }
     val haptics = LocalHapticFeedback.current
     return draggable(
         state = state,
         orientation = Orientation.Horizontal,
-        onDragStopped = {
-            val towardsStart = if (ltr) -dragX else dragX
-            if (abs(towardsStart) >= threshold) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-            when {
-                towardsStart >= threshold -> onNext()
-                towardsStart <= -threshold -> onPrevious()
+        onDragStarted = { springBack?.cancel() },
+        onDragStopped = { velocity ->
+            val skip = swipeSkip(travelled, velocity, ltr, distanceThreshold, flickThreshold)
+            travelled = 0f
+            if (skip == null) {
+                springBack = launch { animate(dragX, 0f, animationSpec = spec) { value, _ -> dragX = value } }
+            } else {
+                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                if (skip == SwipeSkip.Next) onNext() else onPrevious()
+                // No spring back: it would slide the outgoing cover back in from the side it left by.
+                dragX = 0f
             }
-            animate(dragX, 0f, animationSpec = spec) { value, _ -> dragX = value }
         },
     ).graphicsLayer { translationX = dragX }
 }

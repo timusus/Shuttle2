@@ -61,6 +61,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -709,6 +710,21 @@ class AppShellRobot(
     fun swipeMiniPlayer(towardsStart: Boolean) {
         rule.onNodeWithTag(PlayerTestTags.MiniPlayer).performTouchInput { if (towardsStart) swipeLeft() else swipeRight() }
         rule.waitForIdle()
+    }
+
+    /** Drags the mini player 48dp towards the start, short of the skip distance, over [millis]: the less, the faster. */
+    fun shortSwipeMiniPlayer(millis: Long) {
+        rule.onNodeWithTag(PlayerTestTags.MiniPlayer).performTouchInput { swipe(center, center - Offset(48.dp.toPx(), 0f), millis) }
+        rule.waitForIdle()
+    }
+
+    /** Where the mini player draws [text] from the left, swipe offset included. */
+    fun miniPlayerTextLeft(text: String): Float = rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PlayerTestTags.MiniPlayer)), useUnmergedTree = true)
+        .fetchSemanticsNode().boundsInRoot.left
+
+    /** Stops animations, so what's on screen is where they would start from. */
+    fun freezeAnimations() {
+        rule.mainClock.autoAdvance = false
     }
 
     /** Swipes the Now Playing artwork a third of its width towards the start (next) or the end (previous). */

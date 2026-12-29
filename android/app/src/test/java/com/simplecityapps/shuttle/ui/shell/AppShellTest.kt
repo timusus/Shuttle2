@@ -575,6 +575,35 @@ class AppShellTest {
     }
 
     @Test
+    fun `a short quick flick on the mini player skips`() {
+        robot.setContent()
+
+        robot.shortSwipeMiniPlayer(millis = 60)
+
+        robot.calls shouldBe listOf("skipToNext")
+    }
+
+    @Test
+    fun `after a skip the outgoing song doesn't spring back in`() {
+        robot.setContent()
+        val atRest = robot.miniPlayerTextLeft("First song")
+        robot.freezeAnimations()
+
+        robot.shortSwipeMiniPlayer(millis = 60)
+
+        robot.miniPlayerTextLeft("First song") shouldBe atRest
+    }
+
+    @Test
+    fun `a short slow swipe on the mini player doesn't skip`() {
+        robot.setContent()
+
+        robot.shortSwipeMiniPlayer(millis = 1_000)
+
+        robot.calls shouldBe emptyList<String>()
+    }
+
+    @Test
     fun `swiping the now playing artwork skips, and leaves the sheet at rest`() {
         robot.setContent()
         robot.tapMiniPlayer()
