@@ -27,11 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,8 +58,6 @@ class LibraryTabControls(
     /** Plays or shuffles the whole tab, on a tab that offers it and has something to play. */
     val onPlay: (() -> Unit)? = null,
     val onShuffle: (() -> Unit)? = null,
-    /** Shuffle is a labelled button after Play where the row has room for it, rather than an icon. */
-    val labelShuffle: Boolean = false,
 ) {
     /** Whether the row has nothing to show (Folders), so the page leaves it out. */
     val isEmpty: Boolean get() = count == null && sortOptions.isEmpty() && viewMode == null && onPlay == null && onShuffle == null
@@ -104,43 +100,10 @@ private fun Modifier.bleed(amount: Dp) = layout { measurable, constraints ->
 
 /**
  * A tab's controls: its count and sort button on the start side; the grid/list toggle, Shuffle and Play on the end side,
- * each only where the tab offers it. A [LibraryTabControls.labelShuffle] row ends with a Shuffle button instead, if that
- * leaves the sort label whole, giving up the count first to make room.
+ * each only where the tab offers it.
  */
 @Composable
 internal fun LibraryControlsRow(controls: LibraryTabControls, modifier: Modifier = Modifier) {
-    if (controls.labelShuffle && controls.onShuffle != null) {
-        FirstThatFits(
-            listOf(
-                { ControlsRow(controls, labelShuffle = true) },
-                { ControlsRow(controls, labelShuffle = true, showCount = false) },
-                { ControlsRow(controls, labelShuffle = false) },
-            ),
-            modifier = modifier,
-        )
-    } else {
-        ControlsRow(controls, labelShuffle = false, modifier = modifier)
-    }
-}
-
-/** Shows the first of [candidates] that fits the width at its natural size, else the last. */
-@Composable
-private fun FirstThatFits(candidates: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
-    SubcomposeLayout(modifier) { constraints ->
-        var chosen = 0
-        while (chosen < candidates.lastIndex) {
-            // The probe is never placed, so it mustn't be findable or read out.
-            val probe = subcompose("probe$chosen") { Box(Modifier.clearAndSetSemantics {}) { candidates[chosen]() } }.single()
-            if (probe.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth) break
-            chosen++
-        }
-        val placeable = subcompose(chosen, candidates[chosen]).single().measure(constraints)
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-}
-
-@Composable
-private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, modifier: Modifier = Modifier, showCount: Boolean = true) {
     val largeText = isLargeText()
     Row(
         modifier = modifier
@@ -150,13 +113,12 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
             .then(if (largeText) Modifier.padding(vertical = S2Spacing.small) else Modifier)
             .testTag("library-controls"),
         verticalAlignment = Alignment.CenterVertically,
-        // The labelled row needs the width, and its buttons' own padding already keeps them apart.
-        horizontalArrangement = if (labelShuffle) Arrangement.Start else Arrangement.spacedBy(S2Spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(S2Spacing.small),
     ) {
         // The start group takes what the end actions leave. At large text the count sits above the sort so the sort label,
         // which says how the list is ordered, always stays.
         val startGroup: @Composable (Modifier) -> Unit = { sortModifier ->
-            controls.count?.takeIf { showCount }?.let { count ->
+            controls.count?.let { count ->
                 S2Text(
                     count,
                     style = MaterialTheme.typography.labelLarge,
@@ -177,8 +139,8 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
                         icon = Icons.Rounded.SwapVert,
                         scaleIconWithText = largeText,
                         modifier = Modifier
-                            // Starting the row, it pulls its own start padding back so its icon sits on the margin.
-                            .then(if (largeText || !showCount) Modifier.offset(x = -S2Spacing.smallMedium) else Modifier)
+                            // Pulls the button's own start padding back so its icon lines up with the count above.
+                            .then(if (largeText) Modifier.offset(x = -S2Spacing.smallMedium) else Modifier)
                             .heightIn(min = S2TouchTarget.minimum)
                             .semantics { contentDescription = description }
                             .testTag("library-sort"),
@@ -195,21 +157,8 @@ private fun ControlsRow(controls: LibraryTabControls, labelShuffle: Boolean, mod
             }
         }
         controls.viewMode?.let { mode -> ViewModeButton(mode, controls.onViewModeChange) }
-        if (!labelShuffle) {
-            controls.onShuffle?.let { S2IconButton(icon = Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.menu_title_shuffle), onClick = it) }
-        }
+        controls.onShuffle?.let { S2IconButton(icon = Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.menu_title_shuffle), onClick = it) }
         controls.onPlay?.let { S2IconButton(icon = Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.menu_title_play), onClick = it) }
-        if (labelShuffle) {
-            controls.onShuffle?.let {
-                S2Button(
-                    text = stringResource(R.string.menu_title_shuffle),
-                    onClick = it,
-                    style = S2ButtonStyle.Text,
-                    icon = Icons.Rounded.Shuffle,
-                    scaleIconWithText = largeText,
-                )
-            }
-        }
     }
 }
 

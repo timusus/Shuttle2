@@ -26,8 +26,7 @@ fun libraryControls(
     viewMode: ViewMode? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
-    labelShuffle: Boolean = false,
-) = LibraryTabControls(count = count, sortOptions = sortOptions, viewMode = viewMode, onPlay = onPlay, onShuffle = onShuffle, labelShuffle = labelShuffle)
+) = LibraryTabControls(count = count, sortOptions = sortOptions, viewMode = viewMode, onPlay = onPlay, onShuffle = onShuffle)
 
 /** Sort options named [labels], [selected] the current one. */
 fun sorts(vararg labels: String, selected: String = labels.first()) = labels.map { S2Action(it, {}, selected = it == selected) }

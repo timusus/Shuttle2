@@ -79,7 +79,7 @@ class LibraryScreenshotTest {
             libraryState(currentTab = tab),
             when (tab) {
                 LibraryTab.Albums -> libraryControls(count, sorts("Album Name", "Artist Name", "Year"), albumViewMode, onPlay = {}, onShuffle = {})
-                else -> libraryControls(count, sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}, labelShuffle = tab == LibraryTab.Songs)
+                else -> libraryControls(count, sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {})
             },
             LibraryPageStates(songs = readySongList(songs = songs), albums = readyAlbumList(albums = albums, viewMode = albumViewMode)),
         )
@@ -92,25 +92,13 @@ class LibraryScreenshotTest {
         shot("phone-songs")
     }
 
-    /** A narrow phone with a big library: the count makes way for the labelled Shuffle button. */
-    @Test
-    @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun phoneSongsNarrow() {
-        library.setContent(
-            libraryState(currentTab = LibraryTab.Songs),
-            libraryControls("12,345 songs", sorts("Song Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
-            LibraryPageStates(songs = readySongList(songs = songs)),
-        )
-        shot("phone-songs-narrow")
-    }
-
     /** The Songs page at 200% text: the controls row grows and keeps Shuffle and Play on screen (#730). */
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")
     fun phoneSongsLargeText() {
         library.setContent(
             libraryState(currentTab = LibraryTab.Songs),
-            libraryControls("${songs.size} songs", sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}, labelShuffle = true),
+            libraryControls("${songs.size} songs", sorts("Album Name", "Song Name", "Artist Name"), onPlay = {}, onShuffle = {}),
             LibraryPageStates(songs = readySongList(songs = songs)),
             fontScale = 2f,
         )
