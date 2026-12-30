@@ -23,7 +23,6 @@ import com.simplecityapps.networking.userDescription
 import com.simplecityapps.provider.plex.http.ItemsService
 import com.simplecityapps.provider.plex.http.Metadata
 import com.simplecityapps.provider.plex.http.QueryResult
-import com.simplecityapps.provider.plex.http.Stream
 import com.simplecityapps.shuttle.logging.Logger
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
@@ -79,13 +78,19 @@ class PlexMediaProvider(
                     logger.error { "Failed to find a music section" }
                     emit(FlowEvent.Failure(plexStrings.musicLibraryMissing))
                 } else {
+                    val albumGenres = AlbumGenres(address, session, existingSongs)
                     emitAll(
-                        concatenated(sections.body.map { section -> queryItems(address, session, section, since, favouritesOnly = false, viewedSince = null) { metadata -> metadata.toSong(type, syncedAt).copy(serverLibraryId = section) } }).map { event ->
+                        concatenated(
+                            sections.body.map { section ->
+                                querySongs(address, session, section, since, viewedSince = null, syncedAt, albumGenres)
+                                    .map { event -> if (event is FlowEvent.Success) event.withResult(event.result.map { song -> song.copy(serverLibraryId = section) }) else event }
+                            }
+                        ).map { event ->
                             if (event is FlowEvent.Success && since == null) {
                                 logger.info { "Full listing: ${event.result.groupingBy { song -> song.serverLibraryId }.eachCount()} songs by section" }
                             }
                             if (event is FlowEvent.Success && since != null) {
-                                event.withResult(event.result.withPlayedSongs(playedSince(address, session, sections.body, since, syncedAt)).withFavouriteChanges(existingSongs, favourites(address, session, sections.body, syncedAt)))
+                                event.withResult(event.result.withPlayedSongs(playedSince(address, session, sections.body, since, syncedAt, albumGenres)).withFavouriteChanges(existingSongs, favourites(address, session, sections.body, syncedAt)))
                             } else {
                                 event
                             }
@@ -240,10 +245,58 @@ class PlexMediaProvider(
         session: ServerSession<AuthenticatedCredentials>,
         sections: List<String>,
         since: Instant,
-        syncedAt: Instant
+        syncedAt: Instant,
+        albumGenres: AlbumGenres
     ): List<Song>? {
-        val event = concatenated(sections.map { section -> queryItems(address, session, section, since = null, favouritesOnly = false, viewedSince = since) { metadata -> metadata.toSong(type, syncedAt) } }).last()
+        val event = concatenated(sections.map { section -> querySongs(address, session, section, since = null, viewedSince = since, syncedAt, albumGenres) }).last()
         return (event as? FlowEvent.Success)?.result
+    }
+
+    /** A section's tracks as songs, those with no genre of their own taking their album's. */
+    private fun querySongs(
+        address: String,
+        session: ServerSession<AuthenticatedCredentials>,
+        section: String,
+        since: Instant?,
+        viewedSince: Instant?,
+        syncedAt: Instant,
+        albumGenres: AlbumGenres
+    ): Flow<FlowEvent<List<Song>, MessageProgress>> = queryItems(address, session, section, since, favouritesOnly = false, viewedSince = viewedSince) { metadata -> metadata.toSong(type, syncedAt) }
+        .map { event -> if (event is FlowEvent.Success) event.withResult(albumGenres.fill(section, event.result)) else event }
+
+    /** One sync's album genres, each section's albums listed once and only if a song of it needs them. */
+    private inner class AlbumGenres(
+        private val address: String,
+        private val session: ServerSession<AuthenticatedCredentials>,
+        existingSongs: List<Song>
+    ) {
+        private val sections = mutableMapOf<String, Map<String, List<String>>>()
+        private val storedGenres by lazy { existingSongs.associate { song -> song.path to song.genres } }
+
+        suspend fun fill(
+            section: String,
+            songs: List<Song>
+        ): List<Song> {
+            if (songs.none { it.needsAlbumGenres }) return songs
+            val albums = sections.getOrPut(section) { read(section) }
+            // An album the listing didn't return says nothing about its genres, so the stored ones stay
+            return songs.map { song -> if (song.needsAlbumGenres) song.copy(genres = albums[song.serverAlbumId] ?: storedGenres[song.path].orEmpty()) else song }
+        }
+
+        private val Song.needsAlbumGenres: Boolean
+            get() = genres.isEmpty() && serverAlbumId != null
+
+        /** Genres by album ratingKey: empty for a failed listing, partial for a short one. */
+        private suspend fun read(section: String): Map<String, List<String>> {
+            val event = pagedFlow(key = Metadata::key) { offset, limit ->
+                session.request { credentials ->
+                    authenticationManager.checkSession(credentials, itemsService.albums(address, credentials.accessToken, section, offset, limit))
+                }.map { it.toPage() }
+            }.last()
+            if (event !is FlowEvent.Success || event.missing > 0) logger.warn { "Couldn't read every album of section $section, keeping the stored genres of the rest" }
+            val albums = (event as? FlowEvent.Success)?.result.orEmpty()
+            return albums.mapNotNull { album -> album.ratingKey?.let { key -> key to album.genres.map { it.tag } } }.toMap()
+        }
     }
 
     /** When each of the user's favourite tracks in [sections] was favourited, by song path, or null if they couldn't be fetched. */
@@ -296,15 +349,16 @@ class PlexMediaProvider(
     }
 
     /**
-     * [tracks] with the audio streams of those whose codec is lossless, which a listing leaves out. Fetched [BIT_DEPTH_CHUNK_SIZE]
-     * to a request; a failed request is logged and leaves its tracks without a bit depth, rather than failing the sync.
+     * [tracks] with the audio streams of those whose codec is lossless, which a listing leaves out, and all their genres.
+     * Fetched [BIT_DEPTH_CHUNK_SIZE] to a request; a failed request is logged and leaves its tracks as listed, rather than
+     * failing the sync.
      */
     private suspend fun withBitDepths(
         address: String,
         session: ServerSession<AuthenticatedCredentials>,
         tracks: List<Metadata>
     ): List<Metadata> {
-        val streams = mutableMapOf<String, List<Stream>>()
+        val fullTracks = mutableMapOf<String, Metadata>()
         tracks.filter { track -> isLosslessCodec(track.media.firstOrNull()?.audioCodec) }
             .mapNotNull { track -> track.ratingKey }
             .chunked(BIT_DEPTH_CHUNK_SIZE)
@@ -315,15 +369,17 @@ class PlexMediaProvider(
                 when (result) {
                     is NetworkResult.Success<QueryResult> -> result.body.mediaContainer.metadata.orEmpty().forEach { full ->
                         val key = full.ratingKey ?: return@forEach
-                        streams[key] = full.media.firstOrNull()?.parts?.firstOrNull()?.streams.orEmpty()
+                        fullTracks[key] = full
                     }
 
                     is NetworkResult.Failure -> logger.error(result.error) { "Failed to read bit depths: ${result.error.userDescription()}" }
                 }
             }
-        if (streams.isEmpty()) return tracks
-        return tracks.map { track ->
-            val trackStreams = streams[track.ratingKey]?.takeIf { it.isNotEmpty() } ?: return@map track
+        if (fullTracks.isEmpty()) return tracks
+        return tracks.map { listed ->
+            val full = fullTracks[listed.ratingKey] ?: return@map listed
+            val track = listed.copy(genres = full.genres.ifEmpty { listed.genres })
+            val trackStreams = full.media.firstOrNull()?.parts?.firstOrNull()?.streams?.takeIf { it.isNotEmpty() } ?: return@map track
             val media = track.media.firstOrNull() ?: return@map track
             val part = media.parts.firstOrNull() ?: return@map track
             track.copy(media = listOf(media.copy(parts = listOf(part.copy(streams = trackStreams)) + media.parts.drop(1))) + track.media.drop(1))

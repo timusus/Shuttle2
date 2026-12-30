@@ -12,7 +12,7 @@ import kotlin.time.Instant
 /** The header a Plex server reads its access token from. */
 const val PLEX_TOKEN = "X-Plex-Token"
 
-/** A Plex server's library: its sections, a page of a section's tracks, and a single item. */
+/** A Plex server's library: its sections, a page of a section's tracks or albums, and a single item. */
 class ItemsService(private val client: HttpClient) {
     suspend fun items(
         url: String,
@@ -37,6 +37,20 @@ class ItemsService(private val client: HttpClient) {
         if (favouritesOnly) parameter("userRating", 10)
         viewedSince?.let { since -> parameter("lastViewedAt>>", since.epochSeconds - 1) }
         // A stable order, so a track is unlikely to slip between pages when the list is paged by offset
+        parameter("sort", "addedAt,titleSort")
+        parameter("X-Plex-Container-Start", offset)
+        parameter("X-Plex-Container-Size", limit)
+    }
+
+    /** A page of a section's albums. */
+    suspend fun albums(
+        url: String,
+        token: String,
+        section: String,
+        offset: Int,
+        limit: Int
+    ): NetworkResult<QueryResult> = query("$url/library/sections/$section/all", token) {
+        parameter("type", 9)
         parameter("sort", "addedAt,titleSort")
         parameter("X-Plex-Container-Start", offset)
         parameter("X-Plex-Container-Size", limit)

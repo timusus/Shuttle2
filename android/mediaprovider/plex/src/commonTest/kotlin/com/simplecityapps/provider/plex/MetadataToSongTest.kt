@@ -11,6 +11,15 @@ import kotlinx.datetime.LocalDate
 
 class MetadataToSongTest {
     @Test
+    fun `genre tags are kept whole and a track without any has none`() {
+        fun genres(json: String) = S2Json.decodeFromString<Metadata>("""{"key": "/library/metadata/1"$json}""")
+            .toSong(MediaProviderType.Plex, SYNCED_AT).genres
+
+        genres(""", "Genre": [{"tag": "Pop/Rock"}, {"tag": "Jazz"}]""") shouldBe listOf("Pop/Rock", "Jazz")
+        genres("") shouldBe emptyList()
+    }
+
+    @Test
     fun `a parent year of 0 or 1 is no date but a real year is the first of it`() {
         fun date(year: Int) = S2Json.decodeFromString<Metadata>("""{"key": "/library/metadata/1", "guid": "plex://track/1", "parentYear": $year}""")
             .toSong(MediaProviderType.Plex, SYNCED_AT).date

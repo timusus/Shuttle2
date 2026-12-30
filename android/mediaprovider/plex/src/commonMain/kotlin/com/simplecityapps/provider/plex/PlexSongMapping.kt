@@ -32,7 +32,7 @@ internal fun Metadata.toSong(
     // A track the server hasn't finished analysing may carry its length only on its media
     duration = (duration ?: media.firstNotNullOfOrNull { it.duration })?.toInt() ?: 0,
     date = year.toTagYearDate(),
-    genres = emptyList(),
+    genres = genres.map { it.tag },
     path = songPath,
     size = media.firstOrNull()?.parts?.firstOrNull()?.size ?: 0L,
     mimeType = "Audio/*",

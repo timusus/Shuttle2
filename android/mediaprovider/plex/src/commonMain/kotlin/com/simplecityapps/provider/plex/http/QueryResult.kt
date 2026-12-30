@@ -23,7 +23,7 @@ data class Directory(
     @SerialName("title") val title: String? = null
 )
 
-/** A track. Only [key] is always there: a track the server hasn't analysed yet has no duration or media, and a loose one no album or artist. */
+/** A track, album or playlist. Only [key] is always there: a track the server hasn't analysed yet has no duration or media, and a loose one no album or artist. */
 @Serializable
 data class Metadata(
     @SerialName("key") val key: String,
@@ -57,12 +57,19 @@ data class Metadata(
     @SerialName("grandparentRatingKey") val grandparentRatingKey: String? = null,
     // Only with includeGuids: the track's external ids, such as "mbid://<recording id>"
     @SerialName("Guid") val guids: List<Guid> = emptyList(),
+    // A listing sends at most two per item; an item's own metadata sends all of them
+    @SerialName("Genre") val genres: List<Genre> = emptyList(),
     // The user's rating out of 10 (5 stars), and when they gave it in epoch seconds; a favourite is a 10
     @SerialName("userRating") val userRating: Double? = null,
     @SerialName("lastRatedAt") val lastRatedAt: Long? = null,
     // Absent for a track never played; lastViewedAt is epoch seconds
     @SerialName("viewCount") val viewCount: Int? = null,
     @SerialName("lastViewedAt") val lastViewedAt: Long? = null
+)
+
+@Serializable
+data class Genre(
+    @SerialName("tag") val tag: String
 )
 
 @Serializable

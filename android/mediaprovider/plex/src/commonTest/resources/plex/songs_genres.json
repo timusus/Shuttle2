@@ -1,0 +1,10 @@
+{
+  "MediaContainer": {
+    "totalSize": 3,
+    "Metadata": [
+      {"key": "/library/metadata/61", "ratingKey": "61", "title": "Own", "parentRatingKey": "100", "Genre": [{"tag": "Pop/Rock"}]},
+      {"key": "/library/metadata/62", "ratingKey": "62", "title": "From Album", "parentRatingKey": "100"},
+      {"key": "/library/metadata/63", "ratingKey": "63", "title": "Neither", "parentRatingKey": "200"}
+    ]
+  }
+}

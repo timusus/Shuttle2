@@ -1,0 +1,9 @@
+{
+  "MediaContainer": {
+    "totalSize": 2,
+    "Metadata": [
+      {"key": "/library/metadata/100/children", "ratingKey": "100", "type": "album", "Genre": [{"tag": "Jazz"}]},
+      {"key": "/library/metadata/200/children", "ratingKey": "200", "type": "album"}
+    ]
+  }
+}

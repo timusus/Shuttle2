@@ -576,6 +576,112 @@ class PlexMediaProviderTest {
 
     private fun metadataRequests() = server.requests.map { it.url.encodedPath }.filter { it.startsWith("/library/metadata/") }
 
+    // Genres
+
+    @Test
+    fun `a track has its own genres - else its album's - else none`() {
+        genreLibrary()
+
+        val songs = sync()
+
+        songs.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Jazz"), emptyList())
+        val request = server.requestsTo(ITEMS).single { it.url.parameters["type"] == "9" }
+        request.url.parameters["sort"] shouldBe "addedAt,titleSort"
+        request.url.parameters["X-Plex-Container-Size"] shouldBe "500"
+    }
+
+    @Test
+    fun `an album with no genre in a complete listing clears the stored ones`() {
+        genreLibrary()
+        val stored = sync().map { it.copy(genres = listOf("Stale")) }
+
+        val songs = provider.findSongs(stored).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>().result
+
+        songs.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Jazz"), emptyList())
+    }
+
+    @Test
+    fun `albums larger than a page are read page by page`() {
+        genreLibrary()
+        server.respond(ITEMS, "albums_page_1.json", query = mapOf("type" to "9", "X-Plex-Container-Start" to "0"))
+        server.respond(ITEMS, "albums_page_2.json", query = mapOf("type" to "9", "X-Plex-Container-Start" to "500"))
+
+        sync().map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Jazz"), listOf("Folk"))
+    }
+
+    @Test
+    fun `a failed album listing keeps the stored genres and the sync succeeds`() {
+        genreLibrary()
+        val stored = sync().map { it.copy(genres = listOf("Stored")) }
+        server.respond(ITEMS, code = 500, query = mapOf("type" to "9"))
+
+        val event = provider.findSongs(stored.drop(1)).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>()
+
+        event.failure.shouldBeNull()
+        event.missing shouldBe 0
+        event.result.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Stored"), listOf("Stored"))
+        provider.findSongs(emptyList()).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>()
+            .result.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), emptyList(), emptyList())
+    }
+
+    @Test
+    fun `an album missing from a short listing keeps the stored genres`() {
+        genreLibrary()
+        val stored = sync().map { it.copy(genres = listOf("Stored")) }
+        server.respond(ITEMS, "albums_page_1.json", query = mapOf("type" to "9", "X-Plex-Container-Start" to "0"))
+        server.respond(ITEMS, "empty.json", query = mapOf("type" to "9", "X-Plex-Container-Start" to "500"))
+
+        val songs = provider.findSongs(stored).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>().result
+
+        songs.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Jazz"), listOf("Stored"))
+    }
+
+    @Test
+    fun `albums are not asked for when every track has a genre - nor for song paths`() {
+        signedIn()
+        server.respond(SECTIONS, "sections.json")
+        server.respond(ITEMS, "songs_genres_all.json")
+
+        sync()
+        server.respond(ITEMS, "songs_genres.json")
+        provider.findSongPaths().events()
+
+        server.requestsTo(ITEMS).filter { it.url.parameters["type"] == "9" }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `an incremental sync gives changed and played tracks their album's genres from one album listing`() {
+        signedIn()
+        server.respond(SECTIONS, "sections.json")
+        server.respond(ITEMS, "empty.json")
+        val since = Instant.parse("2026-10-01T08:00:00Z")
+        server.respond(ITEMS, "songs_genres.json", query = mapOf("updatedAt>>" to "${since.epochSeconds - 1}"))
+        server.respond(ITEMS, "songs_genres_played.json", query = mapOf("lastViewedAt>>" to "${since.epochSeconds - 1}"))
+        server.respond(ITEMS, "albums.json", query = mapOf("type" to "9"))
+
+        val songs = provider.findSongsChangedSince(emptyList(), since).events().last().shouldBeInstanceOf<FlowEvent.Success<List<Song>>>().result
+
+        songs.map { it.genres } shouldBe listOf(listOf("Pop/Rock"), listOf("Jazz"), emptyList(), listOf("Jazz"))
+        server.requestsTo(ITEMS).count { it.url.parameters["type"] == "9" } shouldBe 1
+    }
+
+    @Test
+    fun `a track whose full metadata is read for its bit depth has every genre from it`() {
+        signedIn()
+        server.respond(SECTIONS, "sections.json")
+        server.respond(ITEMS, "songs_flac_mp3.json")
+        server.respond("/library/metadata/21", "metadata_21_genres.json")
+
+        sync().first().genres shouldBe listOf("Blues", "Soul", "Funk")
+    }
+
+    private fun genreLibrary() {
+        signedIn()
+        server.respond(SECTIONS, "sections.json")
+        server.respond(ITEMS, "songs_genres.json")
+        server.respond(ITEMS, "albums.json", query = mapOf("type" to "9"))
+    }
+
     // Removals (#845)
 
     @Test
