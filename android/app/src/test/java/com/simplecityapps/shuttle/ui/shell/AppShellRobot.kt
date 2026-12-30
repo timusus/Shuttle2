@@ -37,6 +37,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -730,6 +732,30 @@ class AppShellRobot(
     /** Swipes the Now Playing artwork a third of its width towards the start (next) or the end (previous). */
     fun swipeNowPlayingArtwork(towardsStart: Boolean) {
         rule.onNodeWithTag(PlayerTestTags.NowPlayingArtwork).performTouchInput { if (towardsStart) swipeLeft() else swipeRight() }
+        rule.waitForIdle()
+    }
+
+    private fun lyricsIcon() = hasContentDescription("Lyrics") and hasAnyAncestor(hasTestTag(PlayerTestTags.NowPlayingArtwork))
+
+    /** Whether the lyrics button sits over the artwork, as a 48dp button. */
+    fun assertLyricsIcon(shown: Boolean) {
+        rule.onAllNodes(lyricsIcon()).assertCountEquals(if (shown) 1 else 0)
+        if (shown) {
+            rule.onNode(lyricsIcon())
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .assertTouchWidthIsEqualTo(48.dp)
+                .assertTouchHeightIsEqualTo(48.dp)
+        }
+    }
+
+    fun tapLyricsIcon() {
+        rule.onNode(lyricsIcon()).performClick()
+        rule.waitForIdle()
+    }
+
+    /** A sideways swipe towards the start that begins on the lyrics button. */
+    fun swipeFromLyricsIcon() {
+        rule.onNode(lyricsIcon()).performTouchInput { swipe(center, center - Offset(200.dp.toPx(), 0f), 200) }
         rule.waitForIdle()
     }
 

@@ -1,6 +1,10 @@
 package com.simplecityapps.shuttle.ui.shell.player
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.adaptive.HingeInfo
+import androidx.compose.material3.adaptive.Posture
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -95,6 +99,54 @@ class PlayerExtrasScreenshotTest {
         nowPlaying(MutedCover)
         shot("now-playing-artwork-muted")
     }
+
+    @Test
+    fun lyricsButton() {
+        nowPlaying(ArtworkCovers.first())
+        shot("lyrics-button-none")
+        (ArtworkCovers + DarkCover + MutedCover).zip(listOf("1", "2", "3", "dark", "muted")).forEach { (playing, name) ->
+            robot.setQueue(queueWithLyrics(playing))
+            shot("lyrics-button-$name")
+        }
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun lyricsButtonLargestText() {
+        lyricsButtonShot("lyrics-button-largest-text", windowInfo(411, 891))
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun lyricsButtonTablet() {
+        lyricsButtonShot("lyrics-button-tablet", windowInfo(1280, 800))
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun lyricsButtonLandscape() {
+        lyricsButtonShot("lyrics-button-landscape", windowInfo(891, 411))
+    }
+
+    @Test
+    fun lyricsButtonTabletop() {
+        // A separating horizontal hinge across the middle, in window pixels.
+        val hinge = HingeInfo(bounds = Rect(0f, 889f, 822f, 893f), isFlat = false, isVertical = false, isSeparating = true, isOccluding = false)
+        lyricsButtonShot("lyrics-button-tabletop", windowInfo(411, 891, Posture(isTabletop = true, hingeList = listOf(hinge))))
+    }
+
+    private fun lyricsButtonShot(
+        name: String,
+        window: WindowAdaptiveInfo,
+    ) {
+        robot.setContent(queue = queueWithLyrics(ArtworkCovers.first()), window = window, systemBars = PhoneSystemBars)
+        robot.tapMiniPlayer()
+        robot.assertLyricsIcon(shown = true)
+        shot(name)
+    }
+
+    private fun queueWithLyrics(playing: Int) = sampleShellQueue(size = 16, playing = playing)
+        .copy(lyrics = Lyrics("Streetlights count the hours down", LyricsSource.Embedded))
 
     @Test
     fun classicalNowPlaying() {

@@ -2,8 +2,12 @@ package com.simplecityapps.shuttle.ui.shell.player
 
 import android.view.ContextThemeWrapper
 import android.view.View
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,12 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,6 +69,7 @@ import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.R as DesignR
 import com.simplecityapps.shuttle.designsystem.component.ArtworkShape
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
+import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
 import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
@@ -69,6 +77,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.component.artworkShape
 import com.simplecityapps.shuttle.designsystem.theme.S2Borders
+import com.simplecityapps.shuttle.designsystem.theme.S2IconScrim
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.designsystem.theme.S2TouchTarget
 import com.simplecityapps.shuttle.designsystem.theme.isLargeText
@@ -141,8 +150,33 @@ internal fun NowPlayingArtwork(
             val alpha by animateFloatAsState(if (faded) 0f else 1f, label = "artworkAlpha")
             // Same shape as Artwork's clip, so the corners match; keeps a cover of the ground's own tone distinct from it.
             val edge = Modifier.border(S2Borders.hairline, MaterialTheme.colorScheme.outlineVariant, artworkShape(ArtworkShape.Rounded, ArtworkSize.Hero))
-            SongArtwork(current.song, Modifier.alpha(alpha).widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true).then(edge), size = ArtworkSize.Hero, image = player.nowPlayingImage)
+            // This box is the cover's own size, so the lyrics button sits on its corner in every layout.
+            Box(Modifier.widthIn(max = MaxArtworkSize).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                SongArtwork(current.song, Modifier.alpha(alpha).fillMaxSize().then(edge), size = ArtworkSize.Hero, image = player.nowPlayingImage)
+                AnimatedVisibility(
+                    visible = player.lyrics != null && !faded,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(S2Spacing.small),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    ArtworkLyricsButton(onClick = { actions.togglePanel(NowPlayingPanel.Lyrics) })
+                }
+            }
         }
+    }
+}
+
+/** Dark under light in both themes, as it sits on the cover rather than on a themed surface. */
+@Composable
+private fun ArtworkLyricsButton(onClick: () -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        S2IconButton(
+            icon = Icons.Rounded.Lyrics,
+            contentDescription = stringResource(R.string.player_bar_lyrics),
+            onClick = onClick,
+            // The 48dp target is outside the scrim, which stays the button's 40dp.
+            modifier = Modifier.minimumInteractiveComponentSize().background(S2IconScrim.overImage, S2IconScrim.shape),
+        )
     }
 }
 

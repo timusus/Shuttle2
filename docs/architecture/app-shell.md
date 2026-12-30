@@ -99,6 +99,9 @@ and gives all spare height to the artwork. A partial-height sheet (as in Shuttle
 weighed and rejected: the artwork is the only flexible element, so a shorter sheet only shrinks it. Scrolling or flinging the player never opens a
 panel; a drag down on it collapses the sheet to Mini.
 
+A song with lyrics also has a lyrics button on the cover's bottom end corner, which toggles the Lyrics panel. It goes
+with the artwork when a panel covers it, and stays where the artwork stays (side by side, tabletop).
+
 ### Panels
 
 The open panel is `PlayerUiState.panel` (`NowPlayingPanel.Queue | SleepTimer | PlaybackSound`, or

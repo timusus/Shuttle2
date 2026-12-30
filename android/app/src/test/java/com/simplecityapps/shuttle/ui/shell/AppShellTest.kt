@@ -1157,6 +1157,56 @@ class AppShellTest {
     }
 
     @Test
+    fun `the artwork offers a lyrics button only once the song has lyrics`() {
+        robot.setContent(queue = shellQueue("First song"))
+        robot.tapMiniPlayer()
+        robot.assertLyricsIcon(shown = false)
+
+        robot.setQueue(lyricsQueue())
+        robot.assertLyricsIcon(shown = true)
+
+        robot.setQueue(shellQueue("First song"))
+        robot.assertLyricsIcon(shown = false)
+    }
+
+    @Test
+    fun `the artwork's lyrics button opens the lyrics, and goes while the panel covers the artwork`() {
+        robot.setContent(queue = lyricsQueue())
+        robot.tapMiniPlayer()
+
+        robot.tapLyricsIcon()
+
+        robot.assertPanel(NowPlayingPanel.Lyrics)
+        robot.assertLyricsIcon(shown = false)
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp")
+    fun `beside the panel the artwork keeps its lyrics button, which closes the lyrics again`() {
+        robot.setContent(queue = lyricsQueue(), window = windowInfo(840, 900))
+        robot.tapMiniPlayer()
+
+        robot.tapLyricsIcon()
+        robot.assertPanel(NowPlayingPanel.Lyrics)
+
+        robot.tapLyricsIcon()
+        robot.assertPanel(null)
+    }
+
+    @Test
+    fun `a swipe across the artwork that starts on the lyrics button skips`() {
+        robot.setContent(queue = lyricsQueue())
+        robot.tapMiniPlayer()
+
+        robot.swipeFromLyricsIcon()
+
+        robot.calls shouldBe listOf("skipToNext")
+        robot.assertPanel(null)
+    }
+
+    private fun lyricsQueue() = shellQueue("First song").copy(lyrics = Lyrics("Line one\nLine two", LyricsSource.Embedded))
+
+    @Test
     fun `playback and sound sets the speed and ReplayGain, and a speed other than normal shows in the bar`() {
         robot.setContent()
         robot.tapMiniPlayer()
