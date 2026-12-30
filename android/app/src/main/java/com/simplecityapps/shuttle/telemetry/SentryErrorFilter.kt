@@ -1,6 +1,9 @@
 package com.simplecityapps.shuttle.telemetry
 
+import com.simplecityapps.imageloading.coil.ArtworkNotFoundException
+import com.simplecityapps.networking.retrofit.error.NetworkError
 import com.simplecityapps.networking.retrofit.error.RemoteServiceHttpError
+import com.simplecityapps.playback.isExpectedPlaybackFailure
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import java.net.SocketException
@@ -12,9 +15,9 @@ import javax.net.ssl.SSLHandshakeException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Decides which logged (handled) errors reach Sentry. Connectivity loss, cancellation and HTTP 401/403 responses are
- * the user's network or server, not bugs, and would swamp the error quota. Modelled on Shuttle Podcasts'
- * `SentryNoiseFilter` and `SentryFingerprintCap`.
+ * Decides which logged (handled) errors reach Sentry. Cancellation and conditions of the user's network, server, files
+ * or permissions aren't bugs, and would swamp the error quota. Modelled on Shuttle Podcasts' `SentryNoiseFilter` and
+ * `SentryFingerprintCap`.
  */
 class SentryErrorFilter(
     private val perFingerprintCap: Int = PER_FINGERPRINT_CAP
@@ -38,7 +41,8 @@ class SentryErrorFilter(
 
         private val HTTP_AUTH_FAILURE = Regex("""\b(401|403)\b|Unauthorized|Forbidden""")
 
-        fun isNoise(throwable: Throwable): Boolean = generateSequence(throwable) { it.cause?.takeIf { cause -> cause !== it } }.take(10).any { it.isNoiseLink() }
+        fun isNoise(throwable: Throwable): Boolean = throwable.isExpectedPlaybackFailure() ||
+            generateSequence(throwable) { it.cause?.takeIf { cause -> cause !== it } }.take(10).any { it.isNoiseLink() }
 
         // Exception type plus its top frame: the same bug is one fingerprint whatever its message says
         fun fingerprint(throwable: Throwable): String {
@@ -51,6 +55,10 @@ class SentryErrorFilter(
             this is SocketTimeoutException ||
             this is SocketException ||
             this is SSLHandshakeException ||
+            this is NetworkError ||
+            this is ArtworkNotFoundException ||
+            // By name: ImageDecoder is newer than minSdk
+            javaClass.name.endsWith("ImageDecoder\$DecodeException") ||
             isHttpAuthFailure() ||
             javaClass.simpleName == "TimeoutCancellationException" ||
             javaClass.simpleName.endsWith("TimeoutException")
