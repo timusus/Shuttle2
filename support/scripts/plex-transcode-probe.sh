@@ -25,7 +25,9 @@ set -euo pipefail
 H="X-Plex-Token: $API_KEY"
 JSON=(-H "Accept: application/json" -H "$H")
 
-album=$(curl -s -m 20 -G "${JSON[@]}" "$URL/library/sections/1/all" --data-urlencode type=10 --data-urlencode "album.title=S2 Transcode Test")
+section=$(curl -s -m 20 "${JSON[@]}" "$URL/library/sections" | jq -r '[.MediaContainer.Directory[]|select(.type=="artist")][0].key // empty')
+[ -n "$section" ] || { echo "no music library on the server"; exit 1; }
+album=$(curl -s -m 20 -G "${JSON[@]}" "$URL/library/sections/$section/all" --data-urlencode type=10 --data-urlencode "album.title=S2 Transcode Test")
 rk=$(echo "$album" | jq -r '.MediaContainer.Metadata[]|select(.Media[0].audioCodec=="pcm")|.ratingKey' | head -1)
 other=$(echo "$album" | jq -r '.MediaContainer.Metadata[]|select(.Media[0].audioCodec=="wmav2")|.ratingKey' | head -1)
 [ -n "$rk" ] && [ -n "$other" ] || { echo "no AIFF or WMA track in S2 Transcode Test"; exit 1; }
