@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,16 +34,19 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,12 +74,12 @@ import com.simplecityapps.shuttle.R
 import com.simplecityapps.shuttle.designsystem.R as DesignR
 import com.simplecityapps.shuttle.designsystem.component.ArtworkShape
 import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
-import com.simplecityapps.shuttle.designsystem.component.S2IconButton
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PlayerControls
 import com.simplecityapps.shuttle.designsystem.component.S2PlayingOn
 import com.simplecityapps.shuttle.designsystem.component.S2SeekBar
 import com.simplecityapps.shuttle.designsystem.component.S2Text
+import com.simplecityapps.shuttle.designsystem.component.S2Tooltip
 import com.simplecityapps.shuttle.designsystem.component.artworkShape
 import com.simplecityapps.shuttle.designsystem.theme.S2Borders
 import com.simplecityapps.shuttle.designsystem.theme.S2IconScrim
@@ -155,7 +160,8 @@ internal fun NowPlayingArtwork(
                 SongArtwork(current.song, Modifier.alpha(alpha).fillMaxSize().then(edge), size = ArtworkSize.Hero, image = player.nowPlayingImage)
                 AnimatedVisibility(
                     visible = player.lyrics != null && !faded,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(S2Spacing.small),
+                    // The circle sits 8dp inside its touch target, which makes up the rest of the inset.
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(S2Spacing.xsmall),
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
@@ -169,14 +175,21 @@ internal fun NowPlayingArtwork(
 /** Dark under light in both themes, as it sits on the cover rather than on a themed surface. */
 @Composable
 private fun ArtworkLyricsButton(onClick: () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
-        S2IconButton(
-            icon = Icons.Rounded.Lyrics,
-            contentDescription = stringResource(R.string.player_bar_lyrics),
-            onClick = onClick,
-            // The 48dp target is outside the scrim, which stays the button's 40dp.
-            modifier = Modifier.minimumInteractiveComponentSize().background(S2IconScrim.overImage, S2IconScrim.shape),
-        )
+    val description = stringResource(R.string.player_bar_lyrics)
+    val interactionSource = remember { MutableInteractionSource() }
+    // Drawn here because it is smaller than any S2IconButton size.
+    S2Tooltip(text = description) {
+        Box(
+            Modifier.size(S2TouchTarget.minimum).clickable(interactionSource, indication = null, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(32.dp).clip(S2IconScrim.shape).background(S2IconScrim.overImage).indication(interactionSource, ripple()),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Lyrics, description, Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.85f))
+            }
+        }
     }
 }
 
