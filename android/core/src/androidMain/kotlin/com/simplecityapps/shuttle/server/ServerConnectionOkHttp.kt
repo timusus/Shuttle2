@@ -1,5 +1,7 @@
 package com.simplecityapps.shuttle.server
 
+import android.net.http.X509TrustManagerExtensions
+import androidx.annotation.Keep
 import java.net.Socket
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -72,6 +74,17 @@ class ServerTrustManager(
         chain: Array<X509Certificate>,
         authType: String
     ) = platform.checkServerTrusted(chain, authType)
+
+    /**
+     * Android's hostname-aware check, found by reflection. Without it OkHttp reads every system certificate as the
+     * client is built. The host comes without a port, so this is the platform's alone.
+     */
+    @Keep
+    fun checkServerTrusted(
+        chain: Array<X509Certificate>,
+        authType: String,
+        host: String
+    ): List<X509Certificate> = X509TrustManagerExtensions(platform).checkServerTrusted(chain, authType, host)
 
     override fun checkClientTrusted(
         chain: Array<X509Certificate>,

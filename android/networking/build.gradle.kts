@@ -47,6 +47,8 @@ kotlin {
             implementation(libs.kotest)
             implementation(libs.kotlinx.coroutinesTest)
             implementation(libs.okhttp3.mockwebserver)
+            // For Android's own certificate check, which the host JDK doesn't have.
+            implementation(libs.robolectric)
         }
     }
 }
