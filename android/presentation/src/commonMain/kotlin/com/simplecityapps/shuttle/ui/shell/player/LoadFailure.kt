@@ -17,6 +17,9 @@ sealed interface LoadFailure {
     /** The song's server refused to stream it (401, 403); the message opens Sources, to sign in again. */
     data class Refused(val provider: MediaProviderType) : LoadFailure
 
+    /** The song's file on this device isn't there; the message rescans the library. */
+    data object FileMissing : LoadFailure
+
     data object CantPlay : LoadFailure
 }
 
@@ -25,5 +28,6 @@ internal fun SongLoadFailure.toLoadFailure(): LoadFailure = when {
     serverUnreachable && song.mediaProvider.remote -> LoadFailure.ServerUnreachable(song.mediaProvider)
     folderAccessLost -> LoadFailure.FolderAccessLost
     musicAccessLost -> LoadFailure.MusicAccessLost
+    fileMissing -> LoadFailure.FileMissing
     else -> LoadFailure.CantPlay
 }

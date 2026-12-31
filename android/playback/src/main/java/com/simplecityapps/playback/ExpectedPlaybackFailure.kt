@@ -3,6 +3,7 @@ package com.simplecityapps.playback
 import androidx.media3.common.PlaybackException
 import com.simplecityapps.mediaprovider.ServerStreamDeniedException
 import com.simplecityapps.playback.engine.MusicAccessException
+import java.io.FileNotFoundException
 
 /**
  * Whether a playback error comes from the library, permissions or server rather than the app: a missing or unplayable file,
@@ -24,5 +25,23 @@ private val EXPECTED_ERROR_CODES = setOf(
 private fun Throwable.isExpectedCause(): Boolean = this is MusicAccessException ||
     this is SecurityException ||
     this is ServerStreamDeniedException ||
-    // The documents provider's answer for a missing document
-    (this is IllegalArgumentException && message?.startsWith("Failed to determine if") == true)
+    isMissingDocument()
+
+/** The documents provider's answer for a missing document. */
+private fun Throwable.isMissingDocument(): Boolean = this is IllegalArgumentException && message?.startsWith("Failed to determine if") == true
+
+/** Whether this failed because the file isn't there, as opposed to one the app isn't allowed to open. */
+internal fun Throwable.isFileMissing(): Boolean {
+    val chain = generateSequence(this) { it.cause?.takeIf { cause -> cause !== it } }.take(10).toList()
+    if (chain.any { it.isPermissionFailure() }) return false
+    return chain.any { it.isMissingDocument() || (it is FileNotFoundException && it.isNoSuchFile()) }
+}
+
+private fun Throwable.isPermissionFailure(): Boolean = this is MusicAccessException ||
+    this is SecurityException ||
+    PERMISSION_ERRNOS.any { message?.contains(it) == true }
+
+private val PERMISSION_ERRNOS = listOf("EACCES", "EPERM")
+
+// A file path's failure carries its errno, of which only ENOENT means missing; a provider's has its own wording.
+private fun FileNotFoundException.isNoSuchFile(): Boolean = message?.let { "open failed: " !in it || "ENOENT" in it } != false

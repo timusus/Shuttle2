@@ -28,6 +28,7 @@ import com.simplecityapps.shuttle.ui.actions.ToggleFavourite
 import com.simplecityapps.shuttle.ui.common.PendingEvents
 import com.simplecityapps.shuttle.ui.screens.home.HomeItem
 import com.simplecityapps.shuttle.ui.screens.library.playlists.ObserveOrderedPlaylists
+import com.simplecityapps.shuttle.ui.screens.sources.MediaSources
 import com.simplecityapps.shuttle.ui.theme.ArtworkSeed
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -82,6 +83,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val availableMediaActions: AvailableMediaActions,
     private val mediaActionHandler: MediaActionHandler,
     observeLyrics: ObserveLyrics,
+    private val mediaSources: MediaSources,
     @Assisted private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(),
     PlayerActions {
@@ -226,6 +228,8 @@ class PlayerViewModel @AssistedInject constructor(
     override fun toggleShuffle() = control(PlaybackCommand.ToggleShuffle)
 
     override fun cycleRepeatMode() = control(PlaybackCommand.CycleRepeatMode)
+
+    override fun rescanLibrary() = mediaSources.scanThisDevice()
 
     override fun toggleFavourite() {
         val song = queue.value.currentItem?.song ?: return

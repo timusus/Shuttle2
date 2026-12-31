@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.simplecityapps.createPlatformFeatures
 import com.simplecityapps.createPlaylist
 import com.simplecityapps.createSong
+import com.simplecityapps.fakes.FakeMediaSources
 import com.simplecityapps.fakes.FakePlaybackOperations
 import com.simplecityapps.fakes.FakePlaylistRepository
 import com.simplecityapps.fakes.FakeQueueOperations
@@ -134,6 +135,7 @@ class PlayerViewModelTest {
     private val gatedSongs = MutableSharedFlow<Song>()
     private val replayGainModeSetting = ReplayGainModeSetting { PlaybackSettings.ReplayGain }
     private val deliveredFormats = DeliveredFormats()
+    private val mediaSources = FakeMediaSources(MediaProviderType.Shuttle)
 
     @BeforeTest
     fun setUp() {
@@ -180,6 +182,7 @@ class PlayerViewModelTest {
             availableMediaActions = AvailableMediaActions(mediaActions.resolveSongs, mediaActions.songDownloader, createPlatformFeatures(), queueOperations, ObserveSetting(settingsStore), fakeObserveCopyContext()),
             mediaActionHandler = mediaActions.handler,
             observeLyrics = ObserveLyrics(LoadLyrics(songRepository, onlineLyrics)),
+            mediaSources = mediaSources,
             savedStateHandle = savedStateHandle,
         ).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -1060,6 +1063,26 @@ class PlayerViewModelTest {
         playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, musicAccessLost = true)
 
         viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.MusicAccessLost
+    }
+
+    @Test
+    fun `a song whose file is gone says it is missing`() = runTest {
+        val viewModel = viewModel()
+        val song = createSong(id = 1, name = "Local")
+        queueOperations.queueStateFlow.value = queueOf(listOf(song))
+
+        playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, fileMissing = true)
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.FileMissing
+    }
+
+    @Test
+    fun `rescanning for a missing file scans the library`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.rescanLibrary()
+
+        mediaSources.scans shouldBe 1
     }
 
     @Test

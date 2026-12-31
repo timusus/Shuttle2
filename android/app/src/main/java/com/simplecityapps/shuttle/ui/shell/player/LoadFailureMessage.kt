@@ -17,17 +17,24 @@ internal fun LoadFailure.message(): String = when (this) {
     LoadFailure.FolderAccessLost -> stringResource(R.string.player_folder_access_lost)
     LoadFailure.MusicAccessLost -> stringResource(R.string.player_music_access_lost)
     is LoadFailure.Refused -> stringResource(R.string.player_source_refused, stringResource(provider.titleRes))
+    LoadFailure.FileMissing -> stringResource(R.string.player_file_missing)
     LoadFailure.CantPlay -> stringResource(R.string.player_cant_play_song)
 }
 
-/** Why the current song can't play; where the source is at fault it opens Sources, where it can be fixed. */
+/** Why the current song can't play; tapping rescans for a missing file, or opens Sources where the source is at fault. */
 @Composable
 internal fun LoadFailureMessage(
     failure: LoadFailure,
     onOpenSources: () -> Unit,
+    onRescan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val open = if (failure != LoadFailure.CantPlay) Modifier.clickable(role = Role.Button, onClick = onOpenSources) else Modifier
+    val onClick = when (failure) {
+        LoadFailure.CantPlay -> null
+        LoadFailure.FileMissing -> onRescan
+        else -> onOpenSources
+    }
+    val open = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     S2Text(
         text = failure.message(),
         style = MaterialTheme.typography.labelLarge,

@@ -266,6 +266,7 @@ internal fun NowPlayingTitle(
                     onOpenSources = {
                         onOpenRoute(SettingsDestinationRoute(SettingsDestination.Sources))
                     },
+                    onRescan = actions::rescanLibrary,
                     modifier = afterSong,
                 )
             } else if (castingTo != null) {

@@ -236,7 +236,7 @@ class ItemLoader(
         // Playback stops here, so whatever plays the entry again is the user's retry, of every copy.
         triedCopies = null
         if (failedEntry != null && failedIndex == player.currentMediaItemIndex) {
-            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost(), refused = refused, musicAccessLost = error.isMusicAccessFailure())
+            _loadFailure.value = SongLoadFailure(failedEntry.uid, failedEntry.song, error.isConnectionFailure(), folderAccessLost = error.isFolderAccessLost(), refused = refused, musicAccessLost = error.isMusicAccessFailure(), fileMissing = !failedEntry.song.mediaProvider.remote && error.isFileMissing())
         }
         complete(Result.failure(error))
         giveUp()

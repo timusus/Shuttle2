@@ -29,6 +29,7 @@ import com.simplecityapps.playback.queue.uri
 import com.simplecityapps.playback.settings.PlaybackSettings
 import com.simplecityapps.playback.spec.ClockDriver
 import com.simplecityapps.playback.spec.PlaybackHarness
+import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.model.Song
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.persistence.SourceStateStore
@@ -420,6 +421,58 @@ class ItemLoaderTest {
     }
 
     @Test
+    fun `a file path with nothing at it says the file is missing`() {
+        val gone = java.io.FileNotFoundException("/storage/emulated/0/Music/a.mp3: open failed: ENOENT (No such file or directory)")
+
+        playingFailure(gone)?.fileMissing shouldBe true
+    }
+
+    @Test
+    fun `a document the provider can't find says the file is missing`() {
+        val gone = IllegalArgumentException("Failed to determine if primary:Music/a.mp3 is child of primary:Music: java.io.FileNotFoundException: Missing file")
+
+        playingFailure(java.io.IOException("open", gone))?.fileMissing shouldBe true
+    }
+
+    @Test
+    fun `a provider's file not found says the file is missing`() {
+        playingFailure(java.io.FileNotFoundException("Missing file for primary:Music/a.mp3"))?.fileMissing shouldBe true
+    }
+
+    @Test
+    fun `a file the app isn't permitted to open isn't called missing`() {
+        val denied = java.io.FileNotFoundException("/storage/emulated/0/Music/a.mp3: open failed: EPERM (Operation not permitted)")
+
+        playingFailure(denied)?.fileMissing shouldBe false
+    }
+
+    @Test
+    fun `a refused file path isn't called missing`() {
+        val denied = java.io.FileNotFoundException("/storage/emulated/0/Music/a.mp3: open failed: EACCES (Permission denied)")
+
+        playingFailure(denied)?.fileMissing shouldBe false
+    }
+
+    @Test
+    fun `a lost folder grant isn't called a missing file`() {
+        val denied = java.io.FileNotFoundException("open").initCause(SecurityException("Permission Denial"))
+
+        playingFailure(denied)?.fileMissing shouldBe false
+    }
+
+    @Test
+    fun `a song the app may not read isn't called missing`() {
+        playingFailure(MusicAccessException())?.fileMissing shouldBe false
+    }
+
+    @Test
+    fun `a server's song is never a missing file`() {
+        val remote = playable.copy(mediaProvider = MediaProviderType.Jellyfin)
+
+        playingFailure(java.io.FileNotFoundException("gone"), remote)?.fileMissing shouldBe false
+    }
+
+    @Test
     fun `a stream that can't be resolved for another reason doesn't blame the server`() {
         serverUnreachable(MediaResolutionException("no such song")) shouldBe false
         failures shouldBe emptyList()
@@ -431,7 +484,7 @@ class ItemLoaderTest {
 
         load(skipUnloadable = false).isFailure shouldBe true
 
-        loader.loadFailure.value shouldBe SongLoadFailure(uidAt(0), missing, serverUnreachable = false)
+        loader.loadFailure.value shouldBe SongLoadFailure(uidAt(0), missing, serverUnreachable = false, fileMissing = true)
     }
 
     @Test

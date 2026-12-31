@@ -253,6 +253,10 @@ class RecordingPlayerActions(
         calls += "toggleFavourite"
     }
 
+    override fun rescanLibrary() {
+        calls += "rescanLibrary"
+    }
+
     override fun startSleepTimer(
         durationMs: Long,
         playToEnd: Boolean,

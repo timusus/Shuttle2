@@ -198,6 +198,9 @@ interface PlayerActions {
 
     fun undoClearQueue()
 
+    /** Scans this device again, for a song whose file is missing. */
+    fun rescanLibrary()
+
     /** The shared song actions the player's menus offer for [song], in display order. */
     fun songActions(song: Song): Flow<List<MediaActionType>>
 

@@ -20,7 +20,8 @@ data class Play(
 /**
  * The queue entry [uid] (a copy of [song]) failed to load; [serverUnreachable] when the cause was a connection error rather
  * than the song itself, [folderAccessLost] when Android no longer lets this app open the folder the song is in, [refused]
- * when its server answered 401 or 403, [musicAccessLost] when the app may not read the device's music.
+ * when its server answered 401 or 403, [musicAccessLost] when the app may not read the device's music, [fileMissing]
+ * when it is on this device and its file isn't there.
  */
 data class SongLoadFailure(
     val uid: Long,
@@ -28,7 +29,8 @@ data class SongLoadFailure(
     val serverUnreachable: Boolean,
     val folderAccessLost: Boolean = false,
     val refused: Boolean = false,
-    val musicAccessLost: Boolean = false
+    val musicAccessLost: Boolean = false,
+    val fileMissing: Boolean = false
 )
 
 /** The read side of playback: state, progress and events; commands are on [PlaybackOperations]. */
