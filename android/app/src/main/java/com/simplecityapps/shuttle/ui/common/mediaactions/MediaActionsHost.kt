@@ -86,6 +86,8 @@ data class MediaActionsTarget(
     val placeholder: ArtworkPlaceholder,
     /** Actions only this screen offers (remove from playlist, rename), listed after the shared ones. */
     val extraActions: List<S2Action> = emptyList(),
+    /** Listed before [extraActions] and read while composing, so these can come and go while the sheet is open. */
+    val liveActions: () -> List<S2Action> = { emptyList() },
     /** Overrides the selection's play context so a Home smart-playlist tile records the playlist, not its song query. */
     val playContext: PlayContext? = null,
     /** What Play sends instead of [playFromStart]: a Jump back in tile resumes where its queue was left. */
@@ -252,7 +254,7 @@ fun MediaActionsHost(
                     onClick = { if (playAction != null) state.dispatch(playAction) else state.perform(type, target.selection, target.playContext) },
                 )
                 listOfNotNull(action, target.playFromStart?.takeIf { type == MediaActionType.Play })
-            } + target.extraActions,
+            } + target.liveActions() + target.extraActions,
             onDismissRequest = { state.sheet = null },
         )
     }

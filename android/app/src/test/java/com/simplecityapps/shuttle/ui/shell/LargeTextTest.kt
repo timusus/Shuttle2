@@ -42,6 +42,16 @@ class LargeTextTest {
 
     @Test
     @Config(fontScale = 2f)
+    fun `the bar drops its labels but shows a changed speed whole`() {
+        robot.setContent(queue = shellQueue("First song").copy(playbackSpeed = 1.25f))
+        robot.tapMiniPlayer()
+
+        robot.assertBarCaptions("1.25×")
+        robot.textClipping("1.25×", PlayerTestTags.Bar) shouldBe null
+    }
+
+    @Test
+    @Config(fontScale = 2f)
     fun `Now Playing's elapsed and remaining times draw whole`() {
         robot.setContent()
         robot.tapMiniPlayer()

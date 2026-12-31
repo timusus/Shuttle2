@@ -37,6 +37,9 @@ data class PlayerSong(
  */
 enum class NowPlayingPanel { Queue, SleepTimer, PlaybackSound, Lyrics }
 
+/** Where a lookup that found no lyrics looked: in the song alone, or online as well. */
+enum class MissingLyrics { SearchedSong, SearchedOnline }
+
 /**
  * Everything the player surfaces show except the playback position, which ticks too often to live
  * here (see [PlayerScreenState]).
@@ -74,8 +77,10 @@ data class PlayerUiState(
     val nowPlayingImage: NowPlayingImage = NowPlayingImage.AlbumArt,
     /** The work the current song sits in (movement, performers, ribbon) when Classical display is on; null for any other song. */
     val work: NowPlayingWork? = null,
-    /** The current song's lyrics, or null when it has none; the bar offers the Lyrics panel only when set. */
+    /** The current song's lyrics, or null when it has none; the Lyrics panel is offered only when set. */
     val lyrics: Lyrics? = null,
+    /** Set once a lookup for [current] has finished without finding lyrics. */
+    val missingLyrics: MissingLyrics? = null,
     /** The panel the bar has open, or null at rest. */
     val panel: NowPlayingPanel? = null,
     /** What the queue is playing from, shown and opened from the queue's header; null for none. */

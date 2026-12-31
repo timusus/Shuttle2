@@ -74,6 +74,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -133,8 +134,13 @@ class PlayerViewModelTest {
     private val onlineLyrics = object : OnlineLyricsSource {
         override val enabled: Flow<Boolean> = onlineLyricsEnabled
 
-        override suspend fun lookup(song: Song): String? = "Online line".takeIf { onlineLyricsEnabled.value }
+        override suspend fun lookup(song: Song): String? {
+            onlineLyricsGate?.await()
+            return onlineLyricsText.takeIf { onlineLyricsEnabled.value }
+        }
     }
+    private var onlineLyricsGate: CompletableDeferred<Unit>? = null
+    private var onlineLyricsText: String? = "Online line"
     private val gatedSongs = MutableSharedFlow<Song>()
     private val replayGainModeSetting = ReplayGainModeSetting { PlaybackSettings.ReplayGain }
     private val deliveredFormats = DeliveredFormats()
@@ -301,6 +307,39 @@ class PlayerViewModelTest {
 
         seen.none { it == null } shouldBe true
         viewModel.uiState.value.player.lyrics?.text shouldBe "Line one"
+    }
+
+    @Test
+    fun `a finished lookup with no lyrics says where it looked`() = runTest {
+        val viewModel = viewModel()
+        queueOperations.queueStateFlow.value = queueOf(songs("A"))
+
+        viewModel.uiState.value.player.missingLyrics shouldBe MissingLyrics.SearchedSong
+    }
+
+    @Test
+    fun `a song with lyrics is not reported as missing them`() = runTest {
+        val viewModel = viewModel()
+        songRepository.lyrics[songs("A")[0].id] = "Line one"
+        queueOperations.queueStateFlow.value = queueOf(songs("A"))
+
+        viewModel.uiState.value.player.missingLyrics shouldBe null
+    }
+
+    @Test
+    fun `missing lyrics are not reported while the online lookup runs`() = runTest {
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        onlineLyricsGate = gate
+        queueOperations.queueStateFlow.value = queueOf(songs("B"))
+        onlineLyricsEnabled.value = true
+
+        viewModel.uiState.value.player.missingLyrics shouldBe null
+
+        onlineLyricsText = null
+        gate.complete(Unit)
+
+        viewModel.uiState.value.player.missingLyrics shouldBe MissingLyrics.SearchedOnline
     }
 
     @Test

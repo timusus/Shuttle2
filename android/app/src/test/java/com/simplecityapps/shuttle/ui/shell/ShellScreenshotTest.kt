@@ -74,7 +74,7 @@ class ShellScreenshotTest {
         shot("$prefix-mini")
         robot.tapMiniPlayer()
         shot("$prefix-now-playing")
-        // The sample queue's songs have no lyrics, so the More menu has no Lyrics item.
+        // The sample queue's songs have no lyrics, so there is no lyrics button to open that panel from.
         NowPlayingPanel.entries.filter { it != NowPlayingPanel.Lyrics }.forEach { panel ->
             robot.tapPanelButton(panel)
             shot("$prefix-${panel.shotName}")
@@ -191,6 +191,16 @@ class ShellScreenshotTest {
     fun phoneShort() {
         robot.setContent(queue = sampleQueue, progress = sampleProgress, window = windowInfo(360, 640), systemBars = PhoneSystemBars)
         sheetLevels("phone-short")
+    }
+
+    /** A changed speed and a running sleep timer, shown in place of their bar labels. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun phoneShortBarValues() {
+        robot.actions.sleepTimerRemaining.value = 872_000
+        robot.setContent(queue = sampleQueue.copy(playbackSpeed = 1.25f, sleepTimerActive = true), progress = sampleProgress, window = windowInfo(360, 640), systemBars = PhoneSystemBars)
+        robot.tapMiniPlayer()
+        shot("phone-short-bar-values-now-playing")
     }
 
     /** Now Playing and the mini player at 200% text, where fixed-height chrome used to clip (#730). */

@@ -502,7 +502,7 @@ class AppShellRobot(
         rule.waitForIdle()
     }
 
-    /** Taps the Now Playing bar's button for [panel], which opens it or, if it is open, closes it. Lyrics is in the More menu. */
+    /** Taps the Now Playing bar's button for [panel], which opens it or, if it is open, closes it. Lyrics opens from the artwork. */
     fun tapPanelButton(panel: NowPlayingPanel) {
         val button = when (panel) {
             NowPlayingPanel.Queue -> hasContentDescription("Queue")
@@ -512,8 +512,7 @@ class AppShellRobot(
             NowPlayingPanel.PlaybackSound -> hasContentDescription("Playback & sound", substring = true)
 
             NowPlayingPanel.Lyrics -> {
-                tapDescription("More options")
-                tapText("Lyrics")
+                tapLyricsIcon()
                 return
             }
         }
@@ -588,11 +587,25 @@ class AppShellRobot(
         rule.waitForIdle()
     }
 
-    /** The bar shows no text, and has a button named each of [descriptions]. */
-    fun assertBarIconsOnly(vararg descriptions: String) {
+    /** The bar shows exactly [captions] under its buttons, left to right. */
+    fun assertBarCaptions(vararg captions: String) {
         val inBar = hasAnyAncestor(hasTestTag(PlayerTestTags.Bar))
-        rule.onAllNodes(inBar and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).assertCountEquals(0)
+        val shown = rule.onAllNodes(inBar and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.left }
+            .map { node -> node.config[SemanticsProperties.Text].joinToString { it.text } }
+        shown shouldBe captions.toList()
+    }
+
+    /** The bar has a button named each of [descriptions]. */
+    fun assertBarButtons(vararg descriptions: String) {
+        val inBar = hasAnyAncestor(hasTestTag(PlayerTestTags.Bar))
         descriptions.forEach { rule.onNode(inBar and hasContentDescription(it) and hasClickAction()).assertIsDisplayed() }
+    }
+
+    fun tapBarCaption(caption: String) {
+        rule.onNode(hasText(caption) and hasAnyAncestor(hasTestTag(PlayerTestTags.Bar)), useUnmergedTree = true).performTouchInput { click() }
+        rule.waitForIdle()
     }
 
     fun assertTextNotDisplayed(text: String) {
@@ -909,6 +922,10 @@ class AppShellRobot(
 
     fun assertPaneAbsent() {
         rule.onNodeWithTag(PlayerTestTags.Pane).assertDoesNotExist()
+    }
+
+    fun assertNoText(text: String) {
+        rule.onAllNodes(hasText(text)).assertCountEquals(0)
     }
 
     fun assertDisabled(text: String) {

@@ -23,6 +23,7 @@ import com.simplecityapps.shuttle.ui.screens.home.HomeItem
 import com.simplecityapps.shuttle.ui.screens.library.route
 import com.simplecityapps.shuttle.ui.screens.settings.SettingsDestinationRoute
 import com.simplecityapps.shuttle.ui.screens.settings.model.SettingsDestination
+import com.simplecityapps.shuttle.ui.shell.player.MissingLyrics
 import com.simplecityapps.shuttle.ui.shell.player.NowPlayingPanel
 import com.simplecityapps.shuttle.ui.shell.player.PlayerLevel
 import com.simplecityapps.shuttle.ui.shell.player.PlayerProgress
@@ -124,11 +125,31 @@ class AppShellTest {
     }
 
     @Test
-    fun `the bar shows icons only, each named for TalkBack`() {
+    fun `the bar labels each button, which TalkBack still names as one`() {
         robot.setContent()
         robot.tapMiniPlayer()
 
-        robot.assertBarIconsOnly("Playback & sound", "Sleep timer", "Queue", "More options")
+        robot.assertBarCaptions("Sound", "Sleep", "Output", "Queue", "More")
+        robot.assertBarButtons("Playback & sound", "Sleep timer", "Queue", "More options")
+    }
+
+    @Test
+    fun `tapping a bar label does what its button does`() {
+        robot.setContent()
+        robot.tapMiniPlayer()
+
+        robot.tapBarCaption("Queue")
+
+        robot.assertPanel(NowPlayingPanel.Queue)
+    }
+
+    @Test
+    fun `a changed speed and a running sleep timer replace their buttons' labels`() {
+        robot.actions.sleepTimerRemaining.value = 754_000
+        robot.setContent(queue = shellQueue("First song").copy(playbackSpeed = 1.25f, sleepTimerActive = true))
+        robot.tapMiniPlayer()
+
+        robot.assertBarCaptions("1.25×", "12:34", "Output", "Queue", "More")
     }
 
     @Test
@@ -1136,24 +1157,41 @@ class AppShellTest {
     }
 
     @Test
-    fun `a song with lyrics offers Lyrics in the More menu, which opens its lyrics`() {
-        robot.setContent(queue = shellQueue("First song").copy(lyrics = Lyrics("Line one\nLine two", LyricsSource.Embedded)))
+    fun `a song with lyrics opens them from the artwork, and the More menu says nothing about them`() {
+        robot.setContent(queue = lyricsQueue())
         robot.tapMiniPlayer()
-        robot.tapPanelButton(NowPlayingPanel.Lyrics)
+        robot.tapDescription("More options")
 
-        robot.assertPanel(NowPlayingPanel.Lyrics)
-        robot.assertReachable("Line one\nLine two", reachable = true)
+        robot.assertReachable("Clear queue", reachable = true)
+        // The artwork's button is still named "Lyrics", so this asks for a menu item by its text.
+        robot.assertNoText("Lyrics")
+        robot.assertReachable("No lyrics found", reachable = false)
     }
 
     @Test
-    fun `a song without lyrics shows a disabled Lyrics item in the More menu, and the bar has no Lyrics button`() {
+    fun `the More menu says no lyrics were found only once the lookup has finished`() {
         robot.setContent(queue = shellQueue("First song"))
         robot.tapMiniPlayer()
-        robot.assertReachable("Lyrics", reachable = false)
-
         robot.tapDescription("More options")
         robot.assertReachable("Clear queue", reachable = true)
-        robot.assertDisabled("Lyrics")
+        robot.assertReachable("No lyrics found", reachable = false)
+
+        robot.setQueue(shellQueue("First song").copy(missingLyrics = MissingLyrics.SearchedOnline))
+
+        robot.assertDisabled("No lyrics found")
+        robot.assertReachable("Lyrics can be fetched online", reachable = false)
+    }
+
+    @Test
+    fun `with online lyrics off, No lyrics found opens the setting that fetches them`() {
+        robot.setContent(queue = shellQueue("First song").copy(missingLyrics = MissingLyrics.SearchedSong))
+        robot.tapMiniPlayer()
+        robot.tapDescription("More options")
+        robot.assertReachable("Lyrics can be fetched online", reachable = true)
+
+        robot.tapText("No lyrics found")
+
+        robot.assertTextDisplayed("Settings: PlaybackAndSound")
     }
 
     @Test

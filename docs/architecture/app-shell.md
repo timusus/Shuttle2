@@ -91,16 +91,19 @@ and flattens as its edge meets the status bar) with unit tests.
 
 `FullPlayer` is a fixed column, not a scroll surface: handle, artwork, title (with the favourite),
 the M3 Expressive seek bar (`S2SeekBar`, a thick track that grows while scrubbing), transport, and
-`NowPlayingBar`. The bar holds Playback & sound (the speed shows when it is not 1×), Sleep timer
-(the time left while a timer runs), Queue, Cast where it can start, and the overflow with the song
-actions and Clear queue. The bar is icons only, each named for TalkBack: labels made it the busiest
-row on the screen and had to drop out at large text anyway. `NowPlayingSong` groups title, seek bar and transport
+`NowPlayingBar`. The bar holds Playback & sound, Sleep timer, Cast where it can start (else the output
+switcher), Queue, and the overflow with the song actions and Clear queue. Each button has a one-line
+label, since they are used too rarely for icons alone; a speed other than 1× or the time left on a
+sleep timer replaces its label. Above large text, and in a short landscape window, the labels go and
+only those values show. TalkBack reads one node per button. `NowPlayingSong` groups title, seek bar and transport
 and gives all spare height to the artwork. A partial-height sheet (as in Shuttle Podcasts) was
 weighed and rejected: the artwork is the only flexible element, so a shorter sheet only shrinks it. Scrolling or flinging the player never opens a
 panel; a drag down on it collapses the sheet to Mini.
 
 A song with lyrics also has a lyrics button on the cover's bottom end corner, which toggles the Lyrics panel. It goes
 with the artwork when a panel covers it, and stays where the artwork stays (side by side, tabletop).
+When a finished lookup found none, the overflow says "No lyrics found" instead; with online lyrics off it
+opens the setting that turns them on.
 
 ### Panels
 

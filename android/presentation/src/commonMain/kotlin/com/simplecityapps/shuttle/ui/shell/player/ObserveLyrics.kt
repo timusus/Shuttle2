@@ -15,9 +15,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 
+/** The current song's [lyrics], or why it has none ([missing]); neither is set while a lookup runs or with no song. */
+data class LyricsLookup(
+    val lyrics: Lyrics? = null,
+    val missing: MissingLyrics? = null,
+)
+
 /**
- * The lyrics of the current song. Songs don't carry their lyrics, so this is null until loaded and loading never
- * holds the rest of the player back. The online setting re-runs the lookup but only a new song blanks the lyrics, so
+ * The lyrics of the current song. Songs don't carry their lyrics, so this is empty until loaded and loading never
+ * holds the rest of the player back. The online setting re-runs the lookup, which never blanks shown lyrics, so
  * toggling it doesn't flash them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,37 +34,35 @@ class ObserveLyrics @Inject constructor(
     operator fun invoke(
         songs: Flow<Song?>,
         onMissing: () -> Unit,
-    ): Flow<Lyrics?> = flow {
+    ): Flow<LyricsLookup> = flow {
         var shownId: Any? = Any()
+        var shown: Lyrics? = null
         emitAll(
             combine(
                 songs.distinctUntilChanged { old, new -> old?.id == new?.id },
                 loadLyrics.onlineEnabled.distinctUntilChanged(),
-            ) { song, _ -> song }.flatMapLatest { song ->
-                val newSong = song?.id != shownId
+            ) { song, online -> song to online }.flatMapLatest { (song, online) ->
+                val blankFirst = song?.id != shownId || shown == null
                 shownId = song?.id
-                lyricsFor(song, resetFirst = newSong, onMissing)
+                if (song == null) {
+                    flowOf(LyricsLookup())
+                } else {
+                    flow {
+                        shown = load(song)
+                        if (shown == null) onMissing()
+                        val missing = if (online) MissingLyrics.SearchedOnline else MissingLyrics.SearchedSong
+                        emit(LyricsLookup(shown, missing.takeIf { shown == null }))
+                    }.onStart { if (blankFirst) emit(LyricsLookup()) }
+                }
             },
         )
     }.distinctUntilChanged()
 
-    private fun lyricsFor(
-        song: Song?,
-        resetFirst: Boolean,
-        onMissing: () -> Unit,
-    ): Flow<Lyrics?> = if (song == null) {
-        flowOf(null)
-    } else {
-        flow {
-            val lyrics = try {
-                loadLyrics(song)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            if (lyrics == null) onMissing()
-            emit(lyrics)
-        }.onStart { if (resetFirst) emit(null) }
+    private suspend fun load(song: Song): Lyrics? = try {
+        loadLyrics(song)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 }

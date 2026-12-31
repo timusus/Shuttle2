@@ -250,9 +250,9 @@ private fun NewSleepTimer(
 }
 
 /**
- * Playback & sound (owner decision 2, the speed UI ported from Shuttle Podcasts): the speed as a row of
- * preset chips, the ReplayGain mode, and links to the Equalizer and to the rest of Settings'
- * Playback & sound, so those screens stay the one home of their settings.
+ * Playback & sound (owner decision 2, the speed UI ported from Shuttle Podcasts): a link to the
+ * Equalizer, the speed as a row of preset chips, the ReplayGain mode, and a link to the rest of
+ * Settings' Playback & sound, so those screens stay the one home of their settings.
  */
 @Composable
 internal fun PlaybackSoundPanel(
@@ -268,6 +268,18 @@ internal fun PlaybackSoundPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PanelHeading(stringResource(R.string.settings_destination_playback_and_sound))
+        SettingsGroup(
+            rows = listOf(
+                { shapes ->
+                    LinkSetting(
+                        title = stringResource(R.string.dsp_equalizer_title),
+                        onClick = { onOpenRoute(EqualizerRoute) },
+                        icon = Icons.Rounded.Equalizer,
+                        shapes = shapes,
+                    )
+                },
+            ),
+        )
         SpeedChooser(player.playbackSpeed, actions::setPlaybackSpeed, formatSpeed)
         Column {
             SectionHeader(stringResource(R.string.dsp_replay_gain_title), containerColor = Color.Transparent)
@@ -282,14 +294,6 @@ internal fun PlaybackSoundPanel(
         }
         SettingsGroup(
             rows = listOf(
-                { shapes ->
-                    LinkSetting(
-                        title = stringResource(R.string.dsp_equalizer_title),
-                        onClick = { onOpenRoute(EqualizerRoute) },
-                        icon = Icons.Rounded.Equalizer,
-                        shapes = shapes,
-                    )
-                },
                 { shapes ->
                     LinkSetting(
                         title = stringResource(R.string.player_more_sound_settings),

@@ -64,7 +64,7 @@ internal fun SideBySidePlayer(
                 onCollapse = onCollapse,
                 onOpenRoute = onOpenRoute,
                 bar = {
-                    NowPlayingBar(player, actions, selected = player.panel, onPanel = actions::togglePanel, modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+                    NowPlayingBar(player, actions, selected = player.panel, onPanel = actions::togglePanel, onOpenRoute = onOpenRoute, modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars))
                 },
             )
         }
@@ -97,7 +97,7 @@ internal fun SideBySidePlayer(
                         NowPlayingSong(player, actions, gap = S2Spacing.large, onOpenRoute = onOpenRoute, modifier = Modifier.weight(1f, fill = false).fillMaxWidth())
                         Transport(player, progress, actions, gap = S2Spacing.large)
                     }
-                    NowPlayingBar(player, actions, selected = panel, onPanel = actions::togglePanel)
+                    NowPlayingBar(player, actions, selected = panel, onPanel = actions::togglePanel, onOpenRoute = onOpenRoute)
                 }
             }
         },
@@ -152,7 +152,8 @@ private fun CompactHeightPlayer(
             CollapseHandle(onCollapse)
             NowPlayingTitle(player, actions, onOpenRoute)
             Transport(player, progress, actions, gap = S2Spacing.small)
-            NowPlayingBar(player, actions, selected = player.panel, onPanel = actions::togglePanel)
+            // The controls fill a short window's height, so there is none to spare for labels.
+            NowPlayingBar(player, actions, selected = player.panel, onPanel = actions::togglePanel, onOpenRoute = onOpenRoute, showLabels = false)
         }
     }
 }

@@ -28,7 +28,9 @@ internal val PlayerSongActions = setOf(
 internal fun PlayerSong.actionsTarget(
     leadingActions: List<S2Action> = emptyList(),
     extraActions: List<S2Action> = emptyList(),
+    liveActions: () -> List<S2Action> = { emptyList() },
 ) = MediaActionsTarget(
+    liveActions = liveActions,
     title = title,
     subtitle = artist,
     selection = MediaSelection.Songs(song),

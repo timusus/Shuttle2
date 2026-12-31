@@ -129,7 +129,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val seed: Flow<ArtworkSeed> = observeNowPlayingDecor.seed(currentSong)
 
-    private val lyrics: Flow<Lyrics?> = observeLyrics(currentSong) {
+    private val lyrics: Flow<LyricsLookup> = observeLyrics(currentSong) {
         if (savedStateHandle.get<NowPlayingPanel?>(PANEL_KEY) == NowPlayingPanel.Lyrics) savedStateHandle[PANEL_KEY] = null
     }
 
@@ -185,8 +185,8 @@ class PlayerViewModel @AssistedInject constructor(
             state.copy(bufferingDelayed = delayed)
         }.combine(observeSetting(PlayerSettings.ShowRemainingTime)) { state, showRemainingTime ->
             state.copy(showRemainingTime = showRemainingTime)
-        }.let(observeNowPlayingDecor::decorate).combine(lyrics) { state, lyrics ->
-            state.copy(lyrics = lyrics)
+        }.let(observeNowPlayingDecor::decorate).combine(lyrics) { state, lookup ->
+            state.copy(lyrics = lookup.lyrics, missingLyrics = lookup.missing)
         }.combine(panel) { state, panel ->
             // An emptied queue takes the player, and its panel, away; so does a song without lyrics the Lyrics panel.
             state.copy(panel = panel.takeIf { state.hasQueue == true && (it != NowPlayingPanel.Lyrics || state.lyrics != null) })
