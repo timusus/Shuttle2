@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -76,6 +77,7 @@ class LibraryTabChrome(
     val selection: MediaSelection? = null,
     val selectedCount: Int = 0,
     val onClearSelection: () -> Unit = {},
+    val canDelete: Boolean = false,
 )
 
 /**
@@ -177,6 +179,8 @@ private fun LibraryTopBar(
                             selectionAction(MediaActionType.EditTags, Icons.Rounded.Edit, onSelectionAction)
                                 .takeIf { chrome.selection?.mediaProviders?.let { providers -> providers.isNotEmpty() && providers.all { it.supportsTagEditing } } == true },
                             selectionAction(MediaActionType.Exclude, Icons.Rounded.Block, onSelectionAction),
+                            selectionAction(MediaActionType.Delete, Icons.Rounded.Delete, onSelectionAction).copy(destructive = true)
+                                .takeIf { chrome.canDelete },
                         ),
                     ),
                 )

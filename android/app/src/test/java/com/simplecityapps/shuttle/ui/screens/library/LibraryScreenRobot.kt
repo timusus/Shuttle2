@@ -221,6 +221,7 @@ class LibraryScreenRobot(private val rule: ComposeContentTestRule) {
         val capturingChrome = LibraryTabChrome(
             selection = chrome.selection,
             selectedCount = chrome.selectedCount,
+            canDelete = chrome.canDelete,
             onClearSelection = {
                 selectionCleared = true
                 chrome.onClearSelection()

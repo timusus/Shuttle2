@@ -14,8 +14,9 @@ fun libraryState(
 fun hiddenTabsLibrary() = libraryState(enabledTabs = emptySet())
 
 /** Chrome for a tab with [selectedCount] items selected. */
-fun selectingChrome(selectedCount: Int = 2, selection: MediaSelection? = null) = LibraryTabChrome(
+fun selectingChrome(selectedCount: Int = 2, selection: MediaSelection? = null, canDelete: Boolean = false) = LibraryTabChrome(
     selection = selection,
+    canDelete = canDelete,
     selectedCount = selectedCount,
 )
 

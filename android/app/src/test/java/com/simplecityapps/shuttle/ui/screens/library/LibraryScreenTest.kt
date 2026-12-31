@@ -369,6 +369,26 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `a deletable selection offers delete in the overflow`() {
+        robot.setContent(libraryState(), chrome = selectingChrome(canDelete = true))
+
+        robot.clickSelectionAction("More options")
+        robot.clickText("Delete from device")
+
+        robot.lastSelectionAction shouldBe MediaActionType.Delete
+    }
+
+    @Test
+    fun `a selection that can't be deleted offers no delete`() {
+        robot.setContent(libraryState(), chrome = selectingChrome())
+
+        robot.clickSelectionAction("More options")
+
+        robot.countOfText("Hide from library") shouldBe 1
+        robot.countOfText("Delete from device") shouldBe 0
+    }
+
+    @Test
     fun `clearing the selection reports it`() {
         robot.setContent(libraryState(), chrome = selectingChrome())
 

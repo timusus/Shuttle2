@@ -5,6 +5,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +21,7 @@ import com.simplecityapps.shuttle.designsystem.component.ArtworkSize
 import com.simplecityapps.shuttle.entitlement.PaywallSource
 import com.simplecityapps.shuttle.persistence.LibraryTab
 import com.simplecityapps.shuttle.ui.actions.MediaAction
+import com.simplecityapps.shuttle.ui.actions.MediaActionType
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
 import com.simplecityapps.shuttle.ui.actions.NavigationTarget
 import com.simplecityapps.shuttle.ui.common.ConsumeEvents
@@ -27,6 +29,7 @@ import com.simplecityapps.shuttle.ui.common.mediaactions.CreatePlaylistDialog
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsHost
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsState
 import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsTarget
+import com.simplecityapps.shuttle.ui.common.mediaactions.MediaActionsViewModel
 import com.simplecityapps.shuttle.ui.screens.library.albumartists.AlbumArtistListViewModel
 import com.simplecityapps.shuttle.ui.screens.library.albums.AlbumListEvent
 import com.simplecityapps.shuttle.ui.screens.library.albums.AlbumListViewModel
@@ -301,7 +304,14 @@ private fun tabChrome(tab: LibraryTab?): LibraryTabChrome = when (tab) {
     LibraryTab.Albums -> {
         val viewModel: AlbumListViewModel = metroViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        LibraryTabChrome(MediaSelection.Albums(state.selectedAlbums.toList()), state.selectedAlbums.size, viewModel::clearSelection)
+        val selection = MediaSelection.Albums(state.selectedAlbums.toList())
+        val mediaActions: MediaActionsViewModel = metroViewModel()
+        // Keyed, so one selection's answer is never shown for the next
+        val canDelete = key(selection) {
+            val types by remember { mediaActions.availableActions(selection) }.collectAsStateWithLifecycle(emptyList())
+            MediaActionType.Delete in types
+        }
+        LibraryTabChrome(selection, state.selectedAlbums.size, viewModel::clearSelection, canDelete)
     }
 
     LibraryTab.Artists -> {
