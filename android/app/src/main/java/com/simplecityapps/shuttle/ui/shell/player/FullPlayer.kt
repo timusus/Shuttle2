@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -80,6 +79,7 @@ import com.simplecityapps.shuttle.designsystem.component.S2IconButtonStyle
 import com.simplecityapps.shuttle.designsystem.component.S2IconToggleButton
 import com.simplecityapps.shuttle.designsystem.component.S2PanelSheet
 import com.simplecityapps.shuttle.designsystem.component.S2SheetHandle
+import com.simplecityapps.shuttle.designsystem.component.S2Text
 import com.simplecityapps.shuttle.designsystem.theme.S2Spacing
 import com.simplecityapps.shuttle.ui.actions.MediaActionType
 import com.simplecityapps.shuttle.ui.actions.MediaSelection
@@ -425,12 +425,11 @@ private fun RowScope.BarSlot(
         )
         if (caption != null) {
             val style = MaterialTheme.typography.labelSmall
-            Text(
+            S2Text(
                 text = caption,
                 style = style,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                softWrap = false,
                 // A long value at large text shrinks to its slot rather than wrapping or clipping.
                 autoSize = TextAutoSize.StepBased(minFontSize = MinCaptionSize, maxFontSize = style.fontSize),
                 modifier = Modifier
