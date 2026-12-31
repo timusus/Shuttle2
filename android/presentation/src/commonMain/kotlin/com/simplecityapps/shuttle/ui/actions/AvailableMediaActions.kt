@@ -27,7 +27,8 @@ import kotlinx.coroutines.flow.flowOf
  * - Song info: a single song.
  * - Share: songs and albums.
  * - Exclude: songs, albums, artists and genres; it runs straight away with an Undo (redesign owner decision 11).
- * - Delete: songs, when every one can be deleted (a local file, not a remote provider's).
+ * - Delete: songs and albums, when every song can be deleted (a local file, not a remote provider's). An album with a
+ *   server song, or a server copy of one, offers none.
  * - Download: when any of the selection's remote songs isn't downloaded or downloading. Remove download: when any is.
  *   Local songs never offer either, nor does a platform without offline downloads ([PlatformFeatures]).
  */
@@ -40,12 +41,27 @@ class AvailableMediaActions @Inject constructor(
     private val observeCopyContext: ObserveCopyContext,
 ) {
     operator fun invoke(selection: MediaSelection): Flow<List<MediaActionType>> {
-        val base = withPlayFrom(withPlayAfterWork(baseActions(selection), selection), selection)
+        val base = withAlbumDelete(withPlayFrom(withPlayAfterWork(baseActions(selection), selection), selection), selection)
         if (!platformFeatures.offlineDownloads || selection.mediaProviders?.any { it.remote } != true) return base
         return flow {
             val songs = resolveSongs(selection)
             emitAll(base.combine(songDownloader.observeHeldPaths()) { actions, heldPaths -> actions + downloadActions(songs, heldPaths) })
         }
+    }
+
+    /**
+     * Delete for albums follows the other actions once their songs have resolved. A merged song with a server copy rules
+     * it out: the album would stay, listed from the server.
+     */
+    private fun withAlbumDelete(actions: Flow<List<MediaActionType>>, selection: MediaSelection): Flow<List<MediaActionType>> {
+        val albums = (selection as? MediaSelection.Albums)?.albums.orEmpty()
+        if (albums.isEmpty() || !albums.all { album -> album.mediaProviders.isNotEmpty() && album.mediaProviders.none { it.remote } }) return actions
+        val deletable = flow {
+            emit(false)
+            val songs = resolveSongs(selection)
+            emit(songs.isNotEmpty() && songs.all { song -> song.isDeletable && song.copies.none { it.mediaProvider.remote } })
+        }
+        return combine(actions, deletable) { list, delete -> if (delete) list + MediaActionType.Delete else list }.distinctUntilChanged()
     }
 
     /** Play after this work follows Play next while classical display is on and the current song is in a work run. */

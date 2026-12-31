@@ -8,6 +8,7 @@ import com.simplecityapps.fakes.FakeCopyAvailabilitySource
 import com.simplecityapps.fakes.FakeCopyPreferencesStore
 import com.simplecityapps.fakes.FakeQueueOperations
 import com.simplecityapps.fakes.FakeSongDownloader
+import com.simplecityapps.fakes.FakeSongRepository
 import com.simplecityapps.fakes.TestMediaActions
 import com.simplecityapps.fakes.fakeObserveCopyContext
 import com.simplecityapps.playback.queue.QueueItem
@@ -43,6 +44,10 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class AvailableMediaActionsTest {
@@ -127,6 +132,56 @@ class AvailableMediaActionsTest {
         actionsFor(MediaSelection.Songs(mediaStore)) shouldContain Delete
         actionsFor(MediaSelection.Songs(listOf(mediaStore, remote))) shouldNotContain Delete
         actionsFor(MediaSelection.Songs(remote)) shouldNotContain Delete
+    }
+
+    /** The actions once the selection's songs have resolved. */
+    private fun TestScope.settledActionsFor(selection: MediaSelection, vararg songs: Song): List<MediaActionType> {
+        val songRepository = FakeSongRepository().apply { setSongs(songs.toList()) }
+        val available = AvailableMediaActions(TestMediaActions(songRepository).resolveSongs, downloads, createPlatformFeatures(), queueOperations, ObserveSetting(settingsStore), copyContext)
+        val emissions = mutableListOf<List<MediaActionType>>()
+        backgroundScope.launch { available(selection).toList(emissions) }
+        runCurrent()
+        return emissions.last()
+    }
+
+    @Test
+    fun `an album of local files can be deleted`() = runTest {
+        settledActionsFor(MediaSelection.Albums(createAlbum()), createSong(id = 1), createSong(id = 2)).last() shouldBe Delete
+    }
+
+    @Test
+    fun `several albums of local files can be deleted`() = runTest {
+        val albums = MediaSelection.Albums(listOf(createAlbum(), createAlbum(name = "Hejira")))
+
+        settledActionsFor(albums, createSong(id = 1), createSong(id = 2, album = "Hejira")) shouldContain Delete
+    }
+
+    @Test
+    fun `an album with a server song can't be deleted`() = runTest {
+        val album = createAlbum(mediaProviders = listOf(MediaProviderType.Shuttle, MediaProviderType.Jellyfin))
+
+        settledActionsFor(MediaSelection.Albums(album), createSong(id = 1), createSong(id = 2, mediaProvider = MediaProviderType.Jellyfin)) shouldNotContain Delete
+    }
+
+    @Test
+    fun `an album with a song that can't be deleted offers no delete`() = runTest {
+        val undeletable = createSong(id = 2).copy(externalId = "7")
+
+        settledActionsFor(MediaSelection.Albums(createAlbum()), createSong(id = 1), undeletable) shouldNotContain Delete
+    }
+
+    @Test
+    fun `an album with a song also held by a server can't be deleted`() = runTest {
+        val local = createSong(id = 1)
+        val merged = local.copy(copies = listOf(local, createSong(id = 2, mediaProvider = MediaProviderType.Jellyfin)))
+
+        settledActionsFor(MediaSelection.Albums(createAlbum()), merged) shouldNotContain Delete
+    }
+
+    @Test
+    fun `an album with no songs or unknown sources offers no delete`() = runTest {
+        settledActionsFor(MediaSelection.Albums(createAlbum())) shouldNotContain Delete
+        settledActionsFor(MediaSelection.Albums(createAlbum(mediaProviders = emptyList())), createSong()) shouldNotContain Delete
     }
 
     @Test
