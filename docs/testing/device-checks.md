@@ -554,3 +554,7 @@ Play all on a library of over 400 songs.
 - [ ] With TalkBack on, open Lyrics on a song with timed lyrics while it plays, and move through the lines: note whether the list following the song pulls focus or the reading position away. Only a finger drag pauses the following today.
 - [ ] Scroll the lyrics back to the top and keep pulling down: the panel closes, and an ordinary scroll up does not close it.
 - [ ] With animations removed in accessibility settings, the list jumps to the next line without scrolling.
+
+## Deleting local songs on Android 9 (#1368)
+- [ ] Android 9: delete a song stored on the device: the file and its MediaStore row are both gone.
+- [ ] Android 9 with an SD card: delete a song on the card: it is reported as not deleted and stays.
