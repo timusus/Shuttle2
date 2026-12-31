@@ -48,19 +48,18 @@ fun QueueState.republished(
     val currentItem = current?.let { base[it] }
 
     val previous = this
-    val uids = items.map { it.uid }
-    val previousUids = previous.items.map { it.uid }
-    val songsChanged = items.map { it.song } != previous.items.map { it.song }
+    val contentChanged = !items.matches(previous.items) { a, b -> a.uid == b.uid }
+    val songsChanged = !items.matches(previous.items) { a, b -> a.song == b.song }
     // A mark alone doesn't make items unequal, yet a queue that was set must publish its cleared marks.
-    val marksChanged = items.map { it.addedOutsideContext } != previous.items.map { it.addedOutsideContext }
+    val marksChanged = !items.matches(previous.items) { a, b -> a.addedOutsideContext == b.addedOutsideContext }
     val currentPosition = currentItem?.let { items.indexOf(it) }?.takeIf { it != -1 }
-    val unchanged = uids == previousUids && !songsChanged && !marksChanged && currentItem?.uid == previous.currentItem?.uid &&
+    val unchanged = !contentChanged && !songsChanged && !marksChanged && currentItem?.uid == previous.currentItem?.uid &&
         currentPosition == previous.currentPosition && shuffleMode == previous.shuffleMode && isRestored == previous.isRestored &&
         playContext == previous.playContext
     if (unchanged) return null
 
-    val contentChanged = uids != previousUids
-    val moveOnly = contentChanged && shuffleMode == previous.shuffleMode && uids.sorted() == previousUids.sorted()
+    val moveOnly = contentChanged && shuffleMode == previous.shuffleMode && items.size == previous.items.size &&
+        items.sortedUids().contentEquals(previous.items.sortedUids())
     val state = QueueState(
         items = items,
         currentItem = currentItem,
@@ -75,6 +74,14 @@ fun QueueState.republished(
     )
     return PublishedQueue(state, QueueLists(base, shuffled))
 }
+
+/** Compares in place: a large queue is published when the heap may have no room for copies of it. */
+private inline fun List<QueueItem>.matches(
+    other: List<QueueItem>,
+    same: (QueueItem, QueueItem) -> Boolean
+): Boolean = size == other.size && indices.all { same(this[it], other[it]) }
+
+private fun List<QueueItem>.sortedUids(): LongArray = LongArray(size) { this[it].uid }.apply { sort() }
 
 /**
  * The position in [QueueState.items] of the item after the current one under [repeatMode], as the queue plays: the

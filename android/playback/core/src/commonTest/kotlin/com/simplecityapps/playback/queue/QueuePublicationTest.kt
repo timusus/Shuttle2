@@ -49,6 +49,28 @@ class QueuePublicationTest {
     }
 
     @Test
+    fun `swapping an item for another in a queue of the same size isn't a move`() {
+        val state = checkNotNull(QueueState.Empty.publish(listOf(1, 2)))
+        val swapped = checkNotNull(state.publish(listOf(1, 3)))
+
+        swapped.contentVersion shouldBe state.contentVersion + 1
+        swapped.nonMoveContentVersion shouldBe state.nonMoveContentVersion + 1
+    }
+
+    @Test
+    fun `new song data or a cleared mark alone bumps only the song data version`() {
+        val state = checkNotNull(QueueState.Empty.publishItem(QueueItem(1, songs[0], true, addedOutsideContext = true)))
+        val renamed = checkNotNull(state.publishItem(QueueItem(1, songs[0].copy(name = "Renamed"), true, addedOutsideContext = true)))
+        val unmarked = checkNotNull(renamed.publishItem(QueueItem(1, songs[0].copy(name = "Renamed"), true)))
+
+        renamed.songDataVersion shouldBe state.songDataVersion + 1
+        unmarked.songDataVersion shouldBe renamed.songDataVersion + 1
+        unmarked.contentVersion shouldBe state.contentVersion
+    }
+
+    private fun QueueState.publishItem(item: QueueItem): QueueState? = republished(1, listOf(0), 0, ShuffleMode.Off, isRestored = false) { _, _ -> item }?.state
+
+    @Test
     fun `with shuffle on the presented order is the shuffled one`() {
         val state = checkNotNull(QueueState.Empty.publish(listOf(1, 2, 3), shuffled = listOf(2, 0, 1), current = 0, shuffleMode = ShuffleMode.On))
 
