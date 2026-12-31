@@ -32,7 +32,7 @@ data class ArtistHeroArtwork(
             appearsOn: List<Album> = emptyList(),
         ): ArtistHeroArtwork = ArtistHeroArtwork(
             artist = artist,
-            onlineLookup = (artist.name ?: artist.friendlyArtistName) != null && !isVariousArtists(artist) && VARIOUS_ARTISTS_MBID !in carriedIds(artist, songs),
+            onlineLookup = (artist.name ?: artist.friendlyArtistName) != null && artist.groupKey != AlbumIdentityRule.VARIOUS_ARTISTS_GROUP_KEY && VARIOUS_ARTISTS_MBID !in carriedIds(artist, songs),
             fallbackAlbum = topAlbum(albums) ?: topAlbum(appearsOn),
         )
 
@@ -47,8 +47,6 @@ data class ArtistHeroArtwork(
             }
             musicBrainzIds(ids.orEmpty()).singleOrNull()
         }
-
-        private fun isVariousArtists(artist: AlbumArtist): Boolean = artist.groupKey == AlbumArtistGroupKey(AlbumIdentityRule.artistKey(AlbumIdentityRule.VARIOUS_ARTISTS))
 
         /** The most played of [albums], the newest breaking a tie; the newest when none has been played. */
         fun topAlbum(albums: List<Album>): Album? = albums.maxWithOrNull(

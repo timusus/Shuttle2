@@ -4,6 +4,7 @@ import com.simplecityapps.localmediaprovider.local.data.room.dao.toSong
 import com.simplecityapps.localmediaprovider.local.data.room.entity.SongData
 import com.simplecityapps.mediaprovider.repository.albums.AlbumQuery
 import com.simplecityapps.mediaprovider.repository.artists.AlbumArtistQuery
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.withAlbumIdentities
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -65,7 +66,27 @@ class LocalAlbumArtistRepositoryTest {
             "OK Computer" to "Radiohead"
         )
         artists.getAlbumArtists(AlbumArtistQuery.All()).first().associate { it.name to it.albumCount } shouldBe
-            mapOf("Radiohead" to 1, "Queen" to 2, "Various Artists" to 1, "Frank Ocean" to 1)
+            mapOf("Radiohead" to 1, "Queen" to 2, "Frank Ocean" to 1)
+    }
+
+    @Test
+    fun `Various Artists is left off the Artists list but search and its page still find it`() = runTest {
+        val songsFlow = MutableSharedFlow<List<SongData>>(replay = 1)
+        val artists = LocalAlbumArtistRepository(scope = backgroundScope, ioDispatcher = UnconfinedTestDispatcher(testScheduler), songs = songsFlow.asSongs())
+
+        songsFlow.emit(
+            listOf(
+                createSongData(album = "Tagged", albumArtist = "VARIOUS ARTISTS", track = 1).copy(artists = listOf("Adele")),
+                createSongData(album = "Flagged", track = 1).copy(albumArtist = null, artists = listOf("Dua Lipa"), compilation = true),
+                createSongData(album = "Untagged", track = 1).copy(albumArtist = null, artists = listOf("Coldplay"), path = "/music/Untagged/1.mp3"),
+                createSongData(album = "Untagged", track = 2).copy(albumArtist = null, artists = listOf("Rihanna"), path = "/music/Untagged/2.mp3")
+            )
+        )
+
+        // A library of compilations alone has nothing to list
+        artists.getAlbumArtists(AlbumArtistQuery.All()).first() shouldBe emptyList()
+        artists.getAlbumArtists(AlbumArtistQuery.Search("various")).first().map { it.albumCount } shouldBe listOf(3)
+        artists.getAlbumArtists(AlbumArtistQuery.AlbumArtistGroupKey(AlbumArtistGroupKey("various artists"))).first().map { it.albumCount } shouldBe listOf(3)
     }
 
     @Test
@@ -86,7 +107,7 @@ class LocalAlbumArtistRepositoryTest {
             )
         )
 
-        artists.getAlbumArtists(AlbumArtistQuery.All()).first().map { it.name } shouldBe listOf("Calvin Harris", "Coldplay", "Jay-Z", "Kanye West", "Various Artists")
+        artists.getAlbumArtists(AlbumArtistQuery.All()).first().map { it.name } shouldBe listOf("Calvin Harris", "Coldplay", "Jay-Z", "Kanye West")
         artists.getAlbumArtists(AlbumArtistQuery.Credited()).first().associate { it.name to listOf(it.albumCount, it.appearsOnCount, it.songCount) } shouldBe mapOf(
             "Adele" to listOf(0, 1, 1),
             "Calvin Harris" to listOf(1, 0, 1),

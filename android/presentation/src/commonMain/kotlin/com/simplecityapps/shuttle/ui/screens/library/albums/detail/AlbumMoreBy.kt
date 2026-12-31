@@ -33,7 +33,7 @@ internal fun observeMoreBy(
      * whose "Various Artists" is nobody's catalogue.
      */
     val moreByArtistKeys: Flow<Set<AlbumArtistGroupKey>> = album
-        .map { album -> album?.albumArtistKeys.orEmpty().filterTo(LinkedHashSet()) { it.key != null && it.key != AlbumIdentityRule.artistKey(AlbumIdentityRule.VARIOUS_ARTISTS) } }
+        .map { album -> album?.albumArtistKeys.orEmpty().filterTo(LinkedHashSet()) { it.key != null && it != AlbumIdentityRule.VARIOUS_ARTISTS_GROUP_KEY } }
         .distinctUntilChanged()
 
     val moreByArtist: Flow<List<Album>> = moreByArtistKeys

@@ -1,16 +1,17 @@
 package com.simplecityapps.mediaprovider.repository.artists
 
 import com.simplecityapps.shuttle.model.AlbumArtist
+import com.simplecityapps.shuttle.model.AlbumIdentityRule
 import com.simplecityapps.shuttle.sorting.AlbumArtistSortOrder
 
 sealed class AlbumArtistQuery(
     val predicate: ((AlbumArtist) -> Boolean),
     val sortOrder: AlbumArtistSortOrder = AlbumArtistSortOrder.Default
 ) {
-    /** Every album artist, compilations' "Various Artists" included. */
+    /** Every album artist except compilations' "Various Artists", which isn't an artist to browse. */
     class All(sortOrder: AlbumArtistSortOrder = AlbumArtistSortOrder.Default) :
         AlbumArtistQuery(
-            predicate = { artist -> artist.isAlbumArtist },
+            predicate = { artist -> artist.isAlbumArtist && artist.groupKey != AlbumIdentityRule.VARIOUS_ARTISTS_GROUP_KEY },
             sortOrder = sortOrder
         )
 

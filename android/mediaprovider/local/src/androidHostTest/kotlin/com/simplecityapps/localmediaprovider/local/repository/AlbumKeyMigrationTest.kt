@@ -103,7 +103,7 @@ class AlbumKeyMigrationTest {
         val songDao = database.songDataDao()
         val albums = LocalAlbumRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), songDao.getAll()).getAlbums(AlbumQuery.All()).first().map { it.groupKey }
         albums shouldContainExactlyInAnyOrder listOf(drive, blue, low)
-        LocalAlbumArtistRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), songDao.getAll()).getAlbumArtists(AlbumArtistQuery.All()).first().map { it.groupKey } shouldContainExactlyInAnyOrder
+        LocalAlbumArtistRepository(backgroundScope, UnconfinedTestDispatcher(testScheduler), songDao.getAll()).getAlbumArtists(AlbumArtistQuery.Credited()).first().filter { it.isAlbumArtist }.map { it.groupKey } shouldContainExactlyInAnyOrder
             listOf(AlbumArtistGroupKey("various artists"), AlbumArtistGroupKey("joni mitchell"), AlbumArtistGroupKey("david bowie"))
     }
 

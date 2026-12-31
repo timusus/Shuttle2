@@ -2,14 +2,12 @@ package com.simplecityapps.shuttle.model
 
 /** A credit carrying the album artist's own id is that artist however it's spelt, so a variant on their album isn't an appearance. */
 object ArtistCredits {
-    private val VARIOUS_ARTISTS_KEY = AlbumArtistGroupKey(AlbumIdentityRule.artistKey(AlbumIdentityRule.VARIOUS_ARTISTS))
-
     /** The artists [tags] credits, each once, in credit order; [identity] is the song's album identity. */
     fun credits(tags: AlbumIdentityTags, identity: AlbumIdentity): List<ArtistCredit> = creditsWithServerIds(tags, identity).map { (credit, _) -> credit }.distinctBy { it.groupKey }
 
     /** Null unless the song pins the artist down, so no server image is borrowed from a duet partner. */
     fun serverArtistId(tags: AlbumIdentityTags, identity: AlbumIdentity, key: AlbumArtistGroupKey): String? {
-        if (key.key == null || key == VARIOUS_ARTISTS_KEY) return null
+        if (key.key == null || key == AlbumIdentityRule.VARIOUS_ARTISTS_GROUP_KEY) return null
         val albumArtists = identity.albumArtistKeys
         if (key in albumArtists) {
             if (albumArtists.size == 1) return tags.serverAlbumArtistIds.single()

@@ -9,6 +9,7 @@ import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.fakeLibraryViewPreferences
 import com.simplecityapps.mediaprovider.Progress
 import com.simplecityapps.mediaprovider.SongImportState
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.InMemoryKeyValueStore
 import com.simplecityapps.shuttle.settings.ArtistSettings
@@ -93,6 +94,22 @@ class AlbumArtistListViewModelTest {
         advanceUntilIdle()
 
         viewModel.uiState.value.albumArtists.map { it.name } shouldBe listOf("Calvin Harris", "Rihanna")
+    }
+
+    @Test
+    fun `Various Artists is never listed so a library of compilations alone is empty`() = runTest {
+        repository.applyQueryPredicates = true
+        repository.setAlbumArtists(listOf(createAlbumArtist(name = "VARIOUS ARTISTS", groupKey = AlbumArtistGroupKey("various artists"))))
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        for (showCredited in listOf(false, true)) {
+            SaveSetting(settingsStore)(ArtistSettings.ShowCreditedArtists, showCredited)
+            advanceUntilIdle()
+
+            viewModel.uiState.value.albumArtists shouldBe emptyList()
+            viewModel.uiState.value.loadingState shouldBe AlbumArtistListUiState.LoadingState.Empty
+        }
     }
 
     @Test

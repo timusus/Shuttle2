@@ -46,6 +46,9 @@ object AlbumIdentityRule {
 
     private val VARIOUS_ARTISTS_KEY = artistKey(VARIOUS_ARTISTS)
 
+    /** The artist that compilations are grouped under, however the tag spells it. */
+    val VARIOUS_ARTISTS_GROUP_KEY = AlbumArtistGroupKey(VARIOUS_ARTISTS_KEY)
+
     private val FEATURING = Regex("\\s+(?:feat\\.?|ft\\.|featuring)\\s+", RegexOption.IGNORE_CASE)
 
     fun resolve(songs: Collection<AlbumIdentityTags>): Map<Long, AlbumIdentity> {

@@ -11,6 +11,7 @@ import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.AlbumArtist
+import com.simplecityapps.shuttle.model.AlbumIdentityRule
 import com.simplecityapps.shuttle.settings.ArtistSettings
 import com.simplecityapps.shuttle.settings.ObserveSetting
 import com.simplecityapps.shuttle.sorting.AlbumArtistSortOrder
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class AlbumArtistListUiState(
@@ -77,6 +79,8 @@ class AlbumArtistListViewModel @Inject constructor(
     private val artists = observeSetting(ArtistSettings.ShowCreditedArtists)
         .distinctUntilChanged()
         .flatMapLatest { showCredited -> observeArtists(if (showCredited) AlbumArtistQuery.Credited() else AlbumArtistQuery.All()) }
+        // Credited is also what search finds, so Various Artists is dropped from the list here
+        .map { artists -> artists.filterNot { it.groupKey == AlbumIdentityRule.VARIOUS_ARTISTS_GROUP_KEY } }
 
     private val sortedArtists = combine(artists, _sortOrder, songRepository.observeJapaneseNames()) { albumArtists, sortOrder, names ->
         val sorted = albumArtists.sortedWith(sortOrder.comparator(names))
