@@ -163,6 +163,48 @@ class AlbumArtistListViewModelTest {
     }
 
     @Test
+    fun `a selected artist stays selected once when their play count changes`() = runTest {
+        repository.setAlbumArtists(listOf(createAlbumArtist(name = "Played")))
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.onArtistLongClick(viewModel.uiState.value.albumArtists.single())
+
+        val played = createAlbumArtist(name = "Played", playCount = 1)
+        repository.setAlbumArtists(listOf(played))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedArtists shouldBe setOf(played)
+
+        viewModel.onArtistClick(played)
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedArtists shouldBe emptySet()
+    }
+
+    @Test
+    fun `an artist who leaves the library leaves the selection for good`() = runTest {
+        val kept = createAlbumArtist(name = "Kept")
+        val removed = createAlbumArtist(name = "Removed")
+        repository.setAlbumArtists(listOf(kept, removed))
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.onArtistLongClick(kept)
+        viewModel.onArtistClick(removed)
+
+        repository.setAlbumArtists(listOf(kept))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedArtists shouldBe setOf(kept)
+
+        repository.setAlbumArtists(listOf(kept, removed))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedArtists shouldBe setOf(kept)
+    }
+
+    @Test
     fun `an import in progress keeps the artists already imported`() = runTest {
         repository.setAlbumArtists(listOf(createAlbumArtist(name = "Kept")))
         importState.setState(SongImportState.ImportProgress(MediaProviderType.Jellyfin, null, Progress(1, 4)))

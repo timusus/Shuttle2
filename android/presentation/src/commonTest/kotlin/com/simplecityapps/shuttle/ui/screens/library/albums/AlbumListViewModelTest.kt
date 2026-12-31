@@ -181,6 +181,47 @@ class AlbumListViewModelTest {
     }
 
     @Test
+    fun `a selected album stays selected once when its play count changes`() = runTest {
+        fakeAlbumRepository.setAlbums(listOf(createAlbum(name = "Played")))
+        val viewModel = createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.onAlbumLongClick(viewModel.uiState.value.albums.single())
+
+        val played = createAlbum(name = "Played", playCount = 1)
+        fakeAlbumRepository.setAlbums(listOf(played))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedAlbums shouldBe setOf(played)
+
+        viewModel.onAlbumClick(played)
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedAlbums shouldBe emptySet()
+    }
+
+    @Test
+    fun `an album that leaves the library leaves the selection for good`() = runTest {
+        val kept = createAlbum(name = "Kept")
+        val removed = createAlbum(name = "Removed")
+        fakeAlbumRepository.setAlbums(listOf(kept, removed))
+        val viewModel = createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.onAlbumLongClick(kept)
+        viewModel.onAlbumClick(removed)
+
+        fakeAlbumRepository.setAlbums(listOf(kept))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedAlbums shouldBe setOf(kept)
+
+        fakeAlbumRepository.setAlbums(listOf(kept, removed))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.selectedAlbums shouldBe setOf(kept)
+    }
+
+    @Test
     fun `the state before the library loads already carries the saved view mode`() {
         fakeViewModePreferences.albumListViewMode = ViewMode.List
 

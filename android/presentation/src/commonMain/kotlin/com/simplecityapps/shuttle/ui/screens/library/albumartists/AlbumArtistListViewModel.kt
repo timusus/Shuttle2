@@ -11,6 +11,7 @@ import com.simplecityapps.mediaprovider.repository.songs.SongRepository
 import com.simplecityapps.mediaprovider.repository.songs.observeJapaneseNames
 import com.simplecityapps.shuttle.di.IoDispatcher
 import com.simplecityapps.shuttle.model.AlbumArtist
+import com.simplecityapps.shuttle.model.AlbumArtistGroupKey
 import com.simplecityapps.shuttle.model.AlbumIdentityRule
 import com.simplecityapps.shuttle.settings.ArtistSettings
 import com.simplecityapps.shuttle.settings.ObserveSetting
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
 data class AlbumArtistListUiState(
@@ -68,7 +70,7 @@ class AlbumArtistListViewModel @Inject constructor(
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val selectionState = SelectionState<AlbumArtist>()
+    private val selectionState = SelectionState<AlbumArtistGroupKey>()
 
     private val _viewMode = MutableStateFlow(readSetting(LibraryViewSetting.ArtistViewMode))
 
@@ -86,13 +88,18 @@ class AlbumArtistListViewModel @Inject constructor(
         val sorted = albumArtists.sortedWith(sortOrder.comparator(names))
         IndexedList(sorted, sortOrder, albumArtistLetterIndex(sorted, sortOrder, names))
     }.flowOn(ioDispatcher)
+        .onEach { sorted -> selectionState.retain(sorted.items.mapTo(HashSet()) { it.groupKey }) }
+
+    // One combine over sortedArtists: a second collector of the cold flow would sort the library twice.
+    private val sortedWithSelection = combine(sortedArtists, selectionState.selectedItems) { sorted, selectedKeys ->
+        sorted to if (selectedKeys.isEmpty()) emptySet() else sorted.items.filter { it.groupKey in selectedKeys }.toSet()
+    }
 
     val uiState: StateFlow<AlbumArtistListUiState> = combine(
-        sortedArtists,
+        sortedWithSelection,
         mediaImportObserver.songImportState,
-        selectionState.selectedItems,
         _viewMode,
-    ) { sorted, songImportState, selectedArtists, viewMode ->
+    ) { (sorted, selectedArtists), songImportState, viewMode ->
         val albumArtists = sorted.items
         AlbumArtistListUiState(
             albumArtists = albumArtists,
@@ -115,11 +122,11 @@ class AlbumArtistListViewModel @Inject constructor(
     )
 
     fun onArtistClick(albumArtist: AlbumArtist) {
-        selectionState.toggle(albumArtist)
+        selectionState.toggle(albumArtist.groupKey)
     }
 
     fun onArtistLongClick(albumArtist: AlbumArtist) {
-        selectionState.toggle(albumArtist)
+        selectionState.toggle(albumArtist.groupKey)
     }
 
     fun setSortOrder(sortOrder: AlbumArtistSortOrder) {

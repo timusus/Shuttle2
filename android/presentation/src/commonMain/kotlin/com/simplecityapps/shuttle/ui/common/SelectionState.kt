@@ -18,6 +18,11 @@ class SelectionState<T> {
         }
     }
 
+    /** Drops the selected items that aren't in [items], so they don't come back selected if they reappear. */
+    fun retain(items: Set<T>) {
+        _selectedItems.value = _selectedItems.value.intersect(items)
+    }
+
     fun clear() {
         _selectedItems.value = emptySet()
     }
