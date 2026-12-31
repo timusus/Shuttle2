@@ -276,6 +276,17 @@ class MediaStoreDeleteFlowTest {
         edge.requests.size shouldBe 1
     }
 
+    @Test
+    fun `api 30 declines the chunks left once the screen is gone`() = runTest {
+        val many = (1L..2001L).map { scanned(it) }
+        hostAnswering(true)
+
+        val result = flow(30).delete(many, callerActive = { edge.requests.isEmpty() })
+
+        edge.requests.map { it.size } shouldBe listOf(2000)
+        result shouldBe MediaStoreDeletion(many.take(2000).toSet(), declined = setOf(many.last()))
+    }
+
     private fun twins(): List<Song> {
         val song = scanned(1)
         return listOf(song, song.copy(id = 9, mediaProvider = MediaProviderType.Shuttle, externalId = null))

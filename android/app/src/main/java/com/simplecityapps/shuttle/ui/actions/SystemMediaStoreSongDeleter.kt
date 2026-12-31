@@ -60,7 +60,7 @@ internal class MediaStoreDeleteFlow(
         return when {
             files.isEmpty() -> MediaStoreDeletion(emptySet())
 
-            sdkInt >= Build.VERSION_CODES.R -> requestDelete(files)
+            sdkInt >= Build.VERSION_CODES.R -> requestDelete(files, callerActive)
 
             sdkInt <= Build.VERSION_CODES.P && !edge.hasWriteAccess() -> {
                 Timber.w("Not deleting ${files.size} files without write access to storage")
@@ -76,10 +76,16 @@ internal class MediaStoreDeleteFlow(
     // A missing file on an ejected card is only out of sight
     private suspend fun isDeleted(path: String) = !edge.fileExists(path) && edge.isMounted(path)
 
-    private suspend fun requestDelete(files: List<FileToDelete>): MediaStoreDeletion {
+    private suspend fun requestDelete(
+        files: List<FileToDelete>,
+        callerActive: () -> Boolean,
+    ): MediaStoreDeletion {
         val chunks = files.chunked(MAX_URIS_PER_REQUEST)
         val deleted = mutableSetOf<Song>()
+        fun declinedFrom(index: Int) = MediaStoreDeletion(deleted, chunks.drop(index).flatten().flatMap { it.songs }.toSet())
         for ((index, chunk) in chunks.withIndex()) {
+            // The first request is shown even so, as the user has just confirmed it
+            if (index > 0 && !callerActive()) return declinedFrom(index)
             var unanswered = false
             val accepted = try {
                 confirmations.confirm(edge.createDeleteRequest(chunk.map { it.uri })) { unanswered = true }
@@ -92,8 +98,7 @@ internal class MediaStoreDeleteFlow(
             }
             if (!accepted) {
                 // Either way no later chunk is asked for
-                val declined = if (unanswered) emptyList() else chunks.drop(index).flatten().flatMap { it.songs }
-                return MediaStoreDeletion(deleted, declined.toSet())
+                return if (unanswered) MediaStoreDeletion(deleted) else declinedFrom(index)
             }
             // The system reports success even for files it couldn't remove
             chunk.filter { isDeleted(it.path) }.flatMapTo(deleted) { it.songs }
