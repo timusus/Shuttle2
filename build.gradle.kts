@@ -35,6 +35,7 @@ val robolectricModules = setOf(
     ":android:downloads",
     ":android:playback",
     ":android:imageloader",
+    ":android:networking",
 )
 
 subprojects {
