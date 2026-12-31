@@ -1,5 +1,31 @@
 [
   {
+    "versionName": "2026.12.31",
+    "releaseDate": "31/12/2026",
+    "features": [
+      "You can now delete a whole album when all its songs are files on your device."
+    ],
+    "fixes": [
+      "Deleting songs from your device now works for music found without picking a folder.",
+      "Songs from Plex now have genres, for the Genres tab, search and smart playlist rules. Rescan your library to get them straight away.",
+      "Fixed a freeze that could happen when the app starts.",
+      "A library rescan that moves the song you're playing no longer skips or restarts it.",
+      "Fixed a crash that could happen when a library scan updated songs in a very large queue.",
+      "Lyrics embedded in MP3 files are now found when they have a description.",
+      "Adding songs or cover art to a folder no longer removes the embedded lyrics of the other songs in it.",
+      "Selected albums and artists now stay selected when their play count changes."
+    ],
+    "improvements": [
+      "Shuffle all is back to one tap, with its own button at the top of Home.",
+      "A quick flick on the mini player or the Now Playing artwork now skips songs.",
+      "Open lyrics with one tap from a new icon on the Now Playing artwork, shown when the song has lyrics.",
+      "When playback stops on a song whose file is missing from your device, the player now says so. Tap the message to rescan your library.",
+      "The Artists list no longer shows Various Artists. Compilations are still in Albums and in search.",
+      "Animations are calmer, with less bounce in sheets, buttons and the player."
+    ],
+    "notes": []
+  },
+  {
     "versionName": "2026.12.27",
     "releaseDate": "27/12/2026",
     "features": [

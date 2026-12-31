@@ -1,1 +1,0 @@
-{ "type": "fixes", "text": "Fixed a crash that could happen when a library scan updated songs in a very large queue.", "commits": [] }

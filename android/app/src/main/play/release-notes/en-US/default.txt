@@ -1,6 +1,7 @@
-- Lyrics with timing follow the song, and tapping a line skips to it.
-- Library lists fit more on screen.
-- Servers on your home network connect again on Android 17, once you allow Nearby devices.
-- Fixed a cause of crashes with very large queues, and a Now Playing crash on narrow screens.
-- Audiobooks and podcasts on your device keep your place.
-- Subsonic and Navidrome playlist changes are sent to your server.
+- Delete a whole album when all its songs are files on your device.
+- Shuffle all is back to one tap, at the top of Home.
+- Flick the mini player or the artwork to skip songs.
+- Open lyrics from a new icon on the artwork.
+- Songs from Plex now have genres. Rescan to get them straight away.
+- Deleting songs now works for music found without picking a folder.
+- Fixed a freeze when the app starts and a crash with very large queues.
