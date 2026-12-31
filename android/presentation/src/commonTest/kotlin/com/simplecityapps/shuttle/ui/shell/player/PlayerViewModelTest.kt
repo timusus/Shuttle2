@@ -8,11 +8,14 @@ import com.simplecityapps.fakes.FakeMediaSources
 import com.simplecityapps.fakes.FakePlaybackOperations
 import com.simplecityapps.fakes.FakePlaylistRepository
 import com.simplecityapps.fakes.FakeQueueOperations
+import com.simplecityapps.fakes.FakeSongImportStateProvider
 import com.simplecityapps.fakes.FakeSongRepository
 import com.simplecityapps.fakes.FakeSortPreferences
 import com.simplecityapps.fakes.FakeSuggestionsRepository
 import com.simplecityapps.fakes.TestMediaActions
 import com.simplecityapps.fakes.fakeObserveCopyContext
+import com.simplecityapps.fakes.importComplete
+import com.simplecityapps.mediaprovider.SongImportState
 import com.simplecityapps.mediaprovider.repository.playlists.PlaylistSortOrder
 import com.simplecityapps.playback.CastDevice
 import com.simplecityapps.playback.PlaybackProgress
@@ -136,6 +139,7 @@ class PlayerViewModelTest {
     private val replayGainModeSetting = ReplayGainModeSetting { PlaybackSettings.ReplayGain }
     private val deliveredFormats = DeliveredFormats()
     private val mediaSources = FakeMediaSources(MediaProviderType.Shuttle)
+    private val importState = FakeSongImportStateProvider()
 
     @BeforeTest
     fun setUp() {
@@ -183,6 +187,7 @@ class PlayerViewModelTest {
             mediaActionHandler = mediaActions.handler,
             observeLyrics = ObserveLyrics(LoadLyrics(songRepository, onlineLyrics)),
             mediaSources = mediaSources,
+            importState = importState,
             savedStateHandle = savedStateHandle,
         ).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -1072,6 +1077,34 @@ class PlayerViewModelTest {
         queueOperations.queueStateFlow.value = queueOf(listOf(song))
 
         playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, fileMissing = true)
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.FileMissing
+    }
+
+    @Test
+    fun `a missing file says a rescan is running until the scan ends`() = runTest {
+        val viewModel = viewModel()
+        val song = createSong(id = 1, name = "Local")
+        queueOperations.queueStateFlow.value = queueOf(listOf(song))
+        playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, fileMissing = true)
+
+        importState.setState(SongImportState.ImportProgress(MediaProviderType.Shuttle, message = null, progress = null))
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.Rescanning
+
+        importState.setState(importComplete())
+
+        viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.FileMissing
+    }
+
+    @Test
+    fun `a server's import isn't a rescan of this device`() = runTest {
+        val viewModel = viewModel()
+        val song = createSong(id = 1, name = "Local")
+        queueOperations.queueStateFlow.value = queueOf(listOf(song))
+        playbackOperations.loadFailure.value = SongLoadFailure(uid = 1, song = song, serverUnreachable = false, fileMissing = true)
+
+        importState.setState(SongImportState.ImportProgress(MediaProviderType.Plex, message = null, progress = null))
 
         viewModel.uiState.value.player.loadFailure shouldBe LoadFailure.FileMissing
     }

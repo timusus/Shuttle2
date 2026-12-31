@@ -440,6 +440,13 @@ class ItemLoaderTest {
     }
 
     @Test
+    fun `a missing file whose path spells an errno is still missing`() {
+        val gone = java.io.FileNotFoundException("/storage/emulated/0/Music/KEEPERMAN/a.mp3: open failed: ENOENT (No such file or directory)")
+
+        playingFailure(gone)?.fileMissing shouldBe true
+    }
+
+    @Test
     fun `a file the app isn't permitted to open isn't called missing`() {
         val denied = java.io.FileNotFoundException("/storage/emulated/0/Music/a.mp3: open failed: EPERM (Operation not permitted)")
 

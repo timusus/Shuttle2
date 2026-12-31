@@ -41,7 +41,8 @@ private fun Throwable.isPermissionFailure(): Boolean = this is MusicAccessExcept
     this is SecurityException ||
     PERMISSION_ERRNOS.any { message?.contains(it) == true }
 
-private val PERMISSION_ERRNOS = listOf("EACCES", "EPERM")
+// The message includes the path, so an errno counts only where the message states it.
+private val PERMISSION_ERRNOS = listOf("open failed: EACCES", "open failed: EPERM")
 
 // A file path's failure carries its errno, of which only ENOENT means missing; a provider's has its own wording.
-private fun FileNotFoundException.isNoSuchFile(): Boolean = message?.let { "open failed: " !in it || "ENOENT" in it } != false
+private fun FileNotFoundException.isNoSuchFile(): Boolean = message?.let { "open failed: " !in it || "open failed: ENOENT" in it } != false

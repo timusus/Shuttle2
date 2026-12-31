@@ -20,14 +20,17 @@ sealed interface LoadFailure {
     /** The song's file on this device isn't there; the message rescans the library. */
     data object FileMissing : LoadFailure
 
+    /** [FileMissing] while this device is being scanned. */
+    data object Rescanning : LoadFailure
+
     data object CantPlay : LoadFailure
 }
 
-internal fun SongLoadFailure.toLoadFailure(): LoadFailure = when {
+internal fun SongLoadFailure.toLoadFailure(scanning: Boolean): LoadFailure = when {
     refused -> LoadFailure.Refused(song.mediaProvider)
     serverUnreachable && song.mediaProvider.remote -> LoadFailure.ServerUnreachable(song.mediaProvider)
     folderAccessLost -> LoadFailure.FolderAccessLost
     musicAccessLost -> LoadFailure.MusicAccessLost
-    fileMissing -> LoadFailure.FileMissing
+    fileMissing -> if (scanning) LoadFailure.Rescanning else LoadFailure.FileMissing
     else -> LoadFailure.CantPlay
 }

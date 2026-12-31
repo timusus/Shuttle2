@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.simplecityapps.mediaprovider.SongImportState
+import com.simplecityapps.mediaprovider.SongImportStateProvider
 import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.dsp.replaygain.ReplayGainMode
@@ -84,6 +86,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val mediaActionHandler: MediaActionHandler,
     observeLyrics: ObserveLyrics,
     private val mediaSources: MediaSources,
+    importState: SongImportStateProvider,
     @Assisted private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(),
     PlayerActions {
@@ -147,6 +150,10 @@ class PlayerViewModel @AssistedInject constructor(
         .map { it == PlaybackState.Loading }
         .distinctUntilChanged()
 
+    private val scanningDevice: Flow<Boolean> = importState.providerImportStates
+        .map { states -> states.any { (type, state) -> !type.remote && state is SongImportState.ImportProgress } }
+        .distinctUntilChanged()
+
     // Held back so a load that finishes at once never flashes a loading indicator on the mini player.
     private val bufferingDelayed: Flow<Boolean> = loading
         .transformLatest { loading ->
@@ -185,8 +192,8 @@ class PlayerViewModel @AssistedInject constructor(
             state.copy(panel = panel.takeIf { state.hasQueue == true && (it != NowPlayingPanel.Lyrics || state.lyrics != null) })
         }.combine(queueSource) { state, source ->
             state.copy(queueSource = source)
-        }.combine(playbackStateSource.loadFailure) { state, loadFailure ->
-            state.copy(loadFailure = loadFailure?.toLoadFailure())
+        }.combine(combine(playbackStateSource.loadFailure, scanningDevice) { failure, scanning -> failure?.toLoadFailure(scanning) }) { state, loadFailure ->
+            state.copy(loadFailure = loadFailure)
         }.distinctUntilChanged()
 
     // The total is the song's own duration, as the queue rows show it; the player's reported duration can differ by a rounding second.

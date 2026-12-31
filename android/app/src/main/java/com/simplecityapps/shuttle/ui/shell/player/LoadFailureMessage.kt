@@ -18,6 +18,7 @@ internal fun LoadFailure.message(): String = when (this) {
     LoadFailure.MusicAccessLost -> stringResource(R.string.player_music_access_lost)
     is LoadFailure.Refused -> stringResource(R.string.player_source_refused, stringResource(provider.titleRes))
     LoadFailure.FileMissing -> stringResource(R.string.player_file_missing)
+    LoadFailure.Rescanning -> stringResource(R.string.player_rescanning)
     LoadFailure.CantPlay -> stringResource(R.string.player_cant_play_song)
 }
 
@@ -30,7 +31,7 @@ internal fun LoadFailureMessage(
     modifier: Modifier = Modifier,
 ) {
     val onClick = when (failure) {
-        LoadFailure.CantPlay -> null
+        LoadFailure.CantPlay, LoadFailure.Rescanning -> null
         LoadFailure.FileMissing -> onRescan
         else -> onOpenSources
     }
