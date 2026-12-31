@@ -137,44 +137,62 @@ class DeleteSongsTest {
     }
 
     private val confirmations = ConfirmationHandoff<IntentSender>(pickupTimeout = 5.seconds)
-    private val mediaStore = other.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "11")
+    private val mediaStore = other.copy(path = "/storage/emulated/0/Music/b.mp3", mediaProvider = MediaProviderType.MediaStore, externalId = "11")
 
-    // Android 11+: the whole batch goes through the system's delete dialog
-    private fun deleteThroughSystemDialog() {
-        val edge = object : MediaStoreDeleteEdge {
-            override fun uriFor(externalId: Long): Uri = mockk(relaxed = true)
+    // Every path has a file and one row, until the file is deleted
+    private abstract class EveryFileEdge : MediaStoreDeleteEdge {
+        protected val rows = mutableMapOf<String, Uri>()
+        protected val gone = mutableSetOf<String>()
 
-            override suspend fun urisAt(path: String): List<Uri> = emptyList()
+        protected fun delete(uri: Uri) {
+            gone += rows.entries.first { it.value === uri }.key
+        }
 
-            override suspend fun fileExists(path: String) = false
+        override suspend fun urisAt(path: String): List<Uri> = listOf(rows.getOrPut(path) { mockk(relaxed = true) })
 
-            override fun createDeleteRequest(uris: List<Uri>): IntentSender = mockk()
+        override suspend fun fileExists(path: String) = path !in gone
 
-            override fun hasWriteAccess() = true
+        override suspend fun isMounted(path: String) = true
+
+        override suspend fun deleteFile(path: String): Boolean = error("Only Android 9 and below unlinks files itself")
+
+        override fun hasWriteAccess() = true
+    }
+
+    // Android 11+: the whole batch goes through the system's delete dialog. Returns the system acting on an accept.
+    private fun deleteThroughSystemDialog(): () -> Unit {
+        val requested = mutableListOf<Uri>()
+        var removeRequested = {}
+        val edge = object : EveryFileEdge() {
+            init {
+                removeRequested = { requested.forEach { delete(it) } }
+            }
+
+            override fun createDeleteRequest(uris: List<Uri>): IntentSender {
+                requested.clear()
+                requested += uris
+                return mockk()
+            }
 
             override suspend fun deleteDirect(uri: Uri): DirectDelete = error("Android 11+ deletes through the dialog")
         }
         val flow = MediaStoreDeleteFlow(edge, sdkInt = 30, confirmations = confirmations)
         actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, callerActive -> flow.delete(songs, callerActive) }
+        return removeRequested
     }
 
     // Android 10: each song's delete asks for its own confirmation, then goes through
     private fun deleteThroughPerSongPrompts() {
-        val edge = object : MediaStoreDeleteEdge {
-            private val uris = mutableMapOf<Long, Uri>()
+        val edge = object : EveryFileEdge() {
             private val confirmed = mutableSetOf<Uri>()
-
-            override fun uriFor(externalId: Long): Uri = uris.getOrPut(externalId) { mockk(relaxed = true) }
-
-            override suspend fun urisAt(path: String): List<Uri> = emptyList()
-
-            override suspend fun fileExists(path: String) = false
 
             override fun createDeleteRequest(uris: List<Uri>): IntentSender = error("Android 10 asks song by song")
 
-            override fun hasWriteAccess() = true
-
-            override suspend fun deleteDirect(uri: Uri): DirectDelete = if (confirmed.add(uri)) DirectDelete.NeedsConfirmation(mockk()) else DirectDelete.Deleted
+            override suspend fun deleteDirect(uri: Uri): DirectDelete {
+                if (confirmed.add(uri)) return DirectDelete.NeedsConfirmation(mockk())
+                delete(uri)
+                return DirectDelete.Deleted
+            }
         }
         val flow = MediaStoreDeleteFlow(edge, sdkInt = 29, confirmations = confirmations)
         actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, callerActive -> flow.delete(songs, callerActive) }
@@ -200,7 +218,7 @@ class DeleteSongsTest {
 
     @Test
     fun `accepting the system dialog removes the songs even after the screen that asked has gone`() = runTest {
-        deleteThroughSystemDialog()
+        val accept = deleteThroughSystemDialog()
         val caller = launch { actions.deleteSongs(MediaSelection.Songs(mediaStore)) }
         val request = confirmations.requests.first()
         confirmations.launch(request)
@@ -209,6 +227,7 @@ class DeleteSongsTest {
         advanceTimeBy(60.seconds)
         caller.cancel()
         runCurrent()
+        accept()
         confirmations.deliver(request.token, true)
         runCurrent()
 
@@ -247,7 +266,7 @@ class DeleteSongsTest {
 
     @Test
     fun `a system dialog its finishing host abandons keeps the songs and lets the next delete through`() = runTest {
-        deleteThroughSystemDialog()
+        val accept = deleteThroughSystemDialog()
         val first = async { actions.deleteSongs(MediaSelection.Songs(mediaStore)) }
         val firstRequest = confirmations.requests.first()
         confirmations.launch(firstRequest)
@@ -257,6 +276,7 @@ class DeleteSongsTest {
         val second = async { actions.deleteSongs(MediaSelection.Songs(mediaStore)) }
         val secondRequest = confirmations.requests.first()
         confirmations.launch(secondRequest)
+        accept()
         confirmations.deliver(secondRequest.token, true)
 
         second.await().deleted shouldBe listOf(mediaStore)
@@ -265,7 +285,7 @@ class DeleteSongsTest {
 
     @Test
     fun `a system dialog whose answer never comes back keeps the songs and lets the next delete through after the cap`() = runTest {
-        deleteThroughSystemDialog()
+        val accept = deleteThroughSystemDialog()
         val first = async { actions.deleteSongs(MediaSelection.Songs(mediaStore)) }
         val firstRequest = confirmations.requests.first()
         confirmations.launch(firstRequest)
@@ -278,6 +298,7 @@ class DeleteSongsTest {
         confirmations.deliver(firstRequest.token, true)
         val secondRequest = confirmations.requests.first()
         confirmations.launch(secondRequest)
+        accept()
         confirmations.deliver(secondRequest.token, true)
 
         second.await().deleted shouldBe listOf(mediaStore)

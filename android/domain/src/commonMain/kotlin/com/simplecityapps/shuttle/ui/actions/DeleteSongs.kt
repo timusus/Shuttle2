@@ -59,7 +59,7 @@ data class MediaStoreDeletion(val deleted: Set<Song>, val declined: Set<Song> = 
 
 /**
  * Deletes files through MediaStore, which the app implements with the system's delete confirmation; the user may decline
- * it. A MediaStore source song is found by its `externalId`, any other by its file path.
+ * it. Each song is found by its file path, never a stored id: MediaStore may have given that to another file since.
  */
 fun interface MediaStoreSongDeleter {
     /**
