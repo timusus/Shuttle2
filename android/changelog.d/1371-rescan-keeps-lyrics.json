@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Adding songs or cover art to a folder no longer removes the embedded lyrics of the other songs in it.", "commits": [] }

@@ -63,6 +63,14 @@ data class RestoredPlaylistEntry(
     val sortOrder: Long
 )
 
+/** One row of [SongDataDao.storedLyrics]. */
+data class StoredLyrics(
+    val id: Long,
+    val size: Long,
+    val lastModified: Instant,
+    val lyrics: String
+)
+
 /** One row of [SongDataDao.countVisibleByProvider]. */
 data class ProviderSongCount(
     val mediaProvider: MediaProviderType,
@@ -74,6 +82,9 @@ abstract class SongDataDao {
     /** One song's lyrics, which the song lists leave out; null where it has none (or no such song). */
     @Query("SELECT lyrics FROM songs WHERE id = :id")
     abstract suspend fun lyrics(id: Long): String?
+
+    @Query("SELECT id, size, lastModified, lyrics FROM songs WHERE id IN (:ids) AND lyrics IS NOT NULL")
+    abstract suspend fun storedLyrics(ids: List<Long>): List<StoredLyrics>
 
     @Transaction
     @Query("SELECT $SONG_COLUMNS FROM songs")
@@ -206,7 +217,7 @@ abstract class SongDataDao {
             tombstonePlaylistEntries(chunk)
         }
         val insertIds = insert(inserts)
-        val updateCount = update(updates.map { it.toSongDataUpdate() })
+        val updateCount = update(updates.keepingUnreadLyrics())
         val remoteUpdates = updates.filter { it.mediaProvider.remote }
         remoteUpdates.map { it.id }.chunked(MAX_BOUND_VARIABLES - 1).forEach { chunk -> dropSentFavourites(chunk, importStartedAt) }
         mergeServerFavourites(remoteUpdates)
@@ -216,6 +227,15 @@ abstract class SongDataDao {
         purgeRemovedBefore(now - REMOVED_SONG_RETENTION)
         restoreRemovedSongs(inserts.zip(insertIds).filter { (_, id) -> id != -1L }.map { (song, id) -> song.mediaProvider.remote to id })
         return Triple(insertIds.count { id -> id != -1L }, updateCount, deleteCount)
+    }
+
+    /** An unchanged file isn't read again, and its song was loaded without lyrics, so having none here doesn't mean the file has none. */
+    private suspend fun List<SongData>.keepingUnreadLyrics(): List<SongDataUpdate> {
+        val stored = filter { it.lyrics == null }.map { it.id }.chunked(MAX_BOUND_VARIABLES).flatMap { chunk -> storedLyrics(chunk) }.associateBy { it.id }
+        return map { song ->
+            val unread = stored[song.id]?.takeIf { it.size == song.size && it.lastModified == song.lastModified }
+            song.toSongDataUpdate().run { if (unread == null) this else copy(lyrics = unread.lyrics) }
+        }
     }
 
     private suspend fun restoreRemovedSongs(inserted: List<Pair<Boolean, Long>>) {

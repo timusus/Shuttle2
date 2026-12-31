@@ -11,6 +11,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -45,6 +46,27 @@ class SongDataDaoLyricsTest : InMemoryDatabaseTest() {
         dao.update(stored.copy(lyrics = "new words").also { it.id = stored.id }.toSongDataUpdate())
 
         dao.lyrics(stored.id) shouldBe "new words"
+    }
+
+    @Test
+    fun `an import that updates a song without reading its file again keeps its lyrics`() = runTest {
+        dao.insert(listOf(createSongData(album = "A").copy(lyrics = "la la la")))
+        val stored = dao.get().single()
+
+        dao.insertUpdateAndDelete(emptyList(), listOf(stored.copy(artworkVersion = "new-cover").also { it.id = stored.id }), emptyList())
+
+        dao.get().single().artworkVersion shouldBe "new-cover"
+        dao.lyrics(stored.id) shouldBe "la la la"
+    }
+
+    @Test
+    fun `an import of a changed file with no lyrics clears the stored ones`() = runTest {
+        dao.insert(listOf(createSongData(album = "A").copy(lyrics = "la la la")))
+        val stored = dao.get().single()
+
+        dao.insertUpdateAndDelete(emptyList(), listOf(stored.copy(lastModified = stored.lastModified + 1.seconds).also { it.id = stored.id }), emptyList())
+
+        dao.lyrics(stored.id) shouldBe null
     }
 
     @Test
