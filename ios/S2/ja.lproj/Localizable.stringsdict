@@ -87,6 +87,48 @@
 			<string>%1$d songs will be permanently deleted</string>
 		</dict>
 	</dict>
+	<key>media_action_confirm_delete_album</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%1$d songs from %2$@ will be permanently deleted</string>
+		</dict>
+	</dict>
+	<key>media_action_confirm_delete_albums</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%1$d songs from %2$@ albums will be permanently deleted</string>
+		</dict>
+	</dict>
+	<key>media_action_confirm_delete_unnamed_album</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%1$d songs from this album will be permanently deleted</string>
+		</dict>
+	</dict>
 	<key>media_action_deleted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -99,6 +141,20 @@
 			<string>d</string>
 			<key>other</key>
 			<string>%1$d songs deleted</string>
+		</dict>
+	</dict>
+	<key>media_action_deleted_some</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%1$d songs deleted, %2$@ couldn't be deleted</string>
 		</dict>
 	</dict>
 	<key>media_action_delete_failed</key>

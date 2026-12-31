@@ -48,7 +48,11 @@ val PluralKey.resId: Int
         PluralKey.MEDIA_ACTION_REMOVED_FROM_PLAYLIST -> R.plurals.media_action_removed_from_playlist
         PluralKey.MEDIA_ACTION_EXCLUDED -> R.plurals.media_action_excluded
         PluralKey.MEDIA_ACTION_CONFIRM_DELETE -> R.plurals.media_action_confirm_delete
+        PluralKey.MEDIA_ACTION_CONFIRM_DELETE_ALBUM -> R.plurals.media_action_confirm_delete_album
+        PluralKey.MEDIA_ACTION_CONFIRM_DELETE_ALBUMS -> R.plurals.media_action_confirm_delete_albums
+        PluralKey.MEDIA_ACTION_CONFIRM_DELETE_UNNAMED_ALBUM -> R.plurals.media_action_confirm_delete_unnamed_album
         PluralKey.MEDIA_ACTION_DELETED -> R.plurals.media_action_deleted
+        PluralKey.MEDIA_ACTION_DELETED_SOME -> R.plurals.media_action_deleted_some
         PluralKey.MEDIA_ACTION_DELETE_FAILED -> R.plurals.media_action_delete_failed
         PluralKey.MEDIA_ACTION_DOWNLOAD_QUEUED -> R.plurals.media_action_download_queued
         PluralKey.MEDIA_ACTION_DOWNLOAD_FAILED -> R.plurals.media_action_download_failed

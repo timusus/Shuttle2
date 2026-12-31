@@ -42,7 +42,15 @@ fun MediaActionMessage.text(): UiText = when (this) {
         UiText.Plural(PluralKey.MEDIA_ACTION_CONFIRM_DELETE, songCount)
     }
 
+    is MediaActionMessage.ConfirmDeleteAlbums -> when {
+        albumCount > 1 -> UiText.Plural(PluralKey.MEDIA_ACTION_CONFIRM_DELETE_ALBUMS, songCount, listOf(albumCount.toString()))
+        albumName != null -> UiText.Plural(PluralKey.MEDIA_ACTION_CONFIRM_DELETE_ALBUM, songCount, listOf(albumName))
+        else -> UiText.Plural(PluralKey.MEDIA_ACTION_CONFIRM_DELETE_UNNAMED_ALBUM, songCount)
+    }
+
     is MediaActionMessage.Deleted -> UiText.Plural(PluralKey.MEDIA_ACTION_DELETED, songCount)
+
+    is MediaActionMessage.DeletedSome -> UiText.Plural(PluralKey.MEDIA_ACTION_DELETED_SOME, deletedCount, listOf(failedCount.toString()))
 
     is MediaActionMessage.DeleteFailed -> UiText.Plural(PluralKey.MEDIA_ACTION_DELETE_FAILED, songCount)
 

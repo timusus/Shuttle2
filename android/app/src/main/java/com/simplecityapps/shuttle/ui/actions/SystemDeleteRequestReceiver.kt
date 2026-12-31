@@ -60,7 +60,7 @@ class SystemDeleteRequestReceiver(
                     try {
                         launcher.launch(IntentSenderRequest.Builder(request.payload).build())
                     } catch (e: IntentSender.SendIntentException) {
-                        confirmations.deliver(request.token, false)
+                        confirmations.abandon(request.token)
                         launched = null
                     }
                 }

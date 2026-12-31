@@ -30,10 +30,30 @@
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song will be permanently deleted</item>
         <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> songs will be permanently deleted</item>
     </plurals>
+    <!-- Delete confirmation for one album -->
+    <plurals name="media_action_confirm_delete_album">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song from <xliff:g example="Blue" id="album">%2$s</xliff:g> will be permanently deleted</item>
+        <item quantity="other"><xliff:g example="12" id="count">%1$d</xliff:g> songs from <xliff:g example="Blue" id="album">%2$s</xliff:g> will be permanently deleted</item>
+    </plurals>
+    <!-- Delete confirmation for two or more albums -->
+    <plurals name="media_action_confirm_delete_albums">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song from <xliff:g example="2" id="album_count">%2$s</xliff:g> albums will be permanently deleted</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> songs from <xliff:g example="3" id="album_count">%2$s</xliff:g> albums will be permanently deleted</item>
+    </plurals>
+    <!-- Delete confirmation for one album that has no name -->
+    <plurals name="media_action_confirm_delete_unnamed_album">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song from this album will be permanently deleted</item>
+        <item quantity="other"><xliff:g example="12" id="count">%1$d</xliff:g> songs from this album will be permanently deleted</item>
+    </plurals>
     <!-- Snackbar shown when songs are deleted -->
     <plurals name="media_action_deleted">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song deleted</item>
         <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> songs deleted</item>
+    </plurals>
+    <!-- Snackbar shown when some songs are deleted and others couldn't be; the quantity is the deleted count -->
+    <plurals name="media_action_deleted_some">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song deleted, <xliff:g example="2" id="failed_count">%2$s</xliff:g> couldn\'t be deleted</item>
+        <item quantity="other"><xliff:g example="5" id="count">%1$d</xliff:g> songs deleted, <xliff:g example="2" id="failed_count">%2$s</xliff:g> couldn\'t be deleted</item>
     </plurals>
     <!-- Snackbar shown when some songs couldn't be deleted -->
     <plurals name="media_action_delete_failed">

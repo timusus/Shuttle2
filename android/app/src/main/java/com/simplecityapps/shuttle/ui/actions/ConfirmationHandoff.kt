@@ -26,7 +26,9 @@ class ConfirmationHandoff<T>(
     /** [token] names this request to [deliver] and [abandon]; random, so a token saved before process death matches nothing. */
     class Request<T> internal constructor(val payload: T, val token: Long) {
         internal val pickedUp = CompletableDeferred<Unit>()
-        internal val answer = CompletableDeferred<Boolean>()
+
+        // Null when no answer can come
+        internal val answer = CompletableDeferred<Boolean?>()
     }
 
     private val mutex = Mutex()
@@ -42,13 +44,18 @@ class ConfirmationHandoff<T>(
      * timeout, or no answer came back within the answer timeout. A cancelled caller withdraws its request, so no host
      * launches a dialog nobody waits for.
      */
-    suspend fun confirm(payload: T): Boolean = mutex.withLock {
+    suspend fun confirm(
+        payload: T,
+        onUnanswered: () -> Unit = {},
+    ): Boolean = mutex.withLock {
         val request = Request(payload, random.nextLong())
         current.value = request
         try {
-            withTimeoutOrNull(pickupTimeout) { request.pickedUp.await() } ?: return@withLock false
             // An answer can be lost with its host, so later callers wait at most this long behind it
-            withTimeoutOrNull(answerTimeout) { request.answer.await() } ?: false
+            val answer = withTimeoutOrNull(pickupTimeout) { request.pickedUp.await() }
+                ?.let { withTimeoutOrNull(answerTimeout) { request.answer.await() } }
+            if (answer == null) onUnanswered()
+            answer == true
         } finally {
             // Once withdrawn, a host can't claim it
             request.pickedUp.cancel()
@@ -68,6 +75,8 @@ class ConfirmationHandoff<T>(
         current.value?.takeIf { it.token == token && it.pickedUp.isCompleted }?.answer?.complete(accepted)
     }
 
-    /** Declines the request named by [token] because its host is going away for good and its answer can't come back. */
-    fun abandon(token: Long) = deliver(token, false)
+    /** Ends the request named by [token] unanswered: its dialog never showed, or its host is going away for good. */
+    fun abandon(token: Long) {
+        current.value?.takeIf { it.token == token && it.pickedUp.isCompleted }?.answer?.complete(null)
+    }
 }

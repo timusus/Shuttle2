@@ -226,16 +226,26 @@ class MediaActionHandler @Inject constructor(
             val songs = resolveSongs(action.selection)
             if (songs.isEmpty()) return Message(MediaActionMessage.NoSongs)
             return MediaActionResult.ConfirmationRequired(
-                MediaActionMessage.ConfirmDelete(songs.singleOrNull()?.name, songs.size),
+                when (val selection = action.selection) {
+                    is MediaSelection.Albums -> MediaActionMessage.ConfirmDeleteAlbums(selection.albums.singleOrNull()?.name, selection.albums.size, songs.size)
+                    else -> MediaActionMessage.ConfirmDelete(songs.singleOrNull()?.name, songs.size)
+                },
                 // Confirm the songs that were shown, not whatever the selection resolves to later.
                 MediaAction.Delete(MediaSelection.Songs(songs), confirmed = true),
             )
         }
         val result = deleteSongs(action.selection)
         return when {
+            result.failed.isNotEmpty() && result.deleted.isNotEmpty() -> Message(MediaActionMessage.DeletedSome(result.deleted.size, result.failed.size))
+
             result.failed.isNotEmpty() -> Message(MediaActionMessage.DeleteFailed(result.failed.size))
-            result.deleted.isEmpty() -> Message(MediaActionMessage.NoSongs)
-            else -> Message(MediaActionMessage.Deleted(result.deleted.size))
+
+            result.deleted.isNotEmpty() -> Message(MediaActionMessage.Deleted(result.deleted.size))
+
+            // The user said no, so there's nothing to tell them
+            result.declined.isNotEmpty() -> MediaActionResult.None
+
+            else -> Message(MediaActionMessage.NoSongs)
         }
     }
 

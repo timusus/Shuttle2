@@ -107,7 +107,7 @@ class SystemDeleteRequestReceiverTest {
     fun `an accepted delete still removes the song after the requesting screen left composition`() {
         val songRepository = FakeSongRepository()
         val actions = TestMediaActions(songRepository = songRepository)
-        actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ -> if (confirmations.confirm(intentSender())) songs.toSet() else emptySet() }
+        actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ -> MediaStoreDeletion(if (confirmations.confirm(intentSender())) songs.toSet() else emptySet()) }
         val song = createSong(id = 1, path = "content://a").copy(mediaProvider = MediaProviderType.MediaStore, externalId = "10")
         receiver()
         scenario.onActivity {

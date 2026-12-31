@@ -45,6 +45,9 @@ class MediaActionHandlerTest {
     private val other = createSong(id = 2, name = "Soft Machines at Dawn")
     private val songs = MediaSelection.Songs(listOf(song, other))
 
+    // Only document URIs are deleted through the file deleter
+    private val documentSongs = MediaSelection.Songs(listOf(song.copy(path = "content://a"), other.copy(path = "content://b")))
+
     @Test
     fun `play queues the songs from the position and plays`() = runTest {
         handler.handle(MediaAction.Play(songs, position = 1)) shouldBe MediaActionResult.None
@@ -380,7 +383,33 @@ class MediaActionHandlerTest {
     fun `a failed delete says how many failed`() = runTest {
         actions.fileDeleter = SongFileDeleter { false }
 
-        handler.handle(MediaAction.Delete(songs, confirmed = true)) shouldBe Message(MediaActionMessage.DeleteFailed(2))
+        handler.handle(MediaAction.Delete(documentSongs, confirmed = true)) shouldBe Message(MediaActionMessage.DeleteFailed(2))
+    }
+
+    @Test
+    fun `a partly failed delete gives both counts`() = runTest {
+        actions.fileDeleter = SongFileDeleter { it.id == song.id }
+
+        handler.handle(MediaAction.Delete(documentSongs, confirmed = true)) shouldBe Message(MediaActionMessage.DeletedSome(deletedCount = 1, failedCount = 1))
+    }
+
+    @Test
+    fun `a declined delete says nothing`() = runTest {
+        actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ -> MediaStoreDeletion(emptySet(), declined = songs.toSet()) }
+        val scanned = createSong(id = 9, path = "/storage/emulated/0/Music/a.mp3")
+
+        handler.handle(MediaAction.Delete(MediaSelection.Songs(scanned), confirmed = true)) shouldBe MediaActionResult.None
+    }
+
+    @Test
+    fun `deleting a one-song album names the album in the confirmation`() = runTest {
+        songRepository.applyQueryPredicates = true
+        songRepository.setSongs(listOf(createSong(id = 5)))
+        val album = createAlbum()
+
+        val result = handler.handle(MediaAction.Delete(MediaSelection.Albums(album))) as MediaActionResult.ConfirmationRequired
+
+        result.message shouldBe MediaActionMessage.ConfirmDeleteAlbums(album.name, albumCount = 1, songCount = 1)
     }
 
     @Test

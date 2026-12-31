@@ -214,7 +214,12 @@ sealed interface MediaActionMessage {
     /** The Delete confirmation: [itemName] for a single song, else [songCount]. */
     data class ConfirmDelete(val itemName: String?, val songCount: Int) : MediaActionMessage
 
+    /** The Delete confirmation for albums: [albumName] is the one album's, if it has one. */
+    data class ConfirmDeleteAlbums(val albumName: String?, val albumCount: Int, val songCount: Int) : MediaActionMessage
+
     data class Deleted(val songCount: Int) : MediaActionMessage
+
+    data class DeletedSome(val deletedCount: Int, val failedCount: Int) : MediaActionMessage
 
     data class DeleteFailed(val songCount: Int) : MediaActionMessage
 

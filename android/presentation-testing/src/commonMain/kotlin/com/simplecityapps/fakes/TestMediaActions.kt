@@ -28,6 +28,7 @@ import com.simplecityapps.shuttle.ui.actions.FilterPlayableSongs
 import com.simplecityapps.shuttle.ui.actions.FindGoToTarget
 import com.simplecityapps.shuttle.ui.actions.LoadSongs
 import com.simplecityapps.shuttle.ui.actions.MediaActionHandler
+import com.simplecityapps.shuttle.ui.actions.MediaStoreDeletion
 import com.simplecityapps.shuttle.ui.actions.MediaStoreSongDeleter
 import com.simplecityapps.shuttle.ui.actions.ObserveAlbums
 import com.simplecityapps.shuttle.ui.actions.ObserveArtistAlbums
@@ -68,7 +69,7 @@ class TestMediaActions(
     var fileDeleter: SongFileDeleter = SongFileDeleter { true }
 
     /** Which MediaStore songs' files delete; the user confirms the system's request for all of them by default. */
-    var mediaStoreDeleter: MediaStoreSongDeleter = MediaStoreSongDeleter { songs, _ -> songs.toSet() }
+    var mediaStoreDeleter: MediaStoreSongDeleter = MediaStoreSongDeleter { songs, _ -> MediaStoreDeletion(songs.toSet()) }
 
     val resolveSongs = ResolveSongs(songRepository, genreRepository, playlistRepository, queueOperations, ResolveFolderSongs(songRepository), offline.statusSource, fakeObserveSmartPlaylistSongs(songRepository, offline))
     val playSongs = PlaySongs(queueOperations, playbackOperations)

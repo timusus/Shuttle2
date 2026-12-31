@@ -62,7 +62,7 @@ class DeleteSongsTest {
         val requests = mutableListOf<List<Song>>()
         actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ ->
             requests += songs
-            songs.toSet()
+            MediaStoreDeletion(songs.toSet())
         }
         actions.fileDeleter = SongFileDeleter { error("MediaStore songs don't go through SAF") }
         val first = song.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "10")
@@ -78,12 +78,12 @@ class DeleteSongsTest {
 
     @Test
     fun `declining the MediaStore request changes nothing`() = runTest {
-        actions.mediaStoreDeleter = MediaStoreSongDeleter { _, _ -> emptySet() }
+        actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ -> MediaStoreDeletion(emptySet(), declined = songs.toSet()) }
         val mediaStore = song.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "10")
 
         val result = actions.deleteSongs(MediaSelection.Songs(mediaStore))
 
-        result shouldBe DeleteSongs.Result(deleted = emptyList(), failed = listOf(mediaStore))
+        result shouldBe DeleteSongs.Result(deleted = emptyList(), failed = emptyList(), declined = listOf(mediaStore))
         songRepository.removed.shouldBeEmpty()
         queueOperations.removedItems.shouldBeEmpty()
     }
@@ -92,7 +92,7 @@ class DeleteSongsTest {
     fun `when only some MediaStore files delete, only those songs leave the library and the queue`() = runTest {
         val first = song.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "10")
         val second = other.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "11")
-        actions.mediaStoreDeleter = MediaStoreSongDeleter { _, _ -> setOf(second) }
+        actions.mediaStoreDeleter = MediaStoreSongDeleter { _, _ -> MediaStoreDeletion(setOf(second)) }
 
         val result = actions.deleteSongs(MediaSelection.Songs(listOf(first, second)))
 
@@ -107,7 +107,7 @@ class DeleteSongsTest {
         val safDeletes = mutableListOf<Song>()
         actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ ->
             mediaStoreRequests += songs
-            songs.toSet()
+            MediaStoreDeletion(songs.toSet())
         }
         actions.fileDeleter = SongFileDeleter {
             safDeletes += it
@@ -125,6 +125,17 @@ class DeleteSongsTest {
         queueOperations.removedItems.toSet() shouldBe queue.toSet()
     }
 
+    @Test
+    fun `a song with a plain file path is deleted through MediaStore, not SAF`() = runTest {
+        val scanned = song.copy(path = "/storage/emulated/0/Music/a.mp3")
+        actions.mediaStoreDeleter = MediaStoreSongDeleter { songs, _ -> MediaStoreDeletion(songs.toSet()) }
+        actions.fileDeleter = SongFileDeleter { error("A plain path isn't a document URI") }
+
+        val result = actions.deleteSongs(MediaSelection.Songs(scanned))
+
+        result shouldBe DeleteSongs.Result(deleted = listOf(scanned), failed = emptyList())
+    }
+
     private val confirmations = ConfirmationHandoff<IntentSender>(pickupTimeout = 5.seconds)
     private val mediaStore = other.copy(mediaProvider = MediaProviderType.MediaStore, externalId = "11")
 
@@ -132,6 +143,10 @@ class DeleteSongsTest {
     private fun deleteThroughSystemDialog() {
         val edge = object : MediaStoreDeleteEdge {
             override fun uriFor(externalId: Long): Uri = mockk(relaxed = true)
+
+            override suspend fun urisAt(path: String): List<Uri> = emptyList()
+
+            override suspend fun fileExists(path: String) = false
 
             override fun createDeleteRequest(uris: List<Uri>): IntentSender = mockk()
 
@@ -150,6 +165,10 @@ class DeleteSongsTest {
             private val confirmed = mutableSetOf<Uri>()
 
             override fun uriFor(externalId: Long): Uri = uris.getOrPut(externalId) { mockk(relaxed = true) }
+
+            override suspend fun urisAt(path: String): List<Uri> = emptyList()
+
+            override suspend fun fileExists(path: String) = false
 
             override fun createDeleteRequest(uris: List<Uri>): IntentSender = error("Android 10 asks song by song")
 
