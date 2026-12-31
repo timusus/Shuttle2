@@ -382,14 +382,23 @@ class MediaActionHandlerTest {
     @Test
     fun `deleting an album confirms its song count then deletes exactly those songs`() = runTest {
         songRepository.applyQueryPredicates = true
-        val first = createSong(id = 5, track = 1)
-        val second = createSong(id = 6, track = 2)
-        songRepository.setSongs(listOf(first, second, createSong(id = 7, album = "Hejira")))
+        val first = createSong(id = 5, track = 1, path = "content://5")
+        val second = createSong(id = 6, track = 2, path = "content://6")
+        val elsewhere = createSong(id = 7, album = "Hejira")
+        songRepository.setSongs(listOf(first, second, elsewhere))
+        val sentToDeleter = mutableListOf<Song>()
+        actions.fileDeleter = SongFileDeleter { sentToDeleter.add(it) }
+        val album = createAlbum()
 
-        val result = handler.handle(MediaAction.Delete(MediaSelection.Albums(createAlbum()))) as MediaActionResult.ConfirmationRequired
+        val result = handler.handle(MediaAction.Delete(MediaSelection.Albums(album))) as MediaActionResult.ConfirmationRequired
 
-        result.message shouldBe MediaActionMessage.ConfirmDelete(null, 2)
+        result.message shouldBe MediaActionMessage.ConfirmDeleteAlbums(album.name, albumCount = 1, songCount = 2)
+
+        // The album has grown since the confirmation was shown
+        songRepository.setSongs(listOf(first, second, elsewhere, createSong(id = 8, track = 3, path = "content://8")))
+
         handler.handle(result.confirmAction) shouldBe Message(MediaActionMessage.Deleted(2))
+        sentToDeleter shouldBe listOf(first, second)
         songRepository.removed shouldBe listOf(first, second)
     }
 

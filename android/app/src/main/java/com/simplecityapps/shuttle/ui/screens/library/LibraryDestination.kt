@@ -44,6 +44,7 @@ import com.simplecityapps.shuttle.ui.screens.sources.ServerTypePickerRoute
 import com.simplecityapps.shuttle.ui.shell.LocalShellSnackbarHostState
 import com.simplecityapps.shuttle.ui.shell.SettingsRoute
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
@@ -292,6 +293,16 @@ private fun FoldersTab(
     )
 }
 
+/** Whether [selection] offers Delete; false until its own answer arrives, never the previous selection's. */
+@Composable
+internal fun rememberCanDelete(
+    selection: MediaSelection,
+    availableActions: (MediaSelection) -> Flow<List<MediaActionType>>,
+): Boolean = key(selection) {
+    val types by remember { availableActions(selection) }.collectAsStateWithLifecycle(emptyList())
+    MediaActionType.Delete in types
+}
+
 /** The current tab's chrome, read from the same ViewModel instance its page uses. */
 @Composable
 private fun tabChrome(tab: LibraryTab?): LibraryTabChrome = when (tab) {
@@ -306,12 +317,7 @@ private fun tabChrome(tab: LibraryTab?): LibraryTabChrome = when (tab) {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val selection = MediaSelection.Albums(state.selectedAlbums.toList())
         val mediaActions: MediaActionsViewModel = metroViewModel()
-        // Keyed, so one selection's answer is never shown for the next
-        val canDelete = key(selection) {
-            val types by remember { mediaActions.availableActions(selection) }.collectAsStateWithLifecycle(emptyList())
-            MediaActionType.Delete in types
-        }
-        LibraryTabChrome(selection, state.selectedAlbums.size, viewModel::clearSelection, canDelete)
+        LibraryTabChrome(selection, state.selectedAlbums.size, viewModel::clearSelection, rememberCanDelete(selection, mediaActions::availableActions))
     }
 
     LibraryTab.Artists -> {
