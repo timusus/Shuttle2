@@ -51,6 +51,30 @@ class FileTagsTest {
     }
 
     @Test
+    fun `reads lyrics from the plain tag`() {
+        mapOf("LYRICS" to listOf("plain words")).toFileTags().lyrics shouldBe "plain words"
+    }
+
+    @Test
+    fun `reads lyrics tagged with a description`() {
+        mapOf("LYRICS:ENG" to listOf("described words")).toFileTags().lyrics shouldBe "described words"
+    }
+
+    @Test
+    fun `plain lyrics win over described ones`() {
+        val tags = mapOf("LYRICS:ENG" to listOf("described words"), "LYRICS" to listOf("plain words"))
+
+        tags.toFileTags().lyrics shouldBe "plain words"
+    }
+
+    @Test
+    fun `blank plain lyrics give way to the first described ones with text`() {
+        val tags = mapOf("LYRICS" to listOf(" "), "LYRICS:A" to listOf(""), "LYRICS:B" to listOf("described words"))
+
+        tags.toFileTags().lyrics shouldBe "described words"
+    }
+
+    @Test
     fun `an untagged file has no tag values`() {
         val tags = emptyMap<String, List<String>>().toFileTags()
 

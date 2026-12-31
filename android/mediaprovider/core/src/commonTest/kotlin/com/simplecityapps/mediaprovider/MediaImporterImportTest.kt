@@ -268,13 +268,26 @@ class MediaImporterImportTest : MediaImporterTestBase() {
 
     @Test
     fun `each provider group requires its own tags version`() {
-        requiredSongTagsVersion(MediaProviderType.Shuttle) shouldBe 9
-        requiredSongTagsVersion(MediaProviderType.MediaStore) shouldBe 9
+        requiredSongTagsVersion(MediaProviderType.Shuttle) shouldBe 10
+        requiredSongTagsVersion(MediaProviderType.MediaStore) shouldBe 10
         requiredSongTagsVersion(MediaProviderType.Subsonic) shouldBe 6
         requiredSongTagsVersion(MediaProviderType.Jellyfin) shouldBe 8
         requiredSongTagsVersion(MediaProviderType.Emby) shouldBe 8
         requiredSongTagsVersion(MediaProviderType.Plex) shouldBe 8
-        SONG_TAGS_VERSION shouldBe 9
+        SONG_TAGS_VERSION shouldBe 10
+    }
+
+    @Test
+    fun `an unchanged file gets its lyrics once the tags version rises`() = runTest {
+        val stored = song(path = "/music/song.mp3").copy(mediaProvider = MediaProviderType.Shuttle)
+        songRepository.stored = listOf(stored)
+        provider.found = listOf(stored.copy(id = 0, lyrics = "la la la"))
+        preferences.setSongTagsVersion(MediaProviderType.Shuttle.name, 9)
+        provider.gate.trySend(Unit)
+
+        importer.import()
+
+        songRepository.updated.single().lyrics shouldBe "la la la"
     }
 
     @Test

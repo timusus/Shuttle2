@@ -94,7 +94,7 @@ private fun Map<String, List<String>>.toFileTagsAsRead(id3: Boolean): FileTags {
             get(TagLibProperty.Genre.key).orEmpty().flatMap(::splitGenreTag),
         replayGainTrack = getCaseInsensitive(TagLibProperty.ReplayGainTrack.key)?.firstOrNull()?.parseReplayGain() ?: getCaseInsensitive(R128_TRACK_GAIN)?.firstOrNull()?.parseR128Gain(),
         replayGainAlbum = getCaseInsensitive(TagLibProperty.ReplayGainAlbum.key)?.firstOrNull()?.parseReplayGain() ?: getCaseInsensitive(R128_ALBUM_GAIN)?.firstOrNull()?.parseR128Gain(),
-        lyrics = first(TagLibProperty.Lyrics),
+        lyrics = lyrics(),
         grouping = first(TagLibProperty.Grouping),
         // A multi-value ALBUMARTIST (repeated Vorbis fields, null-separated ID3v2.4, several MP4 aART) lists its values when
         // there is no ALBUMARTISTS tag; a single value stays only in albumArtist.
@@ -122,6 +122,10 @@ private fun Map<String, List<String>>.toFileTagsAsRead(id3: Boolean): FileTags {
         performers = performers()
     )
 }
+
+/** TagLib names an ID3 USLT frame with a description "LYRICS:<DESCRIPTION>"; the plain tag wins over those. */
+private fun Map<String, List<String>>.lyrics(): String? = values(TagLibProperty.Lyrics.key).firstOrNull()
+    ?: keys.filter { it.startsWith("${TagLibProperty.Lyrics.key}:") }.firstNotNullOfOrNull { values(it).firstOrNull() }
 
 /**
  * The performers tagged: Vorbis/MP4 "Name (instrument)" values of PERFORMER, and ID3 TMCL, which TagLib exposes as

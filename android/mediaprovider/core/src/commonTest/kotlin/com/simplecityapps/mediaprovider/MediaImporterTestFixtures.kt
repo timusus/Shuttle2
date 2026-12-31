@@ -281,6 +281,9 @@ class FakeSongRepository : SongRepository {
     /** The rows each [insertUpdateAndDelete] was asked to write. */
     val writes = mutableListOf<Int>()
 
+    /** The songs the last [insertUpdateAndDelete] was asked to update. */
+    var updated: List<Song> = emptyList()
+
     /** The songs each provider's imports deleted. */
     val deleted = mutableMapOf<MediaProviderType, List<Song>>()
 
@@ -319,6 +322,7 @@ class FakeSongRepository : SongRepository {
     ): Triple<Int, Int, Int> {
         this.importStartedAt = importStartedAt
         writes += inserts.size + updates.size + deletes.size
+        updated = updates
         deleted[mediaProviderType] = deleted[mediaProviderType].orEmpty() + deletes
         return Triple(inserts.size, updates.size, deletes.size).also { changes = it }
     }

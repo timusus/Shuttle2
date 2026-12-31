@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import com.simplecityapps.ktaglib.KTagLib
+import com.simplecityapps.localmediaprovider.local.provider.TagLibProperty
 import com.simplecityapps.localmediaprovider.local.provider.getAudioFile
 import com.simplecityapps.localmediaprovider.local.provider.taglib.FileScanner
 import com.simplecityapps.mediaprovider.TagReadFile
@@ -77,8 +78,15 @@ class DeviceTagFileAccess @Inject constructor(
         val fileName = if (target is TagTarget.Media) File(song.path).name else target.uri.lastPathSegment
         return withContext(ioDispatcher) {
             try {
+                // Read through its own descriptor, so the write starts from an untouched one
+                val changes = if (metadata[TagLibProperty.Lyrics.key]?.isEmpty() == true) {
+                    val fileKeys = context.contentResolver.openFileDescriptor(target.uri, "r")?.use { pfd -> kTagLib.getMetadata(pfd.fd, fileName)?.propertyMap?.keys }
+                    metadata.clearingDescribedLyrics(fileKeys.orEmpty())
+                } else {
+                    metadata
+                }
                 context.contentResolver.openFileDescriptor(target.uri, "rw")?.use { pfd ->
-                    kTagLib.writeMetadata(pfd.fd, metadata, fileName)
+                    kTagLib.writeMetadata(pfd.fd, changes, fileName)
                 } ?: false
             } catch (e: IllegalStateException) {
                 Timber.e(e, "Failed to update tags")
@@ -152,6 +160,9 @@ class DeviceTagFileAccess @Inject constructor(
         }
     }
 }
+
+/** Also empties the file's described lyrics, which would otherwise still be read once the plain tag is gone. */
+internal fun Map<String, List<String>>.clearingDescribedLyrics(fileKeys: Set<String>): Map<String, List<String>> = this + fileKeys.filter { it.startsWith("${TagLibProperty.Lyrics.key}:") }.associateWith { emptyList() }
 
 @BindingContainer
 @ContributesTo(AppScope::class)

@@ -4,7 +4,7 @@ import com.simplecityapps.shuttle.model.MediaProviderType
 import com.simplecityapps.shuttle.persistence.SourceStateStore
 
 /** Local files: raise when the importer stores a tag it didn't before or parses one differently, so they're read again. */
-private const val LOCAL_SONG_TAGS_VERSION = 9
+private const val LOCAL_SONG_TAGS_VERSION = 10
 
 /** Subsonic: raise only for a change that reaches what Subsonic songs store, so the server isn't synced again for nothing. */
 private const val SUBSONIC_SONG_TAGS_VERSION = 6

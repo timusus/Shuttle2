@@ -43,4 +43,11 @@ class DeviceTagFileAccessTest {
     fun `a quarantined song is not written`() = runTest(dispatcher) {
         access.write(song, mapOf("TITLE" to listOf("New"))) shouldBe false
     }
+
+    @Test
+    fun `clearing lyrics also clears the file's described lyrics`() {
+        val changes = mapOf("LYRICS" to emptyList<String>()).clearingDescribedLyrics(setOf("TITLE", "LYRICS", "LYRICS:ENG"))
+
+        changes shouldBe mapOf("LYRICS" to emptyList(), "LYRICS:ENG" to emptyList())
+    }
 }

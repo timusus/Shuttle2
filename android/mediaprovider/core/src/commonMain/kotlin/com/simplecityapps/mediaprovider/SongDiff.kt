@@ -7,7 +7,9 @@ import kotlin.time.Instant
 class SongDiff(
     existingData: List<Song>,
     newData: List<Song>,
-    deleteMissing: Boolean = true
+    deleteMissing: Boolean = true,
+    /** Set when the songs were read again for a newer tags version, so lyrics are written though the file is unchanged. */
+    private val rewriteLyrics: Boolean = false
 ) : Diff<Song>(existingData, newData, deleteMissing) {
     override fun key(item: Song): Any = item.path
 
@@ -32,7 +34,7 @@ class SongDiff(
             mediaProvider = old.mediaProvider,
             albumIdentity = old.albumIdentity,
             // Stored songs load without lyrics, so a changed file's new mtime is what rewrites them.
-            lyrics = old.lyrics,
+            lyrics = if (rewriteLyrics) updated.lyrics else old.lyrics,
             // Stored as a year only
             date = if (updated.date?.year == old.date?.year) old.date else updated.date,
             // A server stamps all of its favourites with the sync time, and the merge keeps the stored time anyway,

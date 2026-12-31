@@ -119,7 +119,7 @@ internal class SongImporter(
         val dbWriteMark = TimeSource.Monotonic.markNow()
         try {
             emit(FlowEvent.Progress<SongImportResult, MessageProgress>(MessageProgress(ImportPhase.Saving(listing.result.size), null)))
-            val songDiff = SongDiff(existingSongs, listing.result, deleteMissing = plan == SyncPlan.Full).apply()
+            val songDiff = SongDiff(existingSongs, listing.result, deleteMissing = plan == SyncPlan.Full, rewriteLyrics = sourceState.songTagsOutdated(mediaProvider.type)).apply()
             // Remote listings page by offset and can skip songs still there, so full-sync deletes are confirmed.
             // A listing with a failed part applies no deletes, so there's nothing to confirm.
             val partFailed = listing.failure != null
