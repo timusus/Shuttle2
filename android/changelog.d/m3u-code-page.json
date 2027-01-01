@@ -1,0 +1,1 @@
+{ "type": "fixes", "text": "Playlist files saved on a PC keep their songs with accented, Cyrillic or Asian letters in the file name. Before, those songs were missing from the imported playlist.", "commits": [] }

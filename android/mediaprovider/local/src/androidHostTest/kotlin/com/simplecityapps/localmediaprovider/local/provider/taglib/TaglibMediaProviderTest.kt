@@ -29,6 +29,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.charset.Charset
 import java.util.Collections
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -119,6 +120,7 @@ class TaglibMediaProviderTest {
         FakeMediaProvider.rows = emptyList()
         FakeMediaProvider.playlistRows = emptyList()
         FakeMediaProvider.playlistContents = emptyMap()
+        FakeMediaProvider.playlistCharset = Charsets.UTF_8
         queried.clear()
     }
 
@@ -155,6 +157,18 @@ class TaglibMediaProviderTest {
         playlists.single().songs.map { it.path } shouldBe listOf("$primary/Music/a.mp3")
         // Known by its file path, the id a granted folder holding it gives too
         playlists.single().externalId shouldBe fileId("$primary/Playlists/mix.m3u")
+    }
+
+    @Test
+    fun `a playlist in the code page of the PC that saved it is imported with all its songs`() = runTest(dispatcher) {
+        FakeMediaProvider.playlistRows = listOf("$primary/Music/mix.m3u" to "mix.m3u")
+        FakeMediaProvider.playlistContents = mapOf("$primary/Music/mix.m3u" to "#EXTM3U\r\na.mp3\r\nBeyoncé - Déjà Vu.mp3\r\n")
+        FakeMediaProvider.playlistCharset = Charset.forName("windows-1252")
+        val songs = listOf("a.mp3", "Beyoncé - Déjà Vu.mp3").map { name -> mediaStoreSong(name, size = 10, lastModified = MODIFIED) }
+
+        val playlists = provider(excludes = emptyList(), trees = emptyList()).playlists(songs)
+
+        playlists.single().songs shouldBe songs
     }
 
     @Test
@@ -403,7 +417,9 @@ class TaglibMediaProviderTest {
 
     private suspend fun findPlaylists(trees: List<Uri>): List<PlaylistUpdateData> = provider(excludes = emptyList(), trees = emptyList(), grantedTrees = trees).playlists()
 
-    private suspend fun TaglibMediaProvider.playlists(): List<PlaylistUpdateData> = findPlaylists(listOf(mediaStoreSong("a.mp3", size = 10, lastModified = MODIFIED)))
+    private suspend fun TaglibMediaProvider.playlists(
+        songs: List<Song> = listOf(mediaStoreSong("a.mp3", size = 10, lastModified = MODIFIED))
+    ): List<PlaylistUpdateData> = findPlaylists(songs)
         .filterIsInstance<FlowEvent.Success<PlaylistListing>>()
         .first()
         .result
@@ -607,6 +623,7 @@ class TaglibMediaProviderTest {
 
             // What the Files table's playlists read as, by path; a playlist not in it can't be opened
             var playlistContents: Map<String, String> = emptyMap()
+            var playlistCharset: Charset = Charsets.UTF_8
 
             // How many times the audio table was listed
             val audioQueries = java.util.concurrent.atomic.AtomicInteger()
@@ -646,7 +663,7 @@ class TaglibMediaProviderTest {
             mode: String
         ): ParcelFileDescriptor {
             val text = playlistRows.getOrNull(ContentUris.parseId(uri).toInt())?.let { (path, _) -> playlistContents[path] } ?: throw FileNotFoundException("Gone")
-            val file = File.createTempFile("playlist", ".m3u").apply { writeText(text) }
+            val file = File.createTempFile("playlist", ".m3u").apply { writeText(text, playlistCharset) }
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
 

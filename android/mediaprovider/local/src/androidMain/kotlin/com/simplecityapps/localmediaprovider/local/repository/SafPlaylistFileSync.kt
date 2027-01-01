@@ -10,6 +10,7 @@ import com.simplecityapps.localmediaprovider.local.provider.taglib.currentPlayli
 import com.simplecityapps.mediaprovider.M3uEntryMatcher
 import com.simplecityapps.mediaprovider.M3uParser
 import com.simplecityapps.mediaprovider.M3uWriter
+import com.simplecityapps.mediaprovider.decodeM3u
 import com.simplecityapps.shuttle.model.Entry
 import com.simplecityapps.shuttle.model.Playlist
 import com.simplecityapps.shuttle.model.PlaylistSong
@@ -121,10 +122,11 @@ class SafPlaylistFileSync(
         uri: Uri,
         songs: List<Song>
     ): Map<Long?, List<Entry>> {
+        val sanitisedSongPaths = M3uEntryMatcher.sanitisedPathsByFilename(songDataDao.get().toSongs())
         val entries =
             try {
                 context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    m3uParser.parse(path = uri.toString(), fileName = uri.lastPathSegment.orEmpty(), text = inputStream.readBytes().decodeToString()).entries
+                    m3uParser.parse(path = uri.toString(), fileName = uri.lastPathSegment.orEmpty(), text = decodeM3u(inputStream.readBytes(), sanitisedSongPaths)).entries
                 }
             } catch (e: IOException) {
                 Timber.w(e, "Could not read existing m3u file to preserve unresolved entries at $uri")
@@ -134,7 +136,6 @@ class SafPlaylistFileSync(
                 null
             } ?: return emptyMap()
 
-        val sanitisedSongPaths = M3uEntryMatcher.sanitisedPathsByFilename(songDataDao.get().toSongs())
         val songIdsInPlaylist = songs.map { it.id }.toSet()
 
         val preservedEntriesByAnchor = mutableMapOf<Long?, MutableList<Entry>>()

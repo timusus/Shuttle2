@@ -4,7 +4,7 @@ import com.simplecityapps.shuttle.model.Entry
 import com.simplecityapps.shuttle.model.M3uPlaylist
 
 class M3uParser {
-    /** Parses [text], a whole m3u file read as UTF-8. */
+    /** Parses [text], a whole m3u file as `decodeM3u` reads it. */
     fun parse(
         path: String,
         fileName: String,

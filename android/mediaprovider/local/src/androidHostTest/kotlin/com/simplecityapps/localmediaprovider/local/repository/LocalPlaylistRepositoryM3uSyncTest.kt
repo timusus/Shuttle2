@@ -173,6 +173,21 @@ class LocalPlaylistRepositoryM3uSyncTest {
         parsed.entries.map { it.location } shouldBe listOf("/music/unresolved.mp3", "/music/song2.mp3")
     }
 
+    @Test
+    fun `an entry in the code page of the PC that saved the file survives an edit`() = runTest {
+        val file = File.createTempFile("playlist", ".m3u").apply { deleteOnExit() }
+        file.writeText("#EXTM3U\r\n/music/song1.mp3\r\n#EXTINF:200,Die Ärzte - Männer\r\n/music/Die Ärzte/Männer.mp3\r\n", Charsets.ISO_8859_1)
+        val song = createSong(path = "/music/song1.mp3")
+        val songId = insertSong(song)
+        val playlist = createM3uPlaylist(externalId = Uri.fromFile(file).toString())
+
+        repository.addToPlaylist(playlist, listOf(song.copy(id = songId)))
+
+        val entries = M3uParser().parse(path = file.path, fileName = file.name, text = file.readText()).entries
+        entries.map { it.location } shouldBe listOf("/music/song1.mp3", "/music/Die Ärzte/Männer.mp3")
+        entries.last().artist shouldBe "Die Ärzte"
+    }
+
     private fun scanned(
         externalId: String,
         songs: List<Song>
