@@ -43,6 +43,16 @@ object M3uEntryMatcher {
         return scored.singleOrNull { it.second == best }?.first?.song
     }
 
+    /** How many trailing segments [entry] shares with the library path closest to it; 0 if no song has its file name. */
+    internal fun sharedSegments(
+        entry: Entry,
+        index: Index
+    ): Int {
+        val entrySegments = segments(Uri.decode(entry.location))
+        val candidates = entrySegments.lastOrNull()?.let { index.candidatesByFilename[it] }.orEmpty()
+        return candidates.maxOfOrNull { commonSuffixLength(it.segments, entrySegments) } ?: 0
+    }
+
     /** Lower-cased path segments with separators unified, `.`/`..` resolved and any `drive:` or SAF `volume:` prefix removed from each. */
     private fun segments(path: String): List<String> {
         val result = ArrayList<String>()

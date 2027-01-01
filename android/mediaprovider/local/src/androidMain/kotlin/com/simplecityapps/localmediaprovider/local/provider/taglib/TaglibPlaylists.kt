@@ -13,6 +13,7 @@ import com.simplecityapps.mediaprovider.MessageProgress
 import com.simplecityapps.mediaprovider.PlaylistListing
 import com.simplecityapps.mediaprovider.PlaylistUpdateData
 import com.simplecityapps.mediaprovider.Progress
+import com.simplecityapps.mediaprovider.decodeM3u
 import com.simplecityapps.saf.DocumentNode
 import com.simplecityapps.saf.SafDirectoryHelper
 import com.simplecityapps.shuttle.model.Entry
@@ -126,7 +127,7 @@ internal class TaglibPlaylists(
                     try {
                         val folder = file.path?.substringBeforeLast('/', "")?.ifEmpty { null }
                         context.contentResolver.openInputStream(file.uri)
-                            ?.use { inputStream -> inputStream.readBytes().decodeToString() }
+                            ?.use { inputStream -> decodeM3u(inputStream.readBytes(), sanitisedSongPaths) }
                             ?.takeUnless(::isHlsIndex)
                             ?.let { text -> M3uParser().parse(path = file.id, fileName = file.displayName, text = text) }
                             ?.takeUnless { parsed -> allStreams(parsed.entries) }
