@@ -34,7 +34,7 @@ import timber.log.Timber
  */
 class QueueFacade(
     private val player: ExoPlayer,
-    playbackSettings: PlaybackSettings,
+    private val playbackSettings: PlaybackSettings,
     songUriResolver: SongUriResolver,
     /** Where new queue entries are built: off the main thread, as a long queue takes a while. */
     buildContext: CoroutineContext,
@@ -80,10 +80,21 @@ class QueueFacade(
         shuffleSongs: List<Song>?,
         position: Int,
         context: PlayContext
-    ): Boolean = builder.buildThenApply({ PreparedQueue.build(songs, shuffleSongs, position) }) { queue ->
+    ): Boolean = builder.buildThenApply({
+        val mode = NewQueueOrder.shuffleModeAfter(
+            requested = null,
+            current = shuffleModeFlow.value,
+            hasSavedShuffle = shuffleSongs != null,
+            retainShuffle = playbackSettings.retainShuffleOnNewQueue.value
+        )
+        val trimmed = trimQueue(songs, shuffleSongs, position, shuffled = mode == ShuffleMode.On, max = maxSize)
+        // A cut queue's position only names the chosen song in the mode it was cut for, so that mode is set with it.
+        val cutFor = mode.takeIf { trimmed.songs.size < songs.size }
+        PreparedQueue.build(trimmed.songs, trimmed.shuffleSongs, trimmed.position) to cutFor
+    }) { (queue, mode) ->
         playerThread.guarded {
             playContext = context
-            editor.setQueue(queue)
+            editor.setQueue(queue, mode)
         }
     }
 
