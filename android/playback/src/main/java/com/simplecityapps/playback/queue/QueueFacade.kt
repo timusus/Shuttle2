@@ -43,7 +43,9 @@ class QueueFacade(
     /** The player the app plays through: [player] itself, or a Cast player around it. */
     activePlayer: Player = player,
     /** Called on the main thread after song data was replaced, which fires no player event when the items stay equal. */
-    private val onSongsChanged: () -> Unit = {}
+    private val onSongsChanged: () -> Unit = {},
+    /** The most songs the queue holds. */
+    internal val maxSize: Int = MAX_QUEUE_SIZE
 ) : QueueOperations {
     private val playerThread = PlayerThread(player, fatalErrors)
 

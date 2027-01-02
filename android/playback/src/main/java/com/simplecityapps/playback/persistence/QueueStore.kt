@@ -326,7 +326,7 @@ class QueueStore(
         queuePosition: Int,
         timings: RestoreTimings
     ): SavedQueue? {
-        val saved = playbackPreferenceManager.readSavedQueue(shuffleMode, queuePosition) { songIds ->
+        val saved = playbackPreferenceManager.readSavedQueue(shuffleMode, queuePosition, maxSize = queue.maxSize) { songIds ->
             timings.measureSuspending("DB") { savedSongs(songIds) }
         }
         if (saved == null) {

@@ -2,6 +2,8 @@ package com.simplecityapps.playback.persistence
 
 import com.simplecityapps.playback.PlaybackPolicy
 import com.simplecityapps.playback.queue.ShuffleMode
+import com.simplecityapps.playback.queue.indicesHolding
+import com.simplecityapps.playback.queue.queueRun
 import com.simplecityapps.shuttle.model.Song
 
 /**
@@ -92,30 +94,53 @@ class SavedQueueSongs(
  * Reads the saved queue saved with [shuffleMode] at [queuePosition], looking its songs up with [songsById]. A song
  * gone from the library since the queue was saved is dropped, so the position is found again among the songs that are
  * left, in the list the shuffle mode presents. Null if there's no saved queue, or none of its songs are left.
+ *
+ * A queue longer than [maxSize] is cut to the run of that many around the position, before its songs are looked up.
  */
 suspend fun PlaybackPreferenceManager.readSavedQueue(
     shuffleMode: ShuffleMode,
     queuePosition: Int,
+    maxSize: Int = Int.MAX_VALUE,
     songsById: suspend (songIds: List<Long>) -> Map<Long, Song>
 ): SavedQueueSongs? {
-    val songIds = queueIds.toSongIds().orEmpty()
+    var songIds = queueIds.toSongIds().orEmpty()
     if (songIds.isEmpty()) return null
-    val shuffleSongIds = shuffleQueueIds.toSongIds()
-
-    val found = songsById((songIds + shuffleSongIds.orEmpty()).distinct())
+    var shuffleSongIds = shuffleQueueIds.toSongIds()
 
     var marks = queueMarks.toMarks(songIds.size)
     var shuffleMarks = shuffleSongIds?.let { ids -> shuffleQueueMarks.toMarks(ids.size) }
     // Marks that disagree between the two orders were saved with another queue, and would misplace songs in the shuffled one.
-    if (shuffleSongIds != null && markedIds(songIds, marks) != markedIds(shuffleSongIds, shuffleMarks.orEmpty())) {
-        marks = List(songIds.size) { false }
-        shuffleMarks = List(shuffleSongIds.size) { false }
+    shuffleSongIds?.let { ids ->
+        if (markedIds(songIds, marks) != markedIds(ids, shuffleMarks.orEmpty())) {
+            marks = List(songIds.size) { false }
+            shuffleMarks = List(ids.size) { false }
+        }
     }
+
+    val shuffled = shuffleMode == ShuffleMode.On && shuffleSongIds != null
+    var position = queuePosition
+    val presentedSize = if (shuffled) shuffleSongIds.orEmpty().size else songIds.size
+    if (maxOf(songIds.size, shuffleSongIds?.size ?: 0) > maxSize) {
+        // A position outside the saved queue stays outside the run, so it still reads as none.
+        val run = queueRun(presentedSize, queuePosition, maxSize, before = maxSize / 2)
+        val keys = songIds.zip(marks)
+        val shuffleKeys = shuffleSongIds?.zip(shuffleMarks.orEmpty())
+        val kept = (if (shuffled) checkNotNull(shuffleKeys) else keys).slice(run)
+        val indices = if (shuffled) indicesHolding(keys, kept) else run.toList()
+        val shuffleIndices = shuffleKeys?.let { if (shuffled) run.toList() else indicesHolding(it, kept) }
+        songIds = songIds.slice(indices)
+        marks = marks.slice(indices)
+        shuffleSongIds = shuffleIndices?.let { checkNotNull(shuffleSongIds).slice(it) }
+        shuffleMarks = shuffleIndices?.let { checkNotNull(shuffleMarks).slice(it) }
+        position = queuePosition - run.first
+    }
+
+    val found = songsById((songIds + shuffleSongIds.orEmpty()).distinct())
 
     val songs = songIds.mapNotNull { songId -> found[songId] }
     val shuffleSongs = shuffleSongIds?.mapNotNull { songId -> found[songId] }
-    val positionIds = if (shuffleMode == ShuffleMode.On && shuffleSongIds != null) shuffleSongIds else songIds
-    val restoredPosition = restoredQueuePosition(positionIds, queuePosition, found.keys) ?: return null
+    val positionIds = if (shuffled) checkNotNull(shuffleSongIds) else songIds
+    val restoredPosition = restoredQueuePosition(positionIds, position, found.keys) ?: return null
 
     return SavedQueueSongs(
         songs = songs,

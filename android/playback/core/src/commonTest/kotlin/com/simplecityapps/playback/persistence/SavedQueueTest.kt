@@ -71,7 +71,7 @@ class SavedQueueTest {
     fun `the saved queue reads back in both orders at its position`() = runTest {
         writer.saveQueue(listOf(a, b, c), listOf(c, a, b))
 
-        val saved = manager.readSavedQueue(ShuffleMode.On, 1, lookUp(a, b, c)).shouldNotBeNull()
+        val saved = manager.readSavedQueue(ShuffleMode.On, 1, songsById = lookUp(a, b, c)).shouldNotBeNull()
 
         saved.songs shouldBe listOf(a, b, c)
         saved.shuffleSongs shouldBe listOf(c, a, b)
@@ -83,7 +83,7 @@ class SavedQueueTest {
     fun `songs gone from the library are dropped and a gone current song restores the one after it from the start`() = runTest {
         writer.saveQueue(listOf(a, b, c), listOf(a, b, c))
 
-        val saved = manager.readSavedQueue(ShuffleMode.Off, 1, lookUp(a, c)).shouldNotBeNull()
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 1, songsById = lookUp(a, c)).shouldNotBeNull()
 
         saved.songs shouldBe listOf(a, c)
         saved.position shouldBe 1
@@ -95,7 +95,7 @@ class SavedQueueTest {
         manager.queueIds = "1,99,x,2,,3"
         manager.shuffleQueueIds = "3,2,oops,1"
 
-        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, b, c)).shouldNotBeNull()
 
         saved.songs shouldBe listOf(a, b, c)
         saved.shuffleSongs shouldBe listOf(c, b, a)
@@ -106,8 +106,8 @@ class SavedQueueTest {
     fun `a saved queue none of whose songs are left reads as none`() = runTest {
         writer.saveQueue(listOf(a, b), listOf(a, b))
 
-        manager.readSavedQueue(ShuffleMode.Off, 0, lookUp()).shouldBeNull()
-        PlaybackPreferenceManager(InMemoryKeyValueStore()).readSavedQueue(ShuffleMode.Off, 0, lookUp(a)).shouldBeNull()
+        manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp()).shouldBeNull()
+        PlaybackPreferenceManager(InMemoryKeyValueStore()).readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a)).shouldBeNull()
     }
 
     @Test
@@ -116,7 +116,7 @@ class SavedQueueTest {
 
         manager.queueMarks shouldBe "010"
         manager.shuffleQueueMarks shouldBe "001"
-        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, b, c)).shouldNotBeNull()
         saved.marks shouldBe listOf(false, true, false)
         saved.shuffleMarks shouldBe listOf(false, false, true)
     }
@@ -125,7 +125,7 @@ class SavedQueueTest {
     fun `the marks stay on their own songs when a song has gone from the library`() = runTest {
         writer.saveQueue(listOf(a, b, c), listOf(c, b, a), marks = listOf(false, false, true), shuffleMarks = listOf(true, false, false))
 
-        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, c)).shouldNotBeNull()
+        val saved = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, c)).shouldNotBeNull()
 
         saved.marks shouldBe listOf(false, true)
         saved.shuffleMarks shouldBe listOf(true, false)
@@ -135,21 +135,134 @@ class SavedQueueTest {
     fun `a queue saved without marks or with marks that do not fit it reads as unmarked`() = runTest {
         manager.queueIds = "1,2,3"
         manager.shuffleQueueIds = "3,2,1"
-        val old = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        val old = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, b, c)).shouldNotBeNull()
 
         manager.queueMarks = "01"
         manager.shuffleQueueMarks = "10"
-        val short = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        val short = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, b, c)).shouldNotBeNull()
 
         // Each fits its ids but they name different songs.
         manager.queueMarks = "100"
         manager.shuffleQueueMarks = "100"
-        val disagreeing = manager.readSavedQueue(ShuffleMode.Off, 0, lookUp(a, b, c)).shouldNotBeNull()
+        val disagreeing = manager.readSavedQueue(ShuffleMode.Off, 0, songsById = lookUp(a, b, c)).shouldNotBeNull()
 
         listOf(old, short, disagreeing).forEach { saved ->
             saved.marks shouldBe listOf(false, false, false)
             saved.shuffleMarks shouldBe listOf(false, false, false)
         }
+    }
+
+    private val library = (1L..8L).map { song(it) }
+
+    private suspend fun readCapped(
+        queuePosition: Int,
+        shuffleMode: ShuffleMode = ShuffleMode.Off,
+        maxSize: Int = 3,
+        gone: Set<Long> = emptySet(),
+        lookedUp: MutableList<Long> = mutableListOf()
+    ) = manager.readSavedQueue(shuffleMode, queuePosition, maxSize) { ids ->
+        lookedUp += ids
+        library.filter { it.id in ids && it.id !in gone }.associateBy { it.id }
+    }.shouldNotBeNull()
+
+    private fun SavedQueueSongs.ids() = songs.map { it.id }
+
+    @Test
+    fun `a long queue keeps the run around the position and looks no other song up`() = runTest {
+        manager.queueIds = "1,2,3,4,5,6,7,8"
+        val lookedUp = mutableListOf<Long>()
+
+        val middle = readCapped(queuePosition = 4, lookedUp = lookedUp)
+
+        middle.ids() shouldBe listOf(4L, 5L, 6L)
+        middle.position shouldBe 1
+        lookedUp shouldBe listOf(4L, 5L, 6L)
+    }
+
+    @Test
+    fun `near either end the run is extended the other way`() = runTest {
+        manager.queueIds = "1,2,3,4,5,6,7,8"
+
+        val start = readCapped(queuePosition = 0)
+        val end = readCapped(queuePosition = 7)
+
+        start.ids() shouldBe listOf(1L, 2L, 3L)
+        start.position shouldBe 0
+        end.ids() shouldBe listOf(6L, 7L, 8L)
+        end.position shouldBe 2
+    }
+
+    @Test
+    fun `with shuffle on the run is taken from the shuffled order and the queue order holds the same songs`() = runTest {
+        manager.queueIds = "1,2,3,4,5,6,7,8"
+        manager.shuffleQueueIds = "8,3,6,1,5,2,7,4"
+        val lookedUp = mutableListOf<Long>()
+
+        val saved = readCapped(queuePosition = 3, shuffleMode = ShuffleMode.On, lookedUp = lookedUp)
+
+        saved.shuffleSongs?.map { it.id } shouldBe listOf(6L, 1L, 5L)
+        saved.ids() shouldBe listOf(1L, 5L, 6L)
+        saved.position shouldBe 1
+        lookedUp.toSet() shouldBe setOf(1L, 5L, 6L)
+    }
+
+    @Test
+    fun `with shuffle off the saved shuffled order is cut to the songs of the run`() = runTest {
+        manager.queueIds = "1,2,3,4,5,6,7,8"
+        manager.shuffleQueueIds = "8,3,6,1,5,2,7,4"
+
+        val saved = readCapped(queuePosition = 1)
+
+        saved.ids() shouldBe listOf(1L, 2L, 3L)
+        saved.shuffleSongs?.map { it.id } shouldBe listOf(3L, 1L, 2L)
+    }
+
+    @Test
+    fun `a repeated song is cut copy by copy with its mark`() = runTest {
+        manager.queueIds = "1,2,1,3,1,4"
+        manager.shuffleQueueIds = "4,1,3,1,2,1"
+        manager.queueMarks = "001000"
+        manager.shuffleQueueMarks = "010000"
+
+        val saved = readCapped(queuePosition = 2, shuffleMode = ShuffleMode.On)
+
+        saved.shuffleSongs?.map { it.id } shouldBe listOf(1L, 3L, 1L)
+        saved.shuffleMarks shouldBe listOf(true, false, false)
+        saved.ids() shouldBe listOf(1L, 1L, 3L)
+        saved.marks shouldBe listOf(false, true, false)
+    }
+
+    @Test
+    fun `marks that disagree outside the run are still dropped`() = runTest {
+        manager.queueIds = "1,2,3,4,5"
+        manager.shuffleQueueIds = "1,2,3,4,5"
+        manager.queueMarks = "01000"
+        manager.shuffleQueueMarks = "01001"
+
+        readCapped(queuePosition = 1).marks shouldBe listOf(false, false, false)
+    }
+
+    @Test
+    fun `a current song gone from a long queue restores the one after it from the start`() = runTest {
+        manager.queueIds = "1,2,3,4,5,6,7,8"
+
+        val saved = readCapped(queuePosition = 4, gone = setOf(5L))
+
+        saved.ids() shouldBe listOf(4L, 6L)
+        saved.position shouldBe 1
+        saved.fromStart shouldBe true
+    }
+
+    @Test
+    fun `a queue exactly at the maximum is left as saved`() = runTest {
+        manager.queueIds = "1,2,3"
+        manager.shuffleQueueIds = "3,1,2"
+
+        val saved = readCapped(queuePosition = 2)
+
+        saved.ids() shouldBe listOf(1L, 2L, 3L)
+        saved.shuffleSongs?.map { it.id } shouldBe listOf(3L, 1L, 2L)
+        saved.position shouldBe 2
     }
 
     @Test
