@@ -17,7 +17,7 @@ from here. Started 2026-12-18.
 - Production vitals (28 d): user-perceived crash 0.10%, ANR 0.00%. This is the baseline the rewrite is gated against.
 - Pre-launch report 26121701: 0 stability, 0 performance, 40 accessibility issues (1 device).
 - Main has no code change since ~2026-11-19; nothing in flight.
-- Sentry: `scripts/health-status` reads crash data with the Keychain entry `podcasts/SENTRY_READ_TOKEN`, which
+- Sentry: `scripts/health-status` reads crash data with the Keychain entry `houston-server/SENTRY_READ_TOKEN_SHUTTLE2`, which
   works for org `shuttle2`. `shuttle2/SENTRY_AUTH_TOKEN` is upload-only (403 on issues).
 
 ## Migration surface (1.0.10 / hotfix → main)

@@ -95,13 +95,13 @@ class FakeOpener:
 
 
 gh_issues, gh_calls = [], []
-secrets, asked = {"SENTRY_READ_TOKEN": TOKEN}, []
+secrets, asked = {"SENTRY_READ_TOKEN_SHUTTLE2": TOKEN}, []
 real_run, real_opener = hs.run, hs.OPENER
 
 
 def fake_run(cmd, timeout):
     if cmd[0] == "secret":
-        assert cmd[1:3] == ["get", "podcasts"]
+        assert cmd[1:3] == ["get", "houston-server"]
         asked.append(cmd[3])
         if cmd[3] not in secrets:
             raise subprocess.CalledProcessError(1, cmd, stderr="secret detail")
@@ -187,7 +187,7 @@ with tempfile.TemporaryDirectory() as tmp:
     hs.ROOT = repo
 
     check("both healthy", printed(recorded()), report_of(ANDROID, IOS))
-    check("the read token is enough", asked, ["SENTRY_READ_TOKEN"])
+    check("the read token is enough", asked, ["SENTRY_READ_TOKEN_SHUTTLE2"])
     check("every request is a bounded GET to Sentry",
           {(m, host, t) for m, host, _, _, t in requests}, {("GET", "sentry.io", 15)})
     check("the org's two projects", {p for _, _, p, _, _ in requests if "/projects/" in p},
@@ -200,16 +200,16 @@ with tempfile.TemporaryDirectory() as tmp:
            ["crash_free_rate(user)", "count_unique(user)", "sum(session)"]))
     check("no groups, no gh", gh_calls, [])
 
-    secrets = {"SENTRY_READ_TOKEN": TOKEN}
+    secrets = {"SENTRY_READ_TOKEN_SHUTTLE2": TOKEN}
     for status in (401, 403):
         check(f"read token refused {status}", printed(recorded(), refused={TOKEN: status}), UNTOKENED)
-        check(f"refused {status}: the one key is the only one read", asked, ["SENTRY_READ_TOKEN"])
+        check(f"refused {status}: the one key is the only one read", asked, ["SENTRY_READ_TOKEN_SHUTTLE2"])
     secrets = {}
     requests.clear()
     check("no token at all", (printed(recorded()), requests), (UNTOKENED, []))
     _, out, _ = invoke(recorded(), argv=())
     check("no token in text", out.splitlines()[1], f"android  error: {NO_TOKEN}")
-    secrets = {"SENTRY_READ_TOKEN": TOKEN}
+    secrets = {"SENTRY_READ_TOKEN_SHUTTLE2": TOKEN}
 
     new = issue("ANDROID-1AB", 12, "IllegalStateException in PlayerService.onStart", "2026-11-27T20:14:00.5Z")
     got = entry_of(recorded(android={"issues": [issue("ANDROID-2", 3), new]}), "android")["new_groups"]
