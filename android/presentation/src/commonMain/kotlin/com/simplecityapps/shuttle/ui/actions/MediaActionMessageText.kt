@@ -13,6 +13,10 @@ fun MediaActionMessage.text(): UiText = when (this) {
 
     is MediaActionMessage.AddedToQueue -> UiText.Plural(PluralKey.QUEUE_SONGS_ADDED, songCount)
 
+    is MediaActionMessage.AddedToFullQueue -> UiText.Plural(PluralKey.QUEUE_SONGS_ADDED_FULL, songCount)
+
+    is MediaActionMessage.QueueFull -> MediaActionString.MEDIA_ACTION_QUEUE_FULL.text
+
     is MediaActionMessage.AddedToPlaylist -> UiText.Plural(PluralKey.PLAYLIST_SONGS_ADDED, songCount, listOf(playlistName))
 
     is MediaActionMessage.AlreadyInPlaylist -> UiText.Plural(PluralKey.MEDIA_ACTION_ALREADY_IN_PLAYLIST, duplicateCount, listOf(playlistName))

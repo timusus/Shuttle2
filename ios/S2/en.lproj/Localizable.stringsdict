@@ -19,6 +19,22 @@
 			<string>%1$d songs added to queue</string>
 		</dict>
 	</dict>
+	<key>queue_songs_added_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$d song added. The queue is full</string>
+			<key>other</key>
+			<string>%1$d songs added. The queue is full</string>
+		</dict>
+	</dict>
 	<key>playlist_songs_added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

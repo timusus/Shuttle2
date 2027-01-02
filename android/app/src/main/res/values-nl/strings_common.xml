@@ -7,6 +7,11 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">Er is een onbekende fout opgetreden</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> nummer toegevoegd. De wachtrij is vol</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> nummers toegevoegd. De wachtrij is vol</item>
+    </plurals>
+    <string name="media_action_queue_full">De wachtrij is vol</string>
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g>
        nummer toegevoegd aan wachtrij</item>

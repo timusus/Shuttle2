@@ -8,6 +8,7 @@ import com.simplecityapps.shuttle.R
 val MediaActionString.resId: Int
     get() = when (this) {
         MediaActionString.MEDIA_ACTION_NO_SONGS -> R.string.media_action_no_songs
+        MediaActionString.MEDIA_ACTION_QUEUE_FULL -> R.string.media_action_queue_full
         MediaActionString.MEDIA_ACTION_PLAYBACK_FAILED -> R.string.media_action_playback_failed
         MediaActionString.MEDIA_ACTION_NOT_FOUND -> R.string.media_action_not_found
         MediaActionString.MEDIA_ACTION_SOURCE_CHOICE_FAILED -> R.string.media_action_source_choice_failed

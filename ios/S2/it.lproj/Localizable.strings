@@ -29,6 +29,7 @@
 "song_info_replay_gain_track" = "Track gain";
 "song_info_replay_gain_album" = "Album gain";
 "media_action_no_songs" = "No songs";
+"media_action_queue_full" = "La coda è piena";
 "media_action_playback_failed" = "Couldn't play: %1$@";
 "media_action_not_found" = "Not in your library";
 "media_action_source_choice_failed" = "Couldn't save the source choice";

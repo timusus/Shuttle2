@@ -23,6 +23,26 @@
 			<string>%1$d utwory dodane do kolejki</string>
 		</dict>
 	</dict>
+	<key>queue_songs_added_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Dodano %1$d utwór. Kolejka jest pełna</string>
+			<key>few</key>
+			<string>Dodano %1$d utwory. Kolejka jest pełna</string>
+			<key>many</key>
+			<string>Dodano %1$d utworów. Kolejka jest pełna</string>
+			<key>other</key>
+			<string>Dodano %1$d utworu. Kolejka jest pełna</string>
+		</dict>
+	</dict>
 	<key>playlist_songs_added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

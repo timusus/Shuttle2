@@ -17,24 +17,25 @@ class PlayAfterWork(
     private val resolveSongs: ResolveSongs,
     private val filterPlayableSongs: FilterPlayableSongs,
 ) {
-    /** @return the songs added; empty if the selection had none or the current song isn't in a work. */
-    suspend operator fun invoke(selection: MediaSelection): List<Song> {
+    /** @return what was added; nothing selected if the selection had no songs or the current song isn't in a work. */
+    suspend operator fun invoke(selection: MediaSelection): EnqueueSongs.Enqueued {
         val songs = filterPlayableSongs(resolveSongs(selection))
-        if (songs.isEmpty()) return songs
+        val nothing = EnqueueSongs.Enqueued(emptyList(), 0)
+        if (songs.isEmpty()) return nothing
         val before = queueOperations.queueStateFlow.value
-        val current = before.currentPosition ?: return emptyList()
-        val run = workRunOf(before.items.map { it.song }, current) ?: return emptyList()
+        val current = before.currentPosition ?: return nothing
+        val run = workRunOf(before.items.map { it.song }, current) ?: return nothing
         val runUids = run.map { before.items[it].uid }.toSet()
         val beforeUids = before.items.mapTo(HashSet()) { it.uid }
-        playbackOperations.playNext(songs)
+        val added = EnqueueSongs.Enqueued(songs.take(playbackOperations.playNext(songs)), songs.size)
         // The song can advance while playNext builds the items, so locate everything by uid in the queue as it is now.
         val items = queueOperations.queueStateFlow.value.items
         val inserted = items.indices.filter { items[it].uid !in beforeUids }
         val end = items.indexOfLast { it.uid in runUids }
-        val first = inserted.firstOrNull() ?: return songs
+        val first = inserted.firstOrNull() ?: return added
         // Carry the inserted songs, in order, to the end of the run; if playback already moved past it they are there.
         if (end > first) repeat(inserted.size) { queueOperations.move(first, end) }
-        return songs
+        return added
     }
 
     companion object {

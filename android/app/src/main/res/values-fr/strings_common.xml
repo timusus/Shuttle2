@@ -7,6 +7,11 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">Une erreur inconnue s\'est produite</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> chanson ajoutée. La file d\'attente est pleine</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> chansons ajoutées. La file d\'attente est pleine</item>
+    </plurals>
+    <string name="media_action_queue_full">La file d\'attente est pleine</string>
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> chanson ajoutée à la file d\'attente</item>
         <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> chansons ajoutées à la file d\'attente</item>

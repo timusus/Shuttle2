@@ -33,9 +33,14 @@ interface PlaybackOperations {
     fun skipToPrev(force: Boolean = false, completion: ((Result<Any?>) -> Unit)? = null)
     fun skipTo(position: Int)
 
-    /** Adds [songs] to the end of the queue; [addedOutsideContext] false puts them back as part of its play context. */
-    suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true)
-    suspend fun playNext(songs: List<Song>)
+    /**
+     * Adds [songs] to the end of the queue; [addedOutsideContext] false puts them back as part of its play context.
+     * Returns how many were added: the first of them that fit.
+     */
+    suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): Int
+
+    /** As [addToQueue], after the current song. */
+    suspend fun playNext(songs: List<Song>): Int
     suspend fun shuffle(
         songs: List<Song>,
         context: PlayContext = PlayContext.None,

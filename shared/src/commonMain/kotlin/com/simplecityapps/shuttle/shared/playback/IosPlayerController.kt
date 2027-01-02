@@ -11,6 +11,7 @@ import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.SongLoadFailure
 import com.simplecityapps.playback.SongPosition
 import com.simplecityapps.playback.TrackEnd
+import com.simplecityapps.playback.queue.QueueAddition
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.QueueOperations
@@ -240,12 +241,13 @@ class IosPlayerController(
         feeder.startLoad(item, 0)
     }
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
-        if (queueOperations.addToQueue(songs, addedOutsideContext)) playNewQueue()
-    }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Int = played(queueOperations.addToQueue(songs, addedOutsideContext))
 
-    override suspend fun playNext(songs: List<Song>) {
-        if (queueOperations.addToNext(songs)) playNewQueue()
+    override suspend fun playNext(songs: List<Song>): Int = played(queueOperations.addToNext(songs))
+
+    private fun played(addition: QueueAddition): Int {
+        if (addition.setAsNewQueue) playNewQueue()
+        return addition.added
     }
 
     /** Plays a queue just set by adding songs to an empty one. */

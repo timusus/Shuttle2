@@ -16,7 +16,7 @@ class EnqueueSongsTest {
 
     @Test
     fun `next plays the songs after the current one`() = runTest {
-        enqueueSongs(MediaSelection.Songs(songs), EnqueueSongs.Position.Next) shouldBe songs
+        enqueueSongs(MediaSelection.Songs(songs), EnqueueSongs.Position.Next).songs shouldBe songs
 
         playbackOperations.playedNext shouldBe songs
         playbackOperations.addedToQueue.shouldBeEmpty()
@@ -24,7 +24,7 @@ class EnqueueSongsTest {
 
     @Test
     fun `end adds the songs to the end of the queue`() = runTest {
-        enqueueSongs(MediaSelection.Songs(songs), EnqueueSongs.Position.End) shouldBe songs
+        enqueueSongs(MediaSelection.Songs(songs), EnqueueSongs.Position.End).songs shouldBe songs
 
         playbackOperations.addedToQueue shouldBe songs
         playbackOperations.playedNext.shouldBeEmpty()
@@ -32,7 +32,7 @@ class EnqueueSongsTest {
 
     @Test
     fun `an empty selection leaves the queue alone`() = runTest {
-        enqueueSongs(MediaSelection.Songs(emptyList()), EnqueueSongs.Position.End).shouldBeEmpty()
+        enqueueSongs(MediaSelection.Songs(emptyList()), EnqueueSongs.Position.End).songs.shouldBeEmpty()
 
         playbackOperations.addedToQueue.shouldBeEmpty()
     }

@@ -201,15 +201,22 @@ class QueueFacade(
         getQueue().getOrNull(position)?.let(::setCurrentItem) ?: Timber.e("Couldn't skip to position $position, no associated queue item found")
     }
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = builder.buildThenApply(newItems(songs, addedOutsideContext)) { new -> playerThread.guarded { editor.add(songs, new) } }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): QueueAddition = addFitting(songs, addedOutsideContext, editor::add)
 
-    override suspend fun addToNext(songs: List<Song>): Boolean = builder.buildThenApply(newItems(songs)) { new -> playerThread.guarded { editor.addNext(songs, new) } }
+    override suspend fun addToNext(songs: List<Song>): QueueAddition = addFitting(songs, addedOutsideContext = true, editor::addNext)
 
-    /** New entries for [songs], to build off the main thread. */
-    private fun newItems(
+    /** Builds entries off the main thread, then has [add] take as many of the first [songs] as there's room for. */
+    private suspend fun addFitting(
         songs: List<Song>,
-        addedOutsideContext: Boolean = true
-    ) = { NewItems.of(songs, addedOutsideContext) }
+        addedOutsideContext: Boolean,
+        add: (List<Song>, NewItems) -> Boolean
+    ): QueueAddition = builder.buildThenApply({ NewItems.of(songs.take(maxSize), addedOutsideContext) }) { new ->
+        playerThread.guarded {
+            // The room is read as the items are added: the queue can change during the build.
+            val count = (maxSize - player.mediaItemCount).coerceIn(0, new.items.size)
+            if (count == 0) QueueAddition(0) else QueueAddition(count, add(songs.take(count), new.take(count)))
+        }
+    }
 
     override fun updateSongs(songs: List<Song>) {
         val songsById = songs.associateBy { it.id }

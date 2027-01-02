@@ -4,6 +4,9 @@ import com.simplecityapps.shuttle.model.PlayContext
 import com.simplecityapps.shuttle.model.Song
 import kotlinx.coroutines.flow.StateFlow
 
+/** How many songs an add took, and whether the queue was empty, so they were set as a new queue. */
+data class QueueAddition(val added: Int, val setAsNewQueue: Boolean = false)
+
 /**
  * Callable from any thread. A call that changes the queue runs on the main thread, where the player lives: a suspend
  * call switches to it, and any other call made off it is posted to it, so its effect isn't visible until the main
@@ -38,11 +41,11 @@ interface QueueOperations {
     fun skipToPrevious()
     fun skipTo(position: Int)
 
-    /** Adds [songs] to the end of the queue, marked as outside its play context unless [addedOutsideContext] is false. Added to an empty queue, they're set as a new queue, and this returns true. */
-    suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): Boolean
+    /** Adds the first of [songs] that fit to the end of the queue, marked as outside its play context unless [addedOutsideContext] is false. */
+    suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): QueueAddition
 
-    /** Adds [songs] after the current item. Added to an empty queue, they're set as a new queue, and this returns true. */
-    suspend fun addToNext(songs: List<Song>): Boolean
+    /** Adds the first of [songs] that fit after the current item. */
+    suspend fun addToNext(songs: List<Song>): QueueAddition
 
     /**
      * Replaces the song data of any queue item whose song id matches one of [songs], preserving the

@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.simplecityapps.playback.chromecast.CastQueue
 import com.simplecityapps.playback.engine.PlayerThread
 import com.simplecityapps.playback.persistence.QueueStore
+import com.simplecityapps.playback.queue.QueueAddition
 import com.simplecityapps.playback.queue.QueueEntry
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
@@ -479,12 +480,13 @@ class PlaybackFacade(
         play()
     }
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
-        if (queueOperations.addToQueue(songs, addedOutsideContext)) playNewQueue()
-    }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Int = played(queueOperations.addToQueue(songs, addedOutsideContext))
 
-    override suspend fun playNext(songs: List<Song>) {
-        if (queueOperations.addToNext(songs)) playNewQueue()
+    override suspend fun playNext(songs: List<Song>): Int = played(queueOperations.addToNext(songs))
+
+    private fun played(addition: QueueAddition): Int {
+        if (addition.setAsNewQueue) playNewQueue()
+        return addition.added
     }
 
     /** Plays a queue just set by adding songs to an empty one. */

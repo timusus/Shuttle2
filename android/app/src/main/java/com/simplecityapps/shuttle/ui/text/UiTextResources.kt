@@ -43,6 +43,7 @@ val StringKey.resId: Int
 val PluralKey.resId: Int
     get() = when (this) {
         PluralKey.QUEUE_SONGS_ADDED -> R.plurals.queue_songs_added
+        PluralKey.QUEUE_SONGS_ADDED_FULL -> R.plurals.queue_songs_added_full
         PluralKey.PLAYLIST_SONGS_ADDED -> R.plurals.playlist_songs_added
         PluralKey.MEDIA_ACTION_ALREADY_IN_PLAYLIST -> R.plurals.media_action_already_in_playlist
         PluralKey.MEDIA_ACTION_REMOVED_FROM_PLAYLIST -> R.plurals.media_action_removed_from_playlist

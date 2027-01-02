@@ -3,6 +3,7 @@ package com.simplecityapps.shuttle.ui.text
 /** Media action results. */
 enum class MediaActionString : StringKey {
     MEDIA_ACTION_NO_SONGS,
+    MEDIA_ACTION_QUEUE_FULL,
     MEDIA_ACTION_PLAYBACK_FAILED,
     MEDIA_ACTION_NOT_FOUND,
     MEDIA_ACTION_SOURCE_CHOICE_FAILED,

@@ -23,6 +23,26 @@
 			<string>%1$d песни добавлены в очередь</string>
 		</dict>
 	</dict>
+	<key>queue_songs_added_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Добавлена %1$d песня. Очередь заполнена</string>
+			<key>few</key>
+			<string>Добавлены %1$d песни. Очередь заполнена</string>
+			<key>many</key>
+			<string>Добавлено %1$d песен. Очередь заполнена</string>
+			<key>other</key>
+			<string>Добавлено %1$d песни. Очередь заполнена</string>
+		</dict>
+	</dict>
 	<key>playlist_songs_added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

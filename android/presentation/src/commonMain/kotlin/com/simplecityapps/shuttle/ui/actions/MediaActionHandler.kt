@@ -59,9 +59,7 @@ class MediaActionHandler @Inject constructor(
 
         is MediaAction.PlayNext -> enqueue(action.selection, EnqueueSongs.Position.Next)
 
-        is MediaAction.PlayAfterWork -> playAfterWork(action.selection).let { songs ->
-            Message(if (songs.isEmpty()) MediaActionMessage.NoSongs else MediaActionMessage.AddedToQueue(songs.size))
-        }
+        is MediaAction.PlayAfterWork -> added(playAfterWork(action.selection))
 
         is MediaAction.PlayFromCopy -> playFromCopy(action)
 
@@ -157,9 +155,18 @@ class MediaActionHandler @Inject constructor(
         else -> handle(action)
     }
 
-    private suspend fun enqueue(selection: MediaSelection, position: EnqueueSongs.Position): MediaActionResult {
-        val songs = enqueueSongs(selection, position)
-        return Message(if (songs.isEmpty()) MediaActionMessage.NoSongs else MediaActionMessage.AddedToQueue(songs.size))
+    private suspend fun enqueue(selection: MediaSelection, position: EnqueueSongs.Position): MediaActionResult = added(enqueueSongs(selection, position))
+
+    private fun added(enqueued: EnqueueSongs.Enqueued): MediaActionResult {
+        val count = enqueued.songs.size
+        return Message(
+            when {
+                enqueued.selected == 0 -> MediaActionMessage.NoSongs
+                count == 0 -> MediaActionMessage.QueueFull
+                count < enqueued.selected -> MediaActionMessage.AddedToFullQueue(count)
+                else -> MediaActionMessage.AddedToQueue(count)
+            }
+        )
     }
 
     private suspend fun addToPlaylist(action: MediaAction.AddToPlaylist): MediaActionResult = when (

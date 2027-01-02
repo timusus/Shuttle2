@@ -17,6 +17,20 @@
 			<string>已将 %1$d 首歌曲添加至播放队列</string>
 		</dict>
 	</dict>
+	<key>queue_songs_added_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>已添加 %1$d 首歌曲。播放队列已满</string>
+		</dict>
+	</dict>
 	<key>playlist_songs_added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

@@ -208,6 +208,22 @@ class MediaActionHandlerTest {
         playbackOperations.addedToQueue shouldBe listOf(song)
     }
 
+    @Test
+    fun `adding more songs than the queue takes says how many were added`() = runTest {
+        playbackOperations.room = 1
+
+        handler.handle(MediaAction.AddToQueue(songs)) shouldBe Message(MediaActionMessage.AddedToFullQueue(1))
+        playbackOperations.addedToQueue shouldBe listOf(song)
+    }
+
+    @Test
+    fun `adding to a full queue says it is full`() = runTest {
+        playbackOperations.room = 0
+
+        handler.handle(MediaAction.PlayNext(songs)) shouldBe Message(MediaActionMessage.QueueFull)
+        handler.handle(MediaAction.AddToQueue(songs)) shouldBe Message(MediaActionMessage.QueueFull)
+    }
+
     private fun playing(position: Int, vararg queued: Song) {
         val items = queued.mapIndexed { index, queuedSong -> QueueItem(uid = index.toLong(), song = queuedSong, isCurrent = index == position) }
         queueOperations.queueStateFlow.value = QueueState(items = items, currentItem = items[position], currentPosition = position)

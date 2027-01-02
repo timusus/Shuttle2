@@ -195,6 +195,11 @@ sealed interface MediaActionMessage {
 
     data class AddedToQueue(val songCount: Int) : MediaActionMessage
 
+    /** Only the first [songCount] fitted. */
+    data class AddedToFullQueue(val songCount: Int) : MediaActionMessage
+
+    data object QueueFull : MediaActionMessage
+
     data class AddedToPlaylist(val playlistName: String, val songCount: Int) : MediaActionMessage
 
     /** "2 already in playlist", offered with "Add anyway". */

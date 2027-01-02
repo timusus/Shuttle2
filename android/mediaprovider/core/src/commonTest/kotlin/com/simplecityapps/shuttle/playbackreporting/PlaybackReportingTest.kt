@@ -11,6 +11,7 @@ import com.simplecityapps.playback.PlaybackState
 import com.simplecityapps.playback.PlaybackStateSource
 import com.simplecityapps.playback.SongPosition
 import com.simplecityapps.playback.TrackEnd
+import com.simplecityapps.playback.queue.QueueAddition
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.QueueState
@@ -222,8 +223,8 @@ private class FakeQueueOperations : QueueOperations {
     override fun skipToNext(ignoreRepeat: Boolean): Boolean = unused()
     override fun skipToPrevious() = unused()
     override fun skipTo(position: Int) = unused()
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = unused()
-    override suspend fun addToNext(songs: List<Song>): Boolean = unused()
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): QueueAddition = unused()
+    override suspend fun addToNext(songs: List<Song>): QueueAddition = unused()
     override fun updateSongs(songs: List<Song>) = unused()
     override fun move(from: Int, to: Int) = unused()
     override fun remove(items: List<QueueItem>) = unused()

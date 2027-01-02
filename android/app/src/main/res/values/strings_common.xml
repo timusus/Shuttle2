@@ -6,6 +6,13 @@
     <string name="error_unexpected">An unexpected error occurred</string>
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">An unknown error occurred</string>
+    <!-- Shown when only some songs fitted into the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song added. The queue is full</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> songs added. The queue is full</item>
+    </plurals>
+    <!-- Shown when no songs fitted into the queue -->
+    <string name="media_action_queue_full">The queue is full</string>
     <!-- Shown when songs are added to the queue -->
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> song added to queue</item>

@@ -1,5 +1,6 @@
 package com.simplecityapps.shuttle.shared.playback
 
+import com.simplecityapps.playback.queue.QueueAddition
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueModel
 import com.simplecityapps.playback.queue.QueueOperations
@@ -77,12 +78,12 @@ internal class IosQueueOperations(
         getQueue().getOrNull(position)?.let(::setCurrentItem)
     }
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = main.call {
-        queue.add(songs, retainShuffleOnNewQueue(), addedOutsideContext).also { sync() }
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): QueueAddition = main.call {
+        QueueAddition(songs.size, queue.add(songs, retainShuffleOnNewQueue(), addedOutsideContext)).also { sync() }
     }
 
-    override suspend fun addToNext(songs: List<Song>): Boolean = main.call {
-        queue.addNext(songs, retainShuffleOnNewQueue()).also { sync() }
+    override suspend fun addToNext(songs: List<Song>): QueueAddition = main.call {
+        QueueAddition(songs.size, queue.addNext(songs, retainShuffleOnNewQueue())).also { sync() }
     }
 
     override fun updateSongs(songs: List<Song>) {

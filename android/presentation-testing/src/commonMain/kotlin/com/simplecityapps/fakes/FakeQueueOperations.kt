@@ -1,5 +1,6 @@
 package com.simplecityapps.fakes
 
+import com.simplecityapps.playback.queue.QueueAddition
 import com.simplecityapps.playback.queue.QueueItem
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.QueueState
@@ -53,8 +54,8 @@ class FakeQueueOperations : QueueOperations {
         val items = state.items.mapIndexed { index, item -> QueueItem(item.uid, item.song, index == position, item.addedOutsideContext) }
         queueStateFlow.value = state.copy(items = items, currentItem = items[position], currentPosition = position)
     }
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Boolean = false
-    override suspend fun addToNext(songs: List<Song>): Boolean = false
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) = QueueAddition(songs.size)
+    override suspend fun addToNext(songs: List<Song>) = QueueAddition(songs.size)
     override fun updateSongs(songs: List<Song>) {}
 
     /** Each [move], in order, as from to to. */

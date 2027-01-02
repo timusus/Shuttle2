@@ -34,6 +34,7 @@ import com.simplecityapps.playback.fakes.RecordingFatalErrors
 import com.simplecityapps.playback.fakes.testSong
 import com.simplecityapps.playback.persistence.PlaybackPreferenceManager
 import com.simplecityapps.playback.persistence.QueueStore
+import com.simplecityapps.playback.queue.MAX_QUEUE_SIZE
 import com.simplecityapps.playback.queue.QueueFacade
 import com.simplecityapps.playback.queue.QueueOperations
 import com.simplecityapps.playback.queue.QueueSongRefresher
@@ -114,7 +115,9 @@ class PlaybackHarness(
     /** The crossfade length to set, in ms, or null to leave the setting as it is (off by default). */
     crossfadeDurationMs: Int? = null,
     /** What keeps the playback service in the foreground while a play is held for a call; starts nothing by default. */
-    val foregroundHold: ForegroundHold = ForegroundHold {}
+    val foregroundHold: ForegroundHold = ForegroundHold {},
+    /** The most songs the queue takes. */
+    maxQueueSize: Int = MAX_QUEUE_SIZE
 ) {
     val context: Context = RuntimeEnvironment.getApplication()
 
@@ -268,7 +271,7 @@ class PlaybackHarness(
         audioEffectSessionManager.attach(active, player)
         factory.crossfade.followCast(active)
         audioFocus = AudioFocusCounts(Shadow.extract(audioManager))
-        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, fatalErrors, active)
+        val queueFacade = QueueFacade(player, playbackSettings, songUriResolver, buildContext, Dispatchers.Main.immediate, fatalErrors, active, maxSize = maxQueueSize)
         queueOperations = queueFacade
         queueStore = QueueStore(active, player, queueFacade, playbackPreferenceManager, songRepository, scope, Dispatchers.IO, Dispatchers.Main.immediate, Dispatchers.Main)
         QueueSongRefresher(songRepository, queueFacade, scope)

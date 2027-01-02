@@ -17,6 +17,7 @@ sealed interface StringKey {
 /** A plural string shared code names; keyed like [StringKey] (`R.plurals.<key>`, the iOS `.stringsdict` key). */
 enum class PluralKey {
     QUEUE_SONGS_ADDED,
+    QUEUE_SONGS_ADDED_FULL,
     PLAYLIST_SONGS_ADDED,
     MEDIA_ACTION_ALREADY_IN_PLAYLIST,
     MEDIA_ACTION_REMOVED_FROM_PLAYLIST,

@@ -82,19 +82,28 @@ class FakePlaybackOperations :
     /** The [addedOutsideContext] each [addToQueue] was called with. */
     val addedToQueueOutsideContext = mutableListOf<Boolean>()
 
-    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean) {
-        addedToQueue.addAll(songs)
+    /** How many more songs the queue takes; a removed item frees one. */
+    var room = Int.MAX_VALUE
+
+    override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Int {
+        val added = take(songs)
+        addedToQueue.addAll(added)
         addedToQueueOutsideContext += addedOutsideContext
-        onAddToQueue(songs)
+        if (added.isNotEmpty()) onAddToQueue(added)
+        return added.size
     }
 
     /** Runs after each [playNext], for a test that keeps a fake queue in step. */
     var onPlayNext: (List<Song>) -> Unit = {}
 
-    override suspend fun playNext(songs: List<Song>) {
-        playedNext.addAll(songs)
-        onPlayNext(songs)
+    override suspend fun playNext(songs: List<Song>): Int {
+        val added = take(songs)
+        playedNext.addAll(added)
+        if (added.isNotEmpty()) onPlayNext(added)
+        return added.size
     }
+
+    private fun take(songs: List<Song>): List<Song> = songs.take(room).also { room -= it.size }
 
     var lastShuffleContext: PlayContext? = null
         private set
@@ -128,6 +137,7 @@ class FakePlaybackOperations :
     }
     override fun removeQueueItem(queueItem: QueueItem) {
         calls += "removeQueueItem(${queueItem.uid})"
+        if (room < Int.MAX_VALUE) room++
         onRemoveQueueItem(queueItem)
     }
     override fun clearQueue() {

@@ -7,6 +7,10 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">发生了一个未知错误</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="other">已添加 <xliff:g example="30" id="count">%1$d</xliff:g> 首歌曲。播放队列已满</item>
+    </plurals>
+    <string name="media_action_queue_full">播放队列已满</string>
     <plurals name="queue_songs_added">
         <item quantity="other">已将 <xliff:g example="30" id="count">%1$d</xliff:g> 首歌曲添加至播放队列</item>
     </plurals>

@@ -7,6 +7,10 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">不明なエラーが発生しました</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> 曲を追加しました。キューがいっぱいです</item>
+    </plurals>
+    <string name="media_action_queue_full">キューがいっぱいです</string>
     <plurals name="queue_songs_added">
         <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> 曲がキューに追加されました</item>
     </plurals>

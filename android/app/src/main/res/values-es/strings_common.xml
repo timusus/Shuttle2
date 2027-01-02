@@ -7,6 +7,11 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">Se produjo un error desconocido</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> canción añadida. La cola está llena</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> canciones añadidas. La cola está llena</item>
+    </plurals>
+    <string name="media_action_queue_full">La cola está llena</string>
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> canción añadida a la cola</item>
         <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> canciones añadidas a la cola</item>

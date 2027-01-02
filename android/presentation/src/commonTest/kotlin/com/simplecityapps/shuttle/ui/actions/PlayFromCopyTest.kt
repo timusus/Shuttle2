@@ -208,6 +208,22 @@ class PlayFromCopyTest {
     }
 
     @Test
+    fun `a full queue drops its last item to take the chosen copy`() = runTest {
+        queueOf(item(0, createSong(id = 9), current = true), item(1, createSong(id = 8)), item(2, createSong(id = 7)))
+        playback.room = 0
+        playback.onRemoveQueueItem = { removed ->
+            val state = queue.queueStateFlow.value
+            queue.queueStateFlow.value = state.copy(items = state.items.filterNot { it.uid == removed.uid })
+        }
+        playback.onPlayNext = insertAt(1, uid = 10)
+
+        playFromCopy(merged, emby) shouldBe PlaySongs.Result.Success
+
+        queue.queueStateFlow.value.items.map { it.uid } shouldBe listOf(0L, 10L, 1L)
+        queue.queueStateFlow.value.currentPosition shouldBe 1
+    }
+
+    @Test
     fun `a copy that never reaches the queue is a failure`() = runTest {
         queueOf(item(0, createSong(id = 9), current = true))
 

@@ -7,6 +7,11 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">एक अज्ञात ग़लती हुई</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g> गीत जोड़ा गया। कतार भर गई है</item>
+        <item quantity="other"><xliff:g example="30" id="count">%1$d</xliff:g> गाने जोड़े गए। कतार भर गई है</item>
+    </plurals>
+    <string name="media_action_queue_full">कतार भर गई है</string>
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g>
        गीत कतार में जोड़ा गया</item>

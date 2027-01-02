@@ -13,14 +13,16 @@ class EnqueueSongs(
 ) {
     enum class Position { Next, End }
 
-    /** @return the songs added; empty if the selection had none. */
-    suspend operator fun invoke(selection: MediaSelection, position: Position): List<Song> {
+    /** The [songs] added, out of the [selected] songs the selection had; a full queue takes fewer. */
+    data class Enqueued(val songs: List<Song>, val selected: Int)
+
+    suspend operator fun invoke(selection: MediaSelection, position: Position): Enqueued {
         val songs = filterPlayableSongs(resolveSongs(selection))
-        if (songs.isEmpty()) return songs
-        when (position) {
+        if (songs.isEmpty()) return Enqueued(songs, 0)
+        val added = when (position) {
             Position.Next -> playbackOperations.playNext(songs)
             Position.End -> playbackOperations.addToQueue(songs)
         }
-        return songs
+        return Enqueued(songs.take(added), songs.size)
     }
 }

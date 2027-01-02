@@ -7,6 +7,13 @@
     <!-- Shown when an unknown error occurs -->
     <string name="error_unknown">Wystąpił nieznany błąd</string>
     <!-- Shown when songs are added to the queue -->
+    <plurals name="queue_songs_added_full">
+        <item quantity="one">Dodano <xliff:g example="1" id="count">%1$d</xliff:g> utwór. Kolejka jest pełna</item>
+        <item quantity="other">Dodano <xliff:g example="30" id="count">%1$d</xliff:g> utworu. Kolejka jest pełna</item>
+        <item quantity="few">Dodano <xliff:g example="30" id="count">%1$d</xliff:g> utwory. Kolejka jest pełna</item>
+        <item quantity="many">Dodano <xliff:g example="30" id="count">%1$d</xliff:g> utworów. Kolejka jest pełna</item>
+    </plurals>
+    <string name="media_action_queue_full">Kolejka jest pełna</string>
     <plurals name="queue_songs_added">
         <item quantity="one"><xliff:g example="1" id="count">%1$d</xliff:g>
        utwór został dodany do kolejki</item>

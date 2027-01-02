@@ -96,6 +96,8 @@ internal class NewItems(
     val entries: List<QueueEntry>,
     val items: List<MediaItem>
 ) {
+    fun take(count: Int) = NewItems(entries.take(count), items.take(count))
+
     companion object {
         fun of(
             songs: List<Song>,
