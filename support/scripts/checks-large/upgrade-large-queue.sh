@@ -7,6 +7,8 @@
 # Run on a leased lane, with `eval "$(support/scripts/remote-emu.sh env)"`; the caller stops the lane. Both APKs are
 # debug builds signed with one key. Phases, all by default and in this order: seed setup baseline upgrade use
 # setup-shuffled baseline-shuffled upgrade-shuffled library. Naming them splits the run into shorter calls.
+# add-full is not in the default run: it resets the lane, seeds its own library, installs only new.apk (6000 songs are
+# enough) and checks Play next and Add to queue on a full queue.
 # One row per step (settled and peak heap in MB) goes to build/upgrade-large-queue/results.txt, with each step's logcat
 # beside it. Exits non-zero at the first step that fails, naming it.
 set -euo pipefail
@@ -66,7 +68,7 @@ check_alive() {
     [ -z "$(problems)" ] || fail "crash, ANR, OutOfMemoryError or process death in logcat"
 }
 
-dump() { "${SCRIPTS}/s2-debug.sh" DUMP_STATE --ez no_queue true; }
+dump() { "${SCRIPTS}/s2-debug.sh" DUMP_STATE --ez no_queue "${NO_QUEUE:-true}"; }
 field() { python3 -c 'import json,sys; v=json.loads(sys.argv[1])[sys.argv[2]]; print("" if v is None else v)' "$1" "$2"; }
 send() { "${SCRIPTS}/s2-debug.sh" "$@" >/dev/null || fail "$1 got no ok reply"; }
 
@@ -348,7 +350,7 @@ seed() {
     : >"$RESULTS"
     "${SCRIPTS}/remote-emu.sh" reset >/dev/null
     STEP=seed
-    install_apk "$OLD_APK"
+    install_apk "${1:-$OLD_APK}"
     heap_limit 512m
     # Longer than the seeder's 12 s, so there is a 30 s position to seek to.
     mkdir -p "$(dirname "$frames")"
@@ -358,8 +360,88 @@ seed() {
     echo "seeded ${COUNT} songs" | tee -a "$RESULTS"
 }
 
+# Python over a full dump `s`: the current song's id, and the ids queued after it.
+CURRENT_ID="s['queueSongIds'][s['queuePosition'] - s['queueWindowStart']]"
+NEXT_IDS="s['queueSongIds'][s['queuePosition'] - s['queueWindowStart'] + 1:]"
+
+value() { python3 -c "import json,sys; s=json.loads(sys.argv[1]); print($2)" "$1"; }
+
+saved_ids() { prefs | grep -E 'name="(shuffle_)?queue_ids"' | cksum; }
+
+# enqueue <action> <count> <library index>: sets REPLY to "added K of N: <ids>".
+enqueue() {
+    REPLY="$("${SCRIPTS}/s2-debug.sh" "$1" --ei count "$2" --ei from "$3")" || fail "$1 failed: ${REPLY}"
+    REPLY="${REPLY#* ok: }"
+}
+
+# playing_on <state before>: playback carries on from there, never having left Playing.
+playing_on() {
+    local same="s['state'] == 'Playing' and s['playingEntries'] == $(field "$1" playingEntries) and ${CURRENT_ID} == $(value "$1" "$CURRENT_ID")"
+    await 30 "the same song playing" "$same"
+    await 30 "the position advancing" "${same} and s['positionMs'] > $(field "$STATE" positionMs) + 1000"
+}
+
+# start_case <queue position>: moves the playing song there, near its start so it can't end during the case.
+start_case() {
+    local at
+    await 30 "the queue" "s['state'] == 'Playing' and s['queueSize'] == ${CAP}"
+    at="$(field "$STATE" queuePosition)"
+    [ "$at" = "$1" ] || send REORDER_QUEUE --ei from "$at" --ei to "$1"
+    send SEEK --el ms 1000
+    await 30 "the song at ${1}" "s['state'] == 'Playing' and s['queuePosition'] == $1 and 1000 <= s['positionMs'] < 20000"
+}
+
+add_full() {
+    local NO_QUEUE=false shuffle at count from=$CAP before ids saved
+    seed "$NEW_APK"
+    heap_limit 256m
+    launch
+    assert_max_memory 256
+    await 180 "the app answering" "s['librarySongCount'] == ${COUNT}"
+    send REPEAT --es mode off
+    # Queues library songs 0 to CAP-1, so those from CAP on are new to it.
+    send PLAY_ALL --ei index 0
+    await 240 "a full queue playing" "s['state'] == 'Playing' and s['queueSize'] == ${CAP}"
+
+    for shuffle in false true; do
+        send SHUFFLE --ez enabled "$shuffle"
+        await 60 "shuffle set" "s['shuffle'] == ('On' if '${shuffle}' == 'true' else 'Off')"
+        for at in 0 $((CAP / 2)) $((CAP - 1)); do
+            begin "g-next-shuffle-${shuffle}-at-${at}"
+            for count in 1 3; do
+                start_case "$at"
+                before="$STATE"
+                enqueue PLAY_NEXT "$count" "$from"
+                from=$((from + count))
+                [ "${REPLY%%:*}" = "added ${count} of ${count}" ] || fail "play next ${count}: ${REPLY}"
+                ids="${REPLY#*: }"
+                await 30 "size ${CAP} with ${ids} next" "s['queueSize'] == ${CAP} and ${NEXT_IDS}[:${count}] == [${ids}]"
+                playing_on "$before"
+                send NEXT
+                await 30 "the skip to ${ids%%,*}" "s['state'] == 'Playing' and ${CURRENT_ID} == ${ids%%,*} and s['positionMs'] > 0 and s['queueSize'] == ${CAP}"
+            done
+            finish "play next 1 then 3: size ${CAP}, song kept, added next, skip plays them"
+        done
+    done
+
+    begin g-add-to-full
+    start_case $((CAP / 2))
+    sleep 5
+    saved="$(saved_ids)"
+    await 30 "a state before adding" "s['state'] == 'Playing'"
+    before="$STATE"
+    enqueue ADD_TO_QUEUE 3 "$from"
+    [ "${REPLY%%:*}" = "added 0 of 3" ] || fail "add to a full queue: ${REPLY}"
+    playing_on "$before"
+    await 30 "an unchanged queue" "s['queueSize'] == ${CAP} and s['queuePosition'] == $(field "$before" queuePosition) and ${NEXT_IDS}[:20] == $(value "$before" "${NEXT_IDS}[:20]")"
+    sleep 5
+    [ "$(saved_ids)" = "$saved" ] || fail "the saved queue changed"
+    finish "nothing changed"
+}
+
 for phase in "${PHASES[@]}"; do
     case "$phase" in
+        add-full) add_full ;;
         seed) seed ;;
         setup) setup_queue "" false ;;
         baseline) baseline "" ;;

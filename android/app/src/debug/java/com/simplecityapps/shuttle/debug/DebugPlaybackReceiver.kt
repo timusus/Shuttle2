@@ -20,6 +20,8 @@ import com.simplecityapps.shuttle.debug.crossfadetap.WavTapAudioProcessor
 import com.simplecityapps.shuttle.di.MainImmediateDispatcher
 import com.simplecityapps.shuttle.di.appGraph
 import com.simplecityapps.shuttle.query.SongQuery
+import com.simplecityapps.shuttle.ui.actions.EnqueueSongs
+import com.simplecityapps.shuttle.ui.actions.MediaSelection
 import com.simplecityapps.shuttle.ui.actions.PlaySongs
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -76,6 +78,9 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
     lateinit var playSongs: PlaySongs
 
     @Inject
+    lateinit var enqueueSongs: EnqueueSongs
+
+    @Inject
     lateinit var playbackPreferenceManager: PlaybackPreferenceManager
 
     @Inject
@@ -125,6 +130,17 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
             val result = playSongs(songs, index)
             check(result is PlaySongs.Result.Success) { "playback failed: $result" }
             "${songs.size} songs from index $index"
+        }
+
+        "PLAY_NEXT", "ADD_TO_QUEUE" -> {
+            val from = intent.getIntExtra("from", 0)
+            val count = intent.getIntExtra("count", 1)
+            require(from >= 0 && count > 0) { "--ei from must be 0 or more and --ei count 1 or more" }
+            val songs = songRepository.loadSongs(SongQuery.All()).drop(from).take(count)
+            check(songs.size == count) { "the library has only ${songs.size} songs from index $from" }
+            val position = if (action == "PLAY_NEXT") EnqueueSongs.Position.Next else EnqueueSongs.Position.End
+            val result = enqueueSongs(MediaSelection.Songs(songs), position)
+            "added ${result.songs.size} of ${result.selected}: ${songs.joinToString(",") { it.id.toString() }}"
         }
 
         "PLAY" -> null.also { playbackOperations.play() }

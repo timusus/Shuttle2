@@ -1,6 +1,6 @@
 ---
 name: debug-receivers
-description: Drive the S2 debug build's playback and queue over ADB broadcasts — play the whole library, play/pause, skip, seek, remove a queue item, toggle shuffle/repeat, dump playback state as JSON, reimport the library, download or remove a song offline and dump the downloads. Use when checking playback on an emulator or device without tapping through the UI, or when you need the exact `am broadcast` syntax.
+description: Drive the S2 debug build's playback and queue over ADB broadcasts — play the whole library, play/pause, skip, seek, play next or add to queue, remove a queue item, toggle shuffle/repeat, dump playback state as JSON, reimport the library, download or remove a song offline and dump the downloads. Use when checking playback on an emulator or device without tapping through the UI, or when you need the exact `am broadcast` syntax.
 ---
 
 # Debug Broadcast Receivers
@@ -20,6 +20,7 @@ failing.
 | Action | Extras | Does |
 |---|---|---|
 | `PLAY_ALL` | `[--ei index N] [--es album NAME]` | Queue every library song (`SongRepository`, `SongQuery.All()`), or only album NAME's, and play from index N, via the `PlaySongs` use case the song list uses |
+| `PLAY_NEXT` / `ADD_TO_QUEUE` | `[--ei count N] [--ei from I]` | Play next / add to queue N library songs (default 1) from index I of `SongQuery.All()`, via the `EnqueueSongs` use case; replies `added K of N: <song ids>` (K is lower when the queue is full) |
 | `PLAY` / `PAUSE` | | `PlaybackOperations.play()` / `pause()` |
 | `NEXT` / `PREV` | | `skipToNext()` / `skipToPrev()` (`PREV` restarts the track past 2 s, as the UI does) |
 | `SEEK` | `--el ms 20000` | `seekTo(ms)` |
