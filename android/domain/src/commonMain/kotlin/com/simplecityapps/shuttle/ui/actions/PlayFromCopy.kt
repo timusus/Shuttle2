@@ -31,11 +31,12 @@ class PlayFromCopy(
         val carried = replaced?.takeIf { song.keepsPlace }?.let { item ->
             playbackStateSource.getProgress()?.takeIf { it > 0 }?.let { if (item.song.isFinishedAt(it)) 0 else it }
         }
-        suspend fun queueChosen() = if (current == null) playbackOperations.addToQueue(listOf(chosen)) else playbackOperations.playNext(listOf(chosen))
-        if (queueChosen() == 0) {
-            // A full queue makes room by losing its last item, never the current one.
-            queueOperations.queueStateFlow.value.items.lastOrNull { it.uid != current?.uid }?.let(playbackOperations::removeQueueItem)
-            queueChosen()
+        if (current != null) {
+            playbackOperations.playNext(listOf(chosen))
+        } else if (playbackOperations.addToQueue(listOf(chosen)) == 0) {
+            // A full queue makes room by losing its last item.
+            queueOperations.queueStateFlow.value.items.lastOrNull()?.let(playbackOperations::removeQueueItem)
+            playbackOperations.addToQueue(listOf(chosen))
         }
 
         // Found by identity: "next" is not the inserted item's slot while shuffled.

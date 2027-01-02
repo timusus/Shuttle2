@@ -44,7 +44,10 @@ interface QueueOperations {
     /** Adds the first of [songs] that fit to the end of the queue, marked as outside its play context unless [addedOutsideContext] is false. */
     suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): QueueAddition
 
-    /** Adds the first of [songs] that fit after the current item. */
+    /**
+     * Adds [songs] after the current item. A queue too full for them loses songs from its end, then its start, as the
+     * shuffle mode presents it, never the current one; only more songs than it can hold beside that one are left out.
+     */
     suspend fun addToNext(songs: List<Song>): QueueAddition
 
     /**

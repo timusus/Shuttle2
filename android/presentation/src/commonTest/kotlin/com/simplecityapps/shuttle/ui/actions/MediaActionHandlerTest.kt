@@ -217,11 +217,18 @@ class MediaActionHandlerTest {
     }
 
     @Test
-    fun `adding to a full queue says it is full`() = runTest {
+    fun `adding to a full queue says it is full while playing next succeeds`() = runTest {
         playbackOperations.room = 0
 
-        handler.handle(MediaAction.PlayNext(songs)) shouldBe Message(MediaActionMessage.QueueFull)
+        handler.handle(MediaAction.PlayNext(songs)) shouldBe Message(MediaActionMessage.AddedToQueue(2))
         handler.handle(MediaAction.AddToQueue(songs)) shouldBe Message(MediaActionMessage.QueueFull)
+    }
+
+    @Test
+    fun `playing more songs next than the queue holds says how many were added`() = runTest {
+        playbackOperations.nextLimit = 1
+
+        handler.handle(MediaAction.PlayNext(songs)) shouldBe Message(MediaActionMessage.AddedToFullQueue(1))
     }
 
     private fun playing(position: Int, vararg queued: Song) {
@@ -271,6 +278,37 @@ class MediaActionHandlerTest {
 
         queuedSongs() shouldBe listOf(movement(10), movement(11), movement(12), song, other, tail)
         queueOperations.queueStateFlow.value.currentPosition shouldBe 1
+    }
+
+    /** As [insertsPlayNextAfterCurrent] on a full queue, which drops as many songs from its end. */
+    private fun insertsPlayNextOnFullQueue() {
+        insertsPlayNextAfterCurrent()
+        val insert = playbackOperations.onPlayNext
+        playbackOperations.onPlayNext = { added ->
+            val state = queueOperations.queueStateFlow.value
+            queueOperations.queueStateFlow.value = state.copy(items = state.items.dropLast(added.size))
+            insert(added)
+        }
+    }
+
+    @Test
+    fun `play after this work on a full queue lands after the work`() = runTest {
+        playing(1, createSong(id = 20), movement(10), movement(11), createSong(id = 21), createSong(id = 22))
+        insertsPlayNextOnFullQueue()
+
+        handler.handle(MediaAction.PlayAfterWork(songs))
+
+        queuedSongs() shouldBe listOf(createSong(id = 20), movement(10), movement(11), song, other)
+    }
+
+    @Test
+    fun `play after this work lands after the last movement left when a full queue drops the end of the work`() = runTest {
+        playing(0, movement(10), movement(11), movement(12))
+        insertsPlayNextOnFullQueue()
+
+        handler.handle(MediaAction.PlayAfterWork(MediaSelection.Songs(song)))
+
+        queuedSongs() shouldBe listOf(movement(10), movement(11), song)
     }
 
     @Test

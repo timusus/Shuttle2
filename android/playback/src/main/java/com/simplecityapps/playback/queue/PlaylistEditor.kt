@@ -109,14 +109,17 @@ internal class PlaylistEditor(
 
     /**
      * Adds [new] items, built for [songs], after the current item, in both the unshuffled and the shuffled order. Added to
-     * an empty queue, they're set as a new queue, as [setQueue] sets it, and this returns true.
+     * an empty queue, they're set as a new queue, as [setQueue] sets it, and this returns true. Drops what it takes
+     * to keep the queue to [maxSize], which [new] must leave room in for the current item.
      */
     fun addNext(
         songs: List<Song>,
-        new: NewItems
+        new: NewItems,
+        maxSize: Int
     ): Boolean {
         if (player.mediaItemCount == 0) return setQueue(PreparedQueue.of(songs, new, null, 0))
         publisher.batch {
+            drop(player.mediaItemCount + new.items.size - maxSize)
             record(new.entries)
             val current = player.currentMediaItemIndex
             val shuffled = ShuffleOrder(player.shuffledIndices())
@@ -125,6 +128,31 @@ internal class PlaylistEditor(
             player.setShuffleOrder(S2ShuffleOrder(shuffled.insertedNext(current, new.items.size)))
         }
         return false
+    }
+
+    /**
+     * Removes [count] items, never the current one: the last as the shuffle mode presents the queue, then, if too few
+     * follow the current item, the first.
+     */
+    private fun drop(count: Int) {
+        if (count <= 0) return
+        val current = player.currentMediaItemIndex
+        val size = player.mediaItemCount
+        val shuffled = player.shuffledIndices()
+        val presented = if (player.shuffleModeEnabled) shuffled else List(size) { it }
+        val last = presented.drop(presented.indexOf(current) + 1).takeLast(count)
+        val dropped = (last + presented.take(count - last.size)).toSet()
+        val newIndexOf = (0 until size).filterNot { it in dropped }.withIndex().associate { (new, old) -> old to new }
+        // Shuffled, the dropped items are scattered, and each player call rebuilds the whole timeline: so one call on
+        // each side of the current item, putting back what stays. After first, so the indices before it still hold.
+        listOf(current + 1 until size, 0 until current).forEach { side ->
+            val gone = side.filter { it in dropped }
+            if (gone.isNotEmpty()) {
+                val span = gone.first()..gone.last()
+                writer.replaceMediaItems(span.first, span.last + 1, span.filterNot { it in dropped }.map(player::getMediaItemAt))
+            }
+        }
+        player.setShuffleOrder(S2ShuffleOrder(ShuffleOrder(shuffled.mapNotNull(newIndexOf::get))))
     }
 
     /** Makes [entries] resolvable and their streams fresh, before their items join the playlist. */

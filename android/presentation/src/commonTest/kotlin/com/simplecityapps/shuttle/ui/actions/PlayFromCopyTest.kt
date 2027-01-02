@@ -211,16 +211,32 @@ class PlayFromCopyTest {
     fun `a full queue drops its last item to take the chosen copy`() = runTest {
         queueOf(item(0, createSong(id = 9), current = true), item(1, createSong(id = 8)), item(2, createSong(id = 7)))
         playback.room = 0
-        playback.onRemoveQueueItem = { removed ->
+        // The player makes the room itself when playing next.
+        playback.onPlayNext = { songs ->
             val state = queue.queueStateFlow.value
-            queue.queueStateFlow.value = state.copy(items = state.items.filterNot { it.uid == removed.uid })
+            queue.queueStateFlow.value = state.copy(items = state.items.dropLast(1))
+            insertAt(1, uid = 10)(songs)
         }
-        playback.onPlayNext = insertAt(1, uid = 10)
 
         playFromCopy(merged, emby) shouldBe PlaySongs.Result.Success
 
         queue.queueStateFlow.value.items.map { it.uid } shouldBe listOf(0L, 10L, 1L)
         queue.queueStateFlow.value.currentPosition shouldBe 1
+    }
+
+    @Test
+    fun `a full queue with no current item drops its last item to take the chosen copy`() = runTest {
+        queueOf(item(0, createSong(id = 8)), item(1, createSong(id = 7)), current = null)
+        playback.room = 0
+        playback.onRemoveQueueItem = { removed ->
+            val state = queue.queueStateFlow.value
+            queue.queueStateFlow.value = state.copy(items = state.items.filterNot { it.uid == removed.uid })
+        }
+        playback.onAddToQueue = insertAt(1, uid = 10)
+
+        playFromCopy(merged, emby) shouldBe PlaySongs.Result.Success
+
+        queue.queueStateFlow.value.items.map { it.uid } shouldBe listOf(0L, 10L)
     }
 
     @Test

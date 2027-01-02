@@ -39,7 +39,7 @@ interface PlaybackOperations {
      */
     suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean = true): Int
 
-    /** As [addToQueue], after the current song. */
+    /** As [addToQueue], after the current song, dropping other songs where needed to make room. */
     suspend fun playNext(songs: List<Song>): Int
     suspend fun shuffle(
         songs: List<Song>,

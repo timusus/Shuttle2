@@ -82,8 +82,11 @@ class FakePlaybackOperations :
     /** The [addedOutsideContext] each [addToQueue] was called with. */
     val addedToQueueOutsideContext = mutableListOf<Boolean>()
 
-    /** How many more songs the queue takes; a removed item frees one. */
+    /** How many more songs [addToQueue] takes; a removed item frees one. */
     var room = Int.MAX_VALUE
+
+    /** The most songs one [playNext] takes, however full the queue is. */
+    var nextLimit = Int.MAX_VALUE
 
     override suspend fun addToQueue(songs: List<Song>, addedOutsideContext: Boolean): Int {
         val added = take(songs)
@@ -97,7 +100,7 @@ class FakePlaybackOperations :
     var onPlayNext: (List<Song>) -> Unit = {}
 
     override suspend fun playNext(songs: List<Song>): Int {
-        val added = take(songs)
+        val added = songs.take(nextLimit)
         playedNext.addAll(added)
         if (added.isNotEmpty()) onPlayNext(added)
         return added.size
