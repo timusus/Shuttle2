@@ -173,7 +173,7 @@ class LegacyRemoteLibraryImportTest {
         import(remote.provider(remote.server(3)))
 
         val lookUp: suspend (List<Long>) -> Map<Long, Song> = { ids -> songRepository().loadSongs(SongQuery.SongIds(ids)).associateBy { it.id } }
-        val restored = saved.readSavedQueue(ShuffleMode.On, 0, lookUp)
+        val restored = saved.readSavedQueue(ShuffleMode.On, 0, songsById = lookUp)
         restored?.songs?.map { it.id } shouldBe listOf(1L, 2L, 3L)
         restored?.shuffleSongs?.map { it.id } shouldBe listOf(3L, 1L, 2L)
     }
