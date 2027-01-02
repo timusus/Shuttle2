@@ -55,7 +55,8 @@ class EditQueue @Inject constructor(
 
             // Back in as a new row at the end, then moved to where the old row was.
             is QueueEdit.Reinsert -> {
-                playbackOperations.addToQueue(listOf(edit.song), edit.addedOutsideContext)
+                // A queue that refilled since the removal takes nothing, and its last row is not this one.
+                if (playbackOperations.addToQueue(listOf(edit.song), edit.addedOutsideContext) == 0) return
                 val last = queueOperations.getSize() - 1
                 if (edit.index < last) playbackOperations.moveQueueItem(last, edit.index)
             }
