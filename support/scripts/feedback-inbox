@@ -18,7 +18,8 @@
 # reports went to which issue: a new issue for reports already filed is skipped, or held if only some are. Watermarks move once every item is filed, skipped or held; a run that stops
 # half way is finished by the next from pending.json. When the model fails three runs on the same
 # watermarks, all their entries are held.
-# A failed run sends one notification through houston (FEEDBACK_INBOX_HOUSTON overrides the command).
+# A failed run sends one message through houston (FEEDBACK_INBOX_HOUSTON overrides the command). It pushes only on the
+# second failure in a row, once until a run works; a run that only held items works, and never pushes.
 # --dry-run stops at the digest. --plan also runs the model and the checks and prints what would be
 # filed, with no GitHub write and no watermark. --since replays from a time and never writes a watermark.
 set -euo pipefail
@@ -69,7 +70,9 @@ houston=${FEEDBACK_INBOX_HOUSTON:-$HOME/projects/simplecity-apps/houston/bin/hou
 state="$HOME/.local/state/shuttle2/feedback-inbox"
 today=$(date +%Y-%m-%d)
 work='' lock=''
-problem='' held=0 failed_sources=''
+problem='' held=0 failed_sources='' finished=0
+# "1" after one failed run, "pushed" once the owner has been told; gone when a run works.
+streak="$state/failed-runs"
 
 # fail <what went wrong>: counts, source names and paths only, as the notification repeats it.
 fail() {
@@ -82,15 +85,35 @@ held_note() { [ "$held" = 0 ] || echo "held $held items, see $state/held-$today.
 sources_note() { [ -z "$failed_sources" ] || echo "could not read $failed_sources; the next run tries again"; }
 
 on_exit() {
-  local status=$? text
+  local status=$? text failed=1 before='' quiet=1
   set +e
   trap - EXIT
-  if [ "$status" != 0 ] && [ "$dry_run$plan" = 00 ]; then
-    text=$( { [ -z "$problem" ] || echo "$problem"; sources_note; held_note; } | sed 's/$/./')
-    [ -n "$text" ] || text="stopped early; the next run tries again."
-    timeout 30 "$houston" send "$text
-Log: $state/launchd.log" --project music --title "Feedback inbox run failed" </dev/null >/dev/null 2>&1 \
-      || warn "could not send a notification"
+  if [ "$dry_run$plan" = 00 ]; then
+    # Held items wait in their file; they do not mean the run is broken.
+    [ "$finished" = 1 ] && [ -z "$problem$failed_sources" ] && failed=0
+    [ "$status" != 0 ] || failed=0
+    if [ "$failed" = 0 ]; then
+      rm -f "$streak"
+    else
+      [ ! -f "$streak" ] || before=$(<"$streak")
+      case $before in
+        '') echo 1 > "$streak" ;;
+        pushed) ;;
+        *) quiet='' ;;
+      esac
+    fi
+    if [ "$status" != 0 ]; then
+      text=$( { [ -z "$problem" ] || echo "$problem"; sources_note; held_note; } | sed 's/$/./')
+      [ -n "$text" ] || text="stopped early; the next run tries again."
+      if timeout 30 "$houston" send "$text
+Log: $state/launchd.log" --project music --title "Feedback inbox run failed" ${quiet:+--no-push} </dev/null >/dev/null 2>&1
+      then
+        # Marked only once sent, so a push that did not go out is tried again.
+        [ -n "$quiet" ] || echo pushed > "$streak"
+      else
+        warn "could not send a notification"
+      fi
+    fi
   fi
   [ -z "$work" ] || rm -rf "$work"
   [ -z "$lock" ] || rm -rf "$lock"
@@ -186,6 +209,7 @@ finish() {
   for note in "$(sources_note)" "$(held_note)"; do
     [ -z "$note" ] || { warn "$note"; status=1; }
   done
+  finished=1
   exit "$status"
 }
 

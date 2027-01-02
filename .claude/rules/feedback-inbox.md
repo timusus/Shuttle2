@@ -16,8 +16,9 @@ already covers a report is not the model's call: for issues the script wrote to,
 which reports went there, and no new issue is opened for one of them; for others, the issue's dates and the entries' timestamps decide.
 
 Every entry must end up filed, commented, skipped with a reason (`skipped-<date>.jsonl`), dropped with a log line or held
-(`held-<date>.json`). Held items, an unread source and any other failure exit non-zero and send one Houston notification,
-which holds counts, source names and paths only. A person files or discards what is held.
+(`held-<date>.json`). Held items, an unread source and any other failure exit non-zero and send one Houston message,
+which holds counts, source names and paths only. It pushes only when two runs in a row fail, once until a run works;
+held items alone never push. A person files or discards what is held.
 
 `support/scripts/launchd/install-feedback-inbox.sh` installs the daily agent `com.simplecity.music-feedback-inbox`, which
 runs the main checkout's script. Check it with `launchctl print gui/$(id -u)/com.simplecity.music-feedback-inbox`.

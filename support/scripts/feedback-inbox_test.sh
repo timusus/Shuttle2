@@ -392,6 +392,55 @@ check "a held run notifies with the file" bash -c 'grep -q "held 13 items, see $
 check "the notification is for this project" bash -c 'grep -A1 -x -- --project "$0" | grep -qx music' "$FIX/houston.args"
 check "the notification has a title" grep -qx -- --title "$FIX/houston.args"
 check "the notification holds no item text" absent 'see &#35;1' "$FIX/houston.args"
+check "a held run does not push" grep -qx -- --no-push "$FIX/houston.args"
+}
+
+t_push() {
+# sent <run description> <quiet | push>: the one message of a failed run.
+sent() {
+  rm -f "$FIX/houston.args"
+  check "$1 fails" fails
+  check "$1 sends one message" test "$(grep -cx -- send "$FIX/houston.args")" = 1
+  if [ "$2" = push ]; then check "$1 pushes" absent '^--no-push$' "$FIX/houston.args"
+  else check "$1 does not push" grep -qx -- --no-push "$FIX/houston.args"
+  fi
+}
+reset
+touch "$FIX/play.fail"
+sent "a first failure" quiet
+sent "a second failure" push
+sent "a third failure" quiet
+rm "$FIX/play.fail"
+check "a run that works" run
+touch "$FIX/play.fail"
+sent "a failure after recovery" quiet
+touch "$FIX/houston.fail"
+sent "a push that cannot be sent" push
+rm "$FIX/houston.fail"
+sent "the next failure" push
+
+reset
+model "$(item t 'mail someone@example.com')"
+sent "a held run" quiet
+sent "a second held run" quiet
+
+reset
+touch "$FIX/play.fail"
+sent "a failure before a held run" quiet
+rm "$FIX/play.fail"
+model "$(item t 'mail someone@example.com')"
+# The held run must have something new to read.
+rm "$state"/watermark-* "$state/play-seen.json"
+sent "a held run after a failure" quiet
+touch "$FIX/play.fail"
+sent "a failure after a held run" quiet
+sent "a second one after it" push
+
+reset
+touch "$FIX/play.fail"
+sent "a failure before a dry run" quiet
+check "a failed dry run" fails --dry-run
+sent "the failure after the dry run" push
 }
 
 t_handled() {
