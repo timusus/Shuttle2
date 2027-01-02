@@ -1,4 +1,0 @@
-{
-  "type": "fixes",
-  "text": "Very large queues could crash the app, sometimes every time you opened it. The queue now holds up to 5,000 songs."
-}

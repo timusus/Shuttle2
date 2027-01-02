@@ -1,5 +1,20 @@
 [
   {
+    "versionName": "2027.01.03",
+    "releaseDate": "03/01/2027",
+    "features": [],
+    "fixes": [
+      "Very large queues could crash the app, in some cases each time it opened. The queue now holds up to 5,000 songs.",
+      "Play next on a full queue makes room by removing songs from the end, or from the start if needed. Add to queue adds only the songs that fit."
+    ],
+    "improvements": [
+      "The buttons at the bottom of the player have labels again.",
+      "The equalizer is now at the top of the player's Playback & sound panel.",
+      "The player's More menu now tells you when no lyrics were found for a song. When a song has lyrics, open them from the button on the artwork."
+    ],
+    "notes": []
+  },
+  {
     "versionName": "2026.12.31",
     "releaseDate": "31/12/2026",
     "features": [

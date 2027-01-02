@@ -1,7 +1,4 @@
-- Delete a whole album when all its songs are files on your device.
-- Shuffle all is back to one tap, at the top of Home.
-- Flick the mini player or the artwork to skip songs.
-- Open lyrics from a new icon on the artwork.
-- Songs from Plex now have genres. Rescan to get them straight away.
-- Deleting songs now works for music found without picking a folder.
-- Fixed a freeze when the app starts and a crash with very large queues.
+- The buttons at the bottom of the player have labels again.
+- The equalizer is now at the top of the player's Playback & sound panel.
+- The player's More menu now tells you when no lyrics were found for a song. When a song has lyrics, open them from the button on the artwork.
+- Very large queues could crash the app, in some cases each time it opened. The queue now holds up to 5,000 songs.
